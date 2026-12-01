@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Anton, Barlow_Condensed, JetBrains_Mono, Montserrat, Saira } from "next/font/google";
 import "./globals.css";
+import { Analitica } from "@/components/Analitica";
 
 const anton = Anton({
   variable: "--font-display",
@@ -100,6 +101,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         {children}
+        <Analitica />
       </body>
     </html>
   );
