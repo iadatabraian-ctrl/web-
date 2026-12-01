@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Anton, Barlow_Condensed, Chakra_Petch, JetBrains_Mono, Montserrat, Saira } from "next/font/google";
+import { Anton, Barlow_Condensed, JetBrains_Mono, Montserrat, Saira } from "next/font/google";
 import "./globals.css";
 import { AvisoBarra } from "@/components/AvisoBarra";
 
@@ -27,14 +27,6 @@ const saira = Saira({
 const barlow = Barlow_Condensed({
   variable: "--font-barlow",
   weight: "900",
-  style: ["italic"],
-  subsets: ["latin"],
-});
-
-// Titular del hero («Tu negocio, tu sistema.»): Chakra Petch itálica negrita, solo ese estilo para no cargar de más.
-const chakra = Chakra_Petch({
-  variable: "--font-chakra",
-  weight: "700",
   style: ["italic"],
   subsets: ["latin"],
 });
@@ -101,7 +93,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="es"
-      className={`${anton.variable} ${montserrat.variable} ${jetbrainsMono.variable} ${saira.variable} ${chakra.variable} ${barlow.variable} antialiased`}
+      className={`${anton.variable} ${montserrat.variable} ${jetbrainsMono.variable} ${saira.variable} ${barlow.variable} antialiased`}
     >
       <body>
         <script
