@@ -89,7 +89,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
             <Bar gray className="max-sm:hidden" style={{ right: "-3vw", top: "12vw", width: "0.5vw", height: "125vw", skew: 37, origin: "100% 0", fill: "rgba(255,92,26,0.55)" }} i={1} />
           </div>
           <div className="relative mx-auto grid max-w-6xl items-center gap-0 sm:gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
-            <div className="max-sm:mt-6">
+            <div className="max-sm:mt-2">
               <nav aria-label="Ruta" className="max-sm:hidden font-body text-xs text-white/85">
                 <Link href="/" className="transition-colors hover:text-white">
                   Inicio
@@ -117,7 +117,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
                 <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
               </a>
             </div>
-            <div className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-[1.75rem] bg-brand-black max-sm:order-first max-sm:aspect-[4/3.6] max-sm:max-w-none shadow-[0_30px_50px_-25px_rgba(90,26,0,0.6)] lg:max-w-none">
+            <div className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-[1.75rem] bg-brand-black max-sm:mt-8 max-sm:aspect-[4/3.6] max-sm:max-w-none shadow-[0_30px_50px_-25px_rgba(90,26,0,0.6)] lg:max-w-none">
               <Image
                 src={CARD_IMG[s.visual]}
                 alt={`Ilustración de ${s.nombre.toLowerCase()}`}
