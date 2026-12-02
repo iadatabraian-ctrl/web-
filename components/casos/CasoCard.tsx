@@ -25,7 +25,7 @@ export function CasoCard({
   tema: TemaCaso;
 }) {
   return (
-    <section className="bg-[#0a0a0a] px-5 pt-14 text-brand-cream sm:px-8 sm:pt-24 lg:px-[6vw]">
+    <section className="bg-brand-cream px-5 pt-14 text-brand-cream sm:px-8 sm:pt-24 lg:px-[6vw]">
       <FadeIn>
         <Link
           href={href}

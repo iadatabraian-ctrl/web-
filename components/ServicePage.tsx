@@ -80,29 +80,29 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <Nav />
+      <Nav naranja />
       <main>
-        {/* Cabecera (oscura) */}
-        <section className="relative overflow-hidden bg-[#0a0a0a] px-5 pb-12 pt-0 text-brand-cream sm:px-8 sm:pb-24 sm:pt-36 lg:px-[6vw]">
+        {/* Cabecera (naranja) */}
+        <section className="relative overflow-hidden bg-[linear-gradient(165deg,#FF7A1F_0%,#FF5C1A_50%,#E14A10_100%)] px-5 pb-12 pt-0 text-white sm:px-8 sm:pb-24 sm:pt-36 lg:px-[6vw]">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
             <Bar gray style={{ right: "4vw", top: "-8vw", width: "13vw", height: "150vw", skew: 37, origin: "100% 0", fill: "rgba(255,92,26,0.08)" }} i={0} />
             <Bar gray className="max-sm:hidden" style={{ right: "-3vw", top: "12vw", width: "0.5vw", height: "125vw", skew: 37, origin: "100% 0", fill: "rgba(255,92,26,0.55)" }} i={1} />
           </div>
           <div className="relative mx-auto grid max-w-6xl items-center gap-0 sm:gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
             <div className="max-sm:relative max-sm:z-10 max-sm:-mt-36">
-              <nav aria-label="Ruta" className="max-sm:hidden font-body text-xs text-brand-ink-on-black-soft">
-                <Link href="/" className="transition-colors hover:text-brand-cream">
+              <nav aria-label="Ruta" className="max-sm:hidden font-body text-xs text-white/85">
+                <Link href="/" className="transition-colors hover:text-white">
                   Inicio
                 </Link>
                 <span className="mx-2">/</span>
-                <span className="text-brand-cream/80">{s.nombre}</span>
+                <span className="text-white">{s.nombre}</span>
               </nav>
               <h1 className="mt-0 sm:mt-6 origin-bottom-left -skew-x-[5deg] text-balance font-impact text-[2.6rem] font-black uppercase not-italic leading-[0.95] tracking-[-0.005em] [font-stretch:80%] sm:text-6xl lg:text-[4.4rem]">
                 {s.h1}
               </h1>
               <div className="mt-5 flex max-w-xl flex-col gap-3 sm:mt-8 sm:gap-4">
                 {s.intro.map((p) => (
-                  <p key={p} className="font-body text-sm leading-relaxed text-brand-ink-on-black-soft sm:text-lg">
+                  <p key={p} className="font-body text-sm leading-relaxed text-white/95 sm:text-lg">
                     {p}
                   </p>
                 ))}
@@ -126,7 +126,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
                 sizes="(min-width: 1024px) 40vw, 90vw"
                 className="object-cover"
               />
-              <div aria-hidden="true" className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#0a0a0a]/90 to-transparent sm:hidden" />
+              <div aria-hidden="true" className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#FF6A1F]/95 to-transparent sm:hidden" />
             </div>
           </div>
         </section>
@@ -134,8 +134,8 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
         {/* Qué incluye (pantalla partida con scroll) */}
         <IncluyeSplit items={s.incluye} />
 
-        {/* Cuándo conviene (oscura) */}
-        <section className="bg-[#0a0a0a] px-5 py-14 text-brand-cream sm:px-8 sm:py-28 lg:px-[6vw]">
+        {/* Cuándo conviene (blanca) */}
+        <section className="bg-white px-5 py-14 text-[#0a0a0a] sm:px-8 sm:py-28 lg:px-[6vw]">
           <div className="mx-auto max-w-4xl">
             <FadeIn>
               <h2 className={H2}>Cuándo conviene</h2>
@@ -146,8 +146,8 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
           </div>
         </section>
 
-        {/* Cómo se trabaja (oscura) */}
-        <section className="bg-[#0a0a0a] px-5 py-14 text-brand-cream sm:px-8 sm:py-28 lg:px-[6vw]">
+        {/* Cómo se trabaja (naranja) */}
+        <section className="bg-[linear-gradient(165deg,#FF7A1F_0%,#FF5C1A_50%,#E14A10_100%)] px-5 py-14 text-white sm:px-8 sm:py-28 lg:px-[6vw]">
           <div className="mx-auto max-w-6xl">
             <FadeIn>
               <h2 className={H2}>Cómo se trabaja</h2>
@@ -182,7 +182,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
         </section>
 
         {/* Preguntas frecuentes (clara) */}
-        <section className="bg-brand-cream px-5 py-14 text-brand-ink-on-cream sm:px-8 sm:py-28 lg:px-[6vw]">
+        <section className="bg-white px-5 py-14 text-brand-ink-on-cream sm:px-8 sm:py-28 lg:px-[6vw]">
           <div className="mx-auto max-w-4xl">
             <FadeIn>
               <h2 className={H2}>Preguntas frecuentes</h2>
@@ -205,9 +205,9 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
           <CasoCard key={c.slug} href={`/casos/${c.slug}`} etiqueta={c.etiqueta} titulo={c.titulo} destacado={c.destacado} texto={c.texto} imagen={c.imagen} alt={c.alt} tema={c.tema} />
         ))}
         {casosDe(s.slug).length > 0 && CASOS.length > casosDe(s.slug).length && (
-          <div className="bg-[#0a0a0a] px-5 pt-4 text-brand-cream sm:px-8 lg:px-[6vw]">
+          <div className="bg-brand-cream px-5 pt-4 text-[#0a0a0a] sm:px-8 lg:px-[6vw]">
             <div className="mx-auto max-w-5xl">
-              <Link href="/casos" className="inline-flex items-center gap-2 font-body text-xs font-bold uppercase tracking-wide text-brand-ink-on-black-soft transition-colors hover:text-brand-cream">
+              <Link href="/casos" className="inline-flex items-center gap-2 font-body text-xs font-bold uppercase tracking-wide text-brand-ink-on-cream-soft transition-colors hover:text-[#0a0a0a]">
                 Ver todos los casos
                 <ArrowRight className="h-4 w-4 text-brand-accent" strokeWidth={2.5} />
               </Link>
@@ -215,8 +215,8 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
           </div>
         )}
 
-        {/* Otros servicios (oscura) */}
-        <section className="bg-[#0a0a0a] px-5 pb-16 pt-6 text-brand-cream sm:px-8 sm:pb-24 sm:pt-10 lg:px-[6vw]">
+        {/* Otros servicios (crema) */}
+        <section className="bg-brand-cream px-5 pb-16 pt-6 text-[#0a0a0a] sm:px-8 sm:pb-24 sm:pt-10 lg:px-[6vw]">
           <div className="mx-auto max-w-5xl">
             <h2 className="font-body text-xl font-extrabold uppercase tracking-[-0.02em] sm:text-3xl">Otros servicios</h2>
             <OtrosServicios items={otros.map((o) => ({ slug: o.slug, nombre: o.nombre, img: CARD_IMG[o.visual] }))} />

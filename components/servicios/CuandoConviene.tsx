@@ -50,17 +50,17 @@ export function CuandoConviene({ items }: { items: string[] }) {
 
       <div className="mt-6 flex items-center gap-4 sm:mt-10">
         <button type="button" onClick={() => go(i - 1, true)} aria-label="Anterior"
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 transition-[transform,background-color,color] duration-200 hover:bg-white hover:text-brand-black active:scale-[0.95]">
+          className="flex h-11 w-11 items-center justify-center rounded-full border border-[#0a0a0a]/30 transition-[transform,background-color,color] duration-200 hover:bg-[#0a0a0a] hover:text-white active:scale-[0.95]">
           <ArrowLeft className="h-5 w-5" strokeWidth={2.25} />
         </button>
         <button type="button" onClick={() => go(i + 1, true)} aria-label="Siguiente"
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 transition-[transform,background-color,color] duration-200 hover:bg-white hover:text-brand-black active:scale-[0.95]">
+          className="flex h-11 w-11 items-center justify-center rounded-full border border-[#0a0a0a]/30 transition-[transform,background-color,color] duration-200 hover:bg-[#0a0a0a] hover:text-white active:scale-[0.95]">
           <ArrowRight className="h-5 w-5" strokeWidth={2.25} />
         </button>
         <div className="flex flex-1 gap-1.5" aria-hidden="true">
           {items.map((_, k) => (
             <button key={k} type="button" tabIndex={-1} onClick={() => go(k, true)}
-              className={`h-1 flex-1 rounded-full transition-colors ${k === i ? "bg-brand-accent" : "bg-white/20"}`} />
+              className={`h-1 flex-1 rounded-full transition-colors ${k === i ? "bg-brand-accent" : "bg-[#0a0a0a]/15"}`} />
           ))}
         </div>
       </div>
