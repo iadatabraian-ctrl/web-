@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { Bar } from "@/components/Bar";
 import { NotasPaso } from "@/components/NotasPaso";
 
-/* Proceso (sección oscura, ver PRODUCT.md): 4 notas inclinadas con chinche en zigzag, unidas por un
+/* Proceso (sección naranja: la portada y esta son los dos bloques de color; ver PRODUCT.md): 4 notas inclinadas con chinche en zigzag, unidas por un
    camino punteado que se dibuja al entrar en pantalla. Corte diagonal arriba contra Servicios (clara). */
 
 const STEPS = [
@@ -21,7 +21,7 @@ export function Proceso() {
   return (
     <section
       id="proceso"
-      className="relative overflow-hidden bg-[#0a0a0a] px-5 pb-12 pt-[calc(2.5rem+1.75rem)] text-brand-cream sm:px-8 sm:pb-28 sm:pt-[calc(8vw+5rem)] lg:px-[6vw]"
+      className="relative overflow-hidden bg-[linear-gradient(165deg,#FF7A1F_0%,#FF5C1A_50%,#E14A10_100%)] px-5 pb-12 pt-[calc(2.5rem+1.75rem)] text-white sm:px-8 sm:pb-28 sm:pt-[calc(8vw+5rem)] lg:px-[6vw]"
       style={{
         clipPath: "polygon(0 0, 100% var(--cut), 100% 100%, 0 100%)",
         marginTop: "calc(-1 * var(--cut))",
@@ -49,7 +49,7 @@ export function Proceso() {
             whileInView={{ y: 0 }}
             viewport={view}
             transition={{ duration: 0.75, ease, delay: 0.18 }}
-            className="block text-white/75"
+            className="block text-white"
           >
             a la solución.
           </motion.span></span>

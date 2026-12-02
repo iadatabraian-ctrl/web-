@@ -22,23 +22,23 @@ export function NotasPaso({ pasos }: { pasos: { t: string; d: string }[] }) {
                   viewport={view}
                   transition={{ duration: 0.8, ease }}
                   className={`relative w-[72%] max-w-[26rem] rounded-[1.4rem] shadow-[0_30px_50px_-20px_rgba(0,0,0,0.9)] sm:w-[60%] sm:rounded-[1.8rem] ${
-                    i % 2 === 0 ? "bg-brand-cream text-[#0a0a0a]" : "bg-brand-accent text-[#0a0a0a]"
+                    i % 2 === 0 ? "bg-brand-cream text-[#0a0a0a]" : "bg-[#0a0a0a] text-white"
                   }`}
                 >
                   <span
                     aria-hidden="true"
                     className={`absolute -top-2.5 left-1/2 z-10 h-5 w-5 -translate-x-1/2 rounded-full border-b-[3px] shadow-[0_6px_10px_rgba(0,0,0,0.45)] sm:-top-3 sm:h-6 sm:w-6 ${
-                      i % 2 === 0 ? "border-[#c4430a] bg-brand-accent" : "border-black bg-[#0a0a0a]"
+                      i % 2 === 0 ? "border-[#c4430a] bg-brand-accent" : "border-[#c4430a] bg-brand-accent"
                     }`}
                   />
                   <div className="px-4 pb-3.5 pt-5 sm:px-7 sm:pb-7 sm:pt-9">
-                    <span className={`block font-body text-[1.7rem] font-extrabold leading-none tracking-[-0.02em] sm:text-5xl ${i % 2 === 0 ? "text-brand-accent" : "text-[#0a0a0a]/85"}`}>
+                    <span className={`block font-body text-[1.7rem] font-extrabold leading-none tracking-[-0.02em] sm:text-5xl ${i % 2 === 0 ? "text-brand-accent" : "text-brand-accent"}`}>
                       0{i + 1}
                     </span>
                     <h3 className="mt-1.5 font-body text-[0.95rem] font-extrabold uppercase leading-[1.05] tracking-[-0.01em] sm:text-[1.6rem]">
                       {st.t}
                     </h3>
-                    <p className={`mt-1 font-body text-[12px] leading-snug sm:mt-3 sm:text-base ${i % 2 === 0 ? "text-brand-ink-on-cream-soft" : "text-[#0a0a0a]/80"}`}>{st.d}</p>
+                    <p className={`mt-1 font-body text-[12px] leading-snug sm:mt-3 sm:text-base ${i % 2 === 0 ? "text-brand-ink-on-cream-soft" : "text-white/75"}`}>{st.d}</p>
                   </div>
                 </motion.div>
               </div>
@@ -79,7 +79,7 @@ function CaminoSvg({ id, from, xs, className }: { id: string; from: "left" | "ri
           />
         </mask>
       </defs>
-      <path d={d} fill="none" stroke="#FF5C1A" strokeOpacity="0.75" strokeWidth="2" strokeDasharray="5 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" mask={`url(#${id})`} />
+      <path d={d} fill="none" stroke="#fff" strokeOpacity="0.9" strokeWidth="2" strokeDasharray="5 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" mask={`url(#${id})`} />
     </svg>
   );
 }

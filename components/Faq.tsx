@@ -85,19 +85,19 @@ export function Faq() {
   return (
     <section
       id="preguntas"
-      className="relative overflow-hidden bg-[#0a0a0a] px-5 py-20 text-brand-cream sm:px-8 sm:py-28 lg:px-[6vw]"
+      className="relative overflow-hidden bg-white px-5 py-20 text-[#0a0a0a] sm:px-8 sm:py-28 lg:px-[6vw]"
     >
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
       />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <Bar gray className="max-sm:hidden" style={{ left: "-4vw", top: "6vw", width: "9vw", height: "36vw", skew: 37, origin: "0 0", fill: "linear-gradient(to right, rgba(255,92,26,0.24), rgba(255,92,26,0))", edge: "left" }} i={1} />
+        <Bar className="max-sm:hidden" style={{ left: "-4vw", top: "6vw", width: "9vw", height: "36vw", skew: 37, origin: "0 0", fill: "linear-gradient(to right, rgba(255,92,26,0.24), rgba(255,92,26,0))", edge: "left" }} i={1} />
       </div>
       <div className="relative mx-auto max-w-3xl">
         <h2 className="text-balance text-center font-body text-[6vw] font-extrabold uppercase leading-[1.04] tracking-[-0.02em] sm:text-[4.2vw] lg:text-[3.6rem]">
-          <span className="block text-white/95">¿Qué querés saber</span>
-          <span className="block text-white/75">antes de arrancar?</span>
+          <span className="block text-[#0a0a0a]">¿Qué querés saber</span>
+          <span className="block text-[#0a0a0a]/65">antes de arrancar?</span>
         </h2>
 
         <FadeIn className="mt-10 flex flex-col gap-2 sm:mt-14 sm:gap-3">
@@ -106,7 +106,7 @@ export function Faq() {
             return (
               <div
                 key={q}
-                className={`rounded-[1.1rem] border bg-brand-black sm:rounded-[1.25rem] transition-colors duration-300 ${isOpen ? "border-white/50" : "border-white/10"}`}
+                className={`rounded-[1.1rem] border bg-brand-cream sm:rounded-[1.25rem] transition-colors duration-300 ${isOpen ? "border-[#0a0a0a]/50" : "border-[#0a0a0a]/10"}`}
               >
                 <button
                   type="button"
@@ -115,11 +115,11 @@ export function Faq() {
                   className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left sm:gap-4 sm:px-6 sm:py-5"
                 >
                   <span className="flex items-center gap-3 sm:gap-4">
-                    <span className="font-mono text-xs font-bold text-white/70">0{i + 1}</span>
-                    <span className="font-body text-[13px] font-semibold leading-snug text-brand-cream sm:text-base">{q}</span>
+                    <span className="font-mono text-xs font-bold text-brand-accent">0{i + 1}</span>
+                    <span className="font-body text-[13px] font-semibold leading-snug text-[#0a0a0a] sm:text-base">{q}</span>
                   </span>
                   <ChevronDown
-                    className={`h-4 w-4 flex-shrink-0 text-white transition-transform ${isOpen ? "rotate-180" : ""}`}
+                    className={`h-4 w-4 flex-shrink-0 text-[#0a0a0a] transition-transform ${isOpen ? "rotate-180" : ""}`}
                   />
                 </button>
 
@@ -132,12 +132,12 @@ export function Faq() {
                       transition={{ duration: 0.25, ease: "easeOut" }}
                       className="overflow-hidden"
                     >
-                      <div className="max-w-xl px-5 pb-5 font-body text-sm leading-relaxed text-brand-ink-on-black-soft sm:px-6 sm:pb-6 sm:pl-[4.25rem]">
+                      <div className="max-w-xl px-5 pb-5 font-body text-sm leading-relaxed text-brand-ink-on-cream-soft sm:px-6 sm:pb-6 sm:pl-[4.25rem]">
                         {list ? (
                           <ul className="flex flex-col gap-2">
                             {list.map(({ k, v }) => (
                               <li key={k} className="flex flex-col sm:flex-row sm:gap-2">
-                                <span className="font-semibold text-brand-cream">{k}:</span>
+                                <span className="font-semibold text-[#0a0a0a]">{k}:</span>
                                 <span>{v}</span>
                               </li>
                             ))}
