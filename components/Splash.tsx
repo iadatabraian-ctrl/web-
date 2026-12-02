@@ -10,7 +10,7 @@ export function Splash() {
       <div className="splash" aria-hidden="true">
         <span className="s1">Hola</span>
         <span className="s2">
-          Somos <b>Deploy</b>
+          Somos <b>DeployUY</b>
         </span>
       </div>
     </>

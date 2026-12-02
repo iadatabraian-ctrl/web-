@@ -40,7 +40,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
         areaServed: { "@type": "Country", name: "Uruguay" },
         provider: {
           "@type": "ProfessionalService",
-          name: "Deploy",
+          name: "DeployUY",
           url: `${SITE}/`,
           address: {
             "@type": "PostalAddress",

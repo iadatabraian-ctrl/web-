@@ -90,7 +90,7 @@ export function CtaFooter() {
           <div className="mx-auto max-w-6xl border-t border-brand-ink-on-cream/15 pt-6 sm:pt-12">
             <div className="lg:grid lg:grid-cols-[1.3fr_1fr_1fr] lg:gap-14">
               <div>
-                <Link href="/" className="inline-flex [&_.logo-w]:text-[34px] [&_svg]:h-10 sm:[&_.logo-w]:text-[40px] sm:[&_svg]:h-12" aria-label="Deploy, inicio">
+                <Link href="/" className="inline-flex [&_.logo-w]:text-[34px] [&_svg]:h-10 sm:[&_.logo-w]:text-[40px] sm:[&_svg]:h-12" aria-label="DeployUY, inicio">
                   <Logo dark />
                 </Link>
                 <p className="mt-4 font-body text-2xl font-medium leading-tight tracking-[-0.01em] sm:text-3xl">Tu negocio, tu sistema.</p>
@@ -167,7 +167,7 @@ export function CtaFooter() {
             </div>
 
             <div className="mt-6 flex flex-col gap-1.5 border-t border-brand-ink-on-cream/15 pt-4 sm:mt-9 sm:pt-5 font-mono text-[10.5px] uppercase tracking-wide text-brand-ink-on-cream-soft sm:flex-row sm:items-center sm:justify-between">
-              <span>© 2026 Deploy — Todos los derechos reservados.</span>
+              <span>© 2026 DeployUY — Todos los derechos reservados.</span>
               <span>Desde Salto, para todo el país.</span>
             </div>
           </div>

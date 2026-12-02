@@ -9,8 +9,8 @@ import { CASOS } from "@/lib/casos";
 
 const SITE = "https://deployuy.com";
 const url = `${SITE}/casos`;
-const titulo = "Casos: lo que construimos | Deploy";
-const descripcion = "Proyectos desarrollados por Deploy: tiendas online, sistemas de gestión y más. Desde Salto, Uruguay.";
+const titulo = "Casos: lo que construimos | DeployUY";
+const descripcion = "Proyectos desarrollados por DeployUY: tiendas online, sistemas de gestión y más. Desde Salto, Uruguay.";
 
 export const metadata: Metadata = {
   title: titulo,

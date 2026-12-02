@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { LogoMark } from "@/components/Logo";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Bar } from "@/components/Bar";
 
@@ -58,55 +58,22 @@ function Content() {
         <Bar gray className="max-lg:hidden" style={{ left: "79.5vw", top: 0, width: "9vw", height: "28vw", skew: 36, origin: "0 0", fill: "rgba(255,92,26,0.06)" }}  i={6} />
       </div>
 
-      {/* Copia grande, gris y difuminada de la figura, al fondo (como en la referencia) */}
-      <div
-        aria-hidden="true"
-        className={`hero-in-fade pointer-events-none absolute left-[-30vw] top-[38vw] z-0 w-[160vw] lg:left-[10vw] lg:top-[-8vw] lg:w-[80vw]`}
-        style={{
-          WebkitMaskImage: "linear-gradient(to bottom, #000 50%, transparent 100%)",
-          maskImage: "linear-gradient(to bottom, #000 50%, transparent 100%)",
-        }}
-      >
-        <Image
-          src="/img/hero/hero-recorte.webp"
-          alt=""
-          width={1122}
-          height={1402}
-          sizes="(min-width: 1024px) 30vw, 60vw"
-          loading="lazy"
-          fetchPriority="low"
-          className="h-auto w-full opacity-[0.2] [filter:grayscale(1)_blur(7px)_brightness(1.5)_contrast(0.9)]"
-        />
-      </div>
-
       {/* Palabra gigante, detrás de la figura (decorativa; el titular real va abajo) */}
       <span
         aria-hidden="true"
-        className={`hero-in-left pointer-events-none absolute inset-x-0 top-[21vw] z-[1] block select-none whitespace-nowrap text-center [font-family:var(--font-barlow),sans-serif] text-[34.5vw] font-black uppercase italic leading-[0.8] tracking-[-0.02em] bg-[linear-gradient(to_bottom,#fff_30%,rgba(255,255,255,0.12)_100%)] bg-clip-text text-transparent lg:top-[6.5vw] lg:text-[31vw]`}
+        className={`hero-in-left pointer-events-none absolute inset-x-0 top-[24vw] z-[1] block select-none whitespace-nowrap text-center [font-family:var(--font-barlow),sans-serif] text-[25.5vw] font-black uppercase italic leading-[0.8] tracking-[-0.02em] bg-[linear-gradient(to_bottom,#fff_30%,rgba(255,255,255,0.12)_100%)] bg-clip-text text-transparent lg:top-[9vw] lg:text-[23vw]`}
         style={{ animationDelay: "0.05s", scale: "1 var(--alto-deploy)", transformOrigin: "top center" }}
       >
-        Deploy
+        DeployUY
       </span>
 
-      {/* Figura: centrada, delante de la palabra. Solo asoma desde abajo, para que "DEPLOY" se lea entero. */}
+      {/* Isotipo de la marca (la D de cinta), delante de la palabra. Reemplaza al busto de IA. */}
       <div
         aria-hidden="true"
-        className={`hero-in-fig pointer-events-none absolute inset-x-0 top-[46vw] z-[2] mx-auto w-[min(105vw,62svh)] lg:inset-x-auto lg:left-[30.5vw] lg:top-[15.5vw] lg:mx-0 lg:w-[44vw]`}
-        style={{
-          WebkitMaskImage: "linear-gradient(to bottom, #000 66%, transparent 97%)",
-          maskImage: "linear-gradient(to bottom, #000 66%, transparent 97%)",
-        }}
+        className={`hero-in-fig pointer-events-none absolute inset-x-0 top-[76vw] z-[2] mx-auto w-[94vw] lg:inset-x-auto lg:left-[36vw] lg:top-[25.5vw] lg:mx-0 lg:w-[28vw]`}
       >
         <div style={{ animation: "hero-float 7s ease-in-out 1.6s infinite" }}>
-          <Image
-            src="/img/hero/hero-recorte.webp"
-            alt=""
-            width={1122}
-            height={1402}
-            priority
-            sizes="(min-width: 1024px) 44vw, 105vw"
-            className={`h-auto w-full ${t.img}`}
-          />
+          <LogoMark className="h-auto w-full [filter:drop-shadow(0_2.5vw_4vw_rgba(0,0,0,0.65))]" />
         </div>
       </div>
 

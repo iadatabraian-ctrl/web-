@@ -9,8 +9,8 @@ import { TelefonosEmy } from "@/components/casos/TelefonosEmy";
 const SITE = "https://deployuy.com";
 const url = `${SITE}/casos/emy`;
 const TIENDA = "https://emyindumentaria.com";
-const titulo = "Caso real: tienda online de EMY Indumentaria | Deploy";
-const descripcion = "Tienda online de EMY Indumentaria, de Salto: catálogo con variantes por color, carrito, pedidos y panel para cargar stock y fotos. Desarrollada por Deploy.";
+const titulo = "Caso real: tienda online de EMY Indumentaria | DeployUY";
+const descripcion = "Tienda online de EMY Indumentaria, de Salto: catálogo con variantes por color, carrito, pedidos y panel para cargar stock y fotos. Desarrollada por DeployUY.";
 
 export const metadata: Metadata = {
   title: titulo,

@@ -49,7 +49,7 @@ export const SERVICIOS: Servicio[] = [
     visual: "software",
     nombre: "Software a medida",
     eyebrow: "SOFTWARE A MEDIDA",
-    metaTitle: "Software a medida | Deploy · Salto",
+    metaTitle: "Software a medida | DeployUY · Salto",
     metaDescription:
       "Desarrollo de software a medida para empresas en Uruguay: sistemas de gestión, paneles e integraciones diseñados para su operación. Desde Salto, con atención directa.",
     h1: "Software a medida para empresas en Uruguay",
@@ -141,7 +141,7 @@ export const SERVICIOS: Servicio[] = [
     visual: "web",
     nombre: "Páginas web",
     eyebrow: "PÁGINAS WEB",
-    metaTitle: "Diseño de páginas web | Deploy · Salto",
+    metaTitle: "Diseño de páginas web | DeployUY · Salto",
     metaDescription:
       "Diseño y desarrollo de páginas web profesionales en Uruguay. Sitios a medida, rápidos y orientados a generar contactos. Desde Salto, con atención directa.",
     h1: "Diseño de páginas web en Uruguay",
@@ -208,7 +208,7 @@ export const SERVICIOS: Servicio[] = [
     faq: [
       {
         q: "¿Cuánto cuesta una página web en Uruguay?",
-        a: "Los sitios desarrollados por Deploy van desde $8.000 hasta $25.000 UYU, según la cantidad de secciones, funciones y nivel de diseño requerido.",
+        a: "Los sitios desarrollados por DeployUY van desde $8.000 hasta $25.000 UYU, según la cantidad de secciones, funciones y nivel de diseño requerido.",
       },
       {
         q: "¿Cuánto demora el desarrollo de un sitio web?",
@@ -242,7 +242,7 @@ export const SERVICIOS: Servicio[] = [
     visual: "automatizacion",
     nombre: "Automatización de procesos",
     eyebrow: "AUTOMATIZACIÓN",
-    metaTitle: "Automatización de procesos para empresas | Deploy",
+    metaTitle: "Automatización de procesos para empresas | DeployUY",
     metaDescription:
       "Automatización de procesos empresariales en Uruguay: conectamos sus herramientas y eliminamos tareas manuales repetitivas. Desde Salto, con atención directa.",
     h1: "Automatización de procesos para empresas en Uruguay",
@@ -329,7 +329,7 @@ export const SERVICIOS: Servicio[] = [
     visual: "agentes",
     nombre: "Agentes de IA para WhatsApp e Instagram",
     eyebrow: "AGENTES DE IA",
-    metaTitle: "Agentes de IA para WhatsApp e Instagram | Deploy",
+    metaTitle: "Agentes de IA para WhatsApp e Instagram | DeployUY",
     metaDescription:
       "Agentes de inteligencia artificial para WhatsApp e Instagram: atienden consultas, califican contactos y están disponibles todo el día. Desde Salto, Uruguay.",
     h1: "Agentes de IA para WhatsApp e Instagram",

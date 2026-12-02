@@ -195,7 +195,7 @@ export function Nav({ claro = false }: { claro?: boolean }) {
             scrolled ? "h-12 sm:h-14" : "h-14 sm:h-16",
           )}
         >
-          <Link href="/" aria-label="Deploy, inicio" className="relative z-[61] flex items-center">
+          <Link href="/" aria-label="DeployUY, inicio" className="relative z-[61] flex items-center">
             <Logo soloTexto dark={claro && !open} />
           </Link>
 

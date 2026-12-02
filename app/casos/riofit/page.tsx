@@ -8,8 +8,8 @@ import { PantallasRiofit } from "@/components/casos/PantallasRiofit";
 
 const SITE = "https://deployuy.com";
 const url = `${SITE}/casos/riofit`;
-const titulo = "Fitness app: sistema de gestión para gimnasios | Deploy";
-const descripcion = "Río Fit: sistema de gestión para gimnasios con panel de administrador y panel de socio. Socios, cuotas, rutinas por socio y constancia. Desarrollo propio de Deploy.";
+const titulo = "Fitness app: sistema de gestión para gimnasios | DeployUY";
+const descripcion = "Río Fit: sistema de gestión para gimnasios con panel de administrador y panel de socio. Socios, cuotas, rutinas por socio y constancia. Desarrollo propio de DeployUY.";
 
 export const metadata: Metadata = {
   title: titulo,

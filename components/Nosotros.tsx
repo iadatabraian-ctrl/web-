@@ -35,7 +35,7 @@ export function Nosotros() {
           <div className="relative aspect-square w-full">
             <Image
               src="/img/team/braian.jpg"
-              alt="Braian González, fundador de Deploy"
+              alt="Braian González, fundador de DeployUY"
               fill
               sizes="(min-width: 1024px) 19rem, (min-width: 640px) 13rem, 7.5rem"
               className="object-cover object-[50%_30%]"

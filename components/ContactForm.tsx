@@ -16,7 +16,7 @@ export function ContactForm() {
       onSubmit={() => setIsSubmitting(true)}
       className="mx-auto flex max-w-md flex-col gap-3 text-left sm:gap-4"
     >
-      <input type="hidden" name="_subject" value="Nueva consulta — Deploy" />
+      <input type="hidden" name="_subject" value="Nueva consulta — DeployUY" />
       <input type="hidden" name="_template" value="table" />
       <input type="hidden" name="_captcha" value="false" />
       <input type="hidden" name="_next" value="https://deployuy.com/?enviado=1" />
