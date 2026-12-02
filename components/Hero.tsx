@@ -58,6 +58,27 @@ function Content() {
         <Bar gray className="max-lg:hidden" style={{ left: "79.5vw", top: 0, width: "9vw", height: "28vw", skew: 36, origin: "0 0", fill: "rgba(255,92,26,0.06)" }}  i={6} />
       </div>
 
+      {/* Copia grande, gris y difuminada de la figura, al fondo (como en la referencia) */}
+      <div
+        aria-hidden="true"
+        className={`hero-in-fade pointer-events-none absolute left-[-30vw] top-[38vw] z-0 w-[160vw] lg:left-[10vw] lg:top-[-8vw] lg:w-[80vw]`}
+        style={{
+          WebkitMaskImage: "linear-gradient(to bottom, #000 50%, transparent 100%)",
+          maskImage: "linear-gradient(to bottom, #000 50%, transparent 100%)",
+        }}
+      >
+        <Image
+          src="/img/hero/hero-recorte.webp"
+          alt=""
+          width={1122}
+          height={1402}
+          sizes="(min-width: 1024px) 30vw, 60vw"
+          loading="lazy"
+          fetchPriority="low"
+          className="h-auto w-full opacity-[0.3] [filter:blur(8px)_brightness(0.55)_saturate(0.8)]"
+        />
+      </div>
+
       {/* Palabra gigante, detrás de la figura (decorativa; el titular real va abajo) */}
       <span
         aria-hidden="true"
