@@ -15,7 +15,7 @@ export default function Home() {
       <Splash />
       <SmoothScroll />
       <SeccionesIndice />
-      <Nav />
+      <Nav naranja />
       <div className="home-suave relative">
         <main>
           <Hero />

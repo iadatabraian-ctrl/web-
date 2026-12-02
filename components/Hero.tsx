@@ -1,4 +1,4 @@
-import { LogoMark } from "@/components/Logo";
+import Image from "next/image";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Bar } from "@/components/Bar";
 
@@ -16,22 +16,22 @@ import { Bar } from "@/components/Bar";
 
 
 const T = {
-  fade: "from-[#0a0a0a]/90 via-[#0a0a0a]/55",
+  fade: "from-[#5a1a00]/85 via-[#5a1a00]/40",
   h1a: "text-white",
   h1b: "text-white",
-  img: "[filter:brightness(1.35)_contrast(0.92)]",
-  p: "text-brand-ink-on-black-soft",
+  img: "",
+  p: "text-white/90",
   pz: "text-[14px] sm:text-lg",
   bz: "text-xs sm:text-sm",
   btn1: "bg-white text-brand-black hover:bg-white/85",
-  btn2: "border-brand-cream/40 text-brand-cream hover:border-brand-cream",
+  btn2: "border-white/70 text-white hover:border-white hover:bg-white/10",
 } as const;
 
 export function Hero() {
   return (
     <section
       id="inicio"
-      className="relative isolate min-h-[100svh] overflow-hidden bg-[radial-gradient(120%_70%_at_50%_18%,#2a2a2a_0%,#0a0a0a_62%)] text-brand-cream"
+      className="relative isolate min-h-[100svh] overflow-hidden bg-[linear-gradient(165deg,#FF7A1F_0%,#FF5C1A_48%,#E14A10_100%)] text-brand-cream"
     >
       <Content />
     </section>
@@ -61,19 +61,31 @@ function Content() {
       {/* Palabra gigante, detrás de la figura (decorativa; el titular real va abajo) */}
       <span
         aria-hidden="true"
-        className={`hero-in-left pointer-events-none absolute inset-x-0 top-[24vw] z-[1] block select-none whitespace-nowrap text-center [font-family:var(--font-barlow),sans-serif] text-[25.5vw] font-black uppercase italic leading-[0.8] tracking-[-0.02em] bg-[linear-gradient(to_bottom,#fff_30%,rgba(255,255,255,0.12)_100%)] bg-clip-text text-transparent lg:top-[9vw] lg:text-[23vw]`}
+        className={`hero-in-left pointer-events-none absolute inset-x-0 top-[21vw] z-[1] block select-none whitespace-nowrap text-center [font-family:var(--font-barlow),sans-serif] text-[34.5vw] font-black uppercase italic leading-[0.8] tracking-[-0.02em] bg-[linear-gradient(to_bottom,#fff_30%,rgba(255,255,255,0.12)_100%)] bg-clip-text text-transparent lg:top-[6.5vw] lg:text-[31vw]`}
         style={{ animationDelay: "0.05s", scale: "1 var(--alto-deploy)", transformOrigin: "top center" }}
       >
-        DeployUY
+        Deploy
       </span>
 
-      {/* Isotipo de la marca (la D de cinta), delante de la palabra. Reemplaza al busto de IA. */}
+      {/* Figura: centrada, delante de la palabra. Solo asoma desde abajo, para que "DEPLOY" se lea entero. */}
       <div
         aria-hidden="true"
-        className={`hero-in-fig pointer-events-none absolute inset-x-0 top-[76vw] z-[2] mx-auto w-[94vw] lg:inset-x-auto lg:left-[36vw] lg:top-[25.5vw] lg:mx-0 lg:w-[28vw]`}
+        className={`hero-in-fig pointer-events-none absolute inset-x-0 top-[46vw] z-[2] mx-auto w-[min(105vw,62svh)] lg:inset-x-auto lg:left-[30.5vw] lg:top-[15.5vw] lg:mx-0 lg:w-[44vw]`}
+        style={{
+          WebkitMaskImage: "linear-gradient(to bottom, #000 66%, transparent 97%)",
+          maskImage: "linear-gradient(to bottom, #000 66%, transparent 97%)",
+        }}
       >
         <div style={{ animation: "hero-float 7s ease-in-out 1.6s infinite" }}>
-          <LogoMark className="h-auto w-full [filter:drop-shadow(0_2.5vw_4vw_rgba(0,0,0,0.65))]" />
+          <Image
+            src="/img/hero/hero-recorte.webp"
+            alt=""
+            width={1122}
+            height={1402}
+            priority
+            sizes="(min-width: 1024px) 44vw, 105vw"
+            className={`h-auto w-full ${t.img}`}
+          />
         </div>
       </div>
 

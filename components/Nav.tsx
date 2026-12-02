@@ -27,7 +27,7 @@ const ICONO =
   "flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-brand-cream transition-colors hover:border-brand-accent";
 
 /** claro: para páginas con fondo crema; la barra pasa a tinta oscura y el menú de celular sigue oscuro. */
-export function Nav({ claro = false }: { claro?: boolean }) {
+export function Nav({ claro = false, naranja = false }: { claro?: boolean; naranja?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -100,9 +100,12 @@ export function Nav({ claro = false }: { claro?: boolean }) {
     return () => io.disconnect();
   }, [pathname]);
 
+  // naranja: la portada tiene fondo naranja; mientras la barra está arriba, enlaces blancos y "UY" oscuro
+  const enHero = naranja && !scrolled && !open;
   const claseLink = (id: string) =>
     cn(
       "nav-link font-body text-sm transition-colors",
+      enHero && (activo === id ? "!text-white" : "!text-white/90 hover:!text-white"),
       claro && !open ? "hover:text-brand-ink-on-cream" : "hover:text-brand-cream",
       claro && !open ? (activo === id ? "text-brand-ink-on-cream" : "text-brand-ink-on-cream-soft") : activo === id ? "text-brand-cream" : "text-brand-ink-on-black-soft",
     );
@@ -196,7 +199,7 @@ export function Nav({ claro = false }: { claro?: boolean }) {
           )}
         >
           <Link href="/" aria-label="DeployUY, inicio" className="relative z-[61] flex items-center">
-            <Logo soloTexto dark={claro && !open} />
+            <Logo soloTexto dark={claro && !open} uyOscuro={enHero} />
           </Link>
 
           <nav aria-label="Principal" className="hidden items-center gap-8 sm:flex">

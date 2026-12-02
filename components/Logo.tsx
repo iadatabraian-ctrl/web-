@@ -27,12 +27,12 @@ export function LogoMark({ dark = false, className = "" }: { dark?: boolean; cla
   );
 }
 
-export function Logo({ className = "", dark = false, soloTexto = false }: { className?: string; dark?: boolean; soloTexto?: boolean }) {
+export function Logo({ className = "", dark = false, soloTexto = false, uyOscuro = false }: { className?: string; dark?: boolean; soloTexto?: boolean; uyOscuro?: boolean }) {
   return (
     <span className={`flex items-center gap-2 ${className}`}>
       {!soloTexto && <LogoMark dark={dark} className="h-[22px] w-auto sm:h-[26px]" />}
       <span className={`logo-w inline-block font-impact text-[18px] font-extrabold italic leading-[1] tracking-[0.005em] [font-stretch:118%] sm:text-[21px] ${dark ? "text-[#0a0a0a]" : "text-white"}`}>
-        Deploy<span className="text-brand-accent">UY</span>
+        Deploy<span className={uyOscuro ? "text-[#0a0a0a]" : "text-brand-accent"}>UY</span>
       </span>
     </span>
   );

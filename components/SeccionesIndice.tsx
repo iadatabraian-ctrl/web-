@@ -29,7 +29,7 @@ export function SeccionesIndice() {
   }, []);
 
   return (
-    <nav aria-label="Secciones de la página" className="seccion-indice fixed right-5 top-1/2 z-40 -translate-y-1/2 text-white mix-blend-difference max-lg:hidden xl:right-8">
+    <nav aria-label="Secciones de la página" className="seccion-indice fixed right-5 top-1/2 z-40 -translate-y-1/2 text-white max-lg:hidden xl:right-8" style={{ mixBlendMode: activa === "inicio" ? "normal" : "difference" }}>
       <ul className="flex flex-col items-end gap-2.5">
         {SECCIONES.map((s) => {
           const on = activa === s.id;
