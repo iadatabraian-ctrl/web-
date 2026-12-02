@@ -93,7 +93,7 @@ export function CtaFooter() {
                 <Link href="/" className="inline-flex [&_.logo-w]:text-[34px] [&_svg]:h-10 sm:[&_.logo-w]:text-[40px] sm:[&_svg]:h-12" aria-label="DeployUY, inicio">
                   <Logo dark />
                 </Link>
-                <p className="mt-4 font-body text-2xl font-medium leading-tight tracking-[-0.01em] sm:text-3xl">Tu negocio, tu tecnología.</p>
+                <p className="mt-4 font-body text-2xl font-medium leading-tight tracking-[-0.01em] sm:text-3xl">Tu negocio, nuestra tecnología.</p>
                 <p className="mt-3 max-w-sm font-body text-[15px] leading-snug text-brand-ink-on-cream-soft sm:text-base">
                   Desarrollamos soluciones digitales a medida para empresas de todo el país.
                 </p>

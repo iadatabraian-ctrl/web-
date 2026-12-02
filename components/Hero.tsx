@@ -126,7 +126,7 @@ function Content() {
             className={`hero-in-left block font-body text-[10vw] font-extrabold uppercase leading-[1.04] tracking-[-0.02em] sm:text-[7vw] lg:text-[5vw] ${t.h1b}`}
             style={{ animationDelay: "0.45s" }}
           >
-            tu tecnología.
+            nuestra tecnología.
           </span>
         </h1>
 
