@@ -89,9 +89,8 @@ export function Nosotros() {
             transition={{ duration: 0.6, ease, delay: 0.3 }}
             className="mt-3 max-w-xl font-body text-[12.5px] leading-snug text-brand-ink-on-cream-soft sm:mt-8 sm:text-lg sm:leading-relaxed"
           >
-            Braian González, desarrollador de soluciones digitales, autodidacta. Cada proyecto parte de entender el
-            problema de fondo del negocio, con criterio real para adaptar el desarrollo a lo que busca cada cliente.
-           
+            Hola, soy Braian. Soy desarrollador y autodidacta. Voy a ser quien te acompañe durante todo tu proyecto:
+            entiendo tu negocio y lo que buscás, te digo qué conviene y lo construyo.
           </motion.p>
         </div>
 

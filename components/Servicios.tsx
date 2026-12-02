@@ -112,7 +112,7 @@ export function Servicios() {
             transition={{ duration: 0.75, ease }}
             className="block"
           >
-            Elegí por
+            ¿Qué necesitás
           </motion.span></span>
           <span className="block overflow-hidden pb-[0.12em] -mb-[0.12em]"><motion.span
             initial={{ y: "108%" }}
@@ -121,19 +121,9 @@ export function Servicios() {
             transition={{ duration: 0.75, ease, delay: 0.18 }}
             className="block text-brand-ink-on-cream-soft"
           >
-            dónde empezar.
+            resolver?
           </motion.span></span>
         </h2>
-        <motion.p
-          initial={{ opacity: 0, y: 28 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={view}
-          transition={{ duration: 0.6, ease, delay: 0.4 }}
-          className="mx-auto mt-6 max-w-md text-center font-body text-base leading-relaxed text-brand-ink-on-cream-soft sm:mt-8 sm:text-lg"
-        >
-          ¿Qué necesitás resolver?
-        </motion.p>
-
         {/* Abanico de tarjetas */}
         <motion.div
           initial={{ opacity: 0, y: 48 }}
