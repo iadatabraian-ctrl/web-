@@ -1,0 +1,21 @@
+# DeployUY
+
+> Consultora de desarrollo de Salto, Uruguay. Hace software a medida, páginas web, tiendas online, automatización de procesos y agentes de IA para WhatsApp e Instagram, para negocios de todo el país. Atiende directamente quien diseña y programa, sin intermediarios. Cada proyecto se cotiza según el alcance, sin paquetes cerrados.
+
+Sitio: https://deployuy.com
+Contacto: WhatsApp +598 98 648 853 · deploy.uy@gmail.com · Instagram @deploy.uy
+Fundador: Braian González
+
+## Servicios
+- [Software a medida](https://deployuy.com/software-a-medida): sistemas de gestión, paneles e integraciones diseñados para la operación de cada empresa.
+- [Diseño de páginas web](https://deployuy.com/paginas-web): sitios y tiendas online a medida, rápidos y pensados para el celular.
+- [Automatización de procesos](https://deployuy.com/automatizacion): conexión de las herramientas que la empresa ya usa para evitar tareas manuales repetitivas.
+- [Agentes de IA para WhatsApp e Instagram](https://deployuy.com/agentes-whatsapp): atienden consultas y pasan el caso a una persona cuando hace falta.
+
+## Casos reales
+- [EMY Indumentaria](https://deployuy.com/casos/emy): tienda online de Salto con catálogo por color, carrito, pago con Mercado Pago y panel de administración.
+- [Río Fit](https://deployuy.com/casos/riofit): sistema de gestión para gimnasios con panel de administrador y panel de socio.
+
+## Información útil
+- Precios, plazos y formas de pago por servicio: ver las preguntas frecuentes de cada página de servicio.
+- Zona: Salto y todo Uruguay.

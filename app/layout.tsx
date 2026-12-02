@@ -63,29 +63,64 @@ export const metadata: Metadata = {
   other: { "theme-color": "#050403" },
 };
 
+const ORG_ID = "https://deployuy.com/#organizacion";
+
 const jsonLd = {
   "@context": "https://schema.org",
-  "@type": "ProfessionalService",
-  name: "DeployUY",
-  url: "https://deployuy.com/",
-  logo: "https://deployuy.com/img/deploy-logo.png",
-  image: "https://deployuy.com/img/og-hero.jpg",
-  description:
-    "Desarrollo de software a medida, páginas web, automatización de procesos y agentes de IA para WhatsApp e Instagram, para negocios en Uruguay.",
-  email: "deploy.uy@gmail.com",
-  telephone: "+59898648853",
-  areaServed: "UY",
-  address: {
-    "@type": "PostalAddress",
-    addressLocality: "Salto",
-    addressCountry: "UY",
-  },
-  sameAs: ["https://instagram.com/deploy.uy"],
-  serviceType: [
-    "Desarrollo de software a medida",
-    "Diseño y desarrollo de páginas web",
-    "Automatización de procesos",
-    "Agentes de IA para WhatsApp e Instagram",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://deployuy.com/#sitio",
+      url: "https://deployuy.com/",
+      name: "DeployUY",
+      alternateName: ["Deploy", "Deploy UY"],
+      inLanguage: "es-UY",
+      publisher: { "@id": ORG_ID },
+    },
+    {
+      "@type": "ProfessionalService",
+      "@id": ORG_ID,
+      name: "DeployUY",
+      alternateName: ["Deploy", "Deploy UY"],
+      url: "https://deployuy.com/",
+      logo: "https://deployuy.com/img/deploy-logo.png",
+      image: "https://deployuy.com/img/og-hero.jpg",
+      description:
+        "Consultora de desarrollo de Salto, Uruguay: software a medida, páginas web, automatización de procesos y agentes de IA para WhatsApp e Instagram, para negocios de todo el país.",
+      email: "deploy.uy@gmail.com",
+      telephone: "+59898648853",
+      areaServed: [
+        { "@type": "City", name: "Salto" },
+        { "@type": "Country", name: "Uruguay" },
+      ],
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: "Salto",
+        addressRegion: "Salto",
+        addressCountry: "UY",
+      },
+      geo: { "@type": "GeoCoordinates", latitude: -31.3833, longitude: -57.9667 },
+      founder: {
+        "@type": "Person",
+        name: "Braian González",
+        jobTitle: "Desarrollador y fundador",
+        worksFor: { "@id": ORG_ID },
+      },
+      sameAs: ["https://instagram.com/deploy.uy"],
+      knowsAbout: [
+        "Software a medida",
+        "Desarrollo de páginas web",
+        "Tiendas online",
+        "Automatización de procesos",
+        "Agentes de IA para WhatsApp",
+      ],
+      serviceType: [
+        "Desarrollo de software a medida",
+        "Diseño y desarrollo de páginas web",
+        "Automatización de procesos",
+        "Agentes de IA para WhatsApp e Instagram",
+      ],
+    },
   ],
 };
 

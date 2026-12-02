@@ -135,7 +135,7 @@ function Content() {
             style={{ animationDelay: "0.85s" }}
             className={`hero-in-below max-w-[22rem] text-center font-mont ${t.pz} leading-snug ${t.p} lg:max-w-[24rem] lg:text-left`}
           >
-            Software a medida, páginas web, automatización y agentes de WhatsApp.
+            Software a medida, páginas web, automatización y agentes de WhatsApp en Salto y todo Uruguay.
           </p>
           <div
             style={{ animationDelay: "1s" }}
