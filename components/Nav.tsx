@@ -196,7 +196,7 @@ export function Nav({ claro = false }: { claro?: boolean }) {
           )}
         >
           <Link href="/" aria-label="Deploy, inicio" className="relative z-[61] flex items-center">
-            <Logo dark={claro && !open} />
+            <Logo soloTexto dark={claro && !open} />
           </Link>
 
           <nav aria-label="Principal" className="hidden items-center gap-8 sm:flex">
