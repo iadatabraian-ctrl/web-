@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Deploy",
-    short_name: "Deploy",
+    name: "DeployUY",
+    short_name: "DeployUY",
     description:
       "Software a medida y páginas web para tu negocio. Automatización y agentes de IA como complemento.",
     start_url: "/",

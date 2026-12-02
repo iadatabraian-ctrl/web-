@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   title: titulo,
   description: descripcion,
   alternates: { canonical: url },
-  openGraph: { type: "website", siteName: "Deploy", url, locale: "es_UY", title: titulo, description: descripcion, images: [{ url: "/img/og-hero.jpg", width: 1200, height: 630 }] },
+  openGraph: { type: "website", siteName: "DeployUY", url, locale: "es_UY", title: titulo, description: descripcion, images: [{ url: "/img/og-hero.jpg", width: 1200, height: 630 }] },
   twitter: { card: "summary_large_image", title: titulo, description: descripcion, images: ["/img/og-hero.jpg"] },
 };
 

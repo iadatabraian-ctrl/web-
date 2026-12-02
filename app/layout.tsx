@@ -39,23 +39,23 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://deployuy.com"),
-  title: "Deploy · Software a medida, web y automatización",
+  title: "DeployUY · Software a medida, web y automatización",
   description:
     "Desarrollamos software a medida, páginas web, automatización de procesos y agentes de IA para WhatsApp e Instagram. Soluciones digitales para negocios en Uruguay.",
   alternates: { canonical: "https://deployuy.com/" },
   openGraph: {
     type: "website",
-    siteName: "Deploy",
+    siteName: "DeployUY",
     url: "https://deployuy.com/",
     locale: "es_UY",
-    title: "Deploy · Software a medida y automatización",
+    title: "DeployUY · Software a medida y automatización",
     description:
       "Software a medida, páginas web, automatización de procesos y agentes de IA para WhatsApp e Instagram.",
     images: [{ url: "/img/og-hero.jpg", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Deploy · Software a medida y automatización",
+    title: "DeployUY · Software a medida y automatización",
     description:
       "Software a medida, páginas web, automatización de procesos y agentes de IA para WhatsApp e Instagram.",
     images: ["/img/og-hero.jpg"],
@@ -66,7 +66,7 @@ export const metadata: Metadata = {
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "ProfessionalService",
-  name: "Deploy",
+  name: "DeployUY",
   url: "https://deployuy.com/",
   logo: "https://deployuy.com/img/deploy-logo.png",
   image: "https://deployuy.com/img/og-hero.jpg",
