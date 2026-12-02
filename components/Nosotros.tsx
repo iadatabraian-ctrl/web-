@@ -89,8 +89,9 @@ export function Nosotros() {
             transition={{ duration: 0.6, ease, delay: 0.3 }}
             className="mt-3 max-w-xl font-body text-[12.5px] leading-snug text-brand-ink-on-cream-soft sm:mt-8 sm:text-lg sm:leading-relaxed"
           >
-            Hola, soy Braian. Soy desarrollador y autodidacta. Voy a ser quien te acompañe durante todo tu proyecto:
-            entiendo tu negocio y lo que buscás, te digo qué conviene y lo construyo.
+            Hola, soy Braian. Soy desarrollador y autodidacta. Busco hacer herramientas que se usen de verdad y te
+            ayuden a crecer. Voy a ser quien te acompañe durante todo el proyecto: entiendo cómo trabajás y qué
+            buscás, te digo qué conviene y lo construyo.
           </motion.p>
         </div>
 
