@@ -182,6 +182,108 @@ export const ARTICULOS: Articulo[] = [
     whatsappTexto: "Hola, leí la guía de precios y quiero cotizar un software a medida",
     servicio: { href: "/software-a-medida", label: "Ver el servicio de software a medida" },
   },
+  {
+    slug: "cuanto-cuesta-una-tienda-online-en-uruguay",
+    titulo: "Cuánto cuesta una tienda online en Uruguay en 2026",
+    metaTitle: "Cuánto cuesta una tienda online en Uruguay (2026) | DeployUY",
+    descripcion:
+      "Precio de una tienda online en Uruguay: hasta $25.000 UYU, en 20 días. Qué incluye, qué la encarece y qué preguntar al pedir presupuesto.",
+    publicado: "2026-12-03",
+    modificado: "2026-12-03",
+    respuesta:
+      "En DeployUY, una tienda online se cotiza dentro del nivel Amplio de las páginas web: hasta $25.000 UYU y 20 días de desarrollo. Incluye catálogo, carrito, medios de pago y capacitación para cargar productos. El valor final depende de la cantidad de productos, los medios de pago y los envíos.",
+    secciones: [
+      {
+        h2: "Qué incluye una tienda online",
+        bloques: [
+          { tipo: "p", texto: "Una tienda online es una página web con la capacidad de vender: el cliente elige productos, los paga y vos recibís el pedido. En DeployUY el alcance es este:" },
+          {
+            tipo: "lista",
+            items: [
+              "Catálogo de productos y carrito de compra.",
+              "Medios de pago como Mercado Pago o transferencia bancaria.",
+              "Control de stock y de pedidos, con aviso cuando entra una venta.",
+              "Envíos y couriers, y WhatsApp para consultas o pedidos.",
+              "Todas las páginas necesarias para que el sitio funcione y Google lo lea bien.",
+              "Capacitación para cargar y editar productos por tu cuenta.",
+            ],
+          },
+        ],
+      },
+      {
+        h2: "Cuánto cuesta: hasta $25.000 UYU",
+        bloques: [
+          { tipo: "p", texto: "Una tienda completa corresponde al nivel Amplio de las páginas web, que llega hasta $25.000 UYU y se entrega en 20 días. Es un valor orientativo: cada proyecto se cotiza según lo que el negocio necesita, sin paquetes cerrados." },
+          {
+            tipo: "niveles",
+            items: [
+              { nombre: "Amplio", precio: "Hasta $25.000 UYU", plazo: "20 días", resumen: "Para vender online.", incluye: ["Tienda online completa", "Medios de pago", "Todas las páginas necesarias", "Capacitación para cargar productos"] },
+            ],
+          },
+        ],
+      },
+      {
+        h2: "Qué hace subir o bajar el precio",
+        bloques: [
+          { tipo: "p", texto: "Estos tres factores son los que más mueven el valor final:" },
+          {
+            tipo: "lista",
+            items: [
+              "Cantidad de productos: un catálogo chico se arma más rápido que uno grande con variantes de talle, color o precio.",
+              "Medios de pago: sumar Mercado Pago, transferencia u otras opciones agrega configuración y pruebas.",
+              "Envíos: no es lo mismo retirar en el local que calcular envíos con couriers a todo el país.",
+            ],
+          },
+        ],
+      },
+      {
+        h2: "A medida o sobre una plataforma",
+        bloques: [
+          { tipo: "p", texto: "La tienda puede desarrollarse a medida o sobre la plataforma que mejor convenga a cada caso. Si el negocio necesita reglas propias, por ejemplo precios por cliente, stock conectado a un sistema interno o pedidos que alimenten otros procesos, conviene evaluar un software a medida, que se cotiza aparte." },
+        ],
+      },
+      {
+        h2: "Qué preguntar al pedir un presupuesto",
+        bloques: [
+          { tipo: "p", texto: "Para comparar presupuestos de tienda online con criterio, conviene que todos respondan lo mismo:" },
+          {
+            tipo: "lista",
+            items: [
+              "Cuántos productos incluye y quién los carga al inicio.",
+              "Qué medios de pago quedan funcionando el día de la entrega.",
+              "Cómo se manejan los envíos y qué cuesta cada opción.",
+              "Qué se paga aparte: dominio, hosting, mantenimiento o comisiones de la plataforma de pago.",
+              "Cuántos días demora y qué cobertura hay después de la entrega.",
+              "Si vas a poder cargar y editar productos sin depender de nadie.",
+            ],
+          },
+        ],
+      },
+      {
+        h2: "Cuánto tarda y cómo se paga",
+        bloques: [
+          { tipo: "p", texto: "Una tienda online demora hasta 20 días, según el alcance acordado en la propuesta. El pago es un adelanto para arrancar y el resto contra entrega." },
+          { tipo: "p", texto: "Después de la entrega hay 30 días de garantía: los errores que surjan se corrigen sin costo. Pasado ese plazo, los cambios o funciones nuevas se cotizan por separado." },
+        ],
+      },
+      {
+        h2: "Qué no garantiza el precio de una tienda",
+        bloques: [
+          { tipo: "p", texto: "La tienda se entrega con la optimización técnica necesaria para ser indexada, pero las ventas dependen además de los productos, los precios y de cómo se difunda. El posicionamiento en Google depende de la competencia y de la antigüedad del dominio, y se construye con el tiempo." },
+        ],
+      },
+    ],
+    faq: [
+      { q: "¿Cuánto cuesta una tienda online en Uruguay?", a: "En DeployUY, una tienda online completa se cotiza dentro del nivel Amplio, hasta $25.000 UYU. El valor final depende de la cantidad de productos, los medios de pago y los envíos." },
+      { q: "¿Cuánto demora hacer una tienda online?", a: "Hasta 20 días, según el alcance acordado en la propuesta." },
+      { q: "¿Qué medios de pago se pueden usar?", a: "Mercado Pago y transferencia bancaria, entre otros, según lo que use cada negocio." },
+      { q: "¿Voy a poder cargar mis productos?", a: "Sí. El nivel Amplio incluye capacitación para cargar y editar productos por tu cuenta." },
+      { q: "¿Se hace a medida o con una plataforma?", a: "Puede desarrollarse a medida o sobre la plataforma que mejor convenga a cada caso." },
+      { q: "¿Hay garantía?", a: "Sí. Después de la entrega hay 30 días de garantía: los errores se corrigen sin costo." },
+    ],
+    whatsappTexto: "Hola, leí la guía de precios y quiero cotizar una tienda online",
+    servicio: { href: "/paginas-web", label: "Ver el servicio de páginas web" },
+  },
 ];
 
 export const getArticulo = (slug: string) => ARTICULOS.find((a) => a.slug === slug);

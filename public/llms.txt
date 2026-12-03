@@ -25,4 +25,5 @@ Resumen para IA: https://deployuy.com/ai/summary.json · Preguntas frecuentes: h
 ## Guías
 - [Cuánto cuesta una página web en Uruguay (2026)](https://deployuy.com/blog/cuanto-cuesta-una-pagina-web-en-uruguay): rangos de precio, plazos, qué incluye cada nivel y qué preguntar al pedir presupuesto.
 - [Cuánto cuesta un software a medida en Uruguay (2026)](https://deployuy.com/blog/cuanto-cuesta-un-software-a-medida-en-uruguay): precio desde USD 800–1.200, mantenimiento mensual, plazos y cuándo conviene.
+- [Cuánto cuesta una tienda online en Uruguay (2026)](https://deployuy.com/blog/cuanto-cuesta-una-tienda-online-en-uruguay): precio hasta $25.000 UYU, plazo de 20 días, qué incluye y qué preguntar al pedir presupuesto.
 - [Nosotros](https://deployuy.com/nosotros): quién está detrás de DeployUY y cómo se trabaja.
