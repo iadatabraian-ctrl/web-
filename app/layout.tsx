@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Anton, Barlow_Condensed, JetBrains_Mono, Montserrat, Saira } from "next/font/google";
 import "./globals.css";
+import { AvisoBarra } from "@/components/AvisoBarra";
 import { Analitica } from "@/components/Analitica";
 
 const anton = Anton({
@@ -149,6 +150,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        <AvisoBarra />
         {children}
         <Analitica />
       </body>

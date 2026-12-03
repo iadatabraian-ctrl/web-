@@ -34,12 +34,22 @@ export function Nav({ claro = false, naranja = false }: { claro?: boolean; naran
   const [menuServicios, setMenuServicios] = useState(false);
   const [activo, setActivo] = useState<string | null>(null);
   const refServicios = useRef<HTMLDivElement>(null);
+  const refCabecera = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20);
+    // Con una franja de aviso arriba, el menú fijo queda debajo y sube hasta el borde a medida que se baja.
+    const onScroll = () => {
+      setScrolled(window.scrollY > 20);
+      const aviso = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--aviso-h")) || 0;
+      if (refCabecera.current) refCabecera.current.style.top = `${Math.max(0, aviso - window.scrollY)}px`;
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("aviso", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("aviso", onScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -111,7 +121,7 @@ export function Nav({ claro = false, naranja = false }: { claro?: boolean; naran
     );
 
   return (
-    <header data-top={!scrolled && !open} className={cn("fixed inset-x-0 top-0 transition-all duration-300", open ? "z-[60]" : "z-50")}>
+    <header ref={refCabecera} data-top={!scrolled && !open} className={cn("fixed inset-x-0 top-0 transition-all duration-300", open ? "z-[60]" : "z-50")}>
       <AnimatePresence>
         {open && (
           <motion.nav
