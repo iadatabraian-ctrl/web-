@@ -27,6 +27,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
     },
     {
+      url: "https://deployuy.com/blog/cuanto-cuesta-un-software-a-medida-en-uruguay",
+      lastModified: new Date("2026-12-03"),
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+    },
+    {
       url: "https://deployuy.com/casos",
       lastModified: new Date(),
       changeFrequency: "monthly" as const,

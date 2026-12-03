@@ -136,7 +136,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
               <p className="mt-2 font-body text-sm text-brand-ink-on-black-soft sm:text-base">Contanos qué necesitás y te respondemos con alcance, plazo y valor.</p>
               <div className="mt-5 flex flex-wrap gap-3 font-body text-sm font-bold">
                 <a href={wa} target="_blank" rel="noopener" className="rounded-full bg-brand-accent px-5 py-3 text-brand-black">Escribir por WhatsApp</a>
-                <Link href="/paginas-web" className="rounded-full border border-white/40 px-5 py-3">Ver el servicio de páginas web</Link>
+                <Link href={a.servicio?.href ?? "/paginas-web"} className="rounded-full border border-white/40 px-5 py-3">{a.servicio?.label ?? "Ver el servicio de páginas web"}</Link>
               </div>
             </div>
           </div>

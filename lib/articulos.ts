@@ -17,6 +17,7 @@ export type Articulo = {
   secciones: { h2: string; bloques: Bloque[] }[];
   faq: { q: string; a: string }[];
   whatsappTexto: string;
+  servicio?: { href: string; label: string };
 };
 
 export const ARTICULOS: Articulo[] = [
@@ -98,6 +99,88 @@ export const ARTICULOS: Articulo[] = [
       { q: "¿Hacen tiendas online?", a: "Sí. Catálogo, carrito, medios de pago como Mercado Pago o transferencia, control de stock y pedidos. El valor depende de la cantidad de productos, los medios de pago y los envíos, y se cotiza según el alcance." },
     ],
     whatsappTexto: "Hola, leí la guía de precios y quiero cotizar una página web",
+  },
+  {
+    slug: "cuanto-cuesta-un-software-a-medida-en-uruguay",
+    titulo: "Cuánto cuesta un software a medida en Uruguay en 2026",
+    metaTitle: "Cuánto cuesta un software a medida en Uruguay (2026) | DeployUY",
+    descripcion:
+      "Precio de un software a medida en Uruguay: desde USD 800 a USD 1.200, más USD 40 a 80 por mes de mantenimiento. Plazos, qué incluye cada nivel y cuándo conviene.",
+    publicado: "2026-12-03",
+    modificado: "2026-12-03",
+    respuesta:
+      "En DeployUY, un software a medida parte desde USD 800–1.200, con un mantenimiento mensual de USD 40 a 80, y se desarrolla en 20 a 30 días. El valor depende de cuántas funciones necesita el sistema, cuántas personas lo usan y con qué permisos, y qué herramientas hay que conectar.",
+    secciones: [
+      {
+        h2: "Qué es un software a medida y en qué se diferencia de un programa estándar",
+        bloques: [
+          { tipo: "p", texto: "Es un sistema desarrollado específicamente para una empresa, a partir de sus procesos y necesidades. Un programa estándar obliga a ajustar la operación a sus límites; el software a medida se diseña desde la operación, e incluye solo las funciones que el negocio utiliza." },
+        ],
+      },
+      {
+        h2: "Qué define el precio",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Cuántas funciones necesita el sistema.",
+              "Cuántas personas lo usan y con qué permisos.",
+              "Qué herramientas hay que conectar (Google Sheets y Excel, Mercado Pago, WhatsApp Business, correo, sistemas o bases de datos existentes).",
+            ],
+          },
+        ],
+      },
+      {
+        h2: "Los tres niveles: de USD 800 a USD 1.200",
+        bloques: [
+          { tipo: "p", texto: "Los valores son orientativos. El precio definitivo se establece en la propuesta, una vez relevado el alcance. No hay paquetes cerrados." },
+          {
+            tipo: "niveles",
+            items: [
+              { nombre: "Básico", precio: "Desde USD 800", plazo: "20 días", resumen: "Un proceso resuelto de punta a punta.", incluye: ["Panel de gestión simple", "Hasta 2 usuarios con permisos", "Una función principal bien resuelta", "30 días de garantía"] },
+              { nombre: "Medio", precio: "Aprox. USD 1.000", plazo: "25 días", resumen: "Varias áreas del negocio en un mismo sistema.", incluye: ["Varios módulos conectados", "Usuarios y permisos por rol", "Una o dos integraciones", "Reportes e indicadores"] },
+              { nombre: "Amplio", precio: "Hasta USD 1.200", plazo: "30 días", resumen: "El sistema completo de tu operación.", incluye: ["Sistema completo a medida", "Más usuarios y más roles", "Varias integraciones", "Reportes avanzados"] },
+            ],
+          },
+        ],
+      },
+      {
+        h2: "El mantenimiento mensual: USD 40 a 80",
+        bloques: [
+          { tipo: "p", texto: "Además del desarrollo, el sistema tiene un mantenimiento mensual de USD 40 a 80. Al pedir un presupuesto de cualquier proveedor, conviene preguntar si ese costo mensual existe, qué cubre y cuánto es." },
+        ],
+      },
+      {
+        h2: "Cuándo conviene un software a medida",
+        bloques: [
+          {
+            tipo: "lista",
+            items: [
+              "Los pedidos quedan perdidos entre Instagram, WhatsApp y mensajes.",
+              "Las ventas se llevan en una libreta o una planilla, y a veces no se sabe qué falta entregar.",
+              "Cada vez que alguien pregunta si hay stock, hay que ir a mirar.",
+              "Se pasa más tiempo anotando y coordinando que vendiendo.",
+              "Los programas que existen no se adaptan a la forma de vender del negocio.",
+            ],
+          },
+        ],
+      },
+      {
+        h2: "Cuánto tarda y cómo se paga",
+        bloques: [
+          { tipo: "p", texto: "El desarrollo demora entre 20 y 30 días, según el alcance acordado. El pago es un adelanto para arrancar y el resto contra entrega, con 30 días de garantía posteriores en los que los arreglos no tienen costo." },
+          { tipo: "p", texto: "Cualquier función nueva, más adelante, se cotiza como un alcance adicional, bajo las mismas condiciones del proyecto original." },
+        ],
+      },
+    ],
+    faq: [
+      { q: "¿Cuánto cuesta un software a medida?", a: "Los proyectos parten desde USD 800–1.200, con un mantenimiento mensual de USD 40 a 80. El valor definitivo se establece en la propuesta, una vez relevado el alcance." },
+      { q: "¿Cuánto tiempo demora el desarrollo?", a: "Entre 20 y 30 días, según el alcance acordado." },
+      { q: "¿Con qué tecnología se desarrolla?", a: "Se utiliza Next.js y React, tecnologías actuales y ampliamente adoptadas, lo que facilita futuras ampliaciones." },
+      { q: "¿Es posible ampliar el sistema más adelante?", a: "Sí. Cualquier función nueva se cotiza como un alcance adicional, bajo las mismas condiciones del proyecto original." },
+    ],
+    whatsappTexto: "Hola, leí la guía de precios y quiero cotizar un software a medida",
+    servicio: { href: "/software-a-medida", label: "Ver el servicio de software a medida" },
   },
 ];
 
