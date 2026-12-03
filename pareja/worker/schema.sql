@@ -1,0 +1,45 @@
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  pass_salt TEXT NOT NULL,
+  pass_hash TEXT NOT NULL,
+  couple_id TEXT,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS couples (
+  id TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL
+);
+
+-- Código de invitación de un solo uso, vence a las 48 h.
+CREATE TABLE IF NOT EXISTS invites (
+  code TEXT PRIMARY KEY,
+  couple_id TEXT NOT NULL REFERENCES couples(id),
+  created_by TEXT NOT NULL REFERENCES users(id),
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER
+);
+
+-- Cada persona controla su propio estado de compartición.
+CREATE TABLE IF NOT EXISTS sharing (
+  user_id TEXT PRIMARY KEY REFERENCES users(id),
+  enabled INTEGER NOT NULL DEFAULT 0,
+  paused_until INTEGER,
+  updated_at INTEGER NOT NULL
+);
+
+-- Última posición (fase 2 la escribe).
+CREATE TABLE IF NOT EXISTS last_location (
+  user_id TEXT PRIMARY KEY REFERENCES users(id),
+  lat REAL NOT NULL,
+  lng REAL NOT NULL,
+  accuracy REAL,
+  battery INTEGER,
+  ts INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_users_couple ON users(couple_id);

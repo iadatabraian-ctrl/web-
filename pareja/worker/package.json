@@ -1,0 +1,19 @@
+{
+  "name": "pareja-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local --persist-to .wrangler/state",
+    "db:local": "wrangler d1 execute pareja-db --local --persist-to .wrangler/state --file=schema.sql",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types test/smoke.ts"
+  },
+  "dependencies": {
+    "hono": "^4.6.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "typescript": "^5.6.0",
+    "wrangler": "^4.0.0"
+  }
+}

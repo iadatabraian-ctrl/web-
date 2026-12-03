@@ -1,0 +1,113 @@
+import { Hono } from "hono";
+import { hashPassword, randomToken, safeEqual, signJwt, verifyJwt } from "./crypto";
+
+type Env = { DB: D1Database; JWT_SECRET: string };
+type Vars = { userId: string };
+
+const app = new Hono<{ Bindings: Env; Variables: Vars }>();
+const now = () => Date.now();
+const TOKEN_TTL = 60 * 60 * 24 * 30;
+const INVITE_TTL_MS = 48 * 60 * 60 * 1000;
+
+app.get("/health", (c) => c.json({ ok: true }));
+
+app.post("/auth/register", async (c) => {
+  const { email, name, password } = await c.req.json<{ email?: string; name?: string; password?: string }>();
+  if (!email || !name || !password || password.length < 8) return c.json({ error: "datos inválidos" }, 400);
+  const mail = email.trim().toLowerCase();
+  const exists = await c.env.DB.prepare("SELECT 1 FROM users WHERE email = ?").bind(mail).first();
+  if (exists) return c.json({ error: "email ya registrado" }, 409);
+  const id = randomToken(12);
+  const salt = randomToken(16);
+  const hash = await hashPassword(password, salt);
+  await c.env.DB.batch([
+    c.env.DB.prepare("INSERT INTO users (id,email,name,pass_salt,pass_hash,created_at) VALUES (?,?,?,?,?,?)").bind(id, mail, name.trim(), salt, hash, now()),
+    c.env.DB.prepare("INSERT INTO sharing (user_id,enabled,updated_at) VALUES (?,0,?)").bind(id, now()),
+  ]);
+  return c.json({ token: await signJwt({ sub: id }, c.env.JWT_SECRET, TOKEN_TTL) }, 201);
+});
+
+app.post("/auth/login", async (c) => {
+  const { email, password } = await c.req.json<{ email?: string; password?: string }>();
+  if (!email || !password) return c.json({ error: "datos inválidos" }, 400);
+  const u = await c.env.DB.prepare("SELECT id,pass_salt,pass_hash FROM users WHERE email = ?").bind(email.trim().toLowerCase()).first<{ id: string; pass_salt: string; pass_hash: string }>();
+  // Mismo costo de cómputo exista o no el usuario.
+  const hash = await hashPassword(password, u?.pass_salt ?? randomToken(16));
+  if (!u || !safeEqual(hash, u.pass_hash)) return c.json({ error: "credenciales inválidas" }, 401);
+  return c.json({ token: await signJwt({ sub: u.id }, c.env.JWT_SECRET, TOKEN_TTL) });
+});
+
+app.use("/api/*", async (c, next) => {
+  const h = c.req.header("Authorization");
+  const p = h?.startsWith("Bearer ") ? await verifyJwt(h.slice(7), c.env.JWT_SECRET) : null;
+  if (!p?.sub) return c.json({ error: "no autorizado" }, 401);
+  c.set("userId", p.sub);
+  await next();
+});
+
+app.get("/api/me", async (c) => {
+  const id = c.get("userId");
+  const me = await c.env.DB.prepare("SELECT id,name,email,couple_id FROM users WHERE id = ?").bind(id).first<{ id: string; name: string; email: string; couple_id: string | null }>();
+  if (!me) return c.json({ error: "no existe" }, 404);
+  const partner = me.couple_id
+    ? await c.env.DB.prepare("SELECT id,name FROM users WHERE couple_id = ? AND id != ?").bind(me.couple_id, id).first()
+    : null;
+  return c.json({ me, partner });
+});
+
+// Crea la pareja (si hace falta) y devuelve un código de un solo uso.
+app.post("/api/invite", async (c) => {
+  const id = c.get("userId");
+  const me = await c.env.DB.prepare("SELECT couple_id FROM users WHERE id = ?").bind(id).first<{ couple_id: string | null }>();
+  let coupleId = me?.couple_id ?? null;
+  if (coupleId) {
+    const n = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE couple_id = ?").bind(coupleId).first<{ n: number }>();
+    if ((n?.n ?? 0) >= 2) return c.json({ error: "la pareja ya está completa" }, 409);
+  } else {
+    coupleId = randomToken(12);
+    await c.env.DB.batch([
+      c.env.DB.prepare("INSERT INTO couples (id,created_at) VALUES (?,?)").bind(coupleId, now()),
+      c.env.DB.prepare("UPDATE users SET couple_id = ? WHERE id = ?").bind(coupleId, id),
+    ]);
+  }
+  const code = randomToken(6).toUpperCase().replace(/[-_]/g, "X");
+  await c.env.DB.prepare("INSERT INTO invites (code,couple_id,created_by,expires_at) VALUES (?,?,?,?)").bind(code, coupleId, id, now() + INVITE_TTL_MS).run();
+  return c.json({ code, expires_in_hours: 48 });
+});
+
+app.post("/api/join", async (c) => {
+  const id = c.get("userId");
+  const { code } = await c.req.json<{ code?: string }>();
+  if (!code) return c.json({ error: "falta código" }, 400);
+  const me = await c.env.DB.prepare("SELECT couple_id FROM users WHERE id = ?").bind(id).first<{ couple_id: string | null }>();
+  if (me?.couple_id) return c.json({ error: "ya tenés pareja vinculada" }, 409);
+  // Canje atómico: solo uno gana si dos intentan a la vez.
+  const claim = await c.env.DB.prepare("UPDATE invites SET used_at = ? WHERE code = ? AND used_at IS NULL AND expires_at > ? AND created_by != ? RETURNING couple_id")
+    .bind(now(), code.trim().toUpperCase(), now(), id).first<{ couple_id: string }>();
+  if (!claim) return c.json({ error: "código inválido, vencido o usado" }, 400);
+  const n = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE couple_id = ?").bind(claim.couple_id).first<{ n: number }>();
+  if ((n?.n ?? 0) >= 2) return c.json({ error: "la pareja ya está completa" }, 409);
+  await c.env.DB.prepare("UPDATE users SET couple_id = ? WHERE id = ?").bind(claim.couple_id, id).run();
+  return c.json({ ok: true });
+});
+
+// Cada persona controla solo su propia compartición. Nadie puede activarla por el otro.
+app.put("/api/sharing", async (c) => {
+  const id = c.get("userId");
+  const { enabled, pause_minutes } = await c.req.json<{ enabled?: boolean; pause_minutes?: number }>();
+  const pausedUntil = pause_minutes && pause_minutes > 0 ? now() + pause_minutes * 60_000 : null;
+  await c.env.DB.prepare("UPDATE sharing SET enabled = ?, paused_until = ?, updated_at = ? WHERE user_id = ?")
+    .bind(enabled ? 1 : 0, pausedUntil, now(), id).run();
+  return c.json({ enabled: !!enabled, paused_until: pausedUntil });
+});
+
+app.get("/api/sharing", async (c) => {
+  const id = c.get("userId");
+  const mine = await c.env.DB.prepare("SELECT enabled,paused_until FROM sharing WHERE user_id = ?").bind(id).first();
+  const partner = await c.env.DB.prepare(
+    "SELECT s.enabled, s.paused_until FROM sharing s JOIN users u ON u.id = s.user_id WHERE u.couple_id = (SELECT couple_id FROM users WHERE id = ?) AND u.id != ?",
+  ).bind(id, id).first();
+  return c.json({ mine, partner });
+});
+
+export default app;

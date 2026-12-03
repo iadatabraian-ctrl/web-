@@ -1,0 +1,9 @@
+name = "pareja-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# IDs reales se completan al crear los recursos en Cloudflare (fase 1, tras confirmación).
+[[d1_databases]]
+binding = "DB"
+database_name = "pareja-db"
+database_id = "00000000-0000-0000-0000-000000000000"
