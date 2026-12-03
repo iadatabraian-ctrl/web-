@@ -109,7 +109,7 @@ export function Nosotros() {
               Desde Salto, a todo el país.
             </p>
             <p className="mt-2 font-body text-[13px] leading-snug text-brand-ink-on-black-soft sm:mt-3 sm:text-base">
-              Atendemos proyectos en cualquier departamento de Uruguay, con contacto directo.
+              DeployUY es una consultora de desarrollo de Salto que atiende proyectos en cualquier departamento de Uruguay, con contacto directo.
             </p>
           </div>
         </motion.div>
