@@ -1,6 +1,6 @@
 # DeployUY
 
-> Consultora de desarrollo de Salto, Uruguay. Hace software a medida, páginas web, tiendas online, automatización de procesos y agentes de IA para WhatsApp e Instagram, para negocios de todo el país. Atiende directamente quien diseña y programa, sin intermediarios. Cada proyecto se cotiza según el alcance, sin paquetes cerrados.
+> Consultora de desarrollo de Salto, Uruguay. Hace software a medida y páginas web (incluidas tiendas online) para negocios de todo el país. También automatización de procesos y agentes de IA para WhatsApp e Instagram. Atiende directamente quien diseña y programa, sin intermediarios. Cada proyecto se cotiza según el alcance, sin paquetes cerrados.
 
 Sitio: https://deployuy.com
 Contacto: WhatsApp +598 98 648 853 · deploy.uy@gmail.com · Instagram @deploy.uy

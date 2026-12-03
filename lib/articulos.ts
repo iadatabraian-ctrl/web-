@@ -26,7 +26,7 @@ export const ARTICULOS: Articulo[] = [
     titulo: "Cuánto cuesta una página web en Uruguay en 2026",
     metaTitle: "Cuánto cuesta una página web en Uruguay (2026) | DeployUY",
     descripcion:
-      "Precios reales de una página web en Uruguay: de $8.000 a $25.000 UYU según secciones, tienda online y diseño. Plazos, qué incluye y qué preguntar al pedir presupuesto.",
+      "Precios reales de una página web en Uruguay: de $8.000 a $25.000 UYU según secciones y tienda online. Plazos y qué incluye.",
     publicado: "2026-12-03",
     modificado: "2026-12-03",
     respuesta:
@@ -105,7 +105,7 @@ export const ARTICULOS: Articulo[] = [
     titulo: "Cuánto cuesta un software a medida en Uruguay en 2026",
     metaTitle: "Cuánto cuesta un software a medida en Uruguay (2026) | DeployUY",
     descripcion:
-      "Precio de un software a medida en Uruguay: desde USD 800 a USD 1.200, más USD 40 a 80 por mes de mantenimiento. Plazos, qué incluye cada nivel y cuándo conviene.",
+      "Precio de un software a medida en Uruguay: de USD 800 a 1.200, más USD 40 a 80 por mes de mantenimiento. Plazos y niveles.",
     publicado: "2026-12-03",
     modificado: "2026-12-03",
     respuesta:

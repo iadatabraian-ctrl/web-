@@ -10,7 +10,7 @@ const SITE = "https://deployuy.com";
 const url = `${SITE}/nosotros`;
 const titulo = "Nosotros: quién está detrás de DeployUY | Salto, Uruguay";
 const descripcion =
-  "DeployUY es una consultora de desarrollo de Salto, Uruguay. Braian González diseña, programa y acompaña cada proyecto: software a medida, páginas web, automatización y agentes de IA.";
+  "DeployUY es una consultora de desarrollo de Salto, Uruguay. Braian González diseña, programa y acompaña cada proyecto: software a medida y páginas web.";
 
 export const metadata: Metadata = {
   title: titulo,

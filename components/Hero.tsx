@@ -120,13 +120,13 @@ function Content() {
             className={`hero-in-left block font-body text-[7vw] font-extrabold uppercase leading-[1.04] tracking-[-0.02em] sm:text-[5vw] lg:text-[3.6vw] ${t.h1a}`}
             style={{ animationDelay: "0.3s" }}
           >
-            Tu negocio,
+            Software a medida,
           </span>
           <span
             className={`hero-in-left block font-body text-[10vw] font-extrabold uppercase leading-[1.04] tracking-[-0.02em] sm:text-[7vw] lg:text-[5vw] ${t.h1b}`}
             style={{ animationDelay: "0.45s" }}
           >
-            nuestra tecnología.
+            y páginas web.
           </span>
         </h1>
 
@@ -135,7 +135,7 @@ function Content() {
             style={{ animationDelay: "0.85s" }}
             className={`hero-in-below max-w-[22rem] text-center font-mont ${t.pz} leading-snug ${t.p} lg:max-w-[24rem] lg:text-left`}
           >
-            Software a medida, páginas web, automatización y agentes de WhatsApp en Salto y todo Uruguay.
+            Desarrollo de software y sitios web desde Salto, para todo Uruguay. También automatización y agentes de WhatsApp.
           </p>
           <div
             style={{ animationDelay: "1s" }}
