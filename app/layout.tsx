@@ -42,7 +42,7 @@ export const metadata: Metadata = {
   title: "DeployUY · Software a medida, web y automatización",
   description:
     "Software a medida, páginas web, automatización y agentes de IA para WhatsApp e Instagram. Consultora de Salto para negocios de todo Uruguay.",
-  alternates: { canonical: "https://deployuy.com/" },
+  alternates: { canonical: "https://deployuy.com/", types: { "application/rss+xml": "https://deployuy.com/blog/feed.xml" } },
   openGraph: {
     type: "website",
     siteName: "DeployUY",

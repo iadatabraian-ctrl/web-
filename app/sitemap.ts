@@ -9,6 +9,24 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
+      url: "https://deployuy.com/nosotros",
+      lastModified: new Date(),
+      changeFrequency: "yearly" as const,
+      priority: 0.6,
+    },
+    {
+      url: "https://deployuy.com/blog",
+      lastModified: new Date(),
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    },
+    {
+      url: "https://deployuy.com/blog/cuanto-cuesta-una-pagina-web-en-uruguay",
+      lastModified: new Date("2026-12-03"),
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+    },
+    {
       url: "https://deployuy.com/casos",
       lastModified: new Date(),
       changeFrequency: "monthly" as const,

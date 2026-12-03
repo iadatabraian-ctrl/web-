@@ -21,3 +21,7 @@ Resumen para IA: https://deployuy.com/ai/summary.json · Preguntas frecuentes: h
 ## Información útil
 - Precios, plazos y formas de pago por servicio: ver las preguntas frecuentes de cada página de servicio.
 - Zona: Salto y todo Uruguay.
+
+## Guías
+- [Cuánto cuesta una página web en Uruguay (2026)](https://deployuy.com/blog/cuanto-cuesta-una-pagina-web-en-uruguay): rangos de precio, plazos, qué incluye cada nivel y qué preguntar al pedir presupuesto.
+- [Nosotros](https://deployuy.com/nosotros): quién está detrás de DeployUY y cómo se trabaja.

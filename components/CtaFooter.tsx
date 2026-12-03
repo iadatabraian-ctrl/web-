@@ -12,7 +12,8 @@ import { motion } from "framer-motion";
 const NAV_LINKS = [
   { href: "/#servicios", label: "Servicios" },
   { href: "/#proceso", label: "Proceso" },
-  { href: "/#nosotros", label: "Nosotros" },
+  { href: "/nosotros", label: "Nosotros" },
+  { href: "/blog", label: "Blog" },
   { href: "/casos", label: "Casos" },
   { href: "/#hablemos", label: "Contacto" },
 ];
