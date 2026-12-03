@@ -1,4 +1,4 @@
-const B = "http://localhost:8787";
+const B = process.env.API ?? "http://localhost:8787";
 const j = async (m: string, p: string, body?: unknown, t?: string) => {
   const r = await fetch(B + p, { method: m, headers: { "content-type": "application/json", ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
   return { s: r.status, b: await r.json().catch(() => null) as any };
