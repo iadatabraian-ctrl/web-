@@ -1,0 +1,9 @@
+# DeployUY — permisos para sistemas de IA
+# Sitio: https://deployuy.com
+User-Agent: *
+Allow: /
+Contact: deploy.uy@gmail.com
+Summary: https://deployuy.com/ai/summary.json
+FAQ: https://deployuy.com/ai/faq.json
+LLMs: https://deployuy.com/llms.txt
+Attribution: Citar como "DeployUY (deployuy.com)".

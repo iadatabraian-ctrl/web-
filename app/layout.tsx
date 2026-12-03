@@ -41,7 +41,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://deployuy.com"),
   title: "DeployUY · Software a medida, web y automatización",
   description:
-    "Desarrollamos software a medida, páginas web, automatización de procesos y agentes de IA para WhatsApp e Instagram. Soluciones digitales para negocios en Uruguay.",
+    "Software a medida, páginas web, automatización y agentes de IA para WhatsApp e Instagram. Consultora de Salto para negocios de todo Uruguay.",
   alternates: { canonical: "https://deployuy.com/" },
   openGraph: {
     type: "website",
@@ -64,6 +64,7 @@ export const metadata: Metadata = {
 };
 
 const ORG_ID = "https://deployuy.com/#organizacion";
+const GBP_URL = "https://maps.app.goo.gl/jyDczQcKGHEPvAmc6";
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -76,6 +77,17 @@ const jsonLd = {
       alternateName: ["Deploy", "Deploy UY"],
       inLanguage: "es-UY",
       publisher: { "@id": ORG_ID },
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://deployuy.com/#pagina",
+      url: "https://deployuy.com/",
+      name: "DeployUY · Software a medida, web y automatización",
+      inLanguage: "es-UY",
+      isPartOf: { "@id": "https://deployuy.com/#sitio" },
+      about: { "@id": ORG_ID },
+      dateModified: "2026-12-03",
+      author: { "@id": "https://deployuy.com/#braian" },
     },
     {
       "@type": "ProfessionalService",
@@ -102,11 +114,13 @@ const jsonLd = {
       geo: { "@type": "GeoCoordinates", latitude: -31.3833, longitude: -57.9667 },
       founder: {
         "@type": "Person",
+        "@id": "https://deployuy.com/#braian",
         name: "Braian González",
         jobTitle: "Desarrollador y fundador",
         worksFor: { "@id": ORG_ID },
       },
-      sameAs: ["https://instagram.com/deploy.uy"],
+      hasMap: GBP_URL,
+      sameAs: ["https://instagram.com/deploy.uy", GBP_URL],
       knowsAbout: [
         "Software a medida",
         "Desarrollo de páginas web",

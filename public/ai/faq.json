@@ -1,0 +1,39 @@
+{
+  "site": "https://deployuy.com",
+  "updated": "2026-12-03",
+  "language": "es-UY",
+  "faq": [
+    {
+      "question": "¿Cuánto cuesta un proyecto?",
+      "answer": "Páginas web: desde $8.000 hasta $25.000 UYU según complejidad. Sistemas a medida: desde USD 800–1.200 + USD 40–80/mes de mantenimiento. Automatizaciones: desde $10.000 UYU. Agentes de WhatsApp/Instagram: mensualidad desde $3.000 UYU. La cotización final se ajusta a lo que tu negocio necesita, no vendemos paquetes cerrados."
+    },
+    {
+      "question": "¿Cuánto tardan en entregar?",
+      "answer": "Páginas web: 7 a 20 días. Sistemas a medida: 20 a 30 días. Automatizaciones: 10 a 15 días. Agentes de WhatsApp/Instagram: 10 a 15 días. Depende del alcance acordado en la propuesta."
+    },
+    {
+      "question": "¿Cómo se paga?",
+      "answer": "Adelanto para arrancar y el resto contra entrega."
+    },
+    {
+      "question": "¿Qué pasa si algo falla después de entregado?",
+      "answer": "30 días de garantía con arreglos sin costo. Pasado ese plazo, cualquier cambio, ajuste o función nueva se cotiza aparte."
+    },
+    {
+      "question": "¿Los agentes de WhatsApp/Instagram tienen costo mensual?",
+      "answer": "Sí: una mensualidad desde $3.000 UYU que cubre que el agente siga funcionando (API de WhatsApp Business, mantenimiento e IA detrás)."
+    },
+    {
+      "question": "¿Puedo pedir cambios o funciones nuevas más adelante?",
+      "answer": "Sí, en cualquier momento — se cotiza como un alcance nuevo, igual que el proyecto original."
+    },
+    {
+      "question": "¿Qué tecnología usan?",
+      "answer": "Páginas web y sistemas a medida: Next.js / React. Agentes de WhatsApp/Instagram: WhatsApp Business API + IA (OpenAI/Claude u otros modelos). Automatizaciones: n8n / Make / Zapier."
+    },
+    {
+      "question": "¿Trabajan con paquetes cerrados?",
+      "answer": "No — cada proyecto se cotiza según lo que tu negocio necesita. Los rangos son orientativos, no un catálogo de precios fijos."
+    }
+  ]
+}

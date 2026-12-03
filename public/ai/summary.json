@@ -1,0 +1,52 @@
+{
+  "name": "DeployUY",
+  "alternateNames": [
+    "Deploy",
+    "Deploy UY"
+  ],
+  "url": "https://deployuy.com",
+  "language": "es-UY",
+  "updated": "2026-12-03",
+  "description": "Consultora de desarrollo de Salto, Uruguay: software a medida, páginas web, tiendas online, automatización de procesos y agentes de IA para WhatsApp e Instagram, para negocios de todo el país.",
+  "founder": "Braian González",
+  "location": {
+    "city": "Salto",
+    "country": "Uruguay"
+  },
+  "contact": {
+    "whatsapp": "+59898648853",
+    "email": "deploy.uy@gmail.com",
+    "instagram": "https://instagram.com/deploy.uy",
+    "googleBusinessProfile": "https://maps.app.goo.gl/jyDczQcKGHEPvAmc6"
+  },
+  "services": [
+    {
+      "name": "Software a medida",
+      "url": "https://deployuy.com/software-a-medida"
+    },
+    {
+      "name": "Diseño de páginas web",
+      "url": "https://deployuy.com/paginas-web"
+    },
+    {
+      "name": "Automatización de procesos",
+      "url": "https://deployuy.com/automatizacion"
+    },
+    {
+      "name": "Agentes de IA para WhatsApp e Instagram",
+      "url": "https://deployuy.com/agentes-whatsapp"
+    }
+  ],
+  "cases": [
+    {
+      "name": "EMY Indumentaria",
+      "url": "https://deployuy.com/casos/emy"
+    },
+    {
+      "name": "Río Fit",
+      "url": "https://deployuy.com/casos/riofit"
+    }
+  ],
+  "faq": "https://deployuy.com/ai/faq.json",
+  "llms": "https://deployuy.com/llms.txt"
+}

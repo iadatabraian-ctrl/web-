@@ -5,6 +5,8 @@
 Sitio: https://deployuy.com
 Contacto: WhatsApp +598 98 648 853 · deploy.uy@gmail.com · Instagram @deploy.uy
 Fundador: Braian González
+Google Business Profile: https://maps.app.goo.gl/jyDczQcKGHEPvAmc6
+Resumen para IA: https://deployuy.com/ai/summary.json · Preguntas frecuentes: https://deployuy.com/ai/faq.json
 
 ## Servicios
 - [Software a medida](https://deployuy.com/software-a-medida): sistemas de gestión, paneles e integraciones diseñados para la operación de cada empresa.
