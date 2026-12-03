@@ -118,6 +118,7 @@ const jsonLd = {
         "@id": "https://deployuy.com/#braian",
         name: "Braian González",
         jobTitle: "Desarrollador y fundador",
+        sameAs: ["https://www.linkedin.com/in/deploy-undefined-70211b454"],
         worksFor: { "@id": ORG_ID },
       },
       hasMap: GBP_URL,
