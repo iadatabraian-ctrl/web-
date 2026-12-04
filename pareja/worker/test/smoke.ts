@@ -20,3 +20,15 @@ ok("A ve a B como pareja", me.b.partner?.name === "B");
 await j("PUT", "/api/sharing", { enabled: true }, a.b.token);
 const sh = await j("GET", "/api/sharing", undefined, b.b.token);
 ok("B ve que A comparte, y B no", sh.b.partner?.enabled === 1 && sh.b.mine?.enabled === 0);
+
+// --- fase 2: ubicación ---
+const loc = { lat: -34.9, lng: -56.16, accuracy: 8, battery: 77 };
+ok("B sin compartir no puede subir ubicación (403)", (await j("POST", "/api/location", loc, b.b.token)).s === 403);
+ok("A comparte y sube ubicación", (await j("POST", "/api/location", loc, a.b.token)).s === 200);
+ok("coordenadas inválidas rechazadas", (await j("POST", "/api/location", { lat: 999, lng: 0 }, a.b.token)).s === 400);
+const pl = await j("GET", "/api/partner/location", undefined, b.b.token);
+ok("B ve la posición de A", pl.b.sharing === true && pl.b.lat === loc.lat && pl.b.battery === 77);
+ok("A no ve a B (B no comparte)", (await j("GET", "/api/partner/location", undefined, a.b.token)).b.sharing === false);
+await j("PUT", "/api/sharing", { enabled: true, pause_minutes: 30 }, a.b.token);
+const paused = await j("GET", "/api/partner/location", undefined, b.b.token);
+ok("pausa de A oculta su posición y no filtra coordenadas", paused.b.sharing === false && paused.b.lat === undefined);

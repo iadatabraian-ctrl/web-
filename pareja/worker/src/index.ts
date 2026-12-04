@@ -110,4 +110,32 @@ app.get("/api/sharing", async (c) => {
   return c.json({ mine, partner });
 });
 
+// El servidor hace cumplir el consentimiento: si la persona no está compartiendo, no se guarda nada.
+app.post("/api/location", async (c) => {
+  const id = c.get("userId");
+  const b = await c.req.json<{ lat?: number; lng?: number; accuracy?: number; battery?: number }>();
+  if (typeof b.lat !== "number" || typeof b.lng !== "number" || Math.abs(b.lat) > 90 || Math.abs(b.lng) > 180)
+    return c.json({ error: "coordenadas inválidas" }, 400);
+  const sh = await c.env.DB.prepare("SELECT enabled,paused_until FROM sharing WHERE user_id = ?").bind(id).first<{ enabled: number; paused_until: number | null }>();
+  if (!sh?.enabled || (sh.paused_until && sh.paused_until > now())) return c.json({ error: "compartición desactivada" }, 403);
+  const battery = typeof b.battery === "number" ? Math.max(0, Math.min(100, Math.round(b.battery))) : null;
+  await c.env.DB.prepare(
+    "INSERT INTO last_location (user_id,lat,lng,accuracy,battery,ts) VALUES (?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET lat=excluded.lat,lng=excluded.lng,accuracy=excluded.accuracy,battery=excluded.battery,ts=excluded.ts",
+  ).bind(id, b.lat, b.lng, b.accuracy ?? null, battery, now()).run();
+  return c.json({ ok: true });
+});
+
+app.get("/api/partner/location", async (c) => {
+  const id = c.get("userId");
+  const row = await c.env.DB.prepare(
+    `SELECT u.name, s.enabled, s.paused_until, l.lat, l.lng, l.accuracy, l.battery, l.ts
+     FROM users u JOIN sharing s ON s.user_id = u.id LEFT JOIN last_location l ON l.user_id = u.id
+     WHERE u.couple_id = (SELECT couple_id FROM users WHERE id = ?) AND u.id != ?`,
+  ).bind(id, id).first<any>();
+  if (!row) return c.json({ partner: false });
+  const paused = !!row.paused_until && row.paused_until > now();
+  if (!row.enabled || paused || row.lat == null) return c.json({ partner: true, name: row.name, sharing: false, paused_until: paused ? row.paused_until : null });
+  return c.json({ partner: true, name: row.name, sharing: true, lat: row.lat, lng: row.lng, accuracy: row.accuracy, battery: row.battery, ts: row.ts });
+});
+
 export default app;

@@ -1,0 +1,46 @@
+name: pareja-apk
+on:
+  workflow_dispatch:
+  push:
+    branches: [ccr-c6411cad-97pqcn]
+    paths: ["pareja/app/**", ".github/workflows/pareja-apk.yml"]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pareja/app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: pareja/app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Keystore
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          test -n "$KS_B64" || { echo "Falta el secreto ANDROID_KEYSTORE_B64 (sin keystore estable no se puede actualizar encima)"; exit 1; }
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/pareja.keystore"
+      - name: Build APK firmado
+        working-directory: pareja/app/android
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/pareja.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pareja-apk
+          path: pareja/app/android/app/build/outputs/apk/release/*.apk
