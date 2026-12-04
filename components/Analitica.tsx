@@ -1,7 +1,7 @@
 "use client";
 
 import Script from "next/script";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 /* Google Analytics 4 de deployuy.com. El ID de medición es público (se ve en el código de cualquier sitio).
    Mide visitas y, además, los contactos: clics en WhatsApp, Instagram, correo y «Hablemos», y el formulario enviado. */
@@ -21,8 +21,31 @@ function eventoDe(href: string): string | null {
   return null;
 }
 
+/* Visitas propias: al abrir una vez «?interno=1» en un navegador, este deja de medir (queda guardado en ese navegador).
+   «?interno=0» lo vuelve a activar. Así no se mezclan las pruebas del equipo con las visitas reales. */
+const CLAVE_INTERNO = "deployuy-interno";
+function esInterno(): boolean {
+  try {
+    const p = new URLSearchParams(location.search).get("interno");
+    if (p === "1") localStorage.setItem(CLAVE_INTERNO, "1");
+    if (p === "0") localStorage.removeItem(CLAVE_INTERNO);
+    return localStorage.getItem(CLAVE_INTERNO) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function Analitica() {
+  // En el servidor no se mide; en el navegador se mide salvo que ese navegador esté marcado como interno.
+  const medir = useSyncExternalStore(
+    () => () => {},
+    () => !esInterno(),
+    () => false,
+  );
+
   useEffect(() => {
+    if (esInterno()) return;
+
     const alHacerClic = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.("a[href]");
       if (!a) return;
@@ -46,6 +69,8 @@ export function Analitica() {
 
     return () => document.removeEventListener("click", alHacerClic, { capture: true });
   }, []);
+
+  if (!medir) return null;
 
   return (
     <>
