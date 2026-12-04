@@ -5,3 +5,7 @@ node_modules/
 *.jks
 keystore.properties
 dist/
+.env
+.env.*
+*.b64
+secretos*
