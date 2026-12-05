@@ -9,7 +9,7 @@ export function IncluyeLista({ items, grupo }: { items: { t: string; d: string; 
   return (
     <section className="bg-brand-cream px-5 py-14 text-brand-ink-on-cream sm:px-8 sm:py-28 lg:px-[6vw]">
       <div className="mx-auto max-w-4xl">
-        <h2 className="origin-bottom-left -skew-x-[5deg] font-impact text-[clamp(2.1rem,9vw,3.6rem)] font-black uppercase not-italic leading-[0.92] tracking-[-0.01em] [font-stretch:80%]">
+        <h2 className="text-balance font-body text-[clamp(1.9rem,7.4vw,3.4rem)] font-extrabold uppercase leading-[1.04] tracking-[-0.02em]">
           Qué incluye
         </h2>
         <p className="mt-3 font-body text-sm text-brand-ink-on-cream-soft sm:text-base">Tocá cada punto para ver el detalle.</p>
@@ -18,10 +18,10 @@ export function IncluyeLista({ items, grupo }: { items: { t: string; d: string; 
           {items.map((it, i) => (
             <details key={it.t} name={grupo} open={i === 0} className="group border-b border-brand-ink-on-cream/15">
               <summary className="flex cursor-pointer list-none items-center gap-3 py-4 outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-brand-accent sm:gap-5 sm:py-6 [&::-webkit-details-marker]:hidden">
-                <span aria-hidden="true" className="w-6 shrink-0 font-mono text-sm font-bold leading-none text-brand-accent sm:w-8 sm:text-base">
-                  {String(i + 1).padStart(2, "0")}
+                <span aria-hidden="true" className="w-6 shrink-0 font-body text-base font-extrabold leading-none text-brand-accent sm:w-8 sm:text-xl">
+                  {i + 1}
                 </span>
-                <h3 className="flex-1 text-balance font-impact text-[1.35rem] font-black uppercase not-italic leading-[1] tracking-[-0.01em] [font-stretch:80%] sm:text-[2.1rem]">
+                <h3 className="flex-1 text-balance font-body text-[1.05rem] font-extrabold uppercase leading-[1.1] tracking-[-0.01em] sm:text-[1.6rem]">
                   {it.t}
                 </h3>
                 <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full border border-brand-ink-on-cream/30 transition-[transform,background-color,color] duration-300 group-open:rotate-45 group-open:border-transparent group-open:bg-brand-ink-on-cream group-open:text-brand-cream">
