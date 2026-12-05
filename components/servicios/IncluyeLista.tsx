@@ -7,7 +7,7 @@ import { Plus } from "lucide-react";
 
 export function IncluyeLista({ items, grupo }: { items: { t: string; d: string; con?: string[] }[]; grupo: string }) {
   return (
-    <section className="bg-brand-cream px-5 py-14 text-brand-ink-on-cream sm:px-8 sm:py-28 lg:px-[6vw]">
+    <section className="bg-white px-5 py-14 text-brand-ink-on-cream sm:px-8 sm:py-28 lg:px-[6vw]">
       <div className="mx-auto max-w-4xl">
         <h2 className="text-balance font-body text-[clamp(1.9rem,7.4vw,3.4rem)] font-extrabold uppercase leading-[1.04] tracking-[-0.02em]">
           Qué incluye
