@@ -4,7 +4,7 @@ import { useId } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ClipboardList, CodeXml, LifeBuoy, Search } from "lucide-react";
 
-/* Proceso de la home: camino en S de color naranja que baja de paso en paso, con un círculo crema y un ícono en cada paso.
+/* Proceso de la home: camino en S de color naranja que baja de paso en paso, con un círculo crema y un ícono (sin número) en cada paso.
    En escritorio el texto alterna a izquierda y derecha; en celular es una sola columna con el camino a un costado.
    El camino se dibuja y los círculos aparecen al entrar en pantalla (sin animación si se pidió menos movimiento). */
 
@@ -19,11 +19,11 @@ export function ProcesoCamino({ pasos }: { pasos: { t: string; d: string }[] }) 
   const aparece = (delay: number) =>
     quieto
       ? {}
-      : { initial: { opacity: 0, scale: 0.55 }, whileInView: { opacity: 1, scale: 1 }, viewport: view, transition: { duration: 0.6, ease, delay } };
+      : { initial: { opacity: 0, scale: 0.55 }, whileInView: { opacity: 1, scale: 1 }, viewport: view, transition: { duration: 0.3, ease, delay } };
   const sube = (delay: number) =>
     quieto
       ? {}
-      : { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: view, transition: { duration: 0.6, ease, delay } };
+      : { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: view, transition: { duration: 0.3, ease, delay } };
 
   return (
     <ol className="relative mx-auto mt-10 max-w-4xl sm:mt-20">
@@ -43,7 +43,7 @@ export function ProcesoCamino({ pasos }: { pasos: { t: string; d: string }[] }) 
             stroke="#fff"
             strokeWidth="24"
             strokeLinecap="round"
-            {...(quieto ? {} : { initial: { pathLength: 0 }, whileInView: { pathLength: 1 }, viewport: view, transition: { duration: 2.2, ease: "easeInOut", delay: 0.2 } })}
+            {...(quieto ? {} : { initial: { pathLength: 0 }, whileInView: { pathLength: 1 }, viewport: view, transition: { duration: 1.1, ease: "easeInOut", delay: 0.1 } })}
           />
         </mask>
         <path d={CAMINO} fill="none" stroke="url(#proceso-naranja)" strokeWidth="64" strokeLinecap="round" vectorEffect="non-scaling-stroke" mask={`url(#${id}m)`} />
@@ -58,23 +58,22 @@ export function ProcesoCamino({ pasos }: { pasos: { t: string; d: string }[] }) 
             {/* Camino en celular: tramo de este paso */}
             <span
               aria-hidden="true"
-              className="absolute left-[2.6rem] w-6 -translate-x-1/2 bg-brand-accent sm:hidden"
+              className="absolute left-[2.1rem] w-6 -translate-x-1/2 bg-brand-accent sm:hidden"
               style={{ top: i === 0 ? "3.7rem" : 0, bottom: ultimo ? "calc(100% - 3.7rem)" : 0 }}
             />
 
             {/* Círculo */}
             <motion.div
-              {...aparece(0.35 + i * 0.5)}
-              className={`relative z-10 flex size-[5.2rem] shrink-0 items-center justify-center rounded-full bg-brand-cream text-[#0a0a0a] ring-[7px] ring-brand-accent max-sm:absolute max-sm:left-0 max-sm:top-[1.1rem] sm:size-[9.5rem] sm:ring-[12px] ${derecha ? "sm:col-start-2 sm:justify-self-center" : "sm:col-start-1 sm:justify-self-center"}`}
+              {...aparece(0.175 + i * 0.25)}
+              className={`relative z-10 flex size-[4.2rem] shrink-0 items-center justify-center rounded-full bg-brand-cream text-[#0a0a0a] ring-[7px] ring-brand-accent max-sm:absolute max-sm:left-0 max-sm:top-[1.6rem] sm:size-[7.5rem] sm:ring-[10px] ${derecha ? "sm:col-start-2 sm:justify-self-center" : "sm:col-start-1 sm:justify-self-center"}`}
             >
-              <Icono className="size-9 sm:size-[3.6rem]" strokeWidth={1.4} />
-              <span className="absolute -right-1 -top-1 flex size-7 items-center justify-center rounded-full bg-[#0a0a0a] font-mono text-[11px] font-bold text-brand-cream ring-2 ring-brand-accent sm:-right-0 sm:-top-0 sm:size-9 sm:text-sm">0{i + 1}</span>
+              <Icono className="size-7 sm:size-[2.8rem]" strokeWidth={1.5} />
             </motion.div>
 
             {/* Texto */}
             <motion.div
-              {...sube(0.55 + i * 0.5)}
-              className={`py-3 pl-[6.6rem] sm:py-0 sm:pl-0 ${derecha ? "sm:col-start-1 sm:row-start-1 sm:pr-10 sm:text-right" : "sm:col-start-2 sm:pl-10 sm:text-left"}`}
+              {...sube(0.275 + i * 0.25)}
+              className={`py-3 pl-[5.6rem] sm:py-0 sm:pl-0 ${derecha ? "sm:col-start-1 sm:row-start-1 sm:pr-10 sm:text-right" : "sm:col-start-2 sm:pl-10 sm:text-left"}`}
             >
               <h3 className="font-body text-[0.95rem] font-extrabold uppercase leading-[1.1] tracking-[-0.01em] text-brand-cream sm:text-[1.6rem]">{p.t}</h3>
               <p className="mt-1 font-body text-[13px] leading-snug text-brand-cream/70 sm:mt-2 sm:text-base">{p.d}</p>
