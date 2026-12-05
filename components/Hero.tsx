@@ -135,7 +135,7 @@ function Content() {
             style={{ animationDelay: "0.85s" }}
             className={`hero-in-below max-w-[22rem] text-center font-mont ${t.pz} leading-snug ${t.p} lg:max-w-[24rem] lg:text-left`}
           >
-            Sistemas y sitios web hechos para tu operación. Desde Salto, para todo Uruguay, con contacto directo con quien programa.
+            Consultora de desarrollo en Salto, Uruguay. Sistemas a medida, sitios web, automatizaciones y agentes de WhatsApp.
           </p>
           <div
             style={{ animationDelay: "1s" }}
