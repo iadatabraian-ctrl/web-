@@ -135,7 +135,7 @@ function Content() {
             style={{ animationDelay: "0.85s" }}
             className={`hero-in-below max-w-[22rem] text-center font-mont ${t.pz} leading-snug ${t.p} lg:max-w-[24rem] lg:text-left`}
           >
-            DeployUY es una consultora de desarrollo de Salto, Uruguay: software a medida y páginas web. También automatización y agentes de WhatsApp.
+            Sistemas y sitios web hechos para tu operación. Desde Salto, para todo Uruguay, con contacto directo con quien programa.
           </p>
           <div
             style={{ animationDelay: "1s" }}
