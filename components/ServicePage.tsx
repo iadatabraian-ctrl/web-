@@ -6,7 +6,7 @@ import { CtaFooter } from "@/components/CtaFooter";
 import { FadeIn } from "@/components/FadeIn";
 import { Bar } from "@/components/Bar";
 import { CuandoConviene } from "@/components/servicios/CuandoConviene";
-import { IncluyeSplit } from "@/components/servicios/IncluyeSplit";
+import { IncluyeLista } from "@/components/servicios/IncluyeLista";
 import { OtrosServicios } from "@/components/servicios/OtrosServicios";
 import { NotasPaso } from "@/components/NotasPaso";
 import { CasoCard } from "@/components/casos/CasoCard";
@@ -131,8 +131,8 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
           </div>
         </section>
 
-        {/* Qué incluye (pantalla partida con scroll) */}
-        <IncluyeSplit items={s.incluye} />
+        {/* Qué incluye (lista desplegable) */}
+        <IncluyeLista items={s.incluye} grupo={`incluye-${s.slug}`} />
 
         {/* Cuándo conviene (blanca) */}
         <section className="bg-white px-5 py-14 text-[#0a0a0a] sm:px-8 sm:py-28 lg:px-[6vw]">

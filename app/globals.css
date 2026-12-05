@@ -345,6 +345,7 @@ html.no-splash .splash { display: none; }
 .splash .s2 { grid-area: 1 / 1; animation: splash-txt 0.7s ease 0.9s both; }
 .splash b { font-family: var(--font-saira), sans-serif; font-weight: 900; font-style: italic; letter-spacing: 0; }
 @keyframes splash-txt { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes incluye-abre { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @keyframes splash-txt-out { to { opacity: 0; transform: translateY(-8px); } }
 @keyframes splash-out { to { transform: translateY(-100%); visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .splash { display: none; } }
