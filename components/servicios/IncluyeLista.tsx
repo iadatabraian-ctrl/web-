@@ -1,14 +1,9 @@
 import { Plus } from "lucide-react";
 
-/* Qué incluye como lista desplegable. Cada ítem muestra su número y su título; al tocarlo se abre la
+/* Qué incluye como lista desplegable. Cada ítem muestra su número (chico, naranja) y su título; al tocarlo se abre la
    descripción y las etiquetas "Se conecta con". Usa <details> nativo: sin JS, accesible por teclado y el
    texto cerrado sigue en el HTML. El atributo name hace que al abrir uno se cierre el anterior.
    El primero arranca abierto para que se vea de entrada qué hay adentro. */
-
-const COLORS = [
-  "bg-brand-accent text-[#0a0a0a]",
-  "bg-[#0a0a0a] text-brand-accent",
-];
 
 export function IncluyeLista({ items, grupo }: { items: { t: string; d: string; con?: string[] }[]; grupo: string }) {
   return (
@@ -22,8 +17,8 @@ export function IncluyeLista({ items, grupo }: { items: { t: string; d: string; 
         <div className="mt-8 border-t border-brand-ink-on-cream/15 sm:mt-12">
           {items.map((it, i) => (
             <details key={it.t} name={grupo} open={i === 0} className="group border-b border-brand-ink-on-cream/15">
-              <summary className="flex cursor-pointer list-none items-center gap-4 py-4 outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-brand-accent sm:gap-6 sm:py-6 [&::-webkit-details-marker]:hidden">
-                <span aria-hidden="true" className={`flex size-12 shrink-0 items-center justify-center rounded-2xl font-impact text-2xl font-black not-italic leading-none [font-stretch:80%] sm:size-16 sm:text-4xl ${COLORS[i % 2]}`}>
+              <summary className="flex cursor-pointer list-none items-center gap-3 py-4 outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-brand-accent sm:gap-5 sm:py-6 [&::-webkit-details-marker]:hidden">
+                <span aria-hidden="true" className="w-6 shrink-0 font-mono text-sm font-bold leading-none text-brand-accent sm:w-8 sm:text-base">
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 <h3 className="flex-1 text-balance font-impact text-[1.35rem] font-black uppercase not-italic leading-[1] tracking-[-0.01em] [font-stretch:80%] sm:text-[2.1rem]">
@@ -33,7 +28,7 @@ export function IncluyeLista({ items, grupo }: { items: { t: string; d: string; 
                   <Plus className="size-5" strokeWidth={2.25} />
                 </span>
               </summary>
-              <div className="pb-6 pl-16 pr-2 sm:pb-8 sm:pl-[5.5rem] sm:pr-14 motion-safe:group-open:animate-[incluye-abre_0.3s_ease-out]">
+              <div className="pb-6 pl-9 pr-2 sm:pb-8 sm:pl-[3.25rem] sm:pr-14 motion-safe:group-open:animate-[incluye-abre_0.3s_ease-out]">
                 <p className="max-w-xl font-body text-sm leading-relaxed text-brand-ink-on-cream-soft sm:text-lg">{it.d}</p>
                 {it.con && (
                   <div className="mt-4 max-w-xl sm:mt-6">
