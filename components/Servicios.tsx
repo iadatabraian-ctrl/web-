@@ -3,15 +3,15 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { Bar } from "@/components/Bar";
 import { LineasFondo } from "@/components/LineasFondo";
 
 /* Servicios (sección clara, ver PRODUCT.md: colores planos fuera de las tarjetas).
-   Abre con la frase de la ex sección Diagnóstico y muestra los 4 servicios como un abanico de
-   tarjetas: la activa al centro y las demás abiertas detrás. Se arrastra, se toca una tarjeta,
-   o se usan las flechas / el teclado.
+   Abre con la frase de la ex sección Diagnóstico y muestra los 4 servicios como un carrusel en
+   rueda: la tarjeta activa al centro y las vecinas asomadas (más chicas y desenfocadas) a cada
+   lado. Se arrastra, se toca una tarjeta vecina, o se usan las flechas / el teclado. No avanza solo.
    Para usar un render propio en una tarjeta: poner el archivo en public/img/servicios/ y
    completar su ruta en CARD_IMAGES (4:5, fondo negro sólido). Mientras tanto se dibuja una
    ilustración plana provisoria, sin cifras ni texto. */
@@ -59,19 +59,22 @@ const N = SERVICES.length;
 const ease = [0.16, 1, 0.3, 1] as const;
 const view = { once: true, margin: "-10% 0px" } as const;
 
-/** Posición relativa de la tarjeta i respecto de la activa, circular: -1, 0, 1 o 2. */
+/** Posición relativa de la tarjeta i respecto de la activa, circular: -1, 0, 1 o 2 (la de atrás). */
 const rel = (i: number, active: number) => ((i - active + N + 1) % N) - 1;
 
-const POSE: Record<number, { x: string; y: number; rotate: number; scale: number; opacity: number; z: number }> = {
-  "-1": { x: "-58%", y: 22, rotate: -8, scale: 0.88, opacity: 0.92, z: 5 },
-  "0": { x: "0%", y: 0, rotate: 0, scale: 1, opacity: 1, z: 10 },
-  "1": { x: "58%", y: 22, rotate: 8, scale: 0.88, opacity: 0.92, z: 5 },
-  "2": { x: "92%", y: 46, rotate: 13, scale: 0.78, opacity: 0.8, z: 2 },
+/* Fila plana: vecinas a ±98 % de su ancho, un poco más chicas y desenfocadas. La tarjeta de atrás (2)
+   se oculta detrás de la activa, así al girar la rueda no cruza la pantalla. */
+const POSE: Record<number, { x: string; scale: number; opacity: number; blur: number; z: number }> = {
+  "-1": { x: "-98%", scale: 0.86, opacity: 0.6, blur: 3, z: 5 },
+  "0": { x: "0%", scale: 1, opacity: 1, blur: 0, z: 10 },
+  "1": { x: "98%", scale: 0.86, opacity: 0.6, blur: 3, z: 5 },
+  "2": { x: "0%", scale: 0.8, opacity: 0, blur: 6, z: 1 },
 };
 
 export function Servicios() {
   const [active, setActive] = useState(0);
   const dragged = useRef(false);
+  const reduce = useReducedMotion();
 
   const go = (to: number) => setActive(((to % N) + N) % N);
 
@@ -154,9 +157,9 @@ export function Servicios() {
                 <motion.div
                   key={s.title}
                   className="absolute left-0 top-0 w-full"
-                  animate={{ x: pose.x, y: pose.y, rotate: pose.rotate, scale: pose.scale, opacity: pose.opacity }}
-                  transition={{ type: "spring", stiffness: 170, damping: 24, mass: 0.9 }}
-                  style={{ zIndex: pose.z, touchAction: isActive ? "pan-y" : "auto" }}
+                  animate={{ x: pose.x, scale: pose.scale, opacity: pose.opacity, filter: `blur(${pose.blur}px)` }}
+                  transition={reduce ? { duration: 0 } : { duration: 0.6, ease }}
+                  style={{ zIndex: pose.z, touchAction: isActive ? "pan-y" : "auto", pointerEvents: d === 2 ? "none" : "auto" }}
                   drag={isActive ? "x" : false}
                   dragSnapToOrigin
                   dragElastic={0.25}
