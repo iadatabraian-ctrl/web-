@@ -73,7 +73,7 @@ export function CtaFooter() {
                 className="pointer-events-none absolute right-0 z-[3]"
                 style={{ width: "var(--pw)", bottom: "calc(100% - var(--pw) * 0.194)" }}
               >
-                <Image src="/img/contacto-persona-2.png" alt="" width={1199} height={1312} sizes="(min-width: 1024px) 15rem, 60vw" className="h-auto w-full [filter:drop-shadow(0_16px_14px_rgba(10,10,10,0.35))]" />
+                <Image src="/img/contacto-persona-2.png" alt="Joven con camiseta negra apoyado sobre el formulario de contacto" width={1199} height={1312} sizes="(min-width: 1024px) 15rem, 60vw" className="h-auto w-full [filter:drop-shadow(0_16px_14px_rgba(10,10,10,0.35))]" />
               </div>
               <ContactForm />
             </motion.div>
