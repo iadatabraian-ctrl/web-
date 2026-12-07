@@ -16,6 +16,20 @@ import { SERVICIOS, getServicio, type ServicioSlug } from "@/lib/servicios";
 
 const SITE = "https://deployuy.com";
 
+/* Guías del blog que se enlazan desde cada servicio: sirven al lector y le dan a Google un camino hacia los artículos. */
+const GUIAS: Partial<Record<ServicioSlug, { slug: string; titulo: string }[]>> = {
+  "paginas-web": [
+    { slug: "cuanto-cuesta-una-pagina-web-en-uruguay", titulo: "Cuánto cuesta una página web en Uruguay en 2026" },
+    { slug: "cuanto-cuesta-una-tienda-online-en-uruguay", titulo: "Cuánto cuesta una tienda online en Uruguay en 2026" },
+  ],
+  "software-a-medida": [
+    { slug: "cuanto-cuesta-un-software-a-medida-en-uruguay", titulo: "Cuánto cuesta un software a medida en Uruguay en 2026" },
+  ],
+  automatizacion: [
+    { slug: "cuanto-cuesta-un-software-a-medida-en-uruguay", titulo: "Cuánto cuesta un software a medida en Uruguay en 2026" },
+  ],
+};
+
 const CARD_IMG = {
   software: "/img/servicios/card-software-2.webp",
   web: "/img/servicios/card-web.webp",
@@ -218,6 +232,21 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
         {/* Otros servicios (crema) */}
         <section className="bg-brand-cream px-5 pb-16 pt-6 text-[#0a0a0a] sm:px-8 sm:pb-24 sm:pt-10 lg:px-[6vw]">
           <div className="mx-auto max-w-5xl">
+            {(GUIAS[s.slug] ?? []).length > 0 && (
+              <nav aria-label="Guías relacionadas" className="mb-10 sm:mb-14">
+                <h2 className="font-body text-xl font-extrabold uppercase tracking-[-0.02em] sm:text-3xl">Guías de precios</h2>
+                <ul className="mt-4 flex flex-col gap-2">
+                  {GUIAS[s.slug]!.map((g) => (
+                    <li key={g.slug}>
+                      <Link href={`/blog/${g.slug}`} className="inline-flex items-center gap-2 font-body text-[15px] font-semibold text-brand-ink-on-cream transition-colors hover:text-brand-accent-ink sm:text-base">
+                        {g.titulo}
+                        <ArrowRight className="h-4 w-4 text-brand-accent" strokeWidth={2.5} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
             <h2 className="font-body text-xl font-extrabold uppercase tracking-[-0.02em] sm:text-3xl">Otros servicios</h2>
             <OtrosServicios items={otros.map((o) => ({ slug: o.slug, nombre: o.nombre, img: CARD_IMG[o.visual] }))} />
           </div>
