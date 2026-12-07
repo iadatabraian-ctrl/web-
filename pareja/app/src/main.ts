@@ -1,11 +1,13 @@
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { call, getToken, setToken } from "./api";
+import { API, call, getToken, setToken } from "./api";
 import { startSharing, stopSharing } from "./tracking";
 
 const root = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 let poll: number | undefined;
+let sock: WebSocket | null = null;
+let retry: number | undefined;
 
 function authView(msg = "") {
   root.innerHTML = `<div class="card"><h2>Pareja</h2>
@@ -62,16 +64,32 @@ async function mapView(partnerName: string) {
   document.getElementById("on")!.onclick = () => setSharing(true);
   document.getElementById("p30")!.onclick = () => setSharing(true, 30);
   document.getElementById("off")!.onclick = () => setSharing(false);
-  document.getElementById("out")!.onclick = async () => { clearInterval(poll); await stopSharing(); await call("PUT", "/api/sharing", { enabled: false }); setToken(null); authView(); };
-  const tick = async () => {
-    const r = await call<any>("GET", "/api/partner/location");
-    if (!r.data.sharing) { st.textContent = `${partnerName} no está compartiendo ahora.`; return; }
-    const ago = Math.max(0, Math.round((Date.now() - r.data.ts) / 60000));
-    st.textContent = `${partnerName}: hace ${ago} min${r.data.battery != null ? ` · batería ${r.data.battery}%` : ""}`;
-    const ll: [number, number] = [r.data.lng, r.data.lat];
+  document.getElementById("out")!.onclick = async () => { clearInterval(poll); clearTimeout(retry); if (sock) { sock.onclose = null; sock.close(); } await stopSharing(); await call("PUT", "/api/sharing", { enabled: false }); setToken(null); authView(); };
+  const show = (d: { lat: number; lng: number; battery?: number | null; ts: number }) => {
+    const ago = Math.max(0, Math.round((Date.now() - d.ts) / 60000));
+    st.textContent = `${partnerName}: hace ${ago} min${d.battery != null ? ` · batería ${d.battery}%` : ""}`;
+    const ll: [number, number] = [d.lng, d.lat];
     marker ? marker.setLngLat(ll) : (marker = new maplibregl.Marker({ color: "#e8456b" }).setLngLat(ll).addTo(map), map.setCenter(ll));
   };
-  clearInterval(poll); tick(); poll = window.setInterval(tick, 8000);
+  const hide = () => { st.textContent = `${partnerName} no está compartiendo ahora.`; marker?.remove(); marker = null; };
+  // Sondeo lento de respaldo: cubre arranque y cortes del WebSocket.
+  const tick = async () => {
+    const r = await call<any>("GET", "/api/partner/location");
+    r.data.sharing ? show(r.data) : hide();
+  };
+  // Tiempo real: el token viaja en el subprotocolo, no en la URL.
+  const connect = () => {
+    const t = getToken();
+    if (!t) return;
+    sock = new WebSocket(API.replace(/^http/, "ws") + "/ws", ["pareja", t]);
+    sock.onmessage = (e) => {
+      const m = JSON.parse(String(e.data));
+      m.type === "loc" ? show(m) : m.type === "stopped" && hide();
+    };
+    sock.onclose = () => { sock = null; retry = window.setTimeout(connect, 5000); };
+  };
+  clearInterval(poll); clearTimeout(retry); sock?.close();
+  tick(); connect(); poll = window.setInterval(tick, 60000);
 }
 
 getToken() ? home() : authView();

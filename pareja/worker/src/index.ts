@@ -1,11 +1,20 @@
 import { Hono } from "hono";
 import { hashPassword, randomToken, safeEqual, signJwt, verifyJwt } from "./crypto";
 
-type Env = { DB: D1Database; JWT_SECRET: string };
+export { CoupleRoom } from "./room";
+
+type Env = { DB: D1Database; JWT_SECRET: string; ROOM: DurableObjectNamespace };
 type Vars = { userId: string };
 
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 const now = () => Date.now();
+
+async function notifyPartner(c: { env: Env }, userId: string, message: unknown) {
+  const u = await c.env.DB.prepare("SELECT couple_id FROM users WHERE id = ?").bind(userId).first<{ couple_id: string | null }>();
+  if (!u?.couple_id) return;
+  const stub = c.env.ROOM.get(c.env.ROOM.idFromName(u.couple_id));
+  await stub.fetch("https://room/broadcast", { method: "POST", body: JSON.stringify({ from: userId, message }) });
+}
 const TOKEN_TTL = 60 * 60 * 24 * 30;
 const INVITE_TTL_MS = 48 * 60 * 60 * 1000;
 
@@ -35,6 +44,18 @@ app.post("/auth/login", async (c) => {
   const hash = await hashPassword(password, u?.pass_salt ?? randomToken(16));
   if (!u || !safeEqual(hash, u.pass_hash)) return c.json({ error: "credenciales inválidas" }, 401);
   return c.json({ token: await signJwt({ sub: u.id }, c.env.JWT_SECRET, TOKEN_TTL) });
+});
+
+// WebSocket: el token viaja en el subprotocolo (["pareja", token]) y no en la URL, para que no quede en logs.
+app.get("/ws", async (c) => {
+  if (c.req.header("Upgrade") !== "websocket") return c.text("esperaba websocket", 426);
+  const protos = (c.req.header("Sec-WebSocket-Protocol") ?? "").split(",").map((x) => x.trim());
+  const p = protos[0] === "pareja" && protos[1] ? await verifyJwt(protos[1], c.env.JWT_SECRET) : null;
+  if (!p?.sub) return c.text("no autorizado", 401);
+  const u = await c.env.DB.prepare("SELECT couple_id FROM users WHERE id = ?").bind(p.sub).first<{ couple_id: string | null }>();
+  if (!u?.couple_id) return c.text("sin pareja", 409);
+  const stub = c.env.ROOM.get(c.env.ROOM.idFromName(u.couple_id));
+  return stub.fetch("https://room/connect", { headers: { Upgrade: "websocket", "X-User-Id": p.sub } });
 });
 
 app.use("/api/*", async (c, next) => {
@@ -98,6 +119,7 @@ app.put("/api/sharing", async (c) => {
   const pausedUntil = pause_minutes && pause_minutes > 0 ? now() + pause_minutes * 60_000 : null;
   await c.env.DB.prepare("UPDATE sharing SET enabled = ?, paused_until = ?, updated_at = ? WHERE user_id = ?")
     .bind(enabled ? 1 : 0, pausedUntil, now(), id).run();
+  if (!enabled || pausedUntil) c.executionCtx.waitUntil(notifyPartner(c, id, { type: "stopped" }));
   return c.json({ enabled: !!enabled, paused_until: pausedUntil });
 });
 
@@ -122,6 +144,7 @@ app.post("/api/location", async (c) => {
   await c.env.DB.prepare(
     "INSERT INTO last_location (user_id,lat,lng,accuracy,battery,ts) VALUES (?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET lat=excluded.lat,lng=excluded.lng,accuracy=excluded.accuracy,battery=excluded.battery,ts=excluded.ts",
   ).bind(id, b.lat, b.lng, b.accuracy ?? null, battery, now()).run();
+  c.executionCtx.waitUntil(notifyPartner(c, id, { type: "loc", lat: b.lat, lng: b.lng, accuracy: b.accuracy ?? null, battery, ts: now() }));
   return c.json({ ok: true });
 });
 
