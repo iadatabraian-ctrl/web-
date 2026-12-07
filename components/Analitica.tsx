@@ -76,7 +76,7 @@ export function Analitica() {
     <>
       <Script src={`https://www.googletagmanager.com/gtag/js?id=${ID}`} strategy="afterInteractive" />
       <Script id="ga4-inicio" strategy="afterInteractive">
-        {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());gtag('config','${ID}');`}
+        {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;var p='denied';try{if(localStorage.getItem('deployuy-cookies')==='si')p='granted';}catch(e){}gtag('consent','default',{analytics_storage:'granted',ad_storage:p,ad_user_data:p,ad_personalization:p});gtag('js',new Date());gtag('config','${ID}');`}
       </Script>
     </>
   );

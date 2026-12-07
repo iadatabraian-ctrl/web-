@@ -169,7 +169,10 @@ export function CtaFooter() {
 
             <div className="mt-6 flex flex-col gap-1.5 border-t border-brand-ink-on-cream/15 pt-4 sm:mt-9 sm:pt-5 font-mono text-[10.5px] uppercase tracking-wide text-brand-ink-on-cream-soft sm:flex-row sm:items-center sm:justify-between">
               <span>© 2026 DeployUY — Todos los derechos reservados.</span>
-              <span>Desde Salto, para todo el país.</span>
+              <span>
+                <a href="/privacidad" className="underline underline-offset-2 hover:text-brand-accent">Privacidad y cookies</a>
+                {" · "}Desde Salto, para todo el país.
+              </span>
             </div>
           </div>
         </div>
