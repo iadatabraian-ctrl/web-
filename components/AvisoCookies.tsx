@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { Cookie } from "lucide-react";
 
 /* Aviso de cookies. Dos decisiones, con el mismo peso visual:
    - «Aceptar»: se habilitan las cookies de publicidad (remarketing de Google Ads).
@@ -48,28 +49,49 @@ export function AvisoCookies() {
   if (eleccion !== null) return null;
 
   const BOTON =
-    "rounded-full border border-white/30 px-4 py-2 font-body text-[13px] font-semibold text-brand-cream transition-colors hover:border-brand-accent hover:text-brand-accent";
+    "inline-flex min-h-11 flex-1 items-center justify-center rounded-full px-5 py-2.5 font-body text-[13px] font-semibold transition-colors sm:flex-none";
 
   return (
     <div
       role="region"
       aria-label="Aviso de cookies"
-      className="fixed inset-x-3 bottom-3 z-[60] mx-auto flex max-w-3xl flex-col gap-3 rounded-2xl bg-brand-black p-4 text-brand-cream shadow-2xl sm:flex-row sm:items-center sm:gap-5 sm:p-5"
+      className="cookies-in fixed inset-x-3 bottom-3 z-[60] mx-auto max-w-3xl overflow-hidden rounded-2xl border border-white/10 bg-brand-black text-brand-cream shadow-[0_20px_60px_-12px_rgba(0,0,0,0.6)] sm:bottom-5"
     >
-      <p className="font-body text-[13px] leading-relaxed text-brand-ink-on-black-soft sm:flex-1">
-        Usamos cookies para medir las visitas y, si las aceptás, para mostrarte anuncios de DeployUY en otros sitios.{" "}
-        <a href="/privacidad" className="text-brand-cream underline underline-offset-2 hover:text-brand-accent">
-          Más información
-        </a>
-        .
-      </p>
-      <div className="flex shrink-0 gap-2">
-        <button type="button" onClick={() => elegir(false)} className={BOTON}>
-          Solo necesarias
-        </button>
-        <button type="button" onClick={() => elegir(true)} className={BOTON}>
-          Aceptar
-        </button>
+      <span aria-hidden="true" className="block h-[3px] w-full bg-brand-accent" />
+      <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5">
+        <div className="flex items-start gap-3.5 sm:flex-1">
+          <span
+            aria-hidden="true"
+            className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-accent/15 text-brand-accent"
+          >
+            <Cookie className="h-5 w-5" strokeWidth={2} />
+          </span>
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-brand-accent">Cookies</p>
+            <p className="mt-1.5 font-body text-[13px] leading-relaxed text-brand-ink-on-black-soft">
+              Medimos las visitas para mejorar el sitio. Si aceptás, también mostramos anuncios de DeployUY en otros sitios.{" "}
+              <a href="/privacidad" className="text-brand-cream underline underline-offset-2 transition-colors hover:text-brand-accent">
+                Más información
+              </a>
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 gap-2.5">
+          <button
+            type="button"
+            onClick={() => elegir(false)}
+            className={`${BOTON} border border-white/30 text-brand-cream hover:border-brand-cream hover:bg-white/5`}
+          >
+            Solo necesarias
+          </button>
+          <button
+            type="button"
+            onClick={() => elegir(true)}
+            className={`${BOTON} border border-brand-accent bg-brand-accent text-brand-black hover:bg-brand-cream hover:border-brand-cream`}
+          >
+            Aceptar
+          </button>
+        </div>
       </div>
     </div>
   );
