@@ -64,6 +64,38 @@ export function ContactForm() {
       </div>
 
       <div>
+        <label htmlFor="proyecto" className="sr-only">
+          Tipo de proyecto
+        </label>
+        <select id="proyecto" name="proyecto" required defaultValue="" className={inputClass}>
+          <option value="" disabled>
+            Tipo de proyecto
+          </option>
+          <option>Página web</option>
+          <option>Tienda online</option>
+          <option>Sistema o software a medida</option>
+          <option>Agente de WhatsApp / automatización</option>
+          <option>Otro</option>
+        </select>
+      </div>
+
+      <div>
+        <label htmlFor="presupuesto" className="sr-only">
+          Presupuesto aproximado
+        </label>
+        <select id="presupuesto" name="presupuesto" required defaultValue="" className={inputClass}>
+          <option value="" disabled>
+            Presupuesto aproximado
+          </option>
+          <option>Menos de USD 300</option>
+          <option>USD 300 a 800</option>
+          <option>USD 800 a 2.000</option>
+          <option>Más de USD 2.000</option>
+          <option>Todavía no lo sé</option>
+        </select>
+      </div>
+
+      <div>
         <label htmlFor="mensaje" className="sr-only">
           Contanos qué necesita tu negocio
         </label>

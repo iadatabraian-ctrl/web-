@@ -54,6 +54,25 @@ export function Analitica() {
     };
     document.addEventListener("click", alHacerClic, { capture: true });
 
+    // Empezó a llenar el formulario (una vez por visita).
+    let formIniciado = false;
+    const alEnfocar = (e: FocusEvent) => {
+      if (formIniciado || !(e.target as Element | null)?.closest?.("form")) return;
+      formIniciado = true;
+      enviar("form_start", { pagina: location.pathname });
+    };
+    document.addEventListener("focusin", alEnfocar);
+
+    // Bajó hasta la mitad de la página (una vez por visita).
+    let mitad = false;
+    const alScrollear = () => {
+      const alto = document.documentElement.scrollHeight - window.innerHeight;
+      if (mitad || alto <= 0 || window.scrollY / alto < 0.5) return;
+      mitad = true;
+      enviar("scroll_50", { pagina: location.pathname });
+    };
+    window.addEventListener("scroll", alScrollear, { passive: true });
+
     // El formulario de contacto vuelve a la portada con «?enviado=1»: eso es un contacto logrado.
     // Se cuenta una sola vez por visita, aunque se recargue la página.
     if (new URLSearchParams(location.search).get("enviado") === "1") {
@@ -67,7 +86,11 @@ export function Analitica() {
       if (!yaContado) enviar("generate_lead", { formulario: "contacto" });
     }
 
-    return () => document.removeEventListener("click", alHacerClic, { capture: true });
+    return () => {
+      document.removeEventListener("click", alHacerClic, { capture: true });
+      document.removeEventListener("focusin", alEnfocar);
+      window.removeEventListener("scroll", alScrollear);
+    };
   }, []);
 
   if (!medir) return null;
