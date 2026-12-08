@@ -40,7 +40,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://deployuy.com"),
-  title: "DeployUY · Software a medida y páginas web en Uruguay",
+  title: "DeployUY · Software a medida y páginas web en Salto, Uruguay",
   description:
     "Software a medida y páginas web para negocios de todo Uruguay. También automatización y agentes de IA para WhatsApp. Consultora de Salto.",
   alternates: { canonical: "https://deployuy.com/", types: { "application/rss+xml": "https://deployuy.com/blog/feed.xml" } },
@@ -49,14 +49,14 @@ export const metadata: Metadata = {
     siteName: "DeployUY",
     url: "https://deployuy.com/",
     locale: "es_UY",
-    title: "DeployUY · Software a medida y páginas web en Uruguay",
+    title: "DeployUY · Software a medida y páginas web en Salto, Uruguay",
     description:
       "Software a medida y páginas web para negocios de todo Uruguay. También automatización y agentes de IA para WhatsApp. Consultora de Salto.",
     images: [{ url: "/img/og-hero.jpg", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "DeployUY · Software a medida y páginas web en Uruguay",
+    title: "DeployUY · Software a medida y páginas web en Salto, Uruguay",
     description:
       "Software a medida y páginas web para negocios de todo Uruguay. También automatización y agentes de IA para WhatsApp. Consultora de Salto.",
     images: ["/img/og-hero.jpg"],
@@ -82,7 +82,7 @@ const jsonLd = {
       "@type": "WebPage",
       "@id": "https://deployuy.com/#pagina",
       url: "https://deployuy.com/",
-      name: "DeployUY · Software a medida y páginas web en Uruguay",
+      name: "DeployUY · Software a medida y páginas web en Salto, Uruguay",
       inLanguage: "es-UY",
       isPartOf: { "@id": "https://deployuy.com/#sitio" },
       about: { "@id": ORG_ID },

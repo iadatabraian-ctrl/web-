@@ -51,7 +51,10 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
         description: s.metaDescription,
         url,
         serviceType: s.nombre,
-        areaServed: { "@type": "Country", name: "Uruguay" },
+        areaServed: [
+          { "@type": "City", name: "Salto" },
+          { "@type": "Country", name: "Uruguay" },
+        ],
         provider: {
           "@type": "ProfessionalService",
           "@id": `${SITE}/#organizacion`,
