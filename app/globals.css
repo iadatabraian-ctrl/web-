@@ -392,8 +392,3 @@ html.no-splash .seccion-indice { animation-delay: 0.4s; }
 /* Palabra DEPLOY de la portada: Barlow es más baja que la Saira anterior, se estira un poco a lo alto */
 :root { --alto-deploy: 1.4; }
 @media (min-width: 1024px) { :root { --alto-deploy: 1.22; } }
-
-/* Aviso de cookies: entra desde abajo, después del splash. Sin movimiento si el visitante lo prefiere. */
-@keyframes cookies-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-.cookies-in { animation: cookies-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) 2.2s both; }
-@media (prefers-reduced-motion: reduce) { .cookies-in { animation: none; } }

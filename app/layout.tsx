@@ -3,7 +3,6 @@ import { Anton, Barlow_Condensed, JetBrains_Mono, Montserrat, Saira } from "next
 import "./globals.css";
 import { AvisoBarra } from "@/components/AvisoBarra";
 import { Analitica } from "@/components/Analitica";
-import { AvisoCookies } from "@/components/AvisoCookies";
 
 const anton = Anton({
   variable: "--font-display",
@@ -153,7 +152,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AvisoBarra />
         {children}
         <Analitica />
-        <AvisoCookies />
       </body>
     </html>
   );

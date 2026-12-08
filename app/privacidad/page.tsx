@@ -6,7 +6,7 @@ const url = "https://deployuy.com/privacidad";
 
 export const metadata: Metadata = {
   title: "Privacidad y cookies | DeployUY",
-  description: "Qué datos trata deployuy.com, para qué se usan las cookies de medición y de publicidad, y cómo ejercer tus derechos.",
+  description: "Qué datos trata deployuy.com, para qué se usan las cookies de medición y cómo ejercer tus derechos.",
   alternates: { canonical: url },
   robots: { index: true, follow: true },
 };
@@ -30,8 +30,8 @@ const SECCIONES: { t: string; p: string[] }[] = [
     t: "Cookies",
     p: [
       "Medición (Google Analytics 4): cookies _ga y _ga_*. Sirven para contar visitas y ver qué páginas se usan. Se aplican de forma agregada.",
-      "Publicidad (Google Ads): solo si elegís «Aceptar» en el aviso. Permiten mostrarte anuncios de DeployUY en otros sitios después de visitar el nuestro (remarketing) y medir si un anuncio llevó a un contacto. Si elegís «Solo necesarias», no se activan.",
-      "Tu elección se guarda en este navegador, en el almacenamiento local, con el nombre deployuy-cookies. Podés cambiarla borrando los datos del sitio en tu navegador: el aviso vuelve a aparecer.",
+      "Medición de anuncios (Google Ads): si llegás desde un anuncio de Google, se guarda el identificador del clic para saber si ese anuncio llevó a un contacto. No usamos remarketing: no te mostramos anuncios de DeployUY en otros sitios ni armamos listas de personas que visitaron el sitio.",
+      "Podés borrar o bloquear las cookies desde la configuración de tu navegador. El sitio funciona igual.",
     ],
   },
   {
@@ -48,7 +48,7 @@ const SECCIONES: { t: string; p: string[] }[] = [
   },
   {
     t: "Cambios en este texto",
-    p: ["Última actualización: 7 de diciembre de 2026. Si cambia algo relevante, se actualiza esta página."],
+    p: ["Última actualización: 8 de diciembre de 2026. Si cambia algo relevante, se actualiza esta página."],
   },
 ];
 
