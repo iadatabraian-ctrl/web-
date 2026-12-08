@@ -6,7 +6,6 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { Bar } from "@/components/Bar";
-import { LineasFondo } from "@/components/LineasFondo";
 
 /* Servicios (sección clara, ver PRODUCT.md: colores planos fuera de las tarjetas).
    Abre con la frase de la ex sección Diagnóstico y muestra los 4 servicios como un carrusel en
@@ -93,8 +92,6 @@ export function Servicios() {
         <Bar className="max-sm:hidden" style={{ right: "14vw", top: "20vw", width: "4vw", height: "30vw", skew: 37, origin: "100% 0", fill: "rgba(255,92,26,0.08)" }} i={1} />
         <Bar className="max-lg:hidden" style={{ left: "-5vw", bottom: 0, width: "9vw", height: "20vw", skew: 37, origin: "0 100%", fill: "rgba(255,92,26,0.14)", edge: "left" }} i={2} />
       </div>
-
-      <LineasFondo kind="servicios" />
 
       <div className="relative mx-auto max-w-6xl">
         <motion.p
