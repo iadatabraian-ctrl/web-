@@ -70,8 +70,8 @@ function Content() {
         <Image
           src="/img/hero/hero-recorte.webp"
           alt=""
-          width={1122}
-          height={1402}
+          width={865}
+          height={1128}
           sizes="(min-width: 1024px) 30vw, 60vw"
           loading="lazy"
           fetchPriority="low"
@@ -101,8 +101,8 @@ function Content() {
           <Image
             src="/img/hero/hero-recorte.webp"
             alt=""
-            width={1122}
-            height={1402}
+            width={865}
+            height={1128}
             priority
             sizes="(min-width: 1024px) 44vw, 105vw"
             className={`h-auto w-full ${t.img}`}
