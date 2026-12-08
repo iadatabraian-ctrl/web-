@@ -242,7 +242,7 @@ export const SERVICIOS: Servicio[] = [
     visual: "automatizacion",
     nombre: "Automatización de procesos",
     eyebrow: "AUTOMATIZACIÓN",
-    metaTitle: "Automatización de procesos para empresas | DeployUY · Salto",
+    metaTitle: "Automatización de procesos para empresas | DeployUY",
     metaDescription:
       "Automatización de procesos empresariales en Uruguay: conectamos sus herramientas y eliminamos tareas manuales repetitivas. Desde Salto, con atención directa.",
     h1: "Automatización de procesos para empresas en Uruguay",
@@ -329,7 +329,7 @@ export const SERVICIOS: Servicio[] = [
     visual: "agentes",
     nombre: "Agentes de IA para WhatsApp e Instagram",
     eyebrow: "AGENTES DE IA",
-    metaTitle: "Agentes de IA para WhatsApp e Instagram | DeployUY · Salto",
+    metaTitle: "Agentes de IA para WhatsApp e Instagram | DeployUY",
     metaDescription:
       "Agentes de inteligencia artificial para WhatsApp e Instagram: atienden consultas, califican contactos y están disponibles todo el día. Desde Salto, Uruguay.",
     h1: "Agentes de IA para WhatsApp e Instagram",
