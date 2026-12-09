@@ -10,6 +10,30 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
+      url: "https://deployuy.com/paginas-web",
+      lastModified: new Date("2026-12-02"),
+      changeFrequency: "monthly" as const,
+      priority: 0.9,
+    },
+    {
+      url: "https://deployuy.com/software-a-medida",
+      lastModified: new Date("2026-12-02"),
+      changeFrequency: "monthly" as const,
+      priority: 0.9,
+    },
+    {
+      url: "https://deployuy.com/automatizacion",
+      lastModified: new Date("2026-12-02"),
+      changeFrequency: "monthly" as const,
+      priority: 0.9,
+    },
+    {
+      url: "https://deployuy.com/agentes-whatsapp",
+      lastModified: new Date("2026-12-02"),
+      changeFrequency: "monthly" as const,
+      priority: 0.9,
+    },
+    {
       url: "https://deployuy.com/nosotros",
       lastModified: new Date("2026-12-03"),
       changeFrequency: "yearly" as const,
