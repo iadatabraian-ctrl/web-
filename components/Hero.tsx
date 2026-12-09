@@ -85,7 +85,7 @@ function Content() {
         className={`hero-in-left pointer-events-none absolute inset-x-0 top-[21vw] z-[1] block select-none whitespace-nowrap text-center [font-family:var(--font-barlow),sans-serif] text-[26vw] font-black italic leading-[0.8] pb-[0.24em] tracking-[-0.02em] bg-[linear-gradient(to_bottom,#fff_30%,rgba(255,255,255,0.12)_100%)] bg-clip-text text-transparent lg:top-[3.8vw] lg:text-[23.2vw]`}
         style={{ animationDelay: "0.05s", scale: "1 var(--alto-deploy)", transformOrigin: "top center" }}
       >
-        Deploy<span className="pr-[0.08em] bg-[linear-gradient(to_bottom,#0a0a0a_30%,rgba(10,10,10,0.08)_100%)] bg-clip-text text-transparent">UY</span>
+        DeployUY
       </span>
 
       {/* Figura: centrada, delante de la palabra. Solo asoma desde abajo, para que "DEPLOY" se lea entero. */}
