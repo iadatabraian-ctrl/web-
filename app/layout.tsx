@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Anton, Barlow_Condensed, JetBrains_Mono, Montserrat, Saira } from "next/font/google";
+import { Anton, Barlow_Condensed, Inter_Tight, JetBrains_Mono, Montserrat, Saira } from "next/font/google";
 import "./globals.css";
 import { AvisoBarra } from "@/components/AvisoBarra";
 import { Analitica } from "@/components/Analitica";
@@ -29,6 +29,14 @@ const barlow = Barlow_Condensed({
   variable: "--font-barlow",
   weight: "900",
   style: ["italic"],
+  subsets: ["latin"],
+});
+
+// Portada estilo póster: palabra gigante y año en Inter Tight Black itálica; titular en Bold.
+const grot = Inter_Tight({
+  variable: "--font-grot",
+  weight: ["700", "900"],
+  style: ["normal", "italic"],
   subsets: ["latin"],
 });
 
@@ -142,7 +150,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="es"
-      className={`${anton.variable} ${montserrat.variable} ${jetbrainsMono.variable} ${saira.variable} ${barlow.variable} antialiased`}
+      className={`${anton.variable} ${montserrat.variable} ${jetbrainsMono.variable} ${saira.variable} ${barlow.variable} ${grot.variable} antialiased`}
     >
       <body>
         <script

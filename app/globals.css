@@ -325,6 +325,19 @@
 @media (prefers-reduced-motion: reduce) {
   .hero-in-left, .hero-in-below, .hero-in-fig, .hero-in-fade { animation: none; }
 }
+/* Cortes diagonales finos sobre letras gigantes (portada). --c1 y --c2 ubican cada corte a lo
+   largo del degradé; el ancho del corte va en em para que escale con la letra. */
+.cortes {
+  --cw: 0.0085em;
+  -webkit-mask-image:
+    linear-gradient(152deg, #000 calc(var(--c1) - var(--cw)), transparent calc(var(--c1) - var(--cw)), transparent calc(var(--c1) + var(--cw)), #000 calc(var(--c1) + var(--cw))),
+    linear-gradient(152deg, #000 calc(var(--c2) - var(--cw)), transparent calc(var(--c2) - var(--cw)), transparent calc(var(--c2) + var(--cw)), #000 calc(var(--c2) + var(--cw)));
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(152deg, #000 calc(var(--c1) - var(--cw)), transparent calc(var(--c1) - var(--cw)), transparent calc(var(--c1) + var(--cw)), #000 calc(var(--c1) + var(--cw))),
+    linear-gradient(152deg, #000 calc(var(--c2) - var(--cw)), transparent calc(var(--c2) - var(--cw)), transparent calc(var(--c2) + var(--cw)), #000 calc(var(--c2) + var(--cw)));
+  mask-composite: intersect;
+}
 @keyframes hero-float {
   0%,
   100% {

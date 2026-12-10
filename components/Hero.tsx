@@ -79,11 +79,13 @@ function Content() {
         />
       </div>
 
-      {/* Palabra gigante, detrás de la figura (decorativa; el titular real va abajo) */}
+      {/* Palabra gigante, detrás de la figura (decorativa; el titular real va abajo).
+          Estilo póster: Inter Tight Black itálica, como la cursiva del logo, con dos cortes diagonales
+          finos (clase .cortes en globals.css). En laptop ocupa la grilla de 5vw a 95vw. */}
       <span
         aria-hidden="true"
-        className={`hero-in-left pointer-events-none absolute inset-x-0 top-[21vw] z-[1] block select-none whitespace-nowrap text-center [font-family:var(--font-barlow),sans-serif] text-[26vw] font-black italic leading-[0.8] pb-[0.24em] tracking-[-0.02em] bg-[linear-gradient(to_bottom,#fff_30%,rgba(255,255,255,0.12)_100%)] bg-clip-text text-transparent lg:top-[3.8vw] lg:text-[23.2vw]`}
-        style={{ animationDelay: "0.05s", scale: "1 var(--alto-deploy)", transformOrigin: "top center" }}
+        className="cortes hero-in-left pointer-events-none absolute inset-x-0 top-[31vw] z-[1] block select-none whitespace-nowrap text-center [font-family:var(--font-grot),sans-serif] text-[19.6vw] font-black italic leading-[0.9] tracking-[-0.055em] text-white lg:inset-x-auto lg:left-[5vw] lg:top-[6vw] lg:text-left lg:text-[20.6vw]"
+        style={{ animationDelay: "0.05s", ["--c1" as string]: "34%", ["--c2" as string]: "71%" }}
       >
         DeployUY
       </span>
@@ -110,47 +112,59 @@ function Content() {
         </div>
       </div>
 
+      {/* Año en negro, detrás de la figura y partido en dos pares ("20" · "26") que flanquean la estatua,
+          así los cuatro números se leen. Sale del reloj al generar la página: se renueva solo con cada despliegue. */}
+      <div
+        aria-hidden="true"
+        className="hero-in-fig pointer-events-none absolute inset-x-[1.5vw] top-[106vw] z-[1] flex select-none justify-between whitespace-nowrap [font-family:var(--font-grot),sans-serif] text-[15vw] font-black italic leading-[0.8] tracking-[-0.05em] text-brand-black lg:inset-x-auto lg:left-[16.6vw] lg:top-[27vw] lg:w-[66.7vw] lg:text-[13.6vw]"
+        style={{ animationDelay: "0.2s" }}
+      >
+        <span className="cortes" style={{ ["--c1" as string]: "22%", ["--c2" as string]: "78%" }}>{String(new Date().getFullYear()).slice(0, 2)}</span>
+        <span className="cortes" style={{ ["--c1" as string]: "22%", ["--c2" as string]: "78%" }}>{String(new Date().getFullYear()).slice(2)}</span>
+      </div>
+
       {/* Fundido al color del fondo, para que el texto se lea sobre el pie de la figura */}
       <div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-[40svh] bg-gradient-to-t to-transparent lg:h-[30svh] ${t.fade}`} />
 
       {/* Titular, bajada y botones: abajo, sobre el pie difuminado de la figura */}
-      <div className="absolute inset-x-0 bottom-0 z-[3] flex flex-col items-center px-5 pb-[calc(clamp(2.5rem,8vw,7rem)+1.25rem)] sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:px-[5vw]">
-        <h1 className="text-center lg:text-left">
+      <div className="absolute inset-x-0 bottom-0 z-[3] flex flex-col items-start px-[7vw] pb-[calc(clamp(2.5rem,8vw,7rem)+1.25rem)] sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:px-[5vw]">
+        <h1 className="text-left normal-case">
           <span
-            className={`hero-in-left block font-body text-[7vw] font-extrabold uppercase leading-[1.04] tracking-[-0.02em] sm:text-[5vw] lg:text-[3.6vw] ${t.h1a}`}
+            className="hero-in-left block [font-family:var(--font-grot),sans-serif] text-[9vw] font-bold leading-[1.04] tracking-[-0.02em] text-white sm:text-[6vw] lg:text-[4.3vw]"
             style={{ animationDelay: "0.3s" }}
           >
-            Software a medida,{" "}
+            Software a medida.{" "}
           </span>
           <span
-            className={`hero-in-left block font-body text-[10vw] font-extrabold uppercase leading-[1.04] tracking-[-0.02em] sm:text-[7vw] lg:text-[5vw] ${t.h1b}`}
+            className="hero-in-left block [font-family:var(--font-grot),sans-serif] text-[9vw] font-bold leading-[1.04] tracking-[-0.02em] text-white sm:text-[6vw] lg:text-[4.3vw]"
             style={{ animationDelay: "0.45s" }}
           >
-            y páginas web.
+            Páginas web.
           </span>
         </h1>
 
-        <div className="mt-3 flex flex-col items-center lg:mt-0 lg:items-start lg:pb-[0.6vw]">
+        <div className="mt-4 flex flex-col items-start lg:mt-0 lg:pb-[0.6vw]">
+          <span aria-hidden="true" className="hero-in-below mb-4 block h-[2px] w-12 bg-white/80" style={{ animationDelay: "0.8s" }} />
           <p
             style={{ animationDelay: "0.85s" }}
-            className={`hero-in-below max-w-[22rem] text-center font-mont ${t.pz} leading-snug ${t.p} lg:max-w-[24rem] lg:text-left`}
+            className={`hero-in-below max-w-[22rem] text-left font-mont font-light ${t.pz} leading-snug ${t.p} lg:max-w-[24rem]`}
           >
             Consultora de desarrollo en Salto, Uruguay. Sistemas a medida, sitios web, automatizaciones y agentes de WhatsApp.
           </p>
           <div
             style={{ animationDelay: "1s" }}
-            className={`hero-in-below mt-4 flex items-center justify-center gap-2.5 lg:mt-5 lg:justify-start lg:gap-3`}
+            className={`hero-in-below mt-5 flex items-center justify-start gap-2.5 lg:mt-5 lg:gap-3`}
           >
             <a
               href="#hablemos"
-              className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-5 py-3 font-mont ${t.bz} font-bold uppercase tracking-wide transition-[transform,background-color] duration-200 ease-out active:scale-[0.97] sm:px-7 sm:py-3.5 ${t.btn1}`}
+              className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-5 py-3 font-mont ${t.bz} font-bold transition-[transform,background-color] duration-200 ease-out active:scale-[0.97] sm:px-7 sm:py-3.5 ${t.btn1}`}
             >
               Hablemos
               <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
             </a>
             <a
               href="#servicios"
-              className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-5 py-3 font-mont ${t.bz} font-bold uppercase tracking-wide transition-[transform,border-color] duration-200 ease-out active:scale-[0.97] sm:px-7 sm:py-3.5 ${t.btn2}`}
+              className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-5 py-3 font-mont ${t.bz} font-bold transition-[transform,border-color] duration-200 ease-out active:scale-[0.97] sm:px-7 sm:py-3.5 ${t.btn2}`}
             >
               Ver servicios
               <ArrowUpRight className="h-4 w-4" strokeWidth={2.5} />
