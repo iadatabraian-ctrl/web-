@@ -8,7 +8,6 @@ import { Visor } from "@/components/demo/Visor";
 import {
   DESCUENTO_MAYORISTA,
   PRODUCTOS,
-  TALLES,
   UMBRAL_MAYORISTA,
   pesos,
   type Producto,
@@ -20,7 +19,7 @@ import {
    y el dueño lo confirma desde el mismo chat. El carrito sigue el de EMY (tarjetas, pasos, contador). */
 
 type Linea = { id: string; t: Talle; q: number };
-type Pago = "entrega" | "mp" | "transf";
+type Pago = "giro" | "transf" | "mp";
 type Envio = "retiro" | "envio";
 
 const POR_ID = new Map(PRODUCTOS.map((p) => [p.id, p]));
@@ -28,14 +27,15 @@ const WA_LA_QUIERO = `https://wa.me/59898648853?text=${encodeURIComponent("Hola,
 const DESDE = Math.min(...PRODUCTOS.map((p) => p.precio));
 
 const PAGOS: { id: Pago; titulo: string; ayuda: string }[] = [
-  { id: "entrega", titulo: "Pago contra entrega", ayuda: "Pagás al recibir. El dueño confirma el pedido por WhatsApp antes de despachar." },
-  { id: "mp", titulo: "Mercado Pago", ayuda: "Se abre el pago de Mercado Pago, con tarjeta o con cuenta. En esta demo no se cobra." },
+  { id: "giro", titulo: "Giro", ayuda: "Te pasamos los datos del giro por WhatsApp y confirmás con el comprobante." },
   { id: "transf", titulo: "Transferencia", ayuda: "Te pasamos los datos de la cuenta por WhatsApp y confirmás con el comprobante." },
+  { id: "mp", titulo: "Mercado Pago y tarjetas", ayuda: "Se abre el pago de Mercado Pago, con tarjeta o con cuenta. En esta demo no se cobra." },
 ];
 const ENVIOS: { id: Envio; titulo: string; icono: typeof Store }[] = [
-  { id: "retiro", titulo: "Retiro en el local", icono: Store },
-  { id: "envio", titulo: "Envío a todo el país", icono: Truck },
+  { id: "envio", titulo: "Envío por DAC al interior", icono: Truck },
+  { id: "retiro", titulo: "Montevideo: lo coordinamos", icono: Store },
 ];
+const ENVIO_TEXTO = "Por DAC al interior y fuera de Montevideo.";
 
 function textoPedido(lineas: Linea[], total: number, mayorista: boolean, pago: Pago, envio: Envio, nombre: string, ciudad: string) {
   const items = lineas.map((l) => `• ${POR_ID.get(l.id)!.nombre} · talle ${l.t} · x${l.q}`);
@@ -54,7 +54,7 @@ function textoPedido(lineas: Linea[], total: number, mayorista: boolean, pago: P
 export function DemoTienda() {
   const [sel, setSel] = useState<Record<string, Talle | null>>({});
   const [lineas, setLineas] = useState<Linea[]>([]);
-  const [pago, setPago] = useState<Pago>("entrega");
+  const [pago, setPago] = useState<Pago>("giro");
   const [envio, setEnvio] = useState<Envio>("envio");
   const [nombre, setNombre] = useState("");
   const [ciudad, setCiudad] = useState("");
@@ -173,7 +173,7 @@ export function DemoTienda() {
             Descubrí tu<br />nuevo estilo
           </h1>
           <p className="mt-5 max-w-md text-base text-white/75">
-            Short y remera desde {pesos(DESDE)}. Envíos a todo el país y pago contra entrega. Desde {UMBRAL_MAYORISTA} prendas, precio mayorista.
+            Short y remera desde {pesos(DESDE)}. Envíos por DAC al interior. Pagá con giro, transferencia, Mercado Pago o tarjeta. Desde {UMBRAL_MAYORISTA} prendas, precio mayorista.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <button
@@ -198,80 +198,27 @@ export function DemoTienda() {
       <main ref={refCatalogo} className="mx-auto max-w-6xl scroll-mt-16 px-4 py-10 sm:px-6">
         <div className="mb-6 flex items-end justify-between gap-4">
           <h2 className="[font-family:var(--font-grot),sans-serif] text-3xl font-black uppercase tracking-tight sm:text-4xl">Colección</h2>
-          <p className="text-xs text-[#5c5c58] sm:text-sm">{PRODUCTOS.length} conjuntos · tocá la foto para verla en grande</p>
+          <p className="text-xs text-[#5c5c58] sm:text-sm">{PRODUCTOS.length} conjuntos · tocá uno para ver el detalle</p>
         </div>
 
         <section aria-label="Catálogo" className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {PRODUCTOS.map((p, i) => {
-            const t = talleDe(p.id);
-            const quedan = t ? p.stock[t] : null;
-            return (
-              <article key={p.id} className="flex flex-col overflow-hidden rounded-2xl border border-black/10 bg-white">
-                <button
-                  type="button"
-                  onClick={() => setVisor(i)}
-                  aria-label={`Ver ${p.nombre} en grande`}
-                  className="group relative block aspect-square w-full cursor-zoom-in overflow-hidden bg-black/5"
-                >
+          {PRODUCTOS.map((p, i) => (
+            <article key={p.id} className="overflow-hidden rounded-2xl border border-black/10 bg-white transition-shadow hover:shadow-[0_10px_30px_-12px_rgba(0,0,0,.25)]">
+              <button type="button" onClick={() => setVisor(i)} aria-label={`${p.nombre}, ${pesos(p.precio)}. Ver detalle`} className="group block w-full cursor-pointer text-left">
+                <span className="relative block aspect-square w-full overflow-hidden bg-black/5">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.foto} alt={p.nombre} loading="lazy" className="size-full object-cover motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-[1.04]" />
+                  <img src={p.foto} alt="" loading="lazy" className="size-full object-cover motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-[1.04]" />
                   <span aria-hidden className="absolute bottom-2 right-2 grid size-8 place-items-center rounded-full bg-[#0b0b0c]/70 text-white backdrop-blur">
                     <Expand className="size-4" strokeWidth={2.2} />
                   </span>
-                </button>
-                <div className="flex flex-1 flex-col gap-2.5 p-3">
-                  <div>
-                    <h3 className="text-sm font-bold leading-tight sm:text-[15px]">{p.nombre}</h3>
-                    <p className="mt-0.5 text-[11px] leading-snug text-[#5c5c58] sm:text-xs">{p.descripcion}</p>
-                  </div>
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="whitespace-nowrap text-base font-extrabold">{pesos(p.precio)}</span>
-                    <span className="whitespace-nowrap text-[10px] text-[#5c5c58]">mayorista {pesos(p.precio * (1 - DESCUENTO_MAYORISTA))}</span>
-                  </div>
-                  <div className="flex gap-1.5" role="radiogroup" aria-label={`Talle de ${p.nombre}`}>
-                    {TALLES.map((x) => (
-                      <button
-                        key={x}
-                        type="button"
-                        role="radio"
-                        aria-checked={t === x}
-                        disabled={p.stock[x] === 0}
-                        onClick={() => elegir(p.id, x)}
-                        className={`h-8 flex-1 cursor-pointer rounded-lg border text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:text-black/30 disabled:line-through ${
-                          t === x ? "border-[#0b0b0c] bg-[#0b0b0c] text-white" : "border-black/20 hover:border-black/60"
-                        }`}
-                      >
-                        {x}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="min-h-4 text-[11px] text-[#5c5c58]" aria-live="polite">
-                    {quedan === null ? "Elegí un talle" : quedan <= 3 ? `Quedan ${quedan}` : "En stock"}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => agregar(p)}
-                    disabled={!t}
-                    className={`mt-auto inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-bold transition-[transform,background-color] active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-black/20 disabled:text-white ${
-                      agregadoId === p.id ? "border border-[#2dd4cf] bg-[#2dd4cf]/15 text-[#0b0b0c]" : "bg-[#0b0b0c] text-white hover:bg-black/80"
-                    }`}
-                  >
-                    {agregadoId === p.id ? (
-                      <>
-                        <Check className="size-4" strokeWidth={2.8} />
-                        Agregado
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="size-4" strokeWidth={2.6} />
-                        Agregar<span className="hidden sm:inline">&nbsp;al pedido</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </article>
-            );
-          })}
+                </span>
+                <span className="block p-3">
+                  <span className="block text-sm font-bold leading-tight sm:text-[15px]">{p.nombre}</span>
+                  <span className="mt-1.5 block text-base font-extrabold tabular-nums">{pesos(p.precio)}</span>
+                </span>
+              </button>
+            </article>
+          ))}
         </section>
 
         {chat && (
@@ -320,6 +267,8 @@ export function DemoTienda() {
           indice={visor}
           talle={talleDe(PRODUCTOS[visor].id)}
           agregado={agregadoId === PRODUCTOS[visor].id}
+          pagos={PAGOS.map((x) => x.titulo)}
+          envio={ENVIO_TEXTO}
           onIndice={setVisor}
           onTalle={elegir}
           onAgregar={agregar}
