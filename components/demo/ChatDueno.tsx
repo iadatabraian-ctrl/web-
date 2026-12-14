@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /* Teléfono con el chat de WhatsApp del dueño. Los mensajes aparecen de a uno, como llegarían. */
-export function ChatDueno({ texto, reserva }: { texto: string; reserva: string }) {
+export function ChatDueno({ texto, reserva, marca, logo }: { texto: string; reserva: string; marca: string; logo: string }) {
   const [paso, setPaso] = useState(1);
   const [decision, setDecision] = useState<null | "ok" | "sin">(null);
   const [cierre, setCierre] = useState(false);
@@ -31,9 +31,9 @@ export function ChatDueno({ texto, reserva }: { texto: string; reserva: string }
     <div className="mx-auto w-full max-w-[320px] rounded-[30px] border-[7px] border-[#0b0b0b] bg-[#0b0b0b] shadow-[0_30px_60px_-30px_rgba(0,0,0,.8)]">
       <div className="flex items-center gap-2.5 rounded-t-[22px] bg-[#075e54] px-3.5 py-3 text-white">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/demo/shoka/logo.png" alt="" className="size-8 rounded-full" />
+        <img src={logo} alt="" className="size-8 rounded-full" />
         <div className="leading-tight">
-          <p className="text-sm font-semibold">SHOKA · pedidos</p>
+          <p className="text-sm font-semibold">{marca} · pedidos</p>
           <p className="text-[11px] text-white/70">en línea</p>
         </div>
       </div>

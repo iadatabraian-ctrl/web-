@@ -1,23 +1,11 @@
 /* Datos de la demo privada para SHOKA (/demo/shoka). Fotos tomadas del canal de WhatsApp de la tienda;
    precios, stock y talles son de ejemplo. */
 
-export type Talle = "S" | "M" | "L" | "XL";
-export const TALLES: Talle[] = ["S", "M", "L", "XL"];
+import { pesos, waLaQuiero, type Producto, type TiendaConfig } from "@/lib/demo-tienda";
 
-export const UMBRAL_MAYORISTA = 6;
-export const DESCUENTO_MAYORISTA = 0.2;
+const UMBRAL = 6;
 
-export type Producto = {
-  id: string;
-  nombre: string;
-  descripcion: string;
-  composicion: string; // de ejemplo: SHOKA debe confirmar la real
-  precio: number;
-  foto: string;
-  stock: Record<Talle, number>;
-};
-
-export const PRODUCTOS: Producto[] = [
+const PRODUCTOS: Producto[] = [
   { id: "boca", nombre: "Conjunto azul y blanco", descripcion: "Remera azul con short blanco. Con campera, $2.890.", composicion: "Remera y short de poliéster deportivo.", precio: 2290, foto: "/demo/shoka/boca.jpg", stock: { S: 3, M: 6, L: 4, XL: 2 } },
   { id: "alemania-negro", nombre: "Conjunto polo negro", descripcion: "Polo negro con short deportivo con cierres. Con campera y pantalón, $2.990.", composicion: "Polo de poliéster; short de tela liviana con cierres.", precio: 2290, foto: "/demo/shoka/alemania-negro.jpg", stock: { S: 2, M: 5, L: 5, XL: 3 } },
   { id: "alemania-blanco", nombre: "Conjunto polo blanco", descripcion: "Polo blanco con short negro con franjas. Con campera y pantalón, $2.990.", composicion: "Polo de poliéster; short de tela liviana con cierres.", precio: 2290, foto: "/demo/shoka/alemania-blanco.jpg", stock: { S: 0, M: 4, L: 3, XL: 2 } },
@@ -32,7 +20,39 @@ export const PRODUCTOS: Producto[] = [
   { id: "gta-blanco", nombre: "Conjunto estampado blanco y verde", descripcion: "Remera blanca estampada con short verde y franjas.", composicion: "Remera de algodón estampada; short de algodón.", precio: 2890, foto: "/demo/shoka/gta-blanco.jpg", stock: { S: 2, M: 5, L: 4, XL: 0 } },
 ];
 
-/* Formato manual para evitar diferencias de Intl entre servidor y navegador. */
-export function pesos(n: number): string {
-  return "$ " + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-}
+const DESDE = Math.min(...PRODUCTOS.map((p) => p.precio));
+
+export const SHOKA: TiendaConfig = {
+  slug: "shoka",
+  nombre: "SHOKA",
+  marca: "SHOKA",
+  logo: "/demo/shoka/logo.png",
+  hero: "/demo/shoka/hero.jpg",
+  heroPos: "50% 26%",
+  heroOscuro: true,
+  acento: "#2dd4cf",
+  acentoOscuro: "#0b7a75",
+  eyebrow: "Nuevos ingresos",
+  tituloL1: "Descubrí tu",
+  tituloL2: "nuevo estilo",
+  subtitulo: `Conjuntos de short y remera desde ${pesos(DESDE)}. Envíos por DAC al interior. Pagá con giro, transferencia, Mercado Pago o tarjeta. Desde ${UMBRAL} prendas, precio mayorista.`,
+  ctaCatalogo: "Ver conjuntos",
+  tituloCatalogo: "Colección",
+  unidades: "conjuntos",
+  tocar: "tocá uno",
+  vacio: "Todavía no elegiste ningún conjunto.",
+  umbral: UMBRAL,
+  descuento: 0.2,
+  productos: PRODUCTOS,
+  pagos: [
+    { id: "giro", titulo: "Giro", ayuda: "Te pasamos los datos del giro por WhatsApp y confirmás con el comprobante." },
+    { id: "transf", titulo: "Transferencia", ayuda: "Te pasamos los datos de la cuenta por WhatsApp y confirmás con el comprobante." },
+    { id: "mp", titulo: "Mercado Pago y tarjetas", ayuda: "Se abre el pago de Mercado Pago, con tarjeta o con cuenta. En esta demo no se cobra." },
+  ],
+  envios: [
+    { id: "envio", titulo: "Envío por DAC al interior" },
+    { id: "retiro", titulo: "Montevideo: lo coordinamos" },
+  ],
+  envioTexto: "Por DAC al interior y fuera de Montevideo.",
+  waLaQuiero: waLaQuiero("SHOKA"),
+};

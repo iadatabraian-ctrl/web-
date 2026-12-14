@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DemoTienda } from "@/components/demo/DemoTienda";
+import { SHOKA } from "@/lib/demo-shoka";
 
 /* Demo privada para mostrar a prospectos: sin indexar, fuera del sitemap y sin enlaces desde el sitio. */
 const titulo = "Demo para SHOKA | DeployUY";
@@ -14,5 +15,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <DemoTienda />;
+  return <DemoTienda config={SHOKA} />;
 }

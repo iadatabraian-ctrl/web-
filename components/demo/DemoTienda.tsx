@@ -1,61 +1,42 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Expand, MessageCircle, Minus, Plus, ShoppingBag, Store, Truck, X } from "lucide-react";
 import { ChatDueno } from "@/components/demo/ChatDueno";
 import { Visor } from "@/components/demo/Visor";
-import {
-  DESCUENTO_MAYORISTA,
-  PRODUCTOS,
-  UMBRAL_MAYORISTA,
-  pesos,
-  type Producto,
-  type Talle,
-} from "@/lib/demo-shoka";
+import { pesos, type Producto, type Talle, type TiendaConfig } from "@/lib/demo-tienda";
 
-/* Demo de tienda para SHOKA (/demo/shoka). Todo es de ejemplo: no cobra, no envía y no guarda nada.
+/* Demo de tienda para prospectos (/demo/<cliente>). Todo es de ejemplo: no cobra, no envía y no guarda nada.
    Muestra el recorrido completo: el cliente arma el pedido en la web, llega a WhatsApp ya escrito
-   y el dueño lo confirma desde el mismo chat. El carrito sigue el de EMY (tarjetas, pasos, contador). */
+   y el dueño lo confirma desde el mismo chat. El carrito sigue el de EMY (tarjetas, pasos, contador).
+   Todo lo propio de cada cliente (fotos, textos, colores, productos) viene en `config`. */
 
 type Linea = { id: string; t: Talle; q: number };
-type Pago = "giro" | "transf" | "mp";
-type Envio = "retiro" | "envio";
+const ICONOS = { envio: Truck, retiro: Store } as const;
 
-const POR_ID = new Map(PRODUCTOS.map((p) => [p.id, p]));
-const WA_LA_QUIERO = `https://wa.me/59898648853?text=${encodeURIComponent("Hola, vi la demo de la tienda para SHOKA y la quiero.")}`;
-const DESDE = Math.min(...PRODUCTOS.map((p) => p.precio));
-
-const PAGOS: { id: Pago; titulo: string; ayuda: string }[] = [
-  { id: "giro", titulo: "Giro", ayuda: "Te pasamos los datos del giro por WhatsApp y confirmás con el comprobante." },
-  { id: "transf", titulo: "Transferencia", ayuda: "Te pasamos los datos de la cuenta por WhatsApp y confirmás con el comprobante." },
-  { id: "mp", titulo: "Mercado Pago y tarjetas", ayuda: "Se abre el pago de Mercado Pago, con tarjeta o con cuenta. En esta demo no se cobra." },
-];
-const ENVIOS: { id: Envio; titulo: string; icono: typeof Store }[] = [
-  { id: "envio", titulo: "Envío por DAC al interior", icono: Truck },
-  { id: "retiro", titulo: "Montevideo: lo coordinamos", icono: Store },
-];
-const ENVIO_TEXTO = "Por DAC al interior y fuera de Montevideo.";
-
-function textoPedido(lineas: Linea[], total: number, mayorista: boolean, pago: Pago, envio: Envio, nombre: string, ciudad: string) {
-  const items = lineas.map((l) => `• ${POR_ID.get(l.id)!.nombre} · talle ${l.t} · x${l.q}`);
+function textoPedido(c: TiendaConfig, por: Map<string, Producto>, lineas: Linea[], total: number, mayorista: boolean, pago: string, envio: string, nombre: string, ciudad: string) {
+  const items = lineas.map((l) => `• ${por.get(l.id)!.nombre} · talle ${l.t} · x${l.q}`);
   return [
     "Pedido nuevo #1042",
     "",
     ...items,
     "",
     `Total: ${pesos(total)}${mayorista ? " (precio mayorista)" : ""}`,
-    `Pago: ${PAGOS.find((x) => x.id === pago)!.titulo}`,
-    `Entrega: ${ENVIOS.find((x) => x.id === envio)!.titulo}`,
+    `Pago: ${c.pagos.find((x) => x.id === pago)!.titulo}`,
+    `Entrega: ${c.envios.find((x) => x.id === envio)!.titulo}`,
     `Cliente: ${nombre.trim() || "—"}${ciudad.trim() ? ` (${ciudad.trim()})` : ""}`,
   ].join("\n");
 }
 
-export function DemoTienda() {
+export function DemoTienda({ config }: { config: TiendaConfig }) {
+  const { productos, pagos, envios } = config;
+  const oscuro = config.heroOscuro;
+  const porId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
   const [sel, setSel] = useState<Record<string, Talle | null>>({});
   const [lineas, setLineas] = useState<Linea[]>([]);
-  const [pago, setPago] = useState<Pago>("giro");
-  const [envio, setEnvio] = useState<Envio>("envio");
+  const [pago, setPago] = useState(pagos[0].id);
+  const [envio, setEnvio] = useState<string>(envios[0].id);
   const [nombre, setNombre] = useState("");
   const [ciudad, setCiudad] = useState("");
   const [panel, setPanel] = useState(false);
@@ -100,15 +81,15 @@ export function DemoTienda() {
       prev.flatMap((l, k) => {
         if (k !== i) return [l];
         const q = l.q + d;
-        return q <= 0 ? [] : [{ ...l, q: Math.min(q, POR_ID.get(l.id)!.stock[l.t]) }];
+        return q <= 0 ? [] : [{ ...l, q: Math.min(q, porId.get(l.id)!.stock[l.t]) }];
       }),
     );
 
   const unidades = lineas.reduce((a, l) => a + l.q, 0);
-  const mayorista = unidades >= UMBRAL_MAYORISTA;
-  const subtotal = lineas.reduce((a, l) => a + POR_ID.get(l.id)!.precio * l.q, 0);
-  const total = mayorista ? Math.round(subtotal * (1 - DESCUENTO_MAYORISTA)) : subtotal;
-  const texto = textoPedido(lineas, total, mayorista, pago, envio, nombre, ciudad);
+  const mayorista = unidades >= config.umbral;
+  const subtotal = lineas.reduce((a, l) => a + porId.get(l.id)!.precio * l.q, 0);
+  const total = mayorista ? Math.round(subtotal * (1 - config.descuento)) : subtotal;
+  const texto = textoPedido(config, porId, lineas, total, mayorista, pago, envio, nombre, ciudad);
   const reserva = `${unidades} ${unidades === 1 ? "prenda reservada" : "prendas reservadas"} en el inventario. Si el cliente no confirma, el stock se libera al vencer el plazo configurado.`;
 
   const abrirCarrito = () => {
@@ -130,13 +111,13 @@ export function DemoTienda() {
   };
 
   return (
-    <div className="min-h-svh bg-white text-[#0b0b0c]">
+    <div className="min-h-svh bg-white text-[#0b0b0c]" style={{ "--acento": config.acento, "--acento-oscuro": config.acentoOscuro } as React.CSSProperties}>
       <header className="sticky top-0 z-30 border-b border-black/10 bg-white/95 text-[#0b0b0c] backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5 sm:px-6">
-          <a href="#" className="flex items-center gap-3" aria-label="SHOKA, inicio">
+          <a href="#" className="flex items-center gap-3" aria-label={`${config.nombre}, inicio`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/demo/shoka/logo.png" alt="" width={44} height={44} className="size-11 rounded-full" />
-            <span className="[font-family:var(--font-grot),sans-serif] text-xl font-black tracking-[0.18em]">SHOKA</span>
+            <img src={config.logo} alt="" width={44} height={44} className="size-11 rounded-full" />
+            <span className="[font-family:var(--font-grot),sans-serif] text-xl font-black tracking-[0.18em]">{config.marca}</span>
           </a>
           <button
             type="button"
@@ -154,40 +135,41 @@ export function DemoTienda() {
         </div>
       </header>
 
-      {/* Portada: foto de ambiente (Pexels, licencia libre, id 20417442) que se funde con el negro de la izquierda donde va el texto. */}
-      <section aria-labelledby="titulo" className="relative isolate overflow-hidden bg-[#0b0b0c] text-white">
+      {/* Portada: foto de ambiente de la marca que se funde con el color de fondo del lado del texto (oscuro o claro, según la marca). */}
+      <section aria-labelledby="titulo" className={`relative isolate overflow-hidden ${oscuro ? "bg-[#0b0b0c] text-white" : "bg-white text-[#0b0b0c]"}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/demo/shoka/hero.jpg"
+          src={config.hero}
           alt=""
           fetchPriority="high"
-          className="absolute inset-y-0 right-0 -z-10 h-full w-full object-cover object-[50%_26%] opacity-70 lg:w-[62%] lg:opacity-100 lg:[mask-image:linear-gradient(to_right,transparent,#000_38%)]"
+          style={{ objectPosition: config.heroPos }}
+          className={`absolute inset-y-0 right-0 -z-10 h-full w-full object-cover lg:w-[62%] lg:opacity-100 lg:[mask-image:linear-gradient(to_right,transparent,#000_38%)] ${oscuro ? "opacity-70" : "opacity-90"}`}
         />
-        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0b0b0c] via-[#0b0b0c]/40 to-[#0b0b0c]/30 lg:hidden" />
+        <div aria-hidden className={`absolute inset-0 -z-10 bg-gradient-to-t lg:hidden ${oscuro ? "from-[#0b0b0c] via-[#0b0b0c]/40 to-[#0b0b0c]/30" : "from-white via-white/80 to-white/20"}`} />
         <div className="mx-auto flex min-h-[600px] max-w-6xl flex-col justify-end px-4 pb-12 pt-24 sm:px-6 lg:min-h-[620px] lg:justify-center lg:py-20">
-          <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.25em] text-white/70">
-            <span aria-hidden className="h-px w-8 bg-[#2dd4cf]" />
-            Nuevos ingresos
+          <p className={`flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.25em] ${oscuro ? "text-white/70" : "text-black/60"}`}>
+            <span aria-hidden className="h-px w-8 bg-[var(--acento)]" />
+            {config.eyebrow}
           </p>
           <h1 id="titulo" className="mt-4 max-w-xl [font-family:var(--font-grot),sans-serif] text-[2.9rem] font-black uppercase leading-[0.96] tracking-tight sm:text-6xl lg:text-7xl">
-            Descubrí tu<br />nuevo estilo
+            {config.tituloL1}<br />{config.tituloL2}
           </h1>
-          <p className="mt-5 max-w-md text-base text-white/75">
-            Conjuntos de short y remera desde {pesos(DESDE)}. Envíos por DAC al interior. Pagá con giro, transferencia, Mercado Pago o tarjeta. Desde {UMBRAL_MAYORISTA} prendas, precio mayorista.
+          <p className={`mt-5 max-w-md text-base ${oscuro ? "text-white/75" : "text-black/70"}`}>
+            {config.subtitulo}
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <button
               type="button"
               onClick={() => refCatalogo.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-              className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-white px-6 text-sm font-bold text-[#0b0b0c] transition-transform active:scale-[0.97]"
+              className={`inline-flex h-12 cursor-pointer items-center gap-2 rounded-full px-6 text-sm font-bold transition-transform active:scale-[0.97] ${oscuro ? "bg-white text-[#0b0b0c]" : "bg-[#0b0b0c] text-white"}`}
             >
-              Ver conjuntos
+              {config.ctaCatalogo}
               <ArrowRight className="size-4 rotate-90" strokeWidth={2.6} />
             </button>
             <button
               type="button"
               onClick={abrirCarrito}
-              className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full border border-white/35 px-6 text-sm font-bold transition-colors hover:bg-white/10"
+              className={`inline-flex h-12 cursor-pointer items-center gap-2 rounded-full border px-6 text-sm font-bold transition-colors ${oscuro ? "border-white/35 hover:bg-white/10" : "border-black/25 hover:bg-black/5"}`}
             >
               Mi pedido{unidades > 0 ? ` (${unidades})` : ""}
             </button>
@@ -197,12 +179,12 @@ export function DemoTienda() {
 
       <main ref={refCatalogo} className="mx-auto max-w-6xl scroll-mt-16 px-4 py-10 sm:px-6">
         <div className="mb-6 flex items-end justify-between gap-4">
-          <h2 className="[font-family:var(--font-grot),sans-serif] text-3xl font-black uppercase tracking-tight sm:text-4xl">Colección</h2>
-          <p className="text-xs text-[#5c5c58] sm:text-sm">{PRODUCTOS.length} conjuntos · tocá uno para ver el detalle</p>
+          <h2 className="[font-family:var(--font-grot),sans-serif] text-3xl font-black uppercase tracking-tight sm:text-4xl">{config.tituloCatalogo}</h2>
+          <p className="text-xs text-[#5c5c58] sm:text-sm">{productos.length} {config.unidades} · {config.tocar} para ver el detalle</p>
         </div>
 
         <section aria-label="Catálogo" className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {PRODUCTOS.map((p, i) => (
+          {productos.map((p, i) => (
             <article key={p.id} className="overflow-hidden rounded-2xl border border-black/10 bg-white transition-shadow hover:shadow-[0_10px_30px_-12px_rgba(0,0,0,.25)]">
               <button type="button" onClick={() => setVisor(i)} aria-label={`${p.nombre}, ${pesos(p.precio)}. Ver detalle`} className="group block w-full cursor-pointer text-left">
                 <span className="relative block aspect-square w-full overflow-hidden bg-black/5">
@@ -224,7 +206,7 @@ export function DemoTienda() {
         {chat && (
           <section ref={refChat} aria-label="Así le llega al dueño" className="mt-14 scroll-mt-20 grid items-center gap-8 rounded-3xl bg-[#0b0b0c] p-6 text-white sm:p-10 lg:grid-cols-[1fr_340px]">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#2dd4cf]">Del otro lado</p>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--acento)]">Del otro lado</p>
               <h2 className="mt-2 [font-family:var(--font-grot),sans-serif] text-3xl font-black uppercase leading-tight sm:text-4xl">Así le llega el pedido al dueño</h2>
               <ol className="mt-5 space-y-3 text-sm leading-relaxed text-white/80 sm:text-base">
                 <li><span className="font-bold text-white">1. </span>El cliente arma el pedido en la web: talle, pago y entrega.</li>
@@ -243,32 +225,34 @@ export function DemoTienda() {
                 </Link>
               </div>
             </div>
-            <ChatDueno texto={texto} reserva={reserva} />
+            <ChatDueno texto={texto} reserva={reserva} marca={config.marca} logo={config.logo} />
           </section>
         )}
       </main>
 
       <a
-        href={WA_LA_QUIERO}
+        href={config.waLaQuiero}
         target="_blank"
         rel="noopener noreferrer"
         tabIndex={bajo ? 0 : -1}
         aria-hidden={!bajo}
         className={`fixed inset-x-4 bottom-4 z-20 mx-auto flex h-14 max-w-md items-center justify-center gap-2.5 rounded-full bg-white text-base font-extrabold text-[#0b0b0c] shadow-[0_10px_40px_-6px_rgba(0,0,0,.45)] ring-1 ring-black/10 motion-safe:transition-[transform,opacity] motion-safe:duration-300 active:scale-[0.98] ${bajo ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-20 opacity-0"}`}
       >
-        <span aria-hidden className="size-2 rounded-full bg-[#2dd4cf]" />
+        <span aria-hidden className="size-2 rounded-full bg-[var(--acento)]" />
         La quiero
         <MessageCircle className="size-5" strokeWidth={2.2} />
       </a>
 
       {visor !== null && (
         <Visor
-          productos={PRODUCTOS}
+          productos={productos}
           indice={visor}
-          talle={talleDe(PRODUCTOS[visor].id)}
-          agregado={agregadoId === PRODUCTOS[visor].id}
-          pagos={PAGOS.map((x) => x.titulo)}
-          envio={ENVIO_TEXTO}
+          talle={talleDe(productos[visor].id)}
+          agregado={agregadoId === productos[visor].id}
+          pagos={pagos.map((x) => x.titulo)}
+          umbral={config.umbral}
+          descuento={config.descuento}
+          envio={config.envioTexto}
           onIndice={setVisor}
           onTalle={elegir}
           onAgregar={agregar}
@@ -278,6 +262,8 @@ export function DemoTienda() {
 
       {panel && (
         <PanelCarrito
+          config={config}
+          porId={porId}
           lineas={lineas}
           paso={paso}
           onPaso={setPaso}
@@ -306,6 +292,8 @@ export function DemoTienda() {
 const PASOS = ["Carrito", "Datos y pago", "Enviado"];
 
 type PanelProps = {
+  config: TiendaConfig;
+  porId: Map<string, Producto>;
   lineas: Linea[];
   paso: 0 | 1 | 2;
   onPaso: (p: 0 | 1 | 2) => void;
@@ -315,10 +303,10 @@ type PanelProps = {
   mayorista: boolean;
   subtotal: number;
   total: number;
-  pago: Pago;
-  onPago: (p: Pago) => void;
-  envio: Envio;
-  onEnvio: (e: Envio) => void;
+  pago: string;
+  onPago: (p: string) => void;
+  envio: string;
+  onEnvio: (e: string) => void;
   nombre: string;
   onNombre: (s: string) => void;
   ciudad: string;
@@ -365,7 +353,7 @@ function PanelCarrito(p: PanelProps) {
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {p.paso === 2 ? (
             <div className="flex flex-col items-center py-12 text-center">
-              <span className="grid size-16 place-items-center rounded-full bg-[#2dd4cf]/25"><Check className="size-8" strokeWidth={2.6} /></span>
+              <span className="grid size-16 place-items-center rounded-full bg-[var(--acento)]/25"><Check className="size-8" strokeWidth={2.6} /></span>
               <p className="mt-5 text-2xl font-extrabold">Pedido enviado</p>
               <p className="mt-1 text-sm text-[#5c5c58]">Pedido #1042 · {pesos(p.total)}</p>
               <p className="mt-4 max-w-xs text-sm text-[#5c5c58]">Le llegó al dueño por WhatsApp, con el detalle y el total ya escritos.</p>
@@ -375,16 +363,16 @@ function PanelCarrito(p: PanelProps) {
             </div>
           ) : p.lineas.length === 0 ? (
             <div className="flex flex-col items-center py-14 text-center">
-              <span aria-hidden className="grid size-20 place-items-center rounded-full bg-[#2dd4cf]/25"><ShoppingBag className="size-9" strokeWidth={1.4} /></span>
+              <span aria-hidden className="grid size-20 place-items-center rounded-full bg-[var(--acento)]/25"><ShoppingBag className="size-9" strokeWidth={1.4} /></span>
               <p className="mt-5 text-2xl font-semibold">Tu carrito está vacío</p>
-              <p className="mt-1 text-sm text-[#5c5c58]">Todavía no elegiste ningún conjunto.</p>
+              <p className="mt-1 text-sm text-[#5c5c58]">{p.config.vacio}</p>
               <button type="button" onClick={() => dlg.current?.close()} className="mt-6 inline-flex h-11 cursor-pointer items-center rounded-full bg-[#0b0b0c] px-6 text-sm font-bold text-white">Ver la colección</button>
             </div>
           ) : (
             <>
               <ul className="space-y-3">
                 {p.lineas.map((l, i) => {
-                  const pr = POR_ID.get(l.id)!;
+                  const pr = p.porId.get(l.id)!;
                   return (
                     <li key={`${l.id}-${l.t}`} className="flex gap-3 rounded-2xl border border-black/10 bg-white p-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -422,19 +410,22 @@ function PanelCarrito(p: PanelProps) {
                   <fieldset>
                     <legend className="mb-1.5 text-xs font-bold uppercase tracking-wide text-[#5c5c58]">Entrega</legend>
                     <div className="grid grid-cols-2 gap-2">
-                      {ENVIOS.map((e) => (
-                        <label key={e.id} className={`flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2.5 text-xs font-semibold leading-tight ${p.envio === e.id ? "border-[#0b0b0c] ring-1 ring-[#0b0b0c]" : "border-black/15"}`}>
-                          <input type="radio" name="envio" className="sr-only" checked={p.envio === e.id} onChange={() => p.onEnvio(e.id)} />
-                          <e.icono className="size-4 shrink-0" strokeWidth={2.2} />
-                          {e.titulo}
-                        </label>
-                      ))}
+                      {p.config.envios.map((e) => {
+                        const Icono = ICONOS[e.id];
+                        return (
+                          <label key={e.id} className={`flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2.5 text-xs font-semibold leading-tight ${p.envio === e.id ? "border-[#0b0b0c] ring-1 ring-[#0b0b0c]" : "border-black/15"}`}>
+                            <input type="radio" name="envio" className="sr-only" checked={p.envio === e.id} onChange={() => p.onEnvio(e.id)} />
+                            <Icono className="size-4 shrink-0" strokeWidth={2.2} />
+                            {e.titulo}
+                          </label>
+                        );
+                      })}
                     </div>
                   </fieldset>
                   <fieldset>
                     <legend className="mb-1.5 text-xs font-bold uppercase tracking-wide text-[#5c5c58]">Forma de pago</legend>
                     <div className="space-y-2">
-                      {PAGOS.map((x) => (
+                      {p.config.pagos.map((x) => (
                         <label key={x.id} className={`block cursor-pointer rounded-xl border bg-white px-3 py-2.5 ${p.pago === x.id ? "border-[#0b0b0c] ring-1 ring-[#0b0b0c]" : "border-black/15"}`}>
                           <input type="radio" name="pago" className="sr-only" checked={p.pago === x.id} onChange={() => p.onPago(x.id)} />
                           <span className="block text-sm font-bold">{x.titulo}</span>
@@ -458,12 +449,12 @@ function PanelCarrito(p: PanelProps) {
             <div className="space-y-1 text-sm">
               <div className="flex justify-between text-[#5c5c58]"><span>Subtotal ({p.unidades} {p.unidades === 1 ? "prenda" : "prendas"})</span><span className="tabular-nums">{pesos(p.subtotal)}</span></div>
               {p.mayorista ? (
-                <div className="flex items-center justify-between font-semibold text-[#0b7a75]">
+                <div className="flex items-center justify-between font-semibold text-[var(--acento-oscuro)]">
                   <span className="inline-flex items-center gap-1"><Check className="size-4" strokeWidth={2.8} />Precio mayorista aplicado</span>
                   <span className="tabular-nums">− {pesos(p.subtotal - p.total)}</span>
                 </div>
               ) : (
-                <p className="text-xs text-[#5c5c58]">Sumá {UMBRAL_MAYORISTA - p.unidades} {UMBRAL_MAYORISTA - p.unidades === 1 ? "prenda más" : "prendas más"} y se aplica el precio mayorista.</p>
+                <p className="text-xs text-[#5c5c58]">Sumá {p.config.umbral - p.unidades} {p.config.umbral - p.unidades === 1 ? "prenda más" : "prendas más"} y se aplica el precio mayorista.</p>
               )}
               <div className="flex items-end justify-between pt-1">
                 <span className="text-sm text-[#5c5c58]">Total</span>

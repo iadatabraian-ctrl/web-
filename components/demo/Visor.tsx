@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Minus, Plus, Truck, X } from "lucide-react";
-import { DESCUENTO_MAYORISTA, TALLES, UMBRAL_MAYORISTA, pesos, type Producto, type Talle } from "@/lib/demo-shoka";
+import { pesos, type Producto, type Talle } from "@/lib/demo-tienda";
 
 /* Ficha de producto a pantalla completa. Foto con zoom (doble toque o rueda para acercar, pellizco en el celular,
    arrastrar para moverse, deslizar de costado para pasar al siguiente) y, al lado o abajo, el detalle:
@@ -15,6 +15,8 @@ type Props = {
   agregado: boolean;
   pagos: string[];
   envio: string;
+  umbral: number;
+  descuento: number;
   onIndice: (i: number) => void;
   onTalle: (id: string, t: Talle) => void;
   onAgregar: (p: Producto) => void;
@@ -24,7 +26,7 @@ type Props = {
 const MAX = 4;
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 
-export function Visor({ productos, indice, talle, agregado, pagos, envio, onIndice, onTalle, onAgregar, onCerrar }: Props) {
+export function Visor({ productos, indice, talle, agregado, pagos, envio, umbral, descuento, onIndice, onTalle, onAgregar, onCerrar }: Props) {
   const dlg = useRef<HTMLDialogElement>(null);
   const caja = useRef<HTMLDivElement>(null);
   const [z, setZ] = useState({ s: 1, x: 0, y: 0 });
@@ -171,7 +173,7 @@ export function Visor({ productos, indice, talle, agregado, pagos, envio, onIndi
             <div>
               <h2 className="text-xl font-extrabold leading-tight">{p.nombre}</h2>
               <p className="mt-2 text-3xl font-extrabold tabular-nums">{pesos(p.precio)}</p>
-              <p className="mt-1 text-xs text-[#5c5c58]">Desde {UMBRAL_MAYORISTA} prendas, {pesos(p.precio * (1 - DESCUENTO_MAYORISTA))} cada una.</p>
+              <p className="mt-1 text-xs text-[#5c5c58]">Desde {umbral} prendas, {pesos(p.precio * (1 - descuento))} cada una.</p>
               <p className="mt-3 text-sm leading-snug text-[#3a3a37]">{p.descripcion}</p>
             </div>
 
@@ -186,7 +188,7 @@ export function Visor({ productos, indice, talle, agregado, pagos, envio, onIndi
                 <p className="text-xs text-[#5c5c58]" aria-live="polite">{stock === null ? "Elegí uno" : stock <= 3 ? `Quedan ${stock}` : "En stock"}</p>
               </div>
               <div className="mt-2 flex gap-2" role="radiogroup" aria-label="Talle">
-                {TALLES.map((t) => (
+                {Object.keys(p.stock).map((t) => (
                   <button
                     key={t}
                     type="button"
@@ -222,7 +224,7 @@ export function Visor({ productos, indice, talle, agregado, pagos, envio, onIndi
               type="button"
               disabled={!talle}
               onClick={() => onAgregar(p)}
-              className={`inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-bold transition-[transform,background-color] active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-black/20 disabled:text-white ${agregado ? "border border-[#2dd4cf] bg-[#2dd4cf]/15 text-[#0b0b0c]" : "bg-[#0b0b0c] text-white hover:bg-black/80"}`}
+              className={`inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-bold transition-[transform,background-color] active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-black/20 disabled:text-white ${agregado ? "border border-[var(--acento)] bg-[var(--acento)]/15 text-[#0b0b0c]" : "bg-[#0b0b0c] text-white hover:bg-black/80"}`}
             >
               {agregado ? "Agregado ✓" : talle ? "Agregar al pedido" : "Elegí un talle"}
             </button>
