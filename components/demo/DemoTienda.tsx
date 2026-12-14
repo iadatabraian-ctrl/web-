@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Minus, Plus, ShoppingBag, Store, Truck } from "lucide-react";
-import { Prenda } from "@/components/demo/Prenda";
 import {
   DESCUENTO_MAYORISTA,
   PRODUCTOS,
@@ -12,13 +11,13 @@ import {
   pesos,
   type Producto,
   type Talle,
-} from "@/lib/demo-tienda";
+} from "@/lib/demo-shoka";
 
 /* Demo de tienda de indumentaria que vende por WhatsApp (ver /demo/tienda).
    Todo es de ejemplo: no cobra, no envía y no guarda nada. Sirve para mostrar el recorrido completo:
    el cliente arma el pedido en la web, llega a WhatsApp ya escrito y el dueño lo confirma desde el mismo chat. */
 
-type Linea = { id: string; c: number; t: Talle; q: number };
+type Linea = { id: string; t: Talle; q: number };
 type Pago = "entrega" | "mp" | "transf";
 type Envio = "retiro" | "envio";
 
@@ -38,7 +37,7 @@ const ENVIOS: { id: Envio; titulo: string; icono: typeof Store }[] = [
 function textoPedido(lineas: Linea[], total: number, mayorista: boolean, pago: Pago, envio: Envio, nombre: string, ciudad: string) {
   const items = lineas.map((l) => {
     const p = POR_ID.get(l.id)!;
-    return `• ${p.nombre} · ${p.paletas[l.c].nombre} · talle ${l.t} · x${l.q}`;
+    return `• ${p.nombre} · talle ${l.t} · x${l.q}`;
   });
   return [
     "Pedido nuevo #1042",
@@ -53,7 +52,7 @@ function textoPedido(lineas: Linea[], total: number, mayorista: boolean, pago: P
 }
 
 export function DemoTienda() {
-  const [sel, setSel] = useState<Record<string, { c: number; t: Talle | null }>>({});
+  const [sel, setSel] = useState<Record<string, Talle | null>>({});
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [pago, setPago] = useState<Pago>("entrega");
   const [envio, setEnvio] = useState<Envio>("envio");
@@ -63,17 +62,16 @@ export function DemoTienda() {
   const refChat = useRef<HTMLDivElement>(null);
   const refPedido = useRef<HTMLElement>(null);
 
-  const leer = (id: string) => sel[id] ?? { c: 0, t: null };
-  const elegir = (id: string, cambio: Partial<{ c: number; t: Talle | null }>) =>
-    setSel((s) => ({ ...s, [id]: { ...(s[id] ?? { c: 0, t: null }), ...cambio } }));
+  const leer = (id: string) => sel[id] ?? null;
+  const elegir = (id: string, t: Talle) => setSel((s) => ({ ...s, [id]: t }));
 
   const agregar = (p: Producto) => {
-    const { c, t } = leer(p.id);
+    const t = leer(p.id);
     if (!t) return;
     setLineas((prev) => {
-      const i = prev.findIndex((l) => l.id === p.id && l.c === c && l.t === t);
+      const i = prev.findIndex((l) => l.id === p.id && l.t === t);
       if (i >= 0) return prev.map((l, k) => (k === i ? { ...l, q: Math.min(l.q + 1, p.stock[t]) } : l));
-      return [...prev, { id: p.id, c, t, q: 1 }];
+      return [...prev, { id: p.id, t, q: 1 }];
     });
   };
   const cambiar = (i: number, d: number) =>
@@ -107,7 +105,7 @@ export function DemoTienda() {
     <div className="min-h-svh bg-[#f6f3ee] pb-24 text-[#1b1a17] lg:pb-0">
       {/* Franja que aclara que es una demo */}
       <div className="bg-[#1b1a17] px-4 py-2 text-center text-[11px] leading-snug text-white/85 sm:text-xs">
-        Demo de DeployUY · Marca, fotos y precios de ejemplo. Los pedidos no se cobran ni se envían.{" "}
+        Demo preparada por DeployUY para SHOKA · Fotos de su canal, precios y stock de ejemplo. Los pedidos no se cobran ni se envían.{" "}
         <Link href="/#hablemos" className="font-semibold text-white underline underline-offset-2">
           Quiero una tienda así
         </Link>
@@ -115,8 +113,8 @@ export function DemoTienda() {
 
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
         <div>
-          <p className="[font-family:var(--font-grot),sans-serif] text-2xl font-black italic tracking-tight">NORTE</p>
-          <p className="text-[11px] text-[#6c675d]">Indumentaria · marca ficticia</p>
+          <p className="[font-family:var(--font-grot),sans-serif] text-2xl font-black italic tracking-tight">SHOKA</p>
+          <p className="text-[11px] text-[#6c675d]">Tienda de conjuntos · demo</p>
         </div>
         <a href="#pedido" className="relative inline-flex items-center gap-2 rounded-full border border-[#1b1a17]/20 px-4 py-2 text-sm font-semibold transition-colors hover:bg-[#1b1a17] hover:text-white">
           <ShoppingBag className="h-4 w-4" strokeWidth={2.2} />
@@ -131,7 +129,7 @@ export function DemoTienda() {
         <div className="mb-6">
           <h1 className="[font-family:var(--font-grot),sans-serif] text-3xl font-bold leading-tight tracking-tight sm:text-4xl">Nuevos ingresos</h1>
           <p className="mt-2 max-w-xl text-sm text-[#5b574e] sm:text-base">
-            Elegí color y talle, armá tu pedido y mandalo por WhatsApp. Desde {UMBRAL_MAYORISTA} prendas se aplica precio mayorista.
+            Elegí el talle, armá tu pedido y mandalo por WhatsApp. Desde {UMBRAL_MAYORISTA} prendas se aplica precio mayorista.
           </p>
         </div>
 
@@ -139,17 +137,12 @@ export function DemoTienda() {
           {/* Catálogo */}
           <section aria-label="Catálogo" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
             {PRODUCTOS.map((p) => {
-              const { c, t } = leer(p.id);
-              const paleta = p.paletas[c];
+              const t = leer(p.id);
               const quedan = t ? p.stock[t] : null;
               return (
                 <article key={p.id} className="flex flex-col overflow-hidden rounded-2xl border border-[#1b1a17]/10 bg-white">
-                  <div className="relative bg-[#ece7de] p-3">
-                    <Prenda parte={p.parte} estilo={p.estilo} paleta={paleta} className="mx-auto aspect-[4/5] w-full" />
-                    {p.parte === "conjunto" && (
-                      <span className="absolute left-3 top-3 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">Conjunto</span>
-                    )}
-                  </div>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.foto} alt={p.nombre} loading="lazy" className="aspect-square w-full bg-[#ece7de] object-cover" />
                   <div className="flex flex-1 flex-col gap-2.5 p-3">
                     <div>
                       <h2 className="text-sm font-bold leading-tight sm:text-[15px]">{p.nombre}</h2>
@@ -158,22 +151,6 @@ export function DemoTienda() {
                     <div className="flex flex-wrap items-baseline gap-x-2">
                       <span className="whitespace-nowrap text-base font-extrabold">{pesos(p.precio)}</span>
                       <span className="whitespace-nowrap text-[10px] text-[#6c675d]">mayorista {pesos(p.precio * (1 - DESCUENTO_MAYORISTA))}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Color">
-                      {p.paletas.map((x, k) => (
-                        <button
-                          key={x.nombre}
-                          type="button"
-                          role="radio"
-                          aria-checked={k === c}
-                          aria-label={x.nombre}
-                          title={x.nombre}
-                          onClick={() => elegir(p.id, { c: k })}
-                          className={`h-6 w-6 rounded-full border-2 transition-transform active:scale-90 ${k === c ? "border-[#24513f]" : "border-transparent"}`}
-                          style={{ background: p.parte === "bermuda" ? x.bermuda : x.remera, boxShadow: "inset 0 0 0 1.5px rgba(0,0,0,.14)" }}
-                        />
-                      ))}
-                      <span className="ml-1 text-[11px] text-[#6c675d]">{paleta.nombre}</span>
                     </div>
                     <div className="flex gap-1.5" role="radiogroup" aria-label="Talle">
                       {TALLES.map((x) => {
@@ -185,7 +162,7 @@ export function DemoTienda() {
                             role="radio"
                             aria-checked={t === x}
                             disabled={agotado}
-                            onClick={() => elegir(p.id, { t: x })}
+                            onClick={() => elegir(p.id, x)}
                             className={`h-8 flex-1 rounded-lg border text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:text-[#1b1a17]/30 disabled:line-through ${
                               t === x ? "border-[#24513f] bg-[#24513f] text-white" : "border-[#1b1a17]/20 hover:border-[#1b1a17]/60"
                             }`}
@@ -224,13 +201,12 @@ export function DemoTienda() {
                 {lineas.map((l, i) => {
                   const p = POR_ID.get(l.id)!;
                   return (
-                    <li key={`${l.id}-${l.c}-${l.t}`} className="flex items-center gap-3 py-3">
-                      <div className="w-14 shrink-0 rounded-lg bg-[#ece7de] p-1">
-                        <Prenda parte={p.parte} estilo={p.estilo} paleta={p.paletas[l.c]} className="aspect-[4/5] w-full" />
-                      </div>
+                    <li key={`${l.id}-${l.t}`} className="flex items-center gap-3 py-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={p.foto} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold">{p.nombre}</p>
-                        <p className="text-xs text-[#6c675d]">{p.paletas[l.c].nombre} · talle {l.t}</p>
+                        <p className="text-xs text-[#6c675d]">Talle {l.t}</p>
                         <p className="mt-0.5 text-xs font-semibold">{pesos(p.precio * l.q)}</p>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -311,7 +287,7 @@ export function DemoTienda() {
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-white/55">Del otro lado</p>
               <h2 className="mt-2 [font-family:var(--font-grot),sans-serif] text-3xl font-bold leading-tight sm:text-4xl">Así le llega el pedido al dueño</h2>
               <ol className="mt-5 space-y-3 text-sm leading-relaxed text-white/80 sm:text-base">
-                <li><span className="font-bold text-white">1. </span>El cliente arma el pedido en la web: color, talle, pago y entrega.</li>
+                <li><span className="font-bold text-white">1. </span>El cliente arma el pedido en la web: talle, pago y entrega.</li>
                 <li><span className="font-bold text-white">2. </span>Llega a tu WhatsApp ya escrito, con el detalle y el total, sin tener que preguntar talle ni stock.</li>
                 <li><span className="font-bold text-white">3. </span>Confirmás o avisás que no hay stock desde el mismo chat. Probalo en el teléfono.</li>
               </ol>
@@ -374,9 +350,9 @@ function ChatDueno({ texto, lineas }: { texto: string; lineas: Linea[] }) {
   return (
     <div className="mx-auto w-full max-w-[320px] rounded-[30px] border-[7px] border-[#0b0b0b] bg-[#0b0b0b] shadow-[0_30px_60px_-30px_rgba(0,0,0,.8)]">
       <div className="flex items-center gap-2.5 rounded-t-[22px] bg-[#075e54] px-3.5 py-3 text-white">
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-white/20 text-xs font-black">N</span>
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-white/20 text-xs font-black">S</span>
         <div className="leading-tight">
-          <p className="text-sm font-semibold">Norte · pedidos</p>
+          <p className="text-sm font-semibold">SHOKA · pedidos</p>
           <p className="text-[11px] text-white/70">en línea</p>
         </div>
       </div>
