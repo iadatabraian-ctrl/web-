@@ -156,7 +156,7 @@ export function DemoTienda() {
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#2dd4cf]">Nuevos ingresos</p>
             <h1 id="titulo" className="mt-3 [font-family:var(--font-grot),sans-serif] text-[2.6rem] font-black uppercase leading-[0.98] tracking-tight sm:text-6xl">
-              Conjuntos<br />listos para usar
+              Descubrí tu<br />nuevo estilo
             </h1>
             <p className="mt-4 max-w-md text-base text-white/70">
               Short y remera desde {pesos(DESDE)}. Envíos a todo el país y pago contra entrega. Desde {UMBRAL_MAYORISTA} prendas, precio mayorista.
