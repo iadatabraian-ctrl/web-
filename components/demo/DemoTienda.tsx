@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Expand, MessageCircle, Minus, Plus, ShoppingBag, Store, Truck, X } from "lucide-react";
 import { ChatDueno } from "@/components/demo/ChatDueno";
 import { Visor } from "@/components/demo/Visor";
+import { aplicarAjustes, encolarPedido, leerAjustes, proximoNumero } from "@/lib/demo-panel";
 import { pesos, type Producto, type Talle, type TiendaConfig } from "@/lib/demo-tienda";
 
 /* Demo de tienda para prospectos (/demo/<cliente>). Todo es de ejemplo: no cobra, no envía y no guarda nada.
@@ -15,10 +16,10 @@ import { pesos, type Producto, type Talle, type TiendaConfig } from "@/lib/demo-
 type Linea = { id: string; t: Talle; q: number };
 const ICONOS = { envio: Truck, retiro: Store } as const;
 
-function textoPedido(c: TiendaConfig, por: Map<string, Producto>, lineas: Linea[], total: number, mayorista: boolean, pago: string, envio: string, nombre: string, ciudad: string) {
+function textoPedido(c: TiendaConfig, por: Map<string, Producto>, numero: number, lineas: Linea[], total: number, mayorista: boolean, pago: string, envio: string, nombre: string, ciudad: string) {
   const items = lineas.map((l) => `• ${por.get(l.id)!.nombre} · talle ${l.t} · x${l.q}`);
   return [
-    "Pedido nuevo #1042",
+    `Pedido nuevo #${numero}`,
     "",
     ...items,
     "",
@@ -30,7 +31,15 @@ function textoPedido(c: TiendaConfig, por: Map<string, Producto>, lineas: Linea[
 }
 
 export function DemoTienda({ config }: { config: TiendaConfig }) {
-  const { productos, pagos, envios } = config;
+  const { pagos, envios } = config;
+  // El stock y los precios pueden haberse editado en el panel de la demo: se leen del navegador al montar.
+  const [productos, setProductos] = useState(config.productos);
+  useEffect(() => {
+    const a = leerAjustes(config.slug);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- los ajustes viven en localStorage: se leen recién al montar en el navegador
+    if (Object.keys(a).length) setProductos(aplicarAjustes(config.productos, a));
+  }, [config]);
+  const [numero, setNumero] = useState(1042);
   const oscuro = config.heroOscuro;
   const porId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
   const [sel, setSel] = useState<Record<string, Talle | null>>({});
@@ -89,14 +98,33 @@ export function DemoTienda({ config }: { config: TiendaConfig }) {
   const mayorista = unidades >= config.umbral;
   const subtotal = lineas.reduce((a, l) => a + porId.get(l.id)!.precio * l.q, 0);
   const total = mayorista ? Math.round(subtotal * (1 - config.descuento)) : subtotal;
-  const texto = textoPedido(config, porId, lineas, total, mayorista, pago, envio, nombre, ciudad);
+  const texto = textoPedido(config, porId, numero, lineas, total, mayorista, pago, envio, nombre, ciudad);
   const reserva = `${unidades} ${unidades === 1 ? "prenda reservada" : "prendas reservadas"} en el inventario. Si el cliente no confirma, el stock se libera al vencer el plazo configurado.`;
 
   const abrirCarrito = () => {
     setPaso(0);
     setPanel(true);
   };
-  const enviar = () => setPaso(2);
+  const enviar = () => {
+    const n = proximoNumero(config.slug);
+    setNumero(n);
+    if (config.panel) {
+      encolarPedido(config.slug, {
+        numero: n,
+        creado: Date.now(),
+        cliente: nombre.trim(),
+        ciudad: ciudad.trim() || "—",
+        pago,
+        envio,
+        lineas,
+        total,
+        mayorista,
+        estado: "pendiente",
+        pagado: false,
+      });
+    }
+    setPaso(2);
+  };
   const verChat = () => {
     setChat(true);
     setPanel(false);
@@ -224,12 +252,17 @@ export function DemoTienda({ config }: { config: TiendaConfig }) {
                 <button type="button" onClick={reiniciar} className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-white/35 px-5 text-sm font-bold transition-colors hover:bg-white/10">
                   Volver a la tienda
                 </button>
+                {config.panel && (
+                  <Link href={`/demo/${config.slug}/panel`} className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--acento)] px-5 text-sm font-bold text-[#0b0b0c] transition-transform active:scale-[0.97]">
+                    Ver el pedido en el panel <ArrowRight className="size-4" strokeWidth={2.6} />
+                  </Link>
+                )}
                 <Link href="/#hablemos" className="inline-flex h-11 items-center gap-2 rounded-full border border-white/35 px-5 text-sm font-bold transition-colors hover:bg-white/10">
                   Quiero una tienda así <ArrowRight className="size-4" strokeWidth={2.6} />
                 </Link>
               </div>
             </div>
-            <ChatDueno texto={texto} reserva={reserva} marca={config.marca} logo={config.logo} />
+            <ChatDueno texto={texto} reserva={reserva} marca={config.marca} logo={config.logo} numero={numero} />
           </section>
         )}
       </main>
@@ -267,6 +300,7 @@ export function DemoTienda({ config }: { config: TiendaConfig }) {
       {panel && (
         <PanelCarrito
           config={config}
+          numero={numero}
           porId={porId}
           lineas={lineas}
           paso={paso}
@@ -297,6 +331,7 @@ const PASOS = ["Carrito", "Datos y pago", "Enviado"];
 
 type PanelProps = {
   config: TiendaConfig;
+  numero: number;
   porId: Map<string, Producto>;
   lineas: Linea[];
   paso: 0 | 1 | 2;
@@ -359,7 +394,7 @@ function PanelCarrito(p: PanelProps) {
             <div className="flex flex-col items-center py-12 text-center">
               <span className="grid size-16 place-items-center rounded-full bg-[var(--acento)]/25"><Check className="size-8" strokeWidth={2.6} /></span>
               <p className="mt-5 text-2xl font-extrabold">Pedido enviado</p>
-              <p className="mt-1 text-sm text-[#5c5c58]">Pedido #1042 · {pesos(p.total)}</p>
+              <p className="mt-1 text-sm text-[#5c5c58]">Pedido #{p.numero} · {pesos(p.total)}</p>
               <p className="mt-4 max-w-xs text-sm text-[#5c5c58]">Le llegó al dueño por WhatsApp, con el detalle y el total ya escritos.</p>
               <button type="button" onClick={p.onVerChat} className="mt-6 inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-[#0b0b0c] px-6 text-sm font-bold text-white transition-transform active:scale-[0.97]">
                 Ver cómo le llega al dueño <ArrowRight className="size-4" strokeWidth={2.6} />

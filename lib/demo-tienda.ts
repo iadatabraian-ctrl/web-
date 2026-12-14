@@ -43,6 +43,7 @@ export type TiendaConfig = {
   envios: Envio[];
   envioTexto: string;
   waLaQuiero: string;
+  panel?: boolean; // si tiene demo del panel de gestión en /demo/<slug>/panel
 };
 
 /* Formato manual para evitar diferencias de Intl entre servidor y navegador. */

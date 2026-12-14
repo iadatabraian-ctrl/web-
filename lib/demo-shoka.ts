@@ -55,4 +55,5 @@ export const SHOKA: TiendaConfig = {
   ],
   envioTexto: "Por DAC al interior y fuera de Montevideo.",
   waLaQuiero: waLaQuiero("SHOKA"),
+  panel: true,
 };

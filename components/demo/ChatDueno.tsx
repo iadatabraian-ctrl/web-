@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /* Teléfono con el chat de WhatsApp del dueño. Los mensajes aparecen de a uno, como llegarían. */
-export function ChatDueno({ texto, reserva, marca, logo }: { texto: string; reserva: string; marca: string; logo: string }) {
+export function ChatDueno({ texto, reserva, marca, logo, numero }: { texto: string; reserva: string; marca: string; logo: string; numero: number }) {
   const [paso, setPaso] = useState(1);
   const [decision, setDecision] = useState<null | "ok" | "sin">(null);
   const [cierre, setCierre] = useState(false);
@@ -48,7 +48,7 @@ export function ChatDueno({ texto, reserva, marca, logo }: { texto: string; rese
         )}
         {decision === "ok" && <Burbuja lado="sale">Confirmado. Te avisamos cuando salga el envío.</Burbuja>}
         {decision === "sin" && <Burbuja lado="sale">Ese talle se agotó. ¿Te sirve otro?</Burbuja>}
-        {cierre && <Burbuja lado="entra" etiqueta="Asistente de la tienda">{decision === "ok" ? "Pedido #1042 · estado: confirmado" : "Pedido #1042 · estado: esperando respuesta del cliente"}</Burbuja>}
+        {cierre && <Burbuja lado="entra" etiqueta="Asistente de la tienda">{decision === "ok" ? `Pedido #${numero} · estado: confirmado` : `Pedido #${numero} · estado: esperando respuesta del cliente`}</Burbuja>}
       </div>
     </div>
   );
