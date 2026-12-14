@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, Expand, Minus, Plus, ShoppingBag, Store, Truck, X } from "lucide-react";
+import { ArrowRight, Check, Expand, MessageCircle, Minus, Plus, ShoppingBag, Store, Truck, X } from "lucide-react";
 import { ChatDueno } from "@/components/demo/ChatDueno";
 import { Visor } from "@/components/demo/Visor";
 import {
@@ -24,6 +24,7 @@ type Pago = "entrega" | "mp" | "transf";
 type Envio = "retiro" | "envio";
 
 const POR_ID = new Map(PRODUCTOS.map((p) => [p.id, p]));
+const WA_LA_QUIERO = `https://wa.me/59898648853?text=${encodeURIComponent("Hola, vi la demo de la tienda para SHOKA y la quiero.")}`;
 const DESDE = Math.min(...PRODUCTOS.map((p) => p.precio));
 
 const PAGOS: { id: Pago; titulo: string; ayuda: string }[] = [
@@ -68,6 +69,15 @@ export function DemoTienda() {
   const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => () => clearTimeout(temporizador.current), []);
+
+  // El botón "La quiero" aparece cuando se baja un poco.
+  const [bajo, setBajo] = useState(false);
+  useEffect(() => {
+    const f = () => setBajo(window.scrollY > 160);
+    f();
+    window.addEventListener("scroll", f, { passive: true });
+    return () => window.removeEventListener("scroll", f);
+  }, []);
 
   const talleDe = (id: string) => sel[id] ?? null;
   const elegir = (id: string, t: Talle) => setSel((s) => ({ ...s, [id]: t }));
@@ -121,11 +131,6 @@ export function DemoTienda() {
 
   return (
     <div className="min-h-svh bg-white text-[#0b0b0c]">
-      <div className="bg-[#0b0b0c] px-4 py-2 text-center text-[11px] leading-snug text-white/80 sm:text-xs">
-        Demo preparada por DeployUY para SHOKA · Fotos de su canal, precios y stock de ejemplo. Los pedidos no se cobran ni se envían.{" "}
-        <Link href="/#hablemos" className="font-semibold text-white underline decoration-[#2dd4cf] decoration-2 underline-offset-4">Quiero una tienda así</Link>
-      </div>
-
       <header className="sticky top-0 z-30 border-b border-black/10 bg-white/95 text-[#0b0b0c] backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5 sm:px-6">
           <a href="#" className="flex items-center gap-3" aria-label="SHOKA, inicio">
@@ -295,6 +300,19 @@ export function DemoTienda() {
           </section>
         )}
       </main>
+
+      <a
+        href={WA_LA_QUIERO}
+        target="_blank"
+        rel="noopener noreferrer"
+        tabIndex={bajo ? 0 : -1}
+        aria-hidden={!bajo}
+        className={`fixed inset-x-4 bottom-4 z-20 mx-auto flex h-14 max-w-md items-center justify-center gap-2.5 rounded-full bg-white text-base font-extrabold text-[#0b0b0c] shadow-[0_10px_40px_-6px_rgba(0,0,0,.45)] ring-1 ring-black/10 motion-safe:transition-[transform,opacity] motion-safe:duration-300 active:scale-[0.98] ${bajo ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-20 opacity-0"}`}
+      >
+        <span aria-hidden className="size-2 rounded-full bg-[#2dd4cf]" />
+        La quiero
+        <MessageCircle className="size-5" strokeWidth={2.2} />
+      </a>
 
       {visor !== null && (
         <Visor
