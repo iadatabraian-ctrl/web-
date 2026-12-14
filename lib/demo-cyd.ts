@@ -1,4 +1,4 @@
-/* Datos de la demo privada para C&D Indumentaria (/demo/cyd). Fotos de su Instagram público (cyd.uruguay).
+/* Datos de la demo privada para C&D Indumentaria (/demo/cyd). Fotos de su Instagram público (cyd.uruguay); portada de Pexels (licencia libre, id 8387147).
    Los precios $9.000 y $10.000 salen de sus publicaciones donde se ven; el resto, los talles, el stock y la
    composición son de ejemplo y el cliente debe confirmarlos. Se evitaron las prendas con marcas de terceros. */
 
@@ -31,7 +31,7 @@ export const CYD: TiendaConfig = {
   marca: "C&D",
   logo: "/demo/cyd/logo.png",
   hero: "/demo/cyd/hero.jpg",
-  heroPos: "50% 38%",
+  heroPos: "50% 30%",
   heroOscuro: false,
   acento: "#f06aa0",
   acentoOscuro: "#b0245f",
