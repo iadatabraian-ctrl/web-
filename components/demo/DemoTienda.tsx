@@ -143,10 +143,14 @@ export function DemoTienda({ config }: { config: TiendaConfig }) {
           alt=""
           fetchPriority="high"
           style={{ objectPosition: config.heroPos }}
-          className={`absolute inset-y-0 right-0 -z-10 h-full w-full object-cover lg:w-[62%] lg:opacity-100 lg:[mask-image:linear-gradient(to_right,transparent,#000_38%)] ${oscuro ? "opacity-70" : "opacity-90"}`}
+          className={
+            oscuro
+              ? "absolute inset-y-0 right-0 -z-10 h-full w-full object-cover opacity-70 lg:w-[62%] lg:opacity-100 lg:[mask-image:linear-gradient(to_right,transparent,#000_38%)]"
+              : "relative h-80 w-full object-cover sm:h-96 lg:absolute lg:inset-y-0 lg:right-0 lg:-z-10 lg:h-full lg:w-[64%] lg:[mask-image:linear-gradient(to_right,transparent,#000_14%)]"
+          }
         />
-        <div aria-hidden className={`absolute inset-0 -z-10 bg-gradient-to-t lg:hidden ${oscuro ? "from-[#0b0b0c] via-[#0b0b0c]/40 to-[#0b0b0c]/30" : "from-white via-white/80 to-white/20"}`} />
-        <div className="mx-auto flex min-h-[600px] max-w-6xl flex-col justify-end px-4 pb-12 pt-24 sm:px-6 lg:min-h-[620px] lg:justify-center lg:py-20">
+        {oscuro && <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0b0b0c] via-[#0b0b0c]/40 to-[#0b0b0c]/30 lg:hidden" />}
+        <div className={`mx-auto flex max-w-6xl flex-col px-4 sm:px-6 lg:min-h-[620px] lg:justify-center lg:py-20 ${oscuro ? "min-h-[600px] justify-end pb-12 pt-24" : "pb-12 pt-8"}`}>
           <p className={`flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.25em] ${oscuro ? "text-white/70" : "text-black/60"}`}>
             <span aria-hidden className="h-px w-8 bg-[var(--acento)]" />
             {config.eyebrow}
@@ -331,7 +335,7 @@ function PanelCarrito(p: PanelProps) {
       ref={dlg}
       onClose={p.onCerrar}
       aria-label="Mi pedido"
-      className="demo-dialog demo-panel m-0 ml-auto h-svh max-h-none w-full max-w-md bg-white p-0 text-[#0b0b0c]"
+      className="demo-dialog demo-panel m-0 ml-auto h-dvh max-h-none w-full max-w-md bg-white p-0 text-[#0b0b0c]"
     >
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between border-b border-black/10 px-5 py-4">

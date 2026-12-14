@@ -119,7 +119,7 @@ export function Visor({ productos, indice, talle, agregado, pagos, envio, umbral
       onClose={onCerrar}
       onKeyDown={teclas}
       aria-label={p.nombre}
-      className="demo-dialog demo-visor m-0 h-svh max-h-none w-screen max-w-none bg-white p-0 text-[#0b0b0c]"
+      className="demo-dialog demo-visor m-0 h-dvh max-h-none w-screen max-w-none bg-white p-0 text-[#0b0b0c]"
     >
       <div className="flex h-full flex-col md:flex-row">
         {/* Foto */}
@@ -142,6 +142,9 @@ export function Visor({ productos, indice, talle, agregado, pagos, envio, umbral
             className="absolute inset-0 touch-none select-none overflow-hidden"
             style={{ cursor: z.s > 1 ? (moviendo ? "grabbing" : "grab") : "zoom-in" }}
           >
+            {/* Fondo: la misma foto difuminada, para que no queden bordes negros a los costados. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img key={`fondo-${p.id}`} src={p.foto} alt="" aria-hidden draggable={false} className="pointer-events-none absolute inset-0 size-full scale-125 object-cover blur-2xl" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               key={p.id}
@@ -151,7 +154,7 @@ export function Visor({ productos, indice, talle, agregado, pagos, envio, umbral
               className={`absolute inset-0 size-full object-contain ${moviendo ? "" : "motion-safe:transition-transform motion-safe:duration-200"}`}
               style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.s})` }}
             />
-            {z.s === 1 && <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-xs text-white/55">Doble toque para acercar · deslizá para ver el siguiente</p>}
+            {z.s === 1 && <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/45 px-3 py-1 text-xs text-white/90 backdrop-blur">Doble toque para acercar · deslizá para ver el siguiente</p>}
           </div>
           {[-1, 1].map((d) => (
             <button
