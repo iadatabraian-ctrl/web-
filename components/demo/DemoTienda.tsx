@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, Minus, Plus, ShoppingBag, Store, Truck } from "lucide-react";
+import { ArrowRight, Check, Expand, Minus, Plus, ShoppingBag, Store, Truck, X } from "lucide-react";
+import { ChatDueno } from "@/components/demo/ChatDueno";
+import { Visor } from "@/components/demo/Visor";
 import {
   DESCUENTO_MAYORISTA,
   PRODUCTOS,
@@ -13,16 +15,16 @@ import {
   type Talle,
 } from "@/lib/demo-shoka";
 
-/* Demo de tienda de indumentaria que vende por WhatsApp (ver /demo/tienda).
-   Todo es de ejemplo: no cobra, no envía y no guarda nada. Sirve para mostrar el recorrido completo:
-   el cliente arma el pedido en la web, llega a WhatsApp ya escrito y el dueño lo confirma desde el mismo chat. */
+/* Demo de tienda para SHOKA (/demo/shoka). Todo es de ejemplo: no cobra, no envía y no guarda nada.
+   Muestra el recorrido completo: el cliente arma el pedido en la web, llega a WhatsApp ya escrito
+   y el dueño lo confirma desde el mismo chat. El carrito sigue el de EMY (tarjetas, pasos, contador). */
 
 type Linea = { id: string; t: Talle; q: number };
 type Pago = "entrega" | "mp" | "transf";
 type Envio = "retiro" | "envio";
 
 const POR_ID = new Map(PRODUCTOS.map((p) => [p.id, p]));
-const VERDE = "bg-[#24513f] hover:bg-[#1c3f31]";
+const DESDE = Math.min(...PRODUCTOS.map((p) => p.precio));
 
 const PAGOS: { id: Pago; titulo: string; ayuda: string }[] = [
   { id: "entrega", titulo: "Pago contra entrega", ayuda: "Pagás al recibir. El dueño confirma el pedido por WhatsApp antes de despachar." },
@@ -35,10 +37,7 @@ const ENVIOS: { id: Envio; titulo: string; icono: typeof Store }[] = [
 ];
 
 function textoPedido(lineas: Linea[], total: number, mayorista: boolean, pago: Pago, envio: Envio, nombre: string, ciudad: string) {
-  const items = lineas.map((l) => {
-    const p = POR_ID.get(l.id)!;
-    return `• ${p.nombre} · talle ${l.t} · x${l.q}`;
-  });
+  const items = lineas.map((l) => `• ${POR_ID.get(l.id)!.nombre} · talle ${l.t} · x${l.q}`);
   return [
     "Pedido nuevo #1042",
     "",
@@ -58,21 +57,33 @@ export function DemoTienda() {
   const [envio, setEnvio] = useState<Envio>("envio");
   const [nombre, setNombre] = useState("");
   const [ciudad, setCiudad] = useState("");
-  const [enviado, setEnviado] = useState(false);
-  const refChat = useRef<HTMLDivElement>(null);
-  const refPedido = useRef<HTMLElement>(null);
+  const [panel, setPanel] = useState(false);
+  const [paso, setPaso] = useState<0 | 1 | 2>(0);
+  const [visor, setVisor] = useState<number | null>(null);
+  const [agregadoId, setAgregadoId] = useState<string | null>(null);
+  const [adds, setAdds] = useState(0);
+  const [chat, setChat] = useState(false);
+  const refChat = useRef<HTMLElement>(null);
+  const refCatalogo = useRef<HTMLElement>(null);
+  const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const leer = (id: string) => sel[id] ?? null;
+  useEffect(() => () => clearTimeout(temporizador.current), []);
+
+  const talleDe = (id: string) => sel[id] ?? null;
   const elegir = (id: string, t: Talle) => setSel((s) => ({ ...s, [id]: t }));
 
   const agregar = (p: Producto) => {
-    const t = leer(p.id);
+    const t = talleDe(p.id);
     if (!t) return;
     setLineas((prev) => {
       const i = prev.findIndex((l) => l.id === p.id && l.t === t);
       if (i >= 0) return prev.map((l, k) => (k === i ? { ...l, q: Math.min(l.q + 1, p.stock[t]) } : l));
       return [...prev, { id: p.id, t, q: 1 }];
     });
+    setAdds((n) => n + 1);
+    setAgregadoId(p.id);
+    clearTimeout(temporizador.current);
+    temporizador.current = setTimeout(() => setAgregadoId(null), 1300);
   };
   const cambiar = (i: number, d: number) =>
     setLineas((prev) =>
@@ -87,299 +98,432 @@ export function DemoTienda() {
   const mayorista = unidades >= UMBRAL_MAYORISTA;
   const subtotal = lineas.reduce((a, l) => a + POR_ID.get(l.id)!.precio * l.q, 0);
   const total = mayorista ? Math.round(subtotal * (1 - DESCUENTO_MAYORISTA)) : subtotal;
-  const puedeEnviar = lineas.length > 0 && nombre.trim().length > 1;
   const texto = textoPedido(lineas, total, mayorista, pago, envio, nombre, ciudad);
+  const reserva = `${unidades} ${unidades === 1 ? "prenda reservada" : "prendas reservadas"} en el inventario. Si el cliente no confirma, el stock se libera al vencer el plazo configurado.`;
 
-  const enviar = () => {
-    if (!puedeEnviar) return;
-    setEnviado(true);
+  const abrirCarrito = () => {
+    setPaso(0);
+    setPanel(true);
+  };
+  const enviar = () => setPaso(2);
+  const verChat = () => {
+    setChat(true);
+    setPanel(false);
     requestAnimationFrame(() => refChat.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
-  const volver = () => {
-    setEnviado(false);
+  const reiniciar = () => {
+    setChat(false);
     setLineas([]);
+    setSel({});
+    setPaso(0);
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
   };
 
   return (
-    <div className="min-h-svh bg-[#f6f3ee] pb-24 text-[#1b1a17] lg:pb-0">
-      {/* Franja que aclara que es una demo */}
-      <div className="bg-[#1b1a17] px-4 py-2 text-center text-[11px] leading-snug text-white/85 sm:text-xs">
+    <div className="min-h-svh bg-[#f4f4f2] text-[#0b0b0c]">
+      <div className="bg-[#2dd4cf] px-4 py-2 text-center text-[11px] font-semibold leading-snug text-[#0b0b0c] sm:text-xs">
         Demo preparada por DeployUY para SHOKA · Fotos de su canal, precios y stock de ejemplo. Los pedidos no se cobran ni se envían.{" "}
-        <Link href="/#hablemos" className="font-semibold text-white underline underline-offset-2">
-          Quiero una tienda así
-        </Link>
+        <Link href="/#hablemos" className="underline underline-offset-2">Quiero una tienda así</Link>
       </div>
 
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
-        <div>
-          <p className="[font-family:var(--font-grot),sans-serif] text-2xl font-black italic tracking-tight">SHOKA</p>
-          <p className="text-[11px] text-[#6c675d]">Tienda de conjuntos · demo</p>
+      <header className="sticky top-0 z-30 bg-[#0b0b0c] text-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5 sm:px-6">
+          <a href="#" className="flex items-center gap-3" aria-label="SHOKA, inicio">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/demo/shoka/logo.png" alt="" width={44} height={44} className="size-11 rounded-full" />
+            <span className="[font-family:var(--font-grot),sans-serif] text-xl font-black tracking-[0.18em]">SHOKA</span>
+          </a>
+          <button
+            type="button"
+            onClick={abrirCarrito}
+            aria-label={unidades > 0 ? `Carrito, ${unidades} ${unidades === 1 ? "producto" : "productos"}` : "Carrito"}
+            className="relative grid size-11 cursor-pointer place-items-center rounded-full transition-colors hover:bg-white/10"
+          >
+            <ShoppingBag className="size-6" strokeWidth={1.6} />
+            {unidades > 0 && (
+              <span key={adds} aria-hidden className="demo-pop absolute right-0 top-0.5 grid min-w-5 place-items-center rounded-full bg-[#2dd4cf] px-1 text-[11px] font-bold leading-5 text-[#0b0b0c]">
+                {unidades}
+              </span>
+            )}
+          </button>
         </div>
-        <a href="#pedido" className="relative inline-flex items-center gap-2 rounded-full border border-[#1b1a17]/20 px-4 py-2 text-sm font-semibold transition-colors hover:bg-[#1b1a17] hover:text-white">
-          <ShoppingBag className="h-4 w-4" strokeWidth={2.2} />
-          Mi pedido
-          {unidades > 0 && (
-            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#24513f] px-1 text-[11px] font-bold text-white">{unidades}</span>
-          )}
-        </a>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
-        <div className="mb-6">
-          <h1 className="[font-family:var(--font-grot),sans-serif] text-3xl font-bold leading-tight tracking-tight sm:text-4xl">Nuevos ingresos</h1>
-          <p className="mt-2 max-w-xl text-sm text-[#5b574e] sm:text-base">
-            Elegí el talle, armá tu pedido y mandalo por WhatsApp. Desde {UMBRAL_MAYORISTA} prendas se aplica precio mayorista.
-          </p>
+      {/* Portada */}
+      <section aria-labelledby="titulo" className="relative overflow-hidden bg-[#0b0b0c] text-white">
+        <p aria-hidden className="pointer-events-none absolute inset-x-0 top-4 select-none text-center [font-family:var(--font-grot),sans-serif] text-[27vw] font-black leading-none tracking-tight text-white/[0.05] lg:text-[17rem]">SHOKA</p>
+        <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 pb-12 pt-10 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:py-16">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#2dd4cf]">Nuevos ingresos</p>
+            <h1 id="titulo" className="mt-3 [font-family:var(--font-grot),sans-serif] text-[2.6rem] font-black uppercase leading-[0.98] tracking-tight sm:text-6xl">
+              Conjuntos<br />listos para usar
+            </h1>
+            <p className="mt-4 max-w-md text-base text-white/70">
+              Short y remera desde {pesos(DESDE)}. Envíos a todo el país y pago contra entrega. Desde {UMBRAL_MAYORISTA} prendas, precio mayorista.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => refCatalogo.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-white px-6 text-sm font-bold text-[#0b0b0c] transition-transform active:scale-[0.97]"
+              >
+                Ver conjuntos
+                <ArrowRight className="size-4 rotate-90" strokeWidth={2.6} />
+              </button>
+              <button
+                type="button"
+                onClick={abrirCarrito}
+                className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full border border-white/30 px-6 text-sm font-bold transition-colors hover:bg-white/10"
+              >
+                Mi pedido{unidades > 0 ? ` (${unidades})` : ""}
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 items-end gap-2.5 sm:gap-4" aria-hidden>
+            {[PRODUCTOS[6], PRODUCTOS[0], PRODUCTOS[8]].map((p, k) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={p.id}
+                src={p.foto}
+                alt=""
+                className={`aspect-[3/4] w-full rounded-2xl border border-white/10 object-cover ${k === 1 ? "sm:-translate-y-5" : ""}`}
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <main ref={refCatalogo} className="mx-auto max-w-6xl scroll-mt-16 px-4 py-10 sm:px-6">
+        <div className="mb-6 flex items-end justify-between gap-4">
+          <h2 className="[font-family:var(--font-grot),sans-serif] text-3xl font-black uppercase tracking-tight sm:text-4xl">Colección</h2>
+          <p className="text-xs text-[#5c5c58] sm:text-sm">{PRODUCTOS.length} conjuntos · tocá la foto para verla en grande</p>
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-[1fr_380px] lg:items-start">
-          {/* Catálogo */}
-          <section aria-label="Catálogo" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
-            {PRODUCTOS.map((p) => {
-              const t = leer(p.id);
-              const quedan = t ? p.stock[t] : null;
-              return (
-                <article key={p.id} className="flex flex-col overflow-hidden rounded-2xl border border-[#1b1a17]/10 bg-white">
+        <section aria-label="Catálogo" className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+          {PRODUCTOS.map((p, i) => {
+            const t = talleDe(p.id);
+            const quedan = t ? p.stock[t] : null;
+            return (
+              <article key={p.id} className="flex flex-col overflow-hidden rounded-2xl border border-black/10 bg-white">
+                <button
+                  type="button"
+                  onClick={() => setVisor(i)}
+                  aria-label={`Ver ${p.nombre} en grande`}
+                  className="group relative block aspect-square w-full cursor-zoom-in overflow-hidden bg-[#e8e8e4]"
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.foto} alt={p.nombre} loading="lazy" className="aspect-square w-full bg-[#ece7de] object-cover" />
-                  <div className="flex flex-1 flex-col gap-2.5 p-3">
-                    <div>
-                      <h2 className="text-sm font-bold leading-tight sm:text-[15px]">{p.nombre}</h2>
-                      <p className="mt-0.5 text-[11px] leading-snug text-[#6c675d] sm:text-xs">{p.descripcion}</p>
-                    </div>
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="whitespace-nowrap text-base font-extrabold">{pesos(p.precio)}</span>
-                      <span className="whitespace-nowrap text-[10px] text-[#6c675d]">mayorista {pesos(p.precio * (1 - DESCUENTO_MAYORISTA))}</span>
-                    </div>
-                    <div className="flex gap-1.5" role="radiogroup" aria-label="Talle">
-                      {TALLES.map((x) => {
-                        const agotado = p.stock[x] === 0;
-                        return (
-                          <button
-                            key={x}
-                            type="button"
-                            role="radio"
-                            aria-checked={t === x}
-                            disabled={agotado}
-                            onClick={() => elegir(p.id, x)}
-                            className={`h-8 flex-1 rounded-lg border text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:text-[#1b1a17]/30 disabled:line-through ${
-                              t === x ? "border-[#24513f] bg-[#24513f] text-white" : "border-[#1b1a17]/20 hover:border-[#1b1a17]/60"
-                            }`}
-                          >
-                            {x}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <p className="min-h-4 text-[11px] text-[#6c675d]" aria-live="polite">
-                      {quedan === null ? "Elegí un talle" : quedan <= 3 ? `Quedan ${quedan}` : "En stock"}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => agregar(p)}
-                      disabled={!t}
-                      className={`mt-auto inline-flex h-10 items-center justify-center gap-2 rounded-full text-sm font-bold text-white transition-[transform,background-color] active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-[#1b1a17]/25 ${VERDE}`}
-                    >
-                      <Plus className="h-4 w-4" strokeWidth={2.6} />
-                      Agregar<span className="hidden sm:inline">&nbsp;al pedido</span>
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </section>
-
-          {/* Pedido */}
-          <section id="pedido" ref={refPedido} aria-label="Mi pedido" className="scroll-mt-4 rounded-2xl border border-[#1b1a17]/10 bg-white p-4 sm:p-5 lg:sticky lg:top-4">
-            <h2 className="[font-family:var(--font-grot),sans-serif] text-xl font-bold">Mi pedido</h2>
-
-            {lineas.length === 0 ? (
-              <p className="mt-3 rounded-xl bg-[#f6f3ee] p-4 text-sm text-[#5b574e]">Todavía no agregaste nada. Elegí un talle y tocá «Agregar al pedido».</p>
-            ) : (
-              <ul className="mt-3 divide-y divide-[#1b1a17]/10">
-                {lineas.map((l, i) => {
-                  const p = POR_ID.get(l.id)!;
-                  return (
-                    <li key={`${l.id}-${l.t}`} className="flex items-center gap-3 py-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.foto} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold">{p.nombre}</p>
-                        <p className="text-xs text-[#6c675d]">Talle {l.t}</p>
-                        <p className="mt-0.5 text-xs font-semibold">{pesos(p.precio * l.q)}</p>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <button type="button" onClick={() => cambiar(i, -1)} aria-label="Quitar uno" className="grid h-7 w-7 place-items-center rounded-full border border-[#1b1a17]/20 hover:bg-[#f6f3ee]">
-                          <Minus className="h-3.5 w-3.5" strokeWidth={2.6} />
-                        </button>
-                        <span className="w-4 text-center text-sm font-bold" aria-live="polite">{l.q}</span>
-                        <button type="button" onClick={() => cambiar(i, 1)} aria-label="Agregar uno" disabled={l.q >= p.stock[l.t]} className="grid h-7 w-7 place-items-center rounded-full border border-[#1b1a17]/20 hover:bg-[#f6f3ee] disabled:opacity-30">
-                          <Plus className="h-3.5 w-3.5" strokeWidth={2.6} />
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            {lineas.length > 0 && (
-              <>
-                <div className="mt-2 space-y-1 border-t border-[#1b1a17]/10 pt-3 text-sm">
-                  <div className="flex justify-between text-[#5b574e]"><span>Subtotal ({unidades} {unidades === 1 ? "prenda" : "prendas"})</span><span>{pesos(subtotal)}</span></div>
-                  {mayorista ? (
-                    <div className="flex items-center justify-between font-semibold text-[#24513f]">
-                      <span className="inline-flex items-center gap-1"><Check className="h-4 w-4" strokeWidth={2.8} />Precio mayorista aplicado</span>
-                      <span>− {pesos(subtotal - total)}</span>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-[#6c675d]">Sumá {UMBRAL_MAYORISTA - unidades} {UMBRAL_MAYORISTA - unidades === 1 ? "prenda más" : "prendas más"} y se aplica el precio mayorista.</p>
-                  )}
-                  <div className="flex justify-between pt-1 text-base font-extrabold"><span>Total</span><span>{pesos(total)}</span></div>
-                </div>
-
-                <fieldset className="mt-4">
-                  <legend className="mb-1.5 text-xs font-bold uppercase tracking-wide text-[#6c675d]">Entrega</legend>
-                  <div className="grid grid-cols-2 gap-2">
-                    {ENVIOS.map((e) => (
-                      <label key={e.id} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold leading-tight ${envio === e.id ? "border-[#24513f] bg-[#24513f]/[0.06]" : "border-[#1b1a17]/15"}`}>
-                        <input type="radio" name="envio" className="sr-only" checked={envio === e.id} onChange={() => setEnvio(e.id)} />
-                        <e.icono className="h-4 w-4 shrink-0" strokeWidth={2.2} />
-                        {e.titulo}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-
-                <fieldset className="mt-4">
-                  <legend className="mb-1.5 text-xs font-bold uppercase tracking-wide text-[#6c675d]">Forma de pago</legend>
-                  <div className="space-y-2">
-                    {PAGOS.map((x) => (
-                      <label key={x.id} className={`block cursor-pointer rounded-xl border px-3 py-2.5 ${pago === x.id ? "border-[#24513f] bg-[#24513f]/[0.06]" : "border-[#1b1a17]/15"}`}>
-                        <input type="radio" name="pago" className="sr-only" checked={pago === x.id} onChange={() => setPago(x.id)} />
-                        <span className="block text-sm font-bold">{x.titulo}</span>
-                        {pago === x.id && <span className="mt-0.5 block text-xs leading-snug text-[#5b574e]">{x.ayuda}</span>}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Tu nombre" autoComplete="off" aria-label="Tu nombre" className="h-11 rounded-xl border border-[#1b1a17]/20 bg-white px-3 text-sm outline-none focus:border-[#24513f]" />
-                  <input value={ciudad} onChange={(e) => setCiudad(e.target.value)} placeholder="Ciudad" autoComplete="off" aria-label="Ciudad" className="h-11 rounded-xl border border-[#1b1a17]/20 bg-white px-3 text-sm outline-none focus:border-[#24513f]" />
-                </div>
-
-                <button type="button" onClick={enviar} disabled={!puedeEnviar} className={`mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-bold text-white transition-[transform,background-color] active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-[#1b1a17]/25 ${VERDE}`}>
-                  Enviar pedido por WhatsApp
-                  <ArrowRight className="h-4 w-4" strokeWidth={2.6} />
+                  <img src={p.foto} alt={p.nombre} loading="lazy" className="size-full object-cover motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-[1.04]" />
+                  <span aria-hidden className="absolute bottom-2 right-2 grid size-8 place-items-center rounded-full bg-[#0b0b0c]/70 text-white backdrop-blur">
+                    <Expand className="size-4" strokeWidth={2.2} />
+                  </span>
                 </button>
-                {!puedeEnviar && <p className="mt-2 text-center text-xs text-[#6c675d]">Escribí tu nombre para enviar el pedido.</p>}
-              </>
-            )}
-          </section>
-        </div>
+                <div className="flex flex-1 flex-col gap-2.5 p-3">
+                  <div>
+                    <h3 className="text-sm font-bold leading-tight sm:text-[15px]">{p.nombre}</h3>
+                    <p className="mt-0.5 text-[11px] leading-snug text-[#5c5c58] sm:text-xs">{p.descripcion}</p>
+                  </div>
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="whitespace-nowrap text-base font-extrabold">{pesos(p.precio)}</span>
+                    <span className="whitespace-nowrap text-[10px] text-[#5c5c58]">mayorista {pesos(p.precio * (1 - DESCUENTO_MAYORISTA))}</span>
+                  </div>
+                  <div className="flex gap-1.5" role="radiogroup" aria-label={`Talle de ${p.nombre}`}>
+                    {TALLES.map((x) => (
+                      <button
+                        key={x}
+                        type="button"
+                        role="radio"
+                        aria-checked={t === x}
+                        disabled={p.stock[x] === 0}
+                        onClick={() => elegir(p.id, x)}
+                        className={`h-8 flex-1 cursor-pointer rounded-lg border text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:text-black/30 disabled:line-through ${
+                          t === x ? "border-[#0b0b0c] bg-[#0b0b0c] text-white" : "border-black/20 hover:border-black/60"
+                        }`}
+                      >
+                        {x}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="min-h-4 text-[11px] text-[#5c5c58]" aria-live="polite">
+                    {quedan === null ? "Elegí un talle" : quedan <= 3 ? `Quedan ${quedan}` : "En stock"}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => agregar(p)}
+                    disabled={!t}
+                    className={`mt-auto inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-bold transition-[transform,background-color] active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-black/20 disabled:text-white ${
+                      agregadoId === p.id ? "bg-[#2dd4cf] text-[#0b0b0c]" : "bg-[#0b0b0c] text-white hover:bg-black/80"
+                    }`}
+                  >
+                    {agregadoId === p.id ? (
+                      <>
+                        <Check className="size-4" strokeWidth={2.8} />
+                        Agregado
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="size-4" strokeWidth={2.6} />
+                        Agregar<span className="hidden sm:inline">&nbsp;al pedido</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </section>
 
-        {/* Lo que ve el dueño */}
-        {enviado && (
-          <section ref={refChat} aria-label="Así le llega al dueño" className="mt-12 scroll-mt-4 grid items-center gap-8 rounded-3xl bg-[#1b1a17] p-6 text-white sm:p-10 lg:grid-cols-[1fr_340px]">
+        {chat && (
+          <section ref={refChat} aria-label="Así le llega al dueño" className="mt-14 scroll-mt-20 grid items-center gap-8 rounded-3xl bg-[#0b0b0c] p-6 text-white sm:p-10 lg:grid-cols-[1fr_340px]">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-white/55">Del otro lado</p>
-              <h2 className="mt-2 [font-family:var(--font-grot),sans-serif] text-3xl font-bold leading-tight sm:text-4xl">Así le llega el pedido al dueño</h2>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#2dd4cf]">Del otro lado</p>
+              <h2 className="mt-2 [font-family:var(--font-grot),sans-serif] text-3xl font-black uppercase leading-tight sm:text-4xl">Así le llega el pedido al dueño</h2>
               <ol className="mt-5 space-y-3 text-sm leading-relaxed text-white/80 sm:text-base">
                 <li><span className="font-bold text-white">1. </span>El cliente arma el pedido en la web: talle, pago y entrega.</li>
                 <li><span className="font-bold text-white">2. </span>Llega a tu WhatsApp ya escrito, con el detalle y el total, sin tener que preguntar talle ni stock.</li>
                 <li><span className="font-bold text-white">3. </span>Confirmás o avisás que no hay stock desde el mismo chat. Probalo en el teléfono.</li>
               </ol>
               <div className="mt-6 flex flex-wrap gap-3">
-                <a href={`https://api.whatsapp.com/send?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-[#1b1a17] transition-transform active:scale-[0.97]">
+                <a href={`https://api.whatsapp.com/send?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-[#0b0b0c] transition-transform active:scale-[0.97]">
                   Mandármelo a mi WhatsApp
                 </a>
-                <button type="button" onClick={volver} className="inline-flex h-11 items-center gap-2 rounded-full border border-white/35 px-5 text-sm font-bold transition-colors hover:bg-white/10">
+                <button type="button" onClick={reiniciar} className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-white/35 px-5 text-sm font-bold transition-colors hover:bg-white/10">
                   Volver a la tienda
                 </button>
                 <Link href="/#hablemos" className="inline-flex h-11 items-center gap-2 rounded-full border border-white/35 px-5 text-sm font-bold transition-colors hover:bg-white/10">
-                  Quiero una tienda así <ArrowRight className="h-4 w-4" strokeWidth={2.6} />
+                  Quiero una tienda así <ArrowRight className="size-4" strokeWidth={2.6} />
                 </Link>
               </div>
             </div>
-            <ChatDueno texto={texto} lineas={lineas} />
+            <ChatDueno texto={texto} reserva={reserva} />
           </section>
         )}
       </main>
 
-      {/* Barra fija del celular */}
-      {lineas.length > 0 && !enviado && (
-        <a href="#pedido" className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-between rounded-full bg-[#24513f] px-5 py-3.5 text-sm font-bold text-white shadow-[0_8px_24px_-8px_rgba(0,0,0,.5)] lg:hidden">
-          <span>Ver mi pedido · {unidades}</span>
-          <span>{pesos(total)}</span>
-        </a>
+      {visor !== null && (
+        <Visor
+          productos={PRODUCTOS}
+          indice={visor}
+          talle={talleDe(PRODUCTOS[visor].id)}
+          agregado={agregadoId === PRODUCTOS[visor].id}
+          onIndice={setVisor}
+          onTalle={elegir}
+          onAgregar={agregar}
+          onCerrar={() => setVisor(null)}
+        />
+      )}
+
+      {panel && (
+        <PanelCarrito
+          lineas={lineas}
+          paso={paso}
+          onPaso={setPaso}
+          onCerrar={() => setPanel(false)}
+          onCambiar={cambiar}
+          unidades={unidades}
+          mayorista={mayorista}
+          subtotal={subtotal}
+          total={total}
+          pago={pago}
+          onPago={setPago}
+          envio={envio}
+          onEnvio={setEnvio}
+          nombre={nombre}
+          onNombre={setNombre}
+          ciudad={ciudad}
+          onCiudad={setCiudad}
+          onEnviar={enviar}
+          onVerChat={verChat}
+        />
       )}
     </div>
   );
 }
 
-/* Teléfono con el chat de WhatsApp del dueño. Los mensajes aparecen de a uno, como llegarían. */
-function ChatDueno({ texto, lineas }: { texto: string; lineas: Linea[] }) {
-  const [paso, setPaso] = useState(1);
-  const [decision, setDecision] = useState<null | "ok" | "sin">(null);
-  const [cierre, setCierre] = useState(false);
-  const refCuerpo = useRef<HTMLDivElement>(null);
+const PASOS = ["Carrito", "Datos y pago", "Enviado"];
 
+type PanelProps = {
+  lineas: Linea[];
+  paso: 0 | 1 | 2;
+  onPaso: (p: 0 | 1 | 2) => void;
+  onCerrar: () => void;
+  onCambiar: (i: number, d: number) => void;
+  unidades: number;
+  mayorista: boolean;
+  subtotal: number;
+  total: number;
+  pago: Pago;
+  onPago: (p: Pago) => void;
+  envio: Envio;
+  onEnvio: (e: Envio) => void;
+  nombre: string;
+  onNombre: (s: string) => void;
+  ciudad: string;
+  onCiudad: (s: string) => void;
+  onEnviar: () => void;
+  onVerChat: () => void;
+};
+
+/* Panel lateral del carrito, con los tres pasos de EMY: carrito, datos y pago, enviado. */
+function PanelCarrito(p: PanelProps) {
+  const dlg = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const a = setTimeout(() => setPaso(2), 900);
-    const b = setTimeout(() => setPaso(3), 1900);
-    return () => {
-      clearTimeout(a);
-      clearTimeout(b);
-    };
+    const d = dlg.current;
+    if (d && !d.open) d.showModal(); // sin cerrar al desmontar: el cierre dispararía onClose en el doble montaje de desarrollo
   }, []);
-  useEffect(() => {
-    if (!decision) return;
-    const t = setTimeout(() => setCierre(true), 800);
-    return () => clearTimeout(t);
-  }, [decision]);
-  useEffect(() => {
-    const el = refCuerpo.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [paso, decision, cierre]);
 
-  const prendas = lineas.reduce((n, l) => n + l.q, 0);
-  const reserva = `${prendas} ${prendas === 1 ? "prenda reservada" : "prendas reservadas"} en el inventario. Si el cliente no confirma, el stock se libera al vencer el plazo configurado.`;
+  const puedeEnviar = p.lineas.length > 0 && p.nombre.trim().length > 1;
+  const stepBtn = "grid size-9 cursor-pointer place-items-center rounded-full leading-none transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:text-black/25 disabled:hover:bg-transparent";
 
   return (
-    <div className="mx-auto w-full max-w-[320px] rounded-[30px] border-[7px] border-[#0b0b0b] bg-[#0b0b0b] shadow-[0_30px_60px_-30px_rgba(0,0,0,.8)]">
-      <div className="flex items-center gap-2.5 rounded-t-[22px] bg-[#075e54] px-3.5 py-3 text-white">
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-white/20 text-xs font-black">S</span>
-        <div className="leading-tight">
-          <p className="text-sm font-semibold">SHOKA · pedidos</p>
-          <p className="text-[11px] text-white/70">en línea</p>
+    <dialog
+      ref={dlg}
+      onClose={p.onCerrar}
+      aria-label="Mi pedido"
+      className="demo-dialog demo-panel m-0 ml-auto h-svh max-h-none w-full max-w-md bg-[#f4f4f2] p-0 text-[#0b0b0c]"
+    >
+      <div className="flex h-full flex-col">
+        <div className="flex items-center justify-between border-b border-black/10 px-5 py-4">
+          <h2 className="[font-family:var(--font-grot),sans-serif] text-xl font-black uppercase tracking-tight">Mi pedido</h2>
+          <button type="button" onClick={() => dlg.current?.close()} aria-label="Cerrar" className="grid size-10 cursor-pointer place-items-center rounded-full hover:bg-black/5">
+            <X className="size-5" strokeWidth={2} />
+          </button>
         </div>
-      </div>
-      <div ref={refCuerpo} className="h-[430px] space-y-2 overflow-y-auto rounded-b-[22px] bg-[#ece5dd] p-3 text-[13px] text-[#111]" aria-live="polite">
-        <Burbuja lado="entra">{texto}</Burbuja>
-        {paso >= 2 && <Burbuja lado="entra" etiqueta="Asistente de la tienda">{reserva}</Burbuja>}
-        {paso >= 3 && !decision && (
-          <div className="flex flex-wrap justify-end gap-2 pt-1">
-            <button type="button" onClick={() => setDecision("ok")} className="rounded-full bg-[#075e54] px-3.5 py-2 text-xs font-bold text-white transition-transform active:scale-95">Confirmar pedido</button>
-            <button type="button" onClick={() => setDecision("sin")} className="rounded-full border border-[#075e54] px-3.5 py-2 text-xs font-bold text-[#075e54] transition-transform active:scale-95">Sin stock</button>
+
+        <ol className="flex items-center gap-2 px-5 pt-4 text-[11px] font-semibold" aria-label="Pasos de compra">
+          {PASOS.map((n, k) => (
+            <li key={n} className={`flex flex-1 items-center gap-2 ${k <= p.paso ? "text-[#0b0b0c]" : "text-black/35"}`} aria-current={k === p.paso ? "step" : undefined}>
+              <span className={`grid size-5 shrink-0 place-items-center rounded-full text-[10px] ${k <= p.paso ? "bg-[#0b0b0c] text-white" : "bg-black/10"}`}>{k < p.paso ? <Check className="size-3" strokeWidth={3} /> : k + 1}</span>
+              <span className="truncate">{n}</span>
+            </li>
+          ))}
+        </ol>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          {p.paso === 2 ? (
+            <div className="flex flex-col items-center py-12 text-center">
+              <span className="grid size-16 place-items-center rounded-full bg-[#2dd4cf]"><Check className="size-8" strokeWidth={2.6} /></span>
+              <p className="mt-5 text-2xl font-extrabold">Pedido enviado</p>
+              <p className="mt-1 text-sm text-[#5c5c58]">Pedido #1042 · {pesos(p.total)}</p>
+              <p className="mt-4 max-w-xs text-sm text-[#5c5c58]">Le llegó al dueño por WhatsApp, con el detalle y el total ya escritos.</p>
+              <button type="button" onClick={p.onVerChat} className="mt-6 inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-[#0b0b0c] px-6 text-sm font-bold text-white transition-transform active:scale-[0.97]">
+                Ver cómo le llega al dueño <ArrowRight className="size-4" strokeWidth={2.6} />
+              </button>
+            </div>
+          ) : p.lineas.length === 0 ? (
+            <div className="flex flex-col items-center py-14 text-center">
+              <span aria-hidden className="grid size-20 place-items-center rounded-full bg-[#2dd4cf]/25"><ShoppingBag className="size-9" strokeWidth={1.4} /></span>
+              <p className="mt-5 text-2xl font-semibold">Tu carrito está vacío</p>
+              <p className="mt-1 text-sm text-[#5c5c58]">Todavía no elegiste ningún conjunto.</p>
+              <button type="button" onClick={() => dlg.current?.close()} className="mt-6 inline-flex h-11 cursor-pointer items-center rounded-full bg-[#0b0b0c] px-6 text-sm font-bold text-white">Ver la colección</button>
+            </div>
+          ) : (
+            <>
+              <ul className="space-y-3">
+                {p.lineas.map((l, i) => {
+                  const pr = POR_ID.get(l.id)!;
+                  return (
+                    <li key={`${l.id}-${l.t}`} className="flex gap-3 rounded-2xl border border-black/10 bg-white p-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={pr.foto} alt="" className="aspect-[3/4] w-20 shrink-0 rounded-xl object-cover" />
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-[15px] font-medium leading-snug">{pr.nombre}</p>
+                          {p.paso === 0 && (
+                            <button type="button" aria-label={`Quitar ${pr.nombre}`} onClick={() => p.onCambiar(i, -l.q)} className="-mr-1 -mt-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-black/50 hover:bg-black/5 hover:text-black">
+                              <X className="size-4" strokeWidth={1.8} />
+                            </button>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-sm text-[#5c5c58]">Talle {l.t}</p>
+                        <div className="mt-auto flex items-end justify-between gap-2 pt-3">
+                          {p.paso === 0 ? (
+                            <div className="flex items-center rounded-full border border-black/15" role="group" aria-label={`Cantidad de ${pr.nombre}`}>
+                              <button type="button" aria-label="Quitar uno" onClick={() => p.onCambiar(i, -1)} className={stepBtn}><Minus className="size-4" strokeWidth={2.4} /></button>
+                              <span className="w-6 text-center text-sm tabular-nums" aria-live="polite">{l.q}</span>
+                              <button type="button" aria-label="Agregar uno" disabled={l.q >= pr.stock[l.t]} onClick={() => p.onCambiar(i, 1)} className={stepBtn}><Plus className="size-4" strokeWidth={2.4} /></button>
+                            </div>
+                          ) : (
+                            <span className="text-sm text-[#5c5c58]">Cantidad: {l.q}</span>
+                          )}
+                          <p className="font-semibold tabular-nums">{pesos(pr.precio * l.q)}</p>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {p.paso === 1 && (
+                <div className="mt-5 space-y-4">
+                  <fieldset>
+                    <legend className="mb-1.5 text-xs font-bold uppercase tracking-wide text-[#5c5c58]">Entrega</legend>
+                    <div className="grid grid-cols-2 gap-2">
+                      {ENVIOS.map((e) => (
+                        <label key={e.id} className={`flex cursor-pointer items-center gap-2 rounded-xl border bg-white px-3 py-2.5 text-xs font-semibold leading-tight ${p.envio === e.id ? "border-[#0b0b0c] ring-1 ring-[#0b0b0c]" : "border-black/15"}`}>
+                          <input type="radio" name="envio" className="sr-only" checked={p.envio === e.id} onChange={() => p.onEnvio(e.id)} />
+                          <e.icono className="size-4 shrink-0" strokeWidth={2.2} />
+                          {e.titulo}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <fieldset>
+                    <legend className="mb-1.5 text-xs font-bold uppercase tracking-wide text-[#5c5c58]">Forma de pago</legend>
+                    <div className="space-y-2">
+                      {PAGOS.map((x) => (
+                        <label key={x.id} className={`block cursor-pointer rounded-xl border bg-white px-3 py-2.5 ${p.pago === x.id ? "border-[#0b0b0c] ring-1 ring-[#0b0b0c]" : "border-black/15"}`}>
+                          <input type="radio" name="pago" className="sr-only" checked={p.pago === x.id} onChange={() => p.onPago(x.id)} />
+                          <span className="block text-sm font-bold">{x.titulo}</span>
+                          {p.pago === x.id && <span className="mt-0.5 block text-xs leading-snug text-[#5c5c58]">{x.ayuda}</span>}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input value={p.nombre} onChange={(e) => p.onNombre(e.target.value)} placeholder="Tu nombre" autoComplete="off" aria-label="Tu nombre" className="h-11 rounded-xl border border-black/20 bg-white px-3 text-sm outline-none focus:border-[#0b0b0c]" />
+                    <input value={p.ciudad} onChange={(e) => p.onCiudad(e.target.value)} placeholder="Ciudad" autoComplete="off" aria-label="Ciudad" className="h-11 rounded-xl border border-black/20 bg-white px-3 text-sm outline-none focus:border-[#0b0b0c]" />
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {p.paso < 2 && p.lineas.length > 0 && (
+          <div className="border-t border-black/10 bg-white px-5 pb-5 pt-4">
+            <div className="space-y-1 text-sm">
+              <div className="flex justify-between text-[#5c5c58]"><span>Subtotal ({p.unidades} {p.unidades === 1 ? "prenda" : "prendas"})</span><span className="tabular-nums">{pesos(p.subtotal)}</span></div>
+              {p.mayorista ? (
+                <div className="flex items-center justify-between font-semibold text-[#0b7a75]">
+                  <span className="inline-flex items-center gap-1"><Check className="size-4" strokeWidth={2.8} />Precio mayorista aplicado</span>
+                  <span className="tabular-nums">− {pesos(p.subtotal - p.total)}</span>
+                </div>
+              ) : (
+                <p className="text-xs text-[#5c5c58]">Sumá {UMBRAL_MAYORISTA - p.unidades} {UMBRAL_MAYORISTA - p.unidades === 1 ? "prenda más" : "prendas más"} y se aplica el precio mayorista.</p>
+              )}
+              <div className="flex items-end justify-between pt-1">
+                <span className="text-sm text-[#5c5c58]">Total</span>
+                <span className="text-2xl font-extrabold leading-none tabular-nums">{pesos(p.total)}</span>
+              </div>
+            </div>
+            {p.paso === 0 ? (
+              <button type="button" onClick={() => p.onPaso(1)} className="mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-full bg-[#0b0b0c] text-sm font-bold text-white transition-transform active:scale-[0.98]">
+                Continuar
+              </button>
+            ) : (
+              <>
+                <button type="button" onClick={p.onEnviar} disabled={!puedeEnviar} className="mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0b0b0c] text-sm font-bold text-white transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-black/25">
+                  Enviar pedido por WhatsApp <ArrowRight className="size-4" strokeWidth={2.6} />
+                </button>
+                <div className="mt-2 flex items-center justify-between">
+                  <button type="button" onClick={() => p.onPaso(0)} className="cursor-pointer text-xs font-semibold text-[#5c5c58] underline underline-offset-2">Volver al carrito</button>
+                  {!puedeEnviar && <span className="text-xs text-[#5c5c58]">Escribí tu nombre para enviar.</span>}
+                </div>
+              </>
+            )}
           </div>
         )}
-        {decision === "ok" && <Burbuja lado="sale">Confirmado. Te avisamos cuando salga el envío.</Burbuja>}
-        {decision === "sin" && <Burbuja lado="sale">Ese talle se agotó. ¿Te sirve otro?</Burbuja>}
-        {cierre && <Burbuja lado="entra" etiqueta="Asistente de la tienda">{decision === "ok" ? "Pedido #1042 · estado: confirmado" : "Pedido #1042 · estado: esperando respuesta del cliente"}</Burbuja>}
       </div>
-    </div>
-  );
-}
-
-function Burbuja({ lado, etiqueta, children }: { lado: "entra" | "sale"; etiqueta?: string; children: string }) {
-  return (
-    <div className={`flex ${lado === "sale" ? "justify-end" : "justify-start"}`}>
-      <div className={`max-w-[88%] rounded-xl px-3 py-2 shadow-sm ${lado === "sale" ? "rounded-tr-sm bg-[#d9fdd3]" : "rounded-tl-sm bg-white"}`}>
-        {etiqueta && <p className="mb-0.5 text-[10px] font-bold uppercase tracking-wide text-[#075e54]">{etiqueta}</p>}
-        <p className="whitespace-pre-line leading-snug">{children}</p>
-      </div>
-    </div>
+    </dialog>
   );
 }

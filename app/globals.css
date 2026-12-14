@@ -405,3 +405,15 @@ html.no-splash .seccion-indice { animation-delay: 0.4s; }
 /* Palabra DEPLOY de la portada: Barlow es más baja que la Saira anterior, se estira un poco a lo alto */
 :root { --alto-deploy: 1.4; }
 @media (min-width: 1024px) { :root { --alto-deploy: 1.22; } }
+
+/* Demo SHOKA (/demo/shoka): panel del carrito y visor de fotos */
+@keyframes demo-in-right { from { transform: translateX(100%); } }
+@keyframes demo-fade { from { opacity: 0; } }
+@keyframes demo-pop { 40% { transform: scale(1.25); } }
+.demo-dialog::backdrop { background: rgb(0 0 0 / 0.6); animation: demo-fade 0.2s ease-out; }
+body:has(.demo-dialog[open]) { overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .demo-panel[open] { animation: demo-in-right 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+  .demo-visor[open] { animation: demo-fade 0.18s ease-out; }
+  .demo-pop { animation: demo-pop 300ms cubic-bezier(0.23, 1, 0.32, 1); }
+}
