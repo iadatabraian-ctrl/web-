@@ -173,7 +173,7 @@ export function DemoTienda() {
             Descubrí tu<br />nuevo estilo
           </h1>
           <p className="mt-5 max-w-md text-base text-white/75">
-            Short y remera desde {pesos(DESDE)}. Envíos por DAC al interior. Pagá con giro, transferencia, Mercado Pago o tarjeta. Desde {UMBRAL_MAYORISTA} prendas, precio mayorista.
+            Conjuntos de short y remera desde {pesos(DESDE)}. Envíos por DAC al interior. Pagá con giro, transferencia, Mercado Pago o tarjeta. Desde {UMBRAL_MAYORISTA} prendas, precio mayorista.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <button
