@@ -120,13 +120,13 @@ export function DemoTienda() {
   };
 
   return (
-    <div className="min-h-svh bg-[#f4f4f2] text-[#0b0b0c]">
-      <div className="bg-[#2dd4cf] px-4 py-2 text-center text-[11px] font-semibold leading-snug text-[#0b0b0c] sm:text-xs">
+    <div className="min-h-svh bg-white text-[#0b0b0c]">
+      <div className="bg-[#0b0b0c] px-4 py-2 text-center text-[11px] leading-snug text-white/80 sm:text-xs">
         Demo preparada por DeployUY para SHOKA · Fotos de su canal, precios y stock de ejemplo. Los pedidos no se cobran ni se envían.{" "}
-        <Link href="/#hablemos" className="underline underline-offset-2">Quiero una tienda así</Link>
+        <Link href="/#hablemos" className="font-semibold text-white underline decoration-[#2dd4cf] decoration-2 underline-offset-4">Quiero una tienda así</Link>
       </div>
 
-      <header className="sticky top-0 z-30 bg-[#0b0b0c] text-white">
+      <header className="sticky top-0 z-30 border-b border-black/10 bg-white/95 text-[#0b0b0c] backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5 sm:px-6">
           <a href="#" className="flex items-center gap-3" aria-label="SHOKA, inicio">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -137,11 +137,11 @@ export function DemoTienda() {
             type="button"
             onClick={abrirCarrito}
             aria-label={unidades > 0 ? `Carrito, ${unidades} ${unidades === 1 ? "producto" : "productos"}` : "Carrito"}
-            className="relative grid size-11 cursor-pointer place-items-center rounded-full transition-colors hover:bg-white/10"
+            className="relative grid size-11 cursor-pointer place-items-center rounded-full transition-colors hover:bg-black/5"
           >
             <ShoppingBag className="size-6" strokeWidth={1.6} />
             {unidades > 0 && (
-              <span key={adds} aria-hidden className="demo-pop absolute right-0 top-0.5 grid min-w-5 place-items-center rounded-full bg-[#2dd4cf] px-1 text-[11px] font-bold leading-5 text-[#0b0b0c]">
+              <span key={adds} aria-hidden className="demo-pop absolute right-0 top-0.5 grid min-w-5 place-items-center rounded-full bg-[#0b0b0c] px-1 text-[11px] font-bold leading-5 text-white">
                 {unidades}
               </span>
             )}
@@ -149,46 +149,43 @@ export function DemoTienda() {
         </div>
       </header>
 
-      {/* Portada */}
-      <section aria-labelledby="titulo" className="relative overflow-hidden bg-[#0b0b0c] text-white">
-        <p aria-hidden className="pointer-events-none absolute inset-x-0 top-4 select-none text-center [font-family:var(--font-grot),sans-serif] text-[27vw] font-black leading-none tracking-tight text-white/[0.05] lg:text-[17rem]">SHOKA</p>
-        <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 pb-12 pt-10 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:py-16">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#2dd4cf]">Nuevos ingresos</p>
-            <h1 id="titulo" className="mt-3 [font-family:var(--font-grot),sans-serif] text-[2.6rem] font-black uppercase leading-[0.98] tracking-tight sm:text-6xl">
-              Descubrí tu<br />nuevo estilo
-            </h1>
-            <p className="mt-4 max-w-md text-base text-white/70">
-              Short y remera desde {pesos(DESDE)}. Envíos a todo el país y pago contra entrega. Desde {UMBRAL_MAYORISTA} prendas, precio mayorista.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => refCatalogo.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-                className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-white px-6 text-sm font-bold text-[#0b0b0c] transition-transform active:scale-[0.97]"
-              >
-                Ver conjuntos
-                <ArrowRight className="size-4 rotate-90" strokeWidth={2.6} />
-              </button>
-              <button
-                type="button"
-                onClick={abrirCarrito}
-                className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full border border-white/30 px-6 text-sm font-bold transition-colors hover:bg-white/10"
-              >
-                Mi pedido{unidades > 0 ? ` (${unidades})` : ""}
-              </button>
-            </div>
-          </div>
-          <div className="grid grid-cols-3 items-end gap-2.5 sm:gap-4" aria-hidden>
-            {[PRODUCTOS[6], PRODUCTOS[0], PRODUCTOS[8]].map((p, k) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={p.id}
-                src={p.foto}
-                alt=""
-                className={`aspect-[3/4] w-full rounded-2xl border border-white/10 object-cover ${k === 1 ? "sm:-translate-y-5" : ""}`}
-              />
-            ))}
+      {/* Portada: foto de ambiente (Pexels, licencia libre, id 20417442) que se funde con el negro de la izquierda donde va el texto. */}
+      <section aria-labelledby="titulo" className="relative isolate overflow-hidden bg-[#0b0b0c] text-white">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/demo/shoka/hero.jpg"
+          alt=""
+          fetchPriority="high"
+          className="absolute inset-y-0 right-0 -z-10 h-full w-full object-cover object-[50%_26%] opacity-70 lg:w-[62%] lg:opacity-100 lg:[mask-image:linear-gradient(to_right,transparent,#000_38%)]"
+        />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0b0b0c] via-[#0b0b0c]/40 to-[#0b0b0c]/30 lg:hidden" />
+        <div className="mx-auto flex min-h-[600px] max-w-6xl flex-col justify-end px-4 pb-12 pt-24 sm:px-6 lg:min-h-[620px] lg:justify-center lg:py-20">
+          <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.25em] text-white/70">
+            <span aria-hidden className="h-px w-8 bg-[#2dd4cf]" />
+            Nuevos ingresos
+          </p>
+          <h1 id="titulo" className="mt-4 max-w-xl [font-family:var(--font-grot),sans-serif] text-[2.9rem] font-black uppercase leading-[0.96] tracking-tight sm:text-6xl lg:text-7xl">
+            Descubrí tu<br />nuevo estilo
+          </h1>
+          <p className="mt-5 max-w-md text-base text-white/75">
+            Short y remera desde {pesos(DESDE)}. Envíos a todo el país y pago contra entrega. Desde {UMBRAL_MAYORISTA} prendas, precio mayorista.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => refCatalogo.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-white px-6 text-sm font-bold text-[#0b0b0c] transition-transform active:scale-[0.97]"
+            >
+              Ver conjuntos
+              <ArrowRight className="size-4 rotate-90" strokeWidth={2.6} />
+            </button>
+            <button
+              type="button"
+              onClick={abrirCarrito}
+              className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full border border-white/35 px-6 text-sm font-bold transition-colors hover:bg-white/10"
+            >
+              Mi pedido{unidades > 0 ? ` (${unidades})` : ""}
+            </button>
           </div>
         </div>
       </section>
@@ -209,7 +206,7 @@ export function DemoTienda() {
                   type="button"
                   onClick={() => setVisor(i)}
                   aria-label={`Ver ${p.nombre} en grande`}
-                  className="group relative block aspect-square w-full cursor-zoom-in overflow-hidden bg-[#e8e8e4]"
+                  className="group relative block aspect-square w-full cursor-zoom-in overflow-hidden bg-black/5"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p.foto} alt={p.nombre} loading="lazy" className="size-full object-cover motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-[1.04]" />
@@ -251,7 +248,7 @@ export function DemoTienda() {
                     onClick={() => agregar(p)}
                     disabled={!t}
                     className={`mt-auto inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-bold transition-[transform,background-color] active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-black/20 disabled:text-white ${
-                      agregadoId === p.id ? "bg-[#2dd4cf] text-[#0b0b0c]" : "bg-[#0b0b0c] text-white hover:bg-black/80"
+                      agregadoId === p.id ? "border border-[#2dd4cf] bg-[#2dd4cf]/15 text-[#0b0b0c]" : "bg-[#0b0b0c] text-white hover:bg-black/80"
                     }`}
                   >
                     {agregadoId === p.id ? (
@@ -379,7 +376,7 @@ function PanelCarrito(p: PanelProps) {
       ref={dlg}
       onClose={p.onCerrar}
       aria-label="Mi pedido"
-      className="demo-dialog demo-panel m-0 ml-auto h-svh max-h-none w-full max-w-md bg-[#f4f4f2] p-0 text-[#0b0b0c]"
+      className="demo-dialog demo-panel m-0 ml-auto h-svh max-h-none w-full max-w-md bg-white p-0 text-[#0b0b0c]"
     >
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between border-b border-black/10 px-5 py-4">
@@ -401,7 +398,7 @@ function PanelCarrito(p: PanelProps) {
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {p.paso === 2 ? (
             <div className="flex flex-col items-center py-12 text-center">
-              <span className="grid size-16 place-items-center rounded-full bg-[#2dd4cf]"><Check className="size-8" strokeWidth={2.6} /></span>
+              <span className="grid size-16 place-items-center rounded-full bg-[#2dd4cf]/25"><Check className="size-8" strokeWidth={2.6} /></span>
               <p className="mt-5 text-2xl font-extrabold">Pedido enviado</p>
               <p className="mt-1 text-sm text-[#5c5c58]">Pedido #1042 · {pesos(p.total)}</p>
               <p className="mt-4 max-w-xs text-sm text-[#5c5c58]">Le llegó al dueño por WhatsApp, con el detalle y el total ya escritos.</p>

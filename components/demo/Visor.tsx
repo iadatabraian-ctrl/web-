@@ -174,7 +174,7 @@ export function Visor({ productos, indice, talle, agregado, onIndice, onTalle, o
                 aria-checked={talle === t}
                 disabled={p.stock[t] === 0}
                 onClick={() => onTalle(p.id, t)}
-                className={`h-10 flex-1 cursor-pointer rounded-lg border text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:text-white/25 disabled:line-through ${talle === t ? "border-[#2dd4cf] bg-[#2dd4cf] text-[#0b0b0c]" : "border-white/25 hover:border-white/60"}`}
+                className={`h-10 flex-1 cursor-pointer rounded-lg border text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:text-white/25 disabled:line-through ${talle === t ? "border-white bg-white text-[#0b0b0c]" : "border-white/25 hover:border-white/60"}`}
               >
                 {t}
               </button>
