@@ -36,7 +36,7 @@ export const VALE: TiendaConfig = {
   eyebrow: "Nuevos ingresos",
   tituloL1: "Descubrí tu",
   tituloL2: "nuevo estilo",
-  subtitulo: `Conjuntos, vestidos y tops para cada ocasión, desde ${pesos(DESDE).replace(" ", " ")}. Desde ${UMBRAL} prendas, precio mayorista.`,
+  subtitulo: `Conjuntos y vestidos desde ${pesos(DESDE).replace(" ", "\u00a0")}. Envíos a todo el país. Pagá con transferencia, Mercado Pago o tarjeta. Desde ${UMBRAL} prendas, precio mayorista.`,
   ctaCatalogo: "Ver looks",
   tituloCatalogo: "Colección",
   unidades: "looks",
