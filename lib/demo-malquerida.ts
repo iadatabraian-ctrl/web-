@@ -1,4 +1,4 @@
-/* Datos de la demo privada para Malquerida (/demo/malquerida). Fotos de su Instagram público (malquerida_uy), recortadas de capturas.
+/* Datos de la demo privada para Malquerida (/demo/malquerida). Fotos de los looks de su Instagram público (malquerida_uy), recortadas de capturas; portada de Pexels (licencia libre, id 17825002).
    Los precios, los talles, el stock, la composición y la política de mayorista son de ejemplo: el cliente debe confirmarlos.
    Se dejaron afuera las fotos con marcas de terceros visibles y la marcada como contenido de IA. */
 
@@ -31,7 +31,7 @@ export const MALQUERIDA: TiendaConfig = {
   marca: "MALQUERIDA",
   logo: "/demo/malquerida/logo.png",
   hero: "/demo/malquerida/hero.jpg",
-  heroPos: "50% 42%",
+  heroPos: "50% 30%",
   heroOscuro: false,
   acento: "#f27fae",
   acentoOscuro: "#b0245f",
