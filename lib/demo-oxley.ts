@@ -36,6 +36,7 @@ export const OXLEY: TiendaConfig = {
   hero: "/demo/oxley/hero.jpg",
   heroPos: "50% 30%",
   heroOscuro: true,
+  esquinas: "recta",
   acento: "#c08a5a",
   acentoOscuro: "#6b3f24",
   eyebrow: "Nuevos ingresos",

@@ -417,3 +417,9 @@ body:has(.demo-dialog[open]) { overflow: hidden; }
   .demo-visor[open] { animation: demo-fade 0.18s ease-out; }
   .demo-pop { animation: demo-pop 300ms cubic-bezier(0.23, 1, 0.32, 1); }
 }
+
+/* Demos con esquinas rectas (config.esquinas = "recta"): botones y tarjetas casi cuadrados; logos y puntos siguen redondos */
+.demo-recto :is(a, button, [role="group"], li, p).rounded-full { border-radius: 0.375rem; }
+.demo-recto .rounded-lg { border-radius: 0.25rem; }
+.demo-recto .rounded-2xl, .demo-recto .rounded-3xl { border-radius: 0.375rem; }
+.demo-recto .rounded-xl { border-radius: 0.25rem; }

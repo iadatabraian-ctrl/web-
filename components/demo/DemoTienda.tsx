@@ -139,7 +139,7 @@ export function DemoTienda({ config }: { config: TiendaConfig }) {
   };
 
   return (
-    <div className="min-h-svh bg-white text-[#0b0b0c]" style={{ "--acento": config.acento, "--acento-oscuro": config.acentoOscuro } as React.CSSProperties}>
+    <div className={`min-h-svh bg-white text-[#0b0b0c]${config.esquinas === "recta" ? " demo-recto" : ""}`} style={{ "--acento": config.acento, "--acento-oscuro": config.acentoOscuro } as React.CSSProperties}>
       <header className="sticky top-0 z-30 border-b border-black/10 bg-white/95 text-[#0b0b0c] backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2.5 sm:px-6">
           <a href="#" className="flex items-center gap-3" aria-label={`${config.nombre}, inicio`}>

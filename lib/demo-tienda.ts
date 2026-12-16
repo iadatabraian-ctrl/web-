@@ -43,6 +43,7 @@ export type TiendaConfig = {
   envios: Envio[];
   envioTexto: string;
   waLaQuiero: string;
+  esquinas?: "recta"; // botones y tarjetas con esquinas poco redondeadas (por defecto, muy redondeadas)
   panel?: boolean; // si tiene demo del panel de gestión en /demo/<slug>/panel
 };
 
