@@ -17,8 +17,11 @@ function authView(msg = "") {
     <button id="login">Entrar</button><button id="reg" class="sec">Crear cuenta</button></div>`;
   const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
   const go = async (path: string) => {
-    const r = await call<any>("POST", path, { email: val("e"), password: val("p"), name: val("n") });
-    if (r.data.token) { setToken(r.data.token); home(); } else authView(r.data.error ?? "Error");
+    const payload = { email: val("e"), password: val("p"), name: val("n") };
+    const box = document.querySelector(".msg")!;
+    box.textContent = "Conectando…";
+    const r = await call<any>("POST", path, payload);
+    if (r.data.token) { setToken(r.data.token); home(); } else box.textContent = r.data.error ?? "Error";
   };
   document.getElementById("login")!.onclick = () => go("/auth/login");
   document.getElementById("reg")!.onclick = () => go("/auth/register");

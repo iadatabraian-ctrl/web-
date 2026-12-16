@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import { hashPassword, randomToken, safeEqual, signJwt, verifyJwt } from "./crypto";
 
 export { CoupleRoom } from "./room";
@@ -17,6 +18,14 @@ async function notifyPartner(c: { env: Env }, userId: string, message: unknown) 
 }
 const TOKEN_TTL = 60 * 60 * 24 * 30;
 const INVITE_TTL_MS = 48 * 60 * 60 * 1000;
+
+// La app Android corre en un WebView con origen https://localhost (Capacitor). Solo esos orígenes pueden llamar a la API.
+app.use("*", cors({
+  origin: ["https://localhost", "http://localhost", "capacitor://localhost"],
+  allowMethods: ["GET", "POST", "PUT", "OPTIONS"],
+  allowHeaders: ["Authorization", "Content-Type"],
+  maxAge: 86400,
+}));
 
 app.get("/health", (c) => c.json({ ok: true }));
 
