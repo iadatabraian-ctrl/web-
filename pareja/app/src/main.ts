@@ -23,6 +23,13 @@ const SVG = {
   clock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F0A93C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   pencil: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8A6D3A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
 };
+// Íconos rellenos solo para la barra de navegación (más presencia que los de línea).
+const NAV = {
+  mapa: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 4.8 6.1 12 6.4 12.3a.8.8 0 0 0 1.2 0C13 21 19 13.8 19 9a7 7 0 0 0-7-7Zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2Z"/></svg>',
+  lugares: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M11.3 2.8 3.5 9.4A1.6 1.6 0 0 0 3 10.6V20a1.5 1.5 0 0 0 1.5 1.5H9V15h6v6.5h4.5A1.5 1.5 0 0 0 21 20v-9.4a1.6 1.6 0 0 0-.5-1.2l-7.8-6.6a1.1 1.1 0 0 0-1.4 0Z"/></svg>',
+  salidas: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"><path d="M9 3.5 7.3 5.6H4.3A2.3 2.3 0 0 0 2 7.9v10.2a2.3 2.3 0 0 0 2.3 2.3h15.4a2.3 2.3 0 0 0 2.3-2.3V7.9a2.3 2.3 0 0 0-2.3-2.3h-3L15 3.5H9Zm3 4.4a4.6 4.6 0 1 0 0 9.2 4.6 4.6 0 0 0 0-9.2Zm0 2.1a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5Z"/></svg>',
+  nosotros: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.6-4.7-10-9.4C.7 8.9 2 5.4 5.2 5a4.6 4.6 0 0 1 4.3 2 1 1 0 0 0 1.7 0A4.6 4.6 0 0 1 18.8 5c3.2.4 4.5 3.9 3.2 6.6C19.6 16.3 12 21 12 21Z"/></svg>',
+};
 const ICON = (k: string) => `<img src="icons/${k}.png" alt="">`;
 const MEGRAD = "linear-gradient(135deg,#6FB1E8,#3E7BC2)";
 const MEGRAD_OFF = "linear-gradient(135deg,#C9C3AE,#A8A28C)";
@@ -31,7 +38,7 @@ const PINKGRAD = "linear-gradient(135deg,#FFBBD8,#F074A8)";
 const PLACE_ICONS = ["casa", "iglesia", "trabajo", "cafe", "restaurante", "parque", "gym", "compras", "playa", "cine", "estudio", "helado", "corazon", "pin"];
 const PAIR_KEY = (import.meta as any).env?.VITE_PAIR_KEY ?? "";
 // Mensaje que ve Mari la primera vez. Borrador — se puede cambiar antes de entregar.
-const MARI_MSG = "Mari, esto lo hice para vos, con mucho cariño. Es nuestra appcita para estar un poco más cerca aunque no estemos juntos. Espero que te guste 💛";
+const MARI_MSG = "Mari, esto lo armé para vos. Es una app para estar un poco más cerca, estemos donde estemos. Espero que te sirva y te guste.";
 
 type Me = { id: string; name: string; email: string; couple_id: string | null };
 type Partner = { id: string; name: string } | null;
@@ -181,7 +188,7 @@ function tourView(who: string) {
   const partner = who === "braian" ? "Mari" : "Braian";
   const slides = who === "mari"
     ? [{ ic: ICON("corazon"), t: "Para vos, Mari", m: MARI_MSG }]
-    : [{ ic: ICON("pin"), t: "Bienvenido a Near", m: `Vos y ${partner}, un poco más cerca aunque no estén juntos.` }];
+    : [{ ic: ICON("pin"), t: "Bienvenido a Near", m: `Vos y ${partner}, un poco más cerca, estén donde estén.` }];
   const avatarMsg = who === "mari"
     ? `Vos sos el bull terrier 🐶 y Braian el león marino 🦭. Cada uno aparece así en la app.`
     : `Vos sos el león marino 🦭 y Mari el bull terrier 🐶. Cada uno aparece así en la app.`;
@@ -258,11 +265,10 @@ function appView() {
     </div>
     <div id="stage"></div>
     <nav id="nav">
-      <div class="pill" id="pill"><i></i></div>
-      <button data-tab="mapa">${SVG.pin}<span>Mapa</span></button>
-      <button data-tab="lugares">${SVG.home}<span>Lugares</span></button>
-      <button data-tab="salidas">${SVG.cam}<span>Salidas</span></button>
-      <button data-tab="nosotros">${SVG.heart}<span>Nosotros</span></button>
+      <button data-tab="mapa">${NAV.mapa}<span>Mapa</span></button>
+      <button data-tab="lugares">${NAV.lugares}<span>Lugares</span></button>
+      <button data-tab="salidas">${NAV.salidas}<span>Salidas</span></button>
+      <button data-tab="nosotros">${NAV.nosotros}<span>Nosotros</span></button>
     </nav>`;
   hydrateCache();
   renderTab();
@@ -284,7 +290,6 @@ function renderTab() {
   else stage.innerHTML = nosotrosScreen();
   stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
   const idx = TABS.indexOf(S.tab);
-  const pill = $("pill"); if (pill) pill.style.transform = `translateX(calc(${idx} * 100%))`;
   $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
   const chip = $("chip");
   if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); chip.replaceWith(h.firstElementChild as HTMLElement); }

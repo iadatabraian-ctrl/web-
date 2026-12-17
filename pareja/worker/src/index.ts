@@ -146,7 +146,7 @@ app.post("/api/invite", async (c) => {
   let coupleId = me?.couple_id ?? null;
   if (coupleId) {
     const n = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE couple_id = ?").bind(coupleId).first<{ n: number }>();
-    if ((n?.n ?? 0) >= 2) return c.json({ error: "la pareja ya está completa" }, 409);
+    if ((n?.n ?? 0) >= 2) return c.json({ error: "ya están los dos vinculados" }, 409);
   } else {
     coupleId = randomToken(12);
     await c.env.DB.batch([
@@ -164,7 +164,7 @@ app.post("/api/join", async (c) => {
   const { code } = await c.req.json<{ code?: string }>();
   if (!code) return c.json({ error: "falta código" }, 400);
   const me = await c.env.DB.prepare("SELECT couple_id FROM users WHERE id = ?").bind(id).first<{ couple_id: string | null }>();
-  if (me?.couple_id) return c.json({ error: "ya tenés pareja vinculada" }, 409);
+  if (me?.couple_id) return c.json({ error: "ya estás vinculado" }, 409);
   const claim = await c.env.DB.prepare("UPDATE invites SET used_at = ? WHERE code = ? AND used_at IS NULL AND expires_at > ? AND created_by != ? RETURNING couple_id")
     .bind(now(), code.trim().toUpperCase(), now(), id).first<{ couple_id: string }>();
   if (!claim) return c.json({ error: "código inválido, vencido o usado" }, 400);
@@ -282,7 +282,7 @@ app.get("/api/places", async (c) => {
 app.post("/api/places", async (c) => {
   const id = c.get("userId");
   const cid = await coupleOf(c, id);
-  if (!cid) return c.json({ error: "necesitás una pareja vinculada" }, 409);
+  if (!cid) return c.json({ error: "necesitás vincular a la otra persona" }, 409);
   const b = await c.req.json<{ name?: string; icon?: string; lat?: number; lng?: number; radius?: number }>();
   if (!b.name || !b.icon || typeof b.lat !== "number" || typeof b.lng !== "number") return c.json({ error: "datos inválidos" }, 400);
   if (!OK_ICONS.includes(b.icon)) return c.json({ error: "ícono inválido" }, 400);
@@ -294,7 +294,7 @@ app.post("/api/places", async (c) => {
 });
 app.put("/api/places/:id", async (c) => {
   const cid = await coupleOf(c, c.get("userId"));
-  if (!cid) return c.json({ error: "sin pareja" }, 409);
+  if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
   const pid = c.req.param("id");
   const b = await c.req.json<{ name?: string; icon?: string; lat?: number; lng?: number; radius?: number }>();
   if (!b.name || !b.icon || typeof b.lat !== "number" || typeof b.lng !== "number") return c.json({ error: "datos inválidos" }, 400);
@@ -308,7 +308,7 @@ app.put("/api/places/:id", async (c) => {
 });
 app.delete("/api/places/:id", async (c) => {
   const cid = await coupleOf(c, c.get("userId"));
-  if (!cid) return c.json({ error: "sin pareja" }, 409);
+  if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
   await c.env.DB.prepare("DELETE FROM places WHERE id = ? AND couple_id = ?").bind(c.req.param("id"), cid).run();
   return c.json({ ok: true });
 });
@@ -357,7 +357,7 @@ app.get("/api/outings", async (c) => {
 app.post("/api/outings", async (c) => {
   const id = c.get("userId");
   const cid = await coupleOf(c, id);
-  if (!cid) return c.json({ error: "sin pareja" }, 409);
+  if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
   const b = await c.req.json<{ title?: string; note?: string; taken_at?: number; lat?: number; lng?: number }>();
   if (!b.title) return c.json({ error: "falta título" }, 400);
   const lat = typeof b.lat === "number" && Math.abs(b.lat) <= 90 ? b.lat : null;
@@ -371,7 +371,7 @@ app.post("/api/outings/:id/photo", async (c) => {
   if (!c.env.PHOTOS) return c.json({ error: "las fotos no están habilitadas todavía" }, 503);
   const id = c.get("userId");
   const cid = await coupleOf(c, id);
-  if (!cid) return c.json({ error: "sin pareja" }, 409);
+  if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
   const oid = c.req.param("id");
   const own = await c.env.DB.prepare("SELECT 1 FROM outings WHERE id = ? AND couple_id = ?").bind(oid, cid).first();
   if (!own) return c.json({ error: "no encontrada" }, 404);
@@ -393,7 +393,7 @@ app.get("/api/outings/:id/photos", async (c) => {
 });
 app.put("/api/outings/:id", async (c) => {
   const cid = await coupleOf(c, c.get("userId"));
-  if (!cid) return c.json({ error: "sin pareja" }, 409);
+  if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
   const oid = c.req.param("id");
   const b = await c.req.json<{ title?: string; note?: string; lat?: number; lng?: number }>();
   if (!b.title) return c.json({ error: "falta título" }, 400);
@@ -407,7 +407,7 @@ app.put("/api/outings/:id", async (c) => {
 });
 app.delete("/api/outings/:id", async (c) => {
   const cid = await coupleOf(c, c.get("userId"));
-  if (!cid) return c.json({ error: "sin pareja" }, 409);
+  if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
   const oid = c.req.param("id");
   if (c.env.PHOTOS) {
     const ph = await c.env.DB.prepare("SELECT r2_key FROM photos WHERE outing_id = ? AND couple_id = ?").bind(oid, cid).all<{ r2_key: string }>();
