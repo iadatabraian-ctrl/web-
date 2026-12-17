@@ -53,7 +53,7 @@ const S = {
   newIcon: "casa",
   myPos: null as { lat: number; lng: number; accuracy: number } | null,
   partnerLoc: null as PLoc,
-  places: [] as Place[],
+  places: null as Place[] | null,
   together: null as Together | null,
   outings: null as Outing[] | null,
   photosEnabled: false,
@@ -67,6 +67,24 @@ const S = {
   retry: undefined as number | undefined,
   toastT: undefined as number | undefined,
 };
+
+// ---------- cache local (por persona) ----------
+function ckey(k: string) { return `near_c_${S.who || "x"}_${k}`; }
+function cacheSet(k: string, v: unknown) { try { localStorage.setItem(ckey(k), JSON.stringify(v)); } catch { } }
+function cacheGet<T>(k: string): T | null { try { const s = localStorage.getItem(ckey(k)); return s ? (JSON.parse(s) as T) : null; } catch { return null; } }
+function hydrateCache() {
+  const pl = cacheGet<Place[]>("places"); if (pl) S.places = pl;
+  const tg = cacheGet<Together>("together"); if (tg) S.together = tg;
+  const ou = cacheGet<{ outings: Outing[]; photos: boolean }>("outings"); if (ou) { S.outings = ou.outings; S.photosEnabled = ou.photos; }
+  const pc = cacheGet<PLoc>("ploc"); if (pc) S.partnerLoc = pc;
+}
+
+// ---------- esqueletos de carga ----------
+function skRow() { return `<div class="skrow"><div class="sk ic"></div><div class="lines"><div class="sk l1"></div><div class="sk l2"></div></div></div>`; }
+function skRows(n: number) { return Array.from({ length: n }, skRow).join(""); }
+function skCard() { return `<div class="skcard"><div class="sk top"></div><div class="bd"><div class="sk b1"></div><div class="sk b2"></div></div></div>`; }
+function skCards(n: number) { return Array.from({ length: n }, skCard).join(""); }
+function skNosotros() { return `<div class="sk skhero"></div><div class="sk skbars"></div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px"><div class="sk" style="height:76px;border-radius:20px"></div><div class="sk" style="height:76px;border-radius:20px"></div></div>`; }
 
 // ---------- helpers ----------
 function haversine(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
@@ -171,6 +189,7 @@ async function home() {
   if (r.status === 401) { setToken(null); return whoView(); }
   if (r.status === 0) return whoView("Sin conexión. Probá de nuevo.");
   S.me = r.data.me; S.partner = r.data.partner ?? null;
+  S.who = r.data.me?.id === "near-mari" ? "mari" : "braian";
   await loadSharing();
   appView();
 }
@@ -211,8 +230,9 @@ function appView() {
       <button data-tab="salidas">${SVG.cam}<span>Salidas</span></button>
       <button data-tab="nosotros">${SVG.heart}<span>Nosotros</span></button>
     </nav>`;
+  hydrateCache();
   renderTab();
-  loadPlaces();
+  loadPlaces(); loadTogether(); loadOutings();
   if (S.partner) { tick(); connectWs(); S.poll = window.setInterval(tick, 60000); }
 }
 
@@ -282,7 +302,7 @@ function initMap() {
 function drawPlaceMarkers() {
   if (!S.map) return;
   S.placeMk.forEach((m) => { try { m.remove(); } catch { } }); S.placeMk = [];
-  for (const pl of S.places) {
+  for (const pl of S.places ?? []) {
     const m = new maplibregl.Marker({ element: placeEl(pl.icon), anchor: "bottom" }).setLngLat([pl.lng, pl.lat]).addTo(S.map);
     S.placeMk.push(m);
   }
@@ -340,6 +360,7 @@ async function tick() {
   if (r.status !== 200) return;
   const d = r.data;
   S.partnerLoc = d?.sharing ? { sharing: true, lat: d.lat, lng: d.lng, battery: d.battery, ts: d.ts, name: d.name } : { sharing: false, name: d?.name, paused_until: d?.paused_until ?? null };
+  cacheSet("ploc", S.partnerLoc);
   if (S.tab === "mapa" && S.map) refreshMarkers();
 }
 function connectWs() {
@@ -348,8 +369,8 @@ function connectWs() {
     const sock = new WebSocket(API.replace(/^http/, "ws") + "/ws", ["pareja", t]); S.sock = sock;
     sock.onmessage = (e) => {
       const m = JSON.parse(String(e.data));
-      if (m.type === "loc") { S.partnerLoc = { sharing: true, lat: m.lat, lng: m.lng, battery: m.battery, ts: m.ts, name: S.partner?.name }; if (S.tab === "mapa" && S.map) refreshMarkers(); }
-      else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; if (S.tab === "mapa" && S.map) refreshMarkers(); toast(`${S.partner?.name ?? "La otra persona"} pausó su ubicación`); }
+      if (m.type === "loc") { S.partnerLoc = { sharing: true, lat: m.lat, lng: m.lng, battery: m.battery, ts: m.ts, name: S.partner?.name }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); }
+      else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); toast(`${S.partner?.name ?? "La otra persona"} pausó su ubicación`); }
       else if (m.type === "arrival") toast(`${S.partner?.name ?? "La otra persona"} llegó a ${m.place}`);
     };
     sock.onclose = () => { S.sock = null; S.retry = window.setTimeout(connectWs, 5000); };
@@ -363,10 +384,11 @@ function teardown() {
 // ---------- LUGARES ----------
 async function loadPlaces() {
   const r = await call<any>("GET", "/api/places");
-  if (r.status === 200) { S.places = r.data.places ?? []; if (S.tab === "mapa" && S.map) drawPlaceMarkers(); else if (S.tab === "lugares") renderTab(); }
+  if (r.status === 200) { S.places = r.data.places ?? []; cacheSet("places", S.places); if (S.tab === "mapa" && S.map) drawPlaceMarkers(); else if (S.tab === "lugares") renderTab(); }
 }
 function lugaresScreen() {
   const add = `<button class="addbtn" data-act="add-place">${SVG.plus} Agregar un lugar</button>`;
+  if (S.places === null) return `<div class="screen scroll">${add}${skRows(3)}</div>`;
   if (!S.places.length) return `<div class="screen scroll">${add}<div class="emptybox">Todavía no guardaste lugares.<br>Marcá tu casa, la iglesia o el trabajo y te avisamos cuando lleguen.</div></div>`;
   const rows = S.places.map((p) => `<div class="card lugar"><div class="ic">${ICON(p.icon)}</div><div class="big"><div class="n">${esc(p.name)}</div><div class="m">Avisa al llegar · ${p.radius} m</div></div><button class="del" data-del-place="${p.id}">${SVG.trash}</button></div>`).join("");
   return `<div class="screen scroll">${add}<div style="font-size:13px;color:#8A8065;line-height:1.45;padding:0 4px">Cuando vos o ${esc(S.partner?.name ?? "la otra persona")} lleguen a un lugar guardado, al otro le llega un aviso.</div>${rows}</div>`;
@@ -387,10 +409,11 @@ function addPlaceOverlay() {
 // ---------- NOSOTROS ----------
 async function loadTogether() {
   const r = await call<any>("GET", "/api/together");
-  if (r.status === 200) { S.together = r.data; if (S.tab === "nosotros") renderTab(); }
+  if (r.status === 200) { S.together = r.data; cacheSet("together", S.together); if (S.tab === "nosotros") renderTab(); }
 }
 function nosotrosScreen() {
   const t = S.together;
+  if (t === null) return `<div class="screen scroll">${skNosotros()}</div>`;
   const ptName = S.partner?.name ?? "la otra persona";
   const total = t ? segToHM(t.total_seconds) : "—";
   const now = t?.together_now ? `<div class="tognow">${SVG.check} Están juntos ahora</div>` : "";
@@ -413,12 +436,12 @@ function nosotrosScreen() {
 // ---------- SALIDAS ----------
 async function loadOutings() {
   const r = await call<any>("GET", "/api/outings");
-  if (r.status === 200) { S.outings = r.data.outings ?? []; S.photosEnabled = !!r.data.photos_enabled; if (S.tab === "salidas") renderTab(); }
+  if (r.status === 200) { S.outings = r.data.outings ?? []; S.photosEnabled = !!r.data.photos_enabled; cacheSet("outings", { outings: S.outings, photos: S.photosEnabled }); if (S.tab === "salidas") renderTab(); }
 }
 function salidasScreen() {
   const add = `<button class="addbtn" data-act="add-outing">${SVG.plus} Agregar una salida</button>`;
   const noPhotos = !S.photosEnabled ? `<div style="font-size:12.5px;color:#B07A2E;background:linear-gradient(150deg,#FFF3DF,#FFE6BE);padding:10px 13px;border-radius:14px;line-height:1.4">Las fotos se activan cuando prendas R2 en Cloudflare (gratis). Por ahora podés guardar salidas con título y nota.</div>` : "";
-  if (S.outings === null) return `<div class="screen scroll">${add}${noPhotos}<div class="emptybox">Cargando…</div></div>`;
+  if (S.outings === null) return `<div class="screen scroll">${add}${skCards(2)}</div>`;
   if (!S.outings.length) return `<div class="screen scroll">${add}${noPhotos}<div class="emptybox">Todavía no hay salidas.<br>Guardá los momentos juntos y, cuando actives las fotos, sumales imágenes.</div></div>`;
   const cards = S.outings.map((o) => {
     const cover = o.cover ? `<div class="ph ph-real" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>` : `<div class="ph" style="background:linear-gradient(135deg,#FFD77A,#F0A93C)"><div class="g"></div><span>${o.photo_count ? o.photo_count + " fotos" : "Sin foto"}</span></div>`;
