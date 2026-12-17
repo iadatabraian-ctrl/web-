@@ -292,6 +292,20 @@ app.post("/api/places", async (c) => {
     .bind(pid, cid, b.name.trim().slice(0, 40), b.icon, b.lat, b.lng, radius, id, now()).run();
   return c.json({ id: pid });
 });
+app.put("/api/places/:id", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ error: "sin pareja" }, 409);
+  const pid = c.req.param("id");
+  const b = await c.req.json<{ name?: string; icon?: string; lat?: number; lng?: number; radius?: number }>();
+  if (!b.name || !b.icon || typeof b.lat !== "number" || typeof b.lng !== "number") return c.json({ error: "datos inválidos" }, 400);
+  if (!OK_ICONS.includes(b.icon)) return c.json({ error: "ícono inválido" }, 400);
+  const own = await c.env.DB.prepare("SELECT 1 FROM places WHERE id = ? AND couple_id = ?").bind(pid, cid).first();
+  if (!own) return c.json({ error: "no encontrado" }, 404);
+  const radius = Math.max(50, Math.min(1000, Math.round(b.radius ?? 150)));
+  await c.env.DB.prepare("UPDATE places SET name = ?, icon = ?, lat = ?, lng = ?, radius = ? WHERE id = ? AND couple_id = ?")
+    .bind(b.name.trim().slice(0, 40), b.icon, b.lat, b.lng, radius, pid, cid).run();
+  return c.json({ ok: true });
+});
 app.delete("/api/places/:id", async (c) => {
   const cid = await coupleOf(c, c.get("userId"));
   if (!cid) return c.json({ error: "sin pareja" }, 409);
@@ -376,6 +390,20 @@ app.get("/api/outings/:id/photos", async (c) => {
   if (!cid) return c.json({ photos: [] });
   const r = await c.env.DB.prepare("SELECT id FROM photos WHERE outing_id = ? AND couple_id = ? ORDER BY created_at").bind(c.req.param("id"), cid).all();
   return c.json({ photos: r.results ?? [] });
+});
+app.put("/api/outings/:id", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ error: "sin pareja" }, 409);
+  const oid = c.req.param("id");
+  const b = await c.req.json<{ title?: string; note?: string; lat?: number; lng?: number }>();
+  if (!b.title) return c.json({ error: "falta título" }, 400);
+  const own = await c.env.DB.prepare("SELECT 1 FROM outings WHERE id = ? AND couple_id = ?").bind(oid, cid).first();
+  if (!own) return c.json({ error: "no encontrada" }, 404);
+  const lat = typeof b.lat === "number" && Math.abs(b.lat) <= 90 ? b.lat : null;
+  const lng = typeof b.lng === "number" && Math.abs(b.lng) <= 180 ? b.lng : null;
+  await c.env.DB.prepare("UPDATE outings SET title = ?, note = ?, lat = ?, lng = ? WHERE id = ? AND couple_id = ?")
+    .bind(b.title.trim().slice(0, 80), (b.note ?? "").trim().slice(0, 300), lat, lng, oid, cid).run();
+  return c.json({ ok: true });
 });
 app.delete("/api/outings/:id", async (c) => {
   const cid = await coupleOf(c, c.get("userId"));
