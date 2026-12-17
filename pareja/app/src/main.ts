@@ -380,9 +380,9 @@ function markerEl(animal: string, grad: string, badge: string, ring: boolean) {
   d.innerHTML = `<div class="face" style="background:${grad}">${ring ? '<span class="ring"></span>' : ""}<img class="an" src="icons/${animal}.png" alt=""><div class="badge">${badge}</div></div><div class="tail"></div>`;
   return d;
 }
-function placeEl(icon: string) {
+function placeEl(icon: string, name: string) {
   const d = document.createElement("div"); d.className = "placemk";
-  d.innerHTML = `<div class="face"><img src="icons/${icon}.png" alt=""></div><div class="tail"></div>`;
+  d.innerHTML = `<div class="plabel">${esc(name)}</div><div class="face"><img src="icons/${icon}.png" alt=""></div><div class="tail"></div>`;
   return d;
 }
 function initMap() {
@@ -404,7 +404,7 @@ function drawPlaceMarkers() {
   if (!S.map) return;
   S.placeMk.forEach((m) => { try { m.remove(); } catch { } }); S.placeMk = [];
   for (const pl of S.places ?? []) {
-    const m = new maplibregl.Marker({ element: placeEl(pl.icon), anchor: "bottom" }).setLngLat([pl.lng, pl.lat]).addTo(S.map);
+    const m = new maplibregl.Marker({ element: placeEl(pl.icon, pl.name), anchor: "bottom" }).setLngLat([pl.lng, pl.lat]).addTo(S.map);
     S.placeMk.push(m);
   }
 }
