@@ -27,6 +27,7 @@ const SVG = {
   cal: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8A8065" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg>',
   chev: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9823A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
   caret: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+  clockm: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E6552" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
 };
 // Íconos rellenos solo para la barra de navegación (más presencia que los de línea).
 const NAV = {
@@ -38,7 +39,7 @@ const NAV = {
 const ICON = (k: string) => `<img src="icons/${k}.png" alt="">`;
 const MEGRAD = "linear-gradient(135deg,#6FB1E8,#3E7BC2)";
 const MEGRAD_OFF = "linear-gradient(135deg,#C9C3AE,#A8A28C)";
-const PTGRAD = "linear-gradient(135deg,#FFD77A,#F0A93C)";
+const PTGRAD = "linear-gradient(135deg,#F7915F,#E35A38)";
 const PINKGRAD = "linear-gradient(135deg,#FFBBD8,#F074A8)";
 const PLACE_ICONS = ["casa", "iglesia", "trabajo", "cafe", "restaurante", "parque", "gym", "compras", "playa", "cine", "estudio", "helado", "corazon", "pin"];
 const PAIR_KEY = (import.meta as any).env?.VITE_PAIR_KEY ?? "";
@@ -543,7 +544,7 @@ function nosotrosScreen() {
   const month = t ? segToHM(t.month_seconds) : "—";
   return `<div class="screen scroll">
     <div class="hero"><div class="heroIc">${ICON("corazon")}</div><div class="heroTx"><div class="heroLbl">Vos y ${esc(ptName)}, juntos</div><div class="heroBig">${total}</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 10 minutos o más.</div></div><div class="heroChev">${SVG.chev}</div></div>
-    <div class="card" style="padding:18px"><div class="rowhead"><div style="font-size:16px;font-weight:800">Horas juntos por semana</div><div class="seg">Últimas 6 ${SVG.caret}</div></div><div class="bars">${bars}</div></div>
+    <div class="card" style="padding:18px"><div class="rowhead"><div style="display:flex;align-items:center;gap:7px;font-size:15px;font-weight:800;min-width:0">${SVG.clockm}<span style="white-space:nowrap">Horas juntos por semana</span></div><div class="seg">Últimas 6 ${SVG.caret}</div></div><div class="bars">${bars}</div></div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px"><div class="card" style="padding:16px"><div class="statlbl">${SVG.cal} Esta semana</div><div class="statn">${week}</div></div><div class="card" style="padding:16px"><div class="statlbl">${SVG.cal} Este mes</div><div class="statn">${month}</div></div></div>
     ${!t || t.total_seconds === 0 ? emptyState("juntos", "Todavía sin tiempo juntos", "Se empieza a contar cuando los dos comparten ubicación y están cerca, a menos de 100 m.") : ""}
   </div>`;
