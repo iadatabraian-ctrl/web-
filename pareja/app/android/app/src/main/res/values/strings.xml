@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Nosotros</string>
-    <string name="title_activity_main">Nosotros</string>
+    <string name="app_name">Near</string>
+    <string name="title_activity_main">Near</string>
     <string name="package_name">app.pareja.nido</string>
     <string name="custom_url_scheme">app.pareja.nido</string>
 </resources>
