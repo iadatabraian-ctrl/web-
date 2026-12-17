@@ -6,6 +6,12 @@ import { startSharing, stopSharing } from "./tracking";
 const root = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 let poll: number | undefined;
+// Punto de "tu ubicación": centrado exacto en la coordenada.
+function dot(): HTMLElement {
+  const d = document.createElement("div");
+  d.style.cssText = "width:18px;height:18px;border-radius:50%;background:#3D3A2E;border:3px solid #fff;box-shadow:0 0 0 2px rgba(61,58,46,.25),0 1px 4px rgba(0,0,0,.4)";
+  return d;
+}
 let sock: WebSocket | null = null;
 let retry: number | undefined;
 
@@ -62,6 +68,8 @@ async function mapView(partnerName: string | null) {
     container: "map", center: [-56.0, -32.8], zoom: 5.5,
     style: { version: 8, sources: { osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, attribution: "© OpenStreetMap" } }, layers: [{ id: "osm", type: "raster", source: "osm" }] },
   });
+  // El mapa se reajusta cuando cambia la altura del contenedor (la barra de abajo crece con los textos).
+  new ResizeObserver(() => map.resize()).observe(document.getElementById("map")!);
   let marker: maplibregl.Marker | null = null;
   const st = document.getElementById("st")!;
   const me = document.getElementById("me")!;
@@ -70,7 +78,7 @@ async function mapView(partnerName: string | null) {
     const hh = new Date().toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     me.textContent = `Tu ubicación: ±${Math.round(p.accuracy)} m · ${hh}`;
     const ll: [number, number] = [p.lng, p.lat];
-    own ? own.setLngLat(ll) : (own = new maplibregl.Marker({ color: "#3D3A2E" }).setLngLat(ll).addTo(map), map.setCenter(ll), map.setZoom(15));
+    own ? own.setLngLat(ll) : (own = new maplibregl.Marker({ element: dot() }).setLngLat(ll).addTo(map), map.setCenter(ll), map.setZoom(15));
   };
   const setSharing = async (enabled: boolean, pause = 0) => {
     await call("PUT", "/api/sharing", { enabled, pause_minutes: pause });
@@ -96,7 +104,7 @@ async function mapView(partnerName: string | null) {
     const ago = Math.max(0, Math.round((Date.now() - d.ts) / 60000));
     st.textContent = `${partnerName ?? "La otra persona"}: hace ${ago} min${d.battery != null ? ` · batería ${d.battery}%` : ""}`;
     const ll: [number, number] = [d.lng, d.lat];
-    marker ? marker.setLngLat(ll) : (marker = new maplibregl.Marker({ color: "#F5C84C" }).setLngLat(ll).addTo(map), map.setCenter(ll));
+    marker ? marker.setLngLat(ll) : (marker = new maplibregl.Marker({ color: "#F5C84C", anchor: "bottom" }).setLngLat(ll).addTo(map), map.setCenter(ll));
   };
   const hide = () => { st.textContent = `${partnerName ?? "La otra persona"} no está compartiendo ahora.`; marker?.remove(); marker = null; };
   // Sondeo lento de respaldo: cubre arranque y cortes del WebSocket.
