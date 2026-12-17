@@ -3,15 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Pareja</title>
+<title>Nosotros</title>
 <style>
-  *{box-sizing:border-box} body{margin:0;font-family:system-ui,sans-serif;background:#111;color:#eee}
+  :root{--bg:#FFFDF5;--card:#FFFFFF;--ink:#3D3A2E;--muted:#7A7560;--accent:#FFE58A;--accent2:#F5C84C;--line:#EFE6C0}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink)}
   #app{min-height:100vh;display:flex;flex-direction:column}
   .card{padding:20px;max-width:420px;margin:auto;width:100%}
-  input,button{width:100%;padding:14px;margin:6px 0;border-radius:10px;border:1px solid #333;background:#1c1c1c;color:#eee;font-size:16px}
-  button{background:#e8456b;border:0;font-weight:600} button.sec{background:#2a2a2a}
-  #map{flex:1;min-height:60vh} .bar{padding:12px;background:#1c1c1c;display:grid;gap:8px}
-  .row{display:flex;gap:8px} .row button{margin:0} .msg{color:#f88;min-height:1.2em} .muted{color:#999;font-size:14px}
+  h2{margin:0 0 12px}
+  input,button{width:100%;padding:14px;margin:6px 0;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px}
+  button{background:var(--accent);border:0;font-weight:600} button:active{background:var(--accent2)} button.sec{background:var(--card);border:1px solid var(--accent2)}
+  #map{flex:1;min-height:60vh} .bar{padding:12px;background:var(--card);border-top:1px solid var(--line);display:grid;gap:8px}
+  .row{display:flex;gap:8px} .row button{margin:0} .msg{color:#B3401F;min-height:1.2em} .muted{color:var(--muted);font-size:14px}
 </style>
 </head>
 <body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>

@@ -13,12 +13,12 @@ async function battery(): Promise<number | undefined> {
 }
 
 /** Android exige la notificación persistente mientras se comparte: es parte del diseño (ubicación visible). */
-export async function startSharing(onError: (m: string) => void) {
+export async function startSharing(onError: (m: string) => void, onPoint?: (p: { lat: number; lng: number; accuracy: number }) => void) {
   if (watcherId) return;
   watcherId = await BG.addWatcher(
     {
-      backgroundTitle: "Compartiendo ubicación con tu pareja",
-      backgroundMessage: "Podés pausar cuando quieras desde la app.",
+      backgroundTitle: "Nosotros: compartiendo tu ubicación",
+      backgroundMessage: "Abrí la app para pausar o dejar de compartir cuando quieras.",
       requestPermissions: true,
       stale: false,
       distanceFilter: 15,
@@ -26,6 +26,7 @@ export async function startSharing(onError: (m: string) => void) {
     async (loc, err) => {
       if (err) return onError(err.code === "NOT_AUTHORIZED" ? "Falta el permiso de ubicación (elegí 'Permitir siempre')." : err.message);
       if (!loc) return;
+      onPoint?.({ lat: loc.latitude, lng: loc.longitude, accuracy: loc.accuracy });
       const r = await call("POST", "/api/location", { lat: loc.latitude, lng: loc.longitude, accuracy: loc.accuracy, battery: await battery() });
       if (r.status === 403) await stopSharing();
     },
