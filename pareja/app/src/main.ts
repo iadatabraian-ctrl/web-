@@ -26,6 +26,7 @@ const ICON = (k: string) => `<img src="icons/${k}.png" alt="">`;
 const MEGRAD = "linear-gradient(135deg,#6FB1E8,#3E7BC2)";
 const MEGRAD_OFF = "linear-gradient(135deg,#C9C3AE,#A8A28C)";
 const PTGRAD = "linear-gradient(135deg,#FFD77A,#F0A93C)";
+const PINKGRAD = "linear-gradient(135deg,#FFBBD8,#F074A8)";
 const PLACE_ICONS = ["casa", "iglesia", "trabajo", "cafe", "restaurante", "parque", "gym", "compras", "playa", "cine", "estudio", "helado", "corazon", "pin"];
 const PAIR_KEY = (import.meta as any).env?.VITE_PAIR_KEY ?? "";
 // Mensaje que ve Mari la primera vez. Borrador — se puede cambiar antes de entregar.
@@ -150,7 +151,7 @@ function whoView(msg = "") {
     <h1 class="authttl">Near</h1>
     <div class="authsub">Un poco más cerca, siempre.</div>
     <button class="who" data-who="braian"><span class="wav" style="background:${MEGRAD}"><img src="icons/leon.png" alt=""></span><span class="wtx"><b>Soy Braian</b></span></button>
-    <button class="who" data-who="mari"><span class="wav" style="background:${PTGRAD}"><img src="icons/terrier.png" alt=""></span><span class="wtx"><b>Soy Mari</b></span></button>
+    <button class="who" data-who="mari"><span class="wav" style="background:${PINKGRAD}"><img src="icons/terrier.png" alt=""></span><span class="wtx"><b>Soy Mari</b></span></button>
     <div class="amsg" id="amsg">${esc(msg)}</div>
   </div>`;
   root.querySelectorAll<HTMLButtonElement>(".who").forEach((b) => (b.onclick = () => claim(b.dataset.who!)));
