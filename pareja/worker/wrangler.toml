@@ -12,6 +12,10 @@ database_id = "c157c5b4-82b9-43d7-9133-84546897c7f4"
 name = "ROOM"
 class_name = "CoupleRoom"
 
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "pareja-photos"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["CoupleRoom"]

@@ -27,6 +27,9 @@ const MEGRAD = "linear-gradient(135deg,#6FB1E8,#3E7BC2)";
 const MEGRAD_OFF = "linear-gradient(135deg,#C9C3AE,#A8A28C)";
 const PTGRAD = "linear-gradient(135deg,#FFD77A,#F0A93C)";
 const PLACE_ICONS = ["casa", "iglesia", "trabajo", "cafe", "restaurante", "parque", "gym", "compras", "playa", "cine", "estudio", "helado", "corazon", "pin"];
+const PAIR_KEY = (import.meta as any).env?.VITE_PAIR_KEY ?? "";
+// Mensaje que ve Mari la primera vez. Borrador — se puede cambiar antes de entregar.
+const MARI_MSG = "Mari, esto lo hice para vos, con mucho cariño. Es nuestra appcita para estar un poco más cerca aunque no estemos juntos. Espero que te guste 💛";
 
 type Me = { id: string; name: string; email: string; couple_id: string | null };
 type Partner = { id: string; name: string } | null;
@@ -36,7 +39,8 @@ type Together = { total_seconds: number; week_seconds: number; month_seconds: nu
 type Outing = { id: string; title: string; note: string | null; taken_at: number; cover: string | null; photo_count: number };
 
 const S = {
-  view: "auth" as "auth" | "pair" | "app",
+  view: "auth" as "auth" | "app",
+  who: "" as string,
   tab: "mapa" as "mapa" | "lugares" | "salidas" | "nosotros",
   me: null as Me | null,
   partner: null as Partner,
@@ -96,74 +100,77 @@ function toast(msg: string) {
   clearTimeout(S.toastT); S.toastT = window.setTimeout(() => $("nt")?.remove(), 3000);
 }
 
-// ---------- AUTH ----------
-function authView(msg = "") {
+// ---------- QUIÉN SOS ----------
+function whoView(msg = "") {
   teardown(); S.view = "auth";
   root.innerHTML = `<div class="authwrap">
     <div class="authlogo">${ICON("pin")}</div>
     <h1 class="authttl">Near</h1>
-    <div class="authsub">Vos y tu persona, cerca.<br>Entrá o creá tu cuenta para empezar.</div>
-    <input class="fld" id="n" placeholder="Tu nombre (solo al crear cuenta)">
-    <input class="fld" id="e" type="email" inputmode="email" autocapitalize="none" placeholder="Email">
-    <input class="fld" id="p" type="password" placeholder="Contraseña (mínimo 8)">
+    <div class="authsub">Un poco más cerca, siempre.<br>Tocá quién sos para entrar.</div>
+    <button class="who" data-who="braian"><span class="wav" style="background:${MEGRAD}">B</span><span class="wtx"><b>Soy Braian</b><i>Entrar como vos</i></span></button>
+    <button class="who" data-who="mari"><span class="wav" style="background:${PTGRAD}">M</span><span class="wtx"><b>Soy Mari</b><i>Entrar como Mari</i></span></button>
     <div class="amsg" id="amsg">${esc(msg)}</div>
-    <button class="pbtn" id="login">Entrar</button>
-    <button class="pbtn sec" id="reg">Crear cuenta</button>
   </div>`;
-  const val = (id: string) => (($(id) as HTMLInputElement).value || "").trim();
-  const go = async (path: string, needName: boolean) => {
-    const box = $("amsg")!;
-    if (needName && !val("n")) { box.textContent = "Poné tu nombre."; return; }
-    if (!val("e") || !val("p")) { box.textContent = "Completá email y contraseña."; return; }
-    if (path.includes("register") && val("p").length < 8) { box.textContent = "La contraseña necesita 8 caracteres o más."; return; }
-    box.textContent = "Conectando…";
-    (document.querySelectorAll(".pbtn") as NodeListOf<HTMLButtonElement>).forEach((b) => (b.disabled = true));
-    const r = await call<any>("POST", path, { email: val("e"), password: val("p"), name: val("n") });
-    if (r.data?.token) { setToken(r.data.token); await home(); }
-    else { box.textContent = r.data?.error ?? "No se pudo. Probá de nuevo."; (document.querySelectorAll(".pbtn") as NodeListOf<HTMLButtonElement>).forEach((b) => (b.disabled = false)); }
-  };
-  $("login")!.onclick = () => go("/auth/login", false);
-  $("reg")!.onclick = () => go("/auth/register", true);
+  root.querySelectorAll<HTMLButtonElement>(".who").forEach((b) => (b.onclick = () => claim(b.dataset.who!)));
+}
+async function claim(who: string) {
+  const box = $("amsg"); if (box) box.textContent = "Entrando…";
+  root.querySelectorAll<HTMLButtonElement>(".who").forEach((b) => (b.disabled = true));
+  const r = await call<any>("POST", "/claim", { key: PAIR_KEY, who });
+  if (r.data?.token) {
+    setToken(r.data.token); S.who = who;
+    if (!localStorage.getItem("near_tour_done")) tourView(who);
+    else await home();
+  } else {
+    if (box) box.textContent = r.status === 0 ? "Sin conexión. Probá de nuevo." : (r.data?.error ?? "No se pudo entrar.");
+    root.querySelectorAll<HTMLButtonElement>(".who").forEach((b) => (b.disabled = false));
+  }
 }
 
-// ---------- PAIR ----------
-function pairView(msg = "") {
-  teardown(); S.view = "pair";
-  root.innerHTML = `<div class="authwrap">
-    <div class="authlogo">${ICON("corazon")}</div>
-    <h1 class="authttl">Conectá con tu persona</h1>
-    <div class="authsub">Uno genera un código y el otro lo escribe. Vence en 48 h y sirve una sola vez.</div>
-    <button class="pbtn" id="gen">Generar mi código</button>
-    <div class="code" id="code" style="display:none"></div>
-    <div style="text-align:center;font-size:13px;color:#8A8065;margin:2px">— o —</div>
-    <input class="fld" id="c" placeholder="Código de la otra persona" autocapitalize="characters">
-    <button class="pbtn sec" id="join">Vincular con ese código</button>
-    <div class="amsg" id="amsg">${esc(msg)}</div>
-    <button class="pbtn sec" id="re">Ya me vincularon · actualizar</button>
-    <button class="pbtn sec" id="out" style="margin-top:4px">Salir</button>
-  </div>`;
-  $("gen")!.onclick = async () => {
-    const r = await call<any>("POST", "/api/invite", {});
-    const el = $("code")!;
-    if (r.data?.code) { el.textContent = r.data.code; el.style.display = "block"; $("amsg")!.textContent = "Pasale este código a tu persona."; }
-    else $("amsg")!.textContent = r.data?.error ?? "No se pudo generar.";
+// ---------- RECORRIDO ----------
+function tourView(who: string) {
+  teardown(); S.view = "auth";
+  const partner = who === "braian" ? "Mari" : "Braian";
+  const slides = who === "mari"
+    ? [{ ic: ICON("corazon"), t: "Para vos, Mari", m: MARI_MSG }]
+    : [{ ic: ICON("pin"), t: "Bienvenido a Near", m: `Vos y ${partner}, un poco más cerca aunque no estén juntos.` }];
+  slides.push(
+    { ic: ICON("pin"), t: "El mapa", m: `Se ven los dos en tiempo real, con la distancia que hay entre ustedes.` },
+    { ic: ICON("casa"), t: "Lugares", m: `Marcá tu casa, la iglesia o el trabajo y te avisa cuando ${partner} llega.` },
+    { ic: ICON("helado"), t: "Nosotros y Salidas", m: `El tiempo que pasan cerca se suma solo, y guardan los momentos que quieran.` },
+  );
+  let i = 0;
+  const render = () => {
+    const s = slides[i];
+    const last = i === slides.length - 1;
+    const dots = slides.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("");
+    root.innerHTML = `<div class="tour">
+      <div class="tcard">
+        <div class="tbig">${s.ic}</div>
+        <div class="ttl">${esc(s.t)}</div>
+        <div class="tmsg">${esc(s.m)}</div>
+      </div>
+      <div class="tfoot">
+        <div class="dots">${dots}</div>
+        <button class="pbtn" id="tnext">${last ? "Empezar" : "Siguiente"}</button>
+        ${last ? "" : `<button class="tskip" id="tskip">Saltar</button>`}
+      </div>
+    </div>`;
+    $("tnext")!.onclick = () => { if (last) finishTour(); else { i++; render(); } };
+    const sk = $("tskip"); if (sk) sk.onclick = finishTour;
   };
-  $("join")!.onclick = async () => {
-    const code = (($("c") as HTMLInputElement).value || "").trim().toUpperCase();
-    if (!code) { $("amsg")!.textContent = "Escribí el código."; return; }
-    const r = await call<any>("POST", "/api/join", { code });
-    if (r.status === 200) await home(); else $("amsg")!.textContent = r.data?.error ?? "Código inválido.";
-  };
-  $("re")!.onclick = () => home();
-  $("out")!.onclick = logout;
+  render();
+}
+async function finishTour() {
+  localStorage.setItem("near_tour_done", "1");
+  await home();
 }
 
 async function home() {
   const r = await call<any>("GET", "/api/me");
-  if (r.status === 401) { setToken(null); return authView(); }
-  if (r.status === 0) return authView(r.data?.error ?? "Sin conexión.");
+  if (r.status === 401) { setToken(null); return whoView(); }
+  if (r.status === 0) return whoView("Sin conexión. Probá de nuevo.");
   S.me = r.data.me; S.partner = r.data.partner ?? null;
-  if (!S.partner) return pairView();
   await loadSharing();
   appView();
 }
@@ -178,7 +185,7 @@ async function loadSharing() {
 function logout() {
   teardown(); stopSharing().catch(() => {});
   call("PUT", "/api/sharing", { enabled: false }).catch(() => {});
-  setToken(null); authView();
+  setToken(null); whoView();
 }
 
 // ---------- APP SHELL ----------
@@ -228,7 +235,7 @@ function renderTab() {
 
 // ---------- MAPA ----------
 function miniHtml() {
-  const ptName = S.partner?.name ?? "Tu persona";
+  const ptName = S.partner?.name ?? "La otra persona";
   const meGrad = S.sharing ? MEGRAD : MEGRAD_OFF;
   const meDot = S.sharing ? "#4FA85B" : "#B8B29A";
   const meSub = S.sharing ? "Compartiendo en vivo" : (S.pausedUntil ? "En pausa" : "No estás compartiendo");
@@ -342,8 +349,8 @@ function connectWs() {
     sock.onmessage = (e) => {
       const m = JSON.parse(String(e.data));
       if (m.type === "loc") { S.partnerLoc = { sharing: true, lat: m.lat, lng: m.lng, battery: m.battery, ts: m.ts, name: S.partner?.name }; if (S.tab === "mapa" && S.map) refreshMarkers(); }
-      else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; if (S.tab === "mapa" && S.map) refreshMarkers(); toast(`${S.partner?.name ?? "Tu persona"} pausó su ubicación`); }
-      else if (m.type === "arrival") toast(`${S.partner?.name ?? "Tu persona"} llegó a ${m.place}`);
+      else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; if (S.tab === "mapa" && S.map) refreshMarkers(); toast(`${S.partner?.name ?? "La otra persona"} pausó su ubicación`); }
+      else if (m.type === "arrival") toast(`${S.partner?.name ?? "La otra persona"} llegó a ${m.place}`);
     };
     sock.onclose = () => { S.sock = null; S.retry = window.setTimeout(connectWs, 5000); };
   } catch { }
@@ -362,7 +369,7 @@ function lugaresScreen() {
   const add = `<button class="addbtn" data-act="add-place">${SVG.plus} Agregar un lugar</button>`;
   if (!S.places.length) return `<div class="screen scroll">${add}<div class="emptybox">Todavía no guardaste lugares.<br>Marcá tu casa, la iglesia o el trabajo y te avisamos cuando lleguen.</div></div>`;
   const rows = S.places.map((p) => `<div class="card lugar"><div class="ic">${ICON(p.icon)}</div><div class="big"><div class="n">${esc(p.name)}</div><div class="m">Avisa al llegar · ${p.radius} m</div></div><button class="del" data-del-place="${p.id}">${SVG.trash}</button></div>`).join("");
-  return `<div class="screen scroll">${add}<div style="font-size:13px;color:#8A8065;line-height:1.45;padding:0 4px">Cuando vos o ${esc(S.partner?.name ?? "tu persona")} lleguen a un lugar guardado, al otro le llega un aviso.</div>${rows}</div>`;
+  return `<div class="screen scroll">${add}<div style="font-size:13px;color:#8A8065;line-height:1.45;padding:0 4px">Cuando vos o ${esc(S.partner?.name ?? "la otra persona")} lleguen a un lugar guardado, al otro le llega un aviso.</div>${rows}</div>`;
 }
 function addPlaceOverlay() {
   const grid = PLACE_ICONS.map((k) => `<button class="iconopt${k === S.newIcon ? " sel" : ""}" data-pick-icon="${k}"><img src="icons/${k}.png" alt=""></button>`).join("");
@@ -384,7 +391,7 @@ async function loadTogether() {
 }
 function nosotrosScreen() {
   const t = S.together;
-  const ptName = S.partner?.name ?? "tu persona";
+  const ptName = S.partner?.name ?? "la otra persona";
   const total = t ? segToHM(t.total_seconds) : "—";
   const now = t?.together_now ? `<div class="tognow">${SVG.check} Están juntos ahora</div>` : "";
   const weeks = t?.weeks ?? [0, 0, 0, 0, 0, 0];
@@ -438,7 +445,7 @@ function addOutingOverlay() {
 function pauseOverlay() {
   return `<div class="ovl" data-act="close-pause"><div class="psheet">
     <div style="font-size:19px;font-weight:800">Pausar mi ubicación</div>
-    <div style="font-size:14px;color:#8A8065;line-height:1.45">${esc(S.partner?.name ?? "Tu persona")} va a ver que estás en pausa. Volvés a compartir cuando quieras.</div>
+    <div style="font-size:14px;color:#8A8065;line-height:1.45">${esc(S.partner?.name ?? "La otra persona")} va a ver que estás en pausa. Volvés a compartir cuando quieras.</div>
     <button class="opt" data-pause="30">30 minutos</button>
     <button class="opt" data-pause="120">2 horas</button>
     <button class="opt" data-pause="720">Hasta más tarde</button>
@@ -449,12 +456,12 @@ function settingsOverlay() {
   const on = S.sharing;
   return `<div class="ovl" data-act="close-settings"><div class="psheet">
     <div style="font-size:19px;font-weight:800">Ajustes y privacidad</div>
-    <div class="setrow" data-act="toggle"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Compartir mi ubicación</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${on ? (S.partner?.name ?? "Tu persona") + " te ve en vivo" : "En pausa · nadie te ve ahora"}</div></div><div class="sw${on ? " on" : ""}"><i></i></div></div>
+    <div class="setrow" data-act="toggle"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Compartir mi ubicación</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${on ? (S.partner?.name ?? "La otra persona") + " te ve en vivo" : "En pausa · nadie te ve ahora"}</div></div><div class="sw${on ? " on" : ""}"><i></i></div></div>
     <button class="opt" data-act="open-pause">Pausar por un rato</button>
     <div style="font-size:13px;font-weight:800;color:#8A8065;margin:6px 2px 0">Cómo funciona</div>
     <div class="priv"><div class="pic" style="background:linear-gradient(150deg,#E4F6DD,#C9ECBD)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3E8A4B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div><div class="tx">Los dos se ven igual. Nadie activa la ubicación del otro.</div></div>
-    <div class="priv"><div class="pic" style="background:linear-gradient(150deg,#FFF0CE,#FFDF9E)">${SVG.bell}</div><div class="tx">Si pausás, a ${esc(S.partner?.name ?? "tu persona")} le aparece que estás en pausa. Nada a escondidas.</div></div>
-    <button class="cancel" data-act="logout" style="color:#9C3A27">Cerrar sesión</button>
+    <div class="priv"><div class="pic" style="background:linear-gradient(150deg,#FFF0CE,#FFDF9E)">${SVG.bell}</div><div class="tx">Si pausás, a ${esc(S.partner?.name ?? "la otra persona")} le aparece que estás en pausa. Nada a escondidas.</div></div>
+    <button class="cancel" data-act="logout" style="color:#9C3A27">Cambiar de persona</button>
     <button class="cancel" data-act="close-settings">Cerrar</button>
   </div></div>`;
 }
@@ -465,7 +472,7 @@ async function setSharing(enabled: boolean, pauseMin = 0) {
   S.pausedUntil = pauseMin ? Date.now() + pauseMin * 60000 : null;
   await call("PUT", "/api/sharing", { enabled, pause_minutes: pauseMin });
   if (enabled && !pauseMin) await startSharing((m) => toast(m), onOwnPoint);
-  else { await stopSharing(); if (pauseMin) toast(`Le avisamos a ${S.partner?.name ?? "tu persona"} que pausaste`); }
+  else { await stopSharing(); if (pauseMin) toast(`Le avisamos a ${S.partner?.name ?? "la otra persona"} que pausaste`); }
   renderTab();
 }
 async function savePlace() {
@@ -553,5 +560,5 @@ document.addEventListener("change", (e) => {
   }
 });
 
-async function boot() { if (getToken()) await home(); else authView(); }
+async function boot() { if (getToken()) await home(); else whoView(); }
 boot();

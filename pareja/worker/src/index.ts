@@ -4,7 +4,7 @@ import { hashPassword, randomToken, safeEqual, signJwt, verifyJwt } from "./cryp
 
 export { CoupleRoom } from "./room";
 
-type Env = { DB: D1Database; JWT_SECRET: string; ROOM: DurableObjectNamespace; PHOTOS?: R2Bucket };
+type Env = { DB: D1Database; JWT_SECRET: string; ROOM: DurableObjectNamespace; PHOTOS?: R2Bucket; PAIR_KEY?: string };
 type Vars = { userId: string };
 
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -69,6 +69,33 @@ app.post("/auth/login", async (c) => {
   const hash = await hashPassword(password, u?.pass_salt ?? randomToken(16));
   if (!u || !safeEqual(hash, u.pass_hash)) return c.json({ error: "credenciales inválidas" }, 401);
   return c.json({ token: await signJwt({ sub: u.id }, c.env.JWT_SECRET, TOKEN_TTL) });
+});
+
+// Identidad fija para las dos personas, sin login. El app manda la clave embebida y
+// "braian" o "mari"; se crean (una sola vez) ambas cuentas ya vinculadas y se devuelve token.
+const SLOTS: Record<string, { id: string; name: string }> = {
+  braian: { id: "near-braian", name: "Braian" },
+  mari: { id: "near-mari", name: "Mari" },
+};
+const FIXED_COUPLE = "near-bm";
+async function ensurePair(c: { env: Env }) {
+  await c.env.DB.batch([
+    c.env.DB.prepare("INSERT OR IGNORE INTO couples (id,created_at) VALUES (?,?)").bind(FIXED_COUPLE, now()),
+    c.env.DB.prepare("INSERT OR IGNORE INTO users (id,email,name,pass_salt,pass_hash,created_at,couple_id) VALUES (?,?,?,?,?,?,?)")
+      .bind(SLOTS.braian.id, "braian@near.app", SLOTS.braian.name, "x", "x", now(), FIXED_COUPLE),
+    c.env.DB.prepare("INSERT OR IGNORE INTO users (id,email,name,pass_salt,pass_hash,created_at,couple_id) VALUES (?,?,?,?,?,?,?)")
+      .bind(SLOTS.mari.id, "mari@near.app", SLOTS.mari.name, "x", "x", now(), FIXED_COUPLE),
+    c.env.DB.prepare("INSERT OR IGNORE INTO sharing (user_id,enabled,updated_at) VALUES (?,0,?)").bind(SLOTS.braian.id, now()),
+    c.env.DB.prepare("INSERT OR IGNORE INTO sharing (user_id,enabled,updated_at) VALUES (?,0,?)").bind(SLOTS.mari.id, now()),
+  ]);
+}
+app.post("/claim", async (c) => {
+  const { key, who } = await c.req.json<{ key?: string; who?: string }>();
+  if (!c.env.PAIR_KEY || key !== c.env.PAIR_KEY) return c.json({ error: "no autorizado" }, 401);
+  const slot = who ? SLOTS[who] : undefined;
+  if (!slot) return c.json({ error: "persona inválida" }, 400);
+  await ensurePair(c);
+  return c.json({ token: await signJwt({ sub: slot.id }, c.env.JWT_SECRET, TOKEN_TTL), who, name: slot.name });
 });
 
 // Foto: el token viaja por query para poder usarse en <img src>. Solo lectura, solo de tu pareja.
