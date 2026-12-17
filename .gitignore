@@ -32,3 +32,6 @@ yarn-error.log*
 .vercel
 *.tsbuildinfo
 next-env.d.ts
+
+# Carpeta de trabajo local de la app (APKs, capturas) — no va al repo
+pareja/app/scratchpad/
