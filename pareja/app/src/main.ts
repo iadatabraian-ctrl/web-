@@ -526,12 +526,54 @@ async function loadTogether() {
   const r = await call<any>("GET", "/api/together");
   if (r.status === 200) { S.together = r.data; cacheSet("together", S.together); if (S.tab === "nosotros") renderTab(); }
 }
+// Bloque "Ahora mismo": dónde está cada uno + distancia en vivo entre los dos.
+function ahoraCard() {
+  const ptName = S.partner?.name ?? "la otra persona";
+  const p = S.partnerLoc;
+  const ptSharing = !!(p?.sharing && p.lat != null);
+  const meSharing = !!(S.sharing && S.myPos);
+  const meDot = meSharing ? "#4FA85B" : "#B8B29A";
+  const ptDot = ptSharing ? "#4FA85B" : "#B8B29A";
+  // Dónde estoy yo
+  let meWhere = "", meIc = "";
+  if (meSharing) {
+    const pl = placeAt(S.myPos!.lat, S.myPos!.lng);
+    if (pl) { meWhere = "En " + pl.name; meIc = `<img class="apic" src="icons/${pl.icon}.png" alt="">`; }
+    else meWhere = "Compartiendo";
+  } else meWhere = S.pausedUntil ? "En pausa" : "No compartís";
+  // Dónde está la otra persona
+  let ptWhere = "", ptIc = "";
+  if (ptSharing) {
+    const pl = placeAt(p!.lat!, p!.lng!);
+    if (pl) { ptWhere = "En " + pl.name; ptIc = `<img class="apic" src="icons/${pl.icon}.png" alt="">`; }
+    else if (S.myPos) { const m = haversine(S.myPos, { lat: p!.lat!, lng: p!.lng! }); ptWhere = m < 120 ? "Muy cerca" : "A " + distWords(m); }
+    else ptWhere = "Compartiendo";
+  } else ptWhere = (p?.paused_until && p.paused_until > Date.now()) ? "En pausa" : "No comparte";
+  // Distancia entre ambos
+  let dist: string;
+  if (S.together?.together_now) dist = "Están juntos ahora";
+  else if (meSharing && ptSharing) { const m = haversine(S.myPos!, { lat: p!.lat!, lng: p!.lng! }); dist = m < 120 ? "Están juntos ahora" : "Están a " + distWords(m); }
+  else if (!ptSharing) dist = `${ptName} no comparte su ubicación`;
+  else dist = "Prendé tu ubicación para ver la distancia";
+  return `<div class="card ahora">
+    <div class="ahora-h">Ahora mismo</div>
+    <div class="ahora-people">
+      <div class="ap"><div class="apav" style="background:${S.sharing ? MEGRAD : MEGRAD_OFF}"><img src="icons/${myAnimal()}.png" alt=""><span class="s" style="background:${meDot}"></span></div><div class="apn">Vos</div><div class="apw">${meIc}${esc(meWhere)}</div></div>
+      <div class="ap"><div class="apav" style="background:${ptSharing ? PTGRAD : MEGRAD_OFF}"><img src="icons/${ptAnimal()}.png" alt=""><span class="s" style="background:${ptDot}"></span></div><div class="apn">${esc(ptName)}</div><div class="apw">${ptIc}${esc(ptWhere)}</div></div>
+    </div>
+    <div class="ahora-dist">${esc(dist)}</div>
+  </div>`;
+}
+function distWords(m: number) {
+  if (m < 1000) { const c = Math.round(m / 100); return c <= 1 ? "1 cuadra" : c + " cuadras"; }
+  return (m / 1000).toFixed(1).replace(".", ",") + " km";
+}
+
 function nosotrosScreen() {
   const t = S.together;
   if (t === null) return `<div class="screen scroll">${skNosotros()}</div>`;
   const ptName = S.partner?.name ?? "la otra persona";
   const total = t ? segToHM(t.total_seconds) : "—";
-  const now = t?.together_now ? `<div class="tognow">${SVG.check} Están juntos ahora</div>` : "";
   const weeks = t?.weeks ?? [0, 0, 0, 0, 0, 0];
   const max = Math.max(1, ...weeks);
   const best = weeks.indexOf(Math.max(...weeks));
@@ -541,7 +583,7 @@ function nosotrosScreen() {
   const month = t ? segToHM(t.month_seconds) : "—";
   return `<div class="screen scroll">
     <div class="hero"><div class="heroIc">${ICON("corazon")}</div><div class="heroTx"><div class="heroLbl">Vos y ${esc(ptName)}, juntos</div><div class="heroBig">${total}</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 10 minutos o más.</div></div></div>
-    ${now ? `<div style="display:flex;justify-content:center">${now}</div>` : ""}
+    ${ahoraCard()}
     <div class="card" style="padding:18px"><div class="rowhead"><div style="font-size:16px;font-weight:800">Horas juntos por semana</div><div class="seg">últimas 6</div></div><div class="bars">${bars}</div></div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px"><div class="card" style="padding:16px"><div style="font-size:12px;font-weight:700;color:#8A8065">Esta semana</div><div class="statn">${week}</div></div><div class="card" style="padding:16px"><div style="font-size:12px;font-weight:700;color:#8A8065">Este mes</div><div class="statn">${month}</div></div></div>
     ${!t || t.total_seconds === 0 ? emptyState("juntos", "Todavía sin tiempo juntos", "Se empieza a contar cuando los dos comparten ubicación y están cerca, a menos de 100 m.") : ""}

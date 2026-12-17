@@ -4,4 +4,6 @@
     <string name="title_activity_main">Near</string>
     <string name="package_name">app.pareja.nido</string>
     <string name="custom_url_scheme">app.pareja.nido</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_near</string>
+    <string name="capacitor_background_geolocation_notification_color">#E0553F</string>
 </resources>
