@@ -122,6 +122,25 @@ function toast(msg: string) {
   root.appendChild(t);
   clearTimeout(S.toastT); S.toastT = window.setTimeout(() => $("nt")?.remove(), 3000);
 }
+// Confirmación a pantalla completa: el animalito salta desde abajo y aparece el texto.
+function celebrate(text: string, done?: () => void) {
+  const animal = S.who === "mari" ? "terrier_cel" : "leon_cel";
+  $("celebrate")?.remove();
+  const el = document.createElement("div");
+  el.className = "celebrate"; el.id = "celebrate";
+  const hearts = [0, 1, 2, 3, 4, 5].map((i) => `<span class="cel-heart" style="--i:${i}">❤</span>`).join("");
+  el.innerHTML = `<div class="cel-hearts">${hearts}</div>
+  <div class="cel-inner">
+    <div class="cel-animal"><img src="icons/${animal}.png" alt=""></div>
+    <div class="cel-text">${esc(text)}</div>
+  </div>`;
+  root.appendChild(el);
+  requestAnimationFrame(() => el.classList.add("show"));
+  window.setTimeout(() => {
+    el.classList.add("out");
+    window.setTimeout(() => { el.remove(); done?.(); }, 300);
+  }, 1500);
+}
 
 // ---------- QUIÉN SOS ----------
 function whoView(msg = "") {
@@ -594,7 +613,7 @@ async function savePlace() {
   if (!pos) { if (msg) msg.textContent = "Todavía no tengo tu ubicación. Abrí el mapa un momento y volvé."; return; }
   if (msg) msg.textContent = "Guardando…";
   const r = await call<any>("POST", "/api/places", { name, icon: S.newIcon, lat: pos.lat, lng: pos.lng });
-  if (r.status === 200) { S.addPlace = false; await loadPlaces(); renderTab(); toast(`Guardaste ${name}`); }
+  if (r.status === 200) { S.addPlace = false; await loadPlaces(); renderTab(); celebrate("Lugar guardado"); }
   else if (msg) msg.textContent = r.data?.error ?? "No se pudo guardar.";
 }
 async function delPlace(id: string) {
@@ -633,7 +652,7 @@ async function saveOuting() {
       await fetch(`${API}/api/outings/${r.data.id}/photo`, { method: "POST", headers: { "Content-Type": "image/jpeg", authorization: `Bearer ${getToken()}` }, body: blob });
     } catch { if (msg) msg.textContent = "Salida guardada, pero la foto falló."; }
   }
-  S.busy = false; S.addOuting = false; await loadOutings(); renderTab(); toast("Salida guardada");
+  S.busy = false; S.addOuting = false; await loadOutings(); renderTab(); celebrate("Recuerdo guardado");
 }
 async function delOuting(id: string) {
   await call("DELETE", "/api/outings/" + id);

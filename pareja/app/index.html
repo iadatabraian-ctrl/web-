@@ -179,7 +179,29 @@ textarea.field{resize:none;min-height:70px;font-family:inherit}
 @keyframes pulse{0%{transform:scale(1);opacity:.5}70%{transform:scale(2.6);opacity:0}100%{opacity:0}}
 @keyframes screenIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 @keyframes sheetUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
-@media (prefers-reduced-motion: reduce){.chip .dot i,.mk .ring,.screen,.toast,.psheet,.sk::after{animation:none}nav .pill{transition:none}.mk .ring{opacity:0}}
+/* Confirmación a pantalla completa */
+.celebrate{position:absolute;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;background:radial-gradient(130% 90% at 50% 62%,#FFF9EF 0%,#FFEFCF 60%,#FDE4AE 100%);opacity:0;transition:opacity .22s ease-out}
+.celebrate.show{opacity:1}
+.celebrate.out{opacity:0;transition:opacity .3s ease-in}
+.cel-hearts{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.cel-heart{position:absolute;bottom:18vh;font-size:26px;color:#E0553F;opacity:0;text-shadow:0 2px 6px rgba(224,85,63,.3)}
+.cel-heart:nth-child(1){left:24%;font-size:20px}
+.cel-heart:nth-child(2){left:38%;font-size:30px}
+.cel-heart:nth-child(3){left:50%;font-size:22px}
+.cel-heart:nth-child(4){left:62%;font-size:28px}
+.cel-heart:nth-child(5){left:74%;font-size:18px}
+.cel-heart:nth-child(6){left:44%;font-size:24px}
+.celebrate.show .cel-heart{animation:celHeart 1.5s ease-out both;animation-delay:calc(.35s + var(--i) * .11s)}
+@keyframes celHeart{0%{opacity:0;transform:translateY(20px) scale(.5)}20%{opacity:.95}100%{opacity:0;transform:translateY(-150px) scale(1) rotate(8deg)}}
+.cel-inner{position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;padding-bottom:6vh}
+.cel-animal{width:168px;height:168px;filter:drop-shadow(0 16px 20px rgba(74,63,46,.22))}
+.cel-animal img{width:100%;height:100%;object-fit:contain;display:block}
+.cel-text{font-size:21px;font-weight:800;color:#4A3F2E;letter-spacing:.2px;opacity:0}
+.celebrate.show .cel-animal{animation:celJump .8s cubic-bezier(.22,1,.36,1) both}
+.celebrate.show .cel-text{animation:celText .4s ease-out .46s both}
+@keyframes celJump{0%{transform:translateY(190px) scale(.68);opacity:0}55%{transform:translateY(-16px) scale(1.06);opacity:1}74%{transform:translateY(4px) scale(.98)}88%{transform:translateY(-5px) scale(1.01)}100%{transform:translateY(0) scale(1);opacity:1}}
+@keyframes celText{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion: reduce){.chip .dot i,.mk .ring,.screen,.toast,.psheet,.sk::after{animation:none}nav .pill{transition:none}.mk .ring{opacity:0}.celebrate.show .cel-animal,.celebrate.show .cel-text,.celebrate.show .cel-heart{animation:none}.cel-text{opacity:1}}
 </style>
 </head>
 <body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>
