@@ -24,17 +24,17 @@ const SVG = {
   trash: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#C0442A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
   clock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F0A93C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   pencil: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8A6D3A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
-  cal: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8A8065" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg>',
-  chev: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9823A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
+  cal: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><g fill="#1F1F1F" stroke="none"><circle cx="8" cy="13.5" r="1.1"/><circle cx="12" cy="13.5" r="1.1"/><circle cx="16" cy="13.5" r="1.1"/><circle cx="8" cy="17.3" r="1.1"/><circle cx="12" cy="17.3" r="1.1"/><circle cx="16" cy="17.3" r="1.1"/></g></svg>',
+  chev: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
   caret: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
-  clockm: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E6552" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
+  clockm: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
 };
 // Íconos rellenos solo para la barra de navegación (más presencia que los de línea).
 const NAV = {
   mapa: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 4.8 6.1 12 6.4 12.3a.8.8 0 0 0 1.2 0C13 21 19 13.8 19 9a7 7 0 0 0-7-7Zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2Z"/></svg>',
   lugares: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M11.3 2.8 3.5 9.4A1.6 1.6 0 0 0 3 10.6V20a1.5 1.5 0 0 0 1.5 1.5H9V15h6v6.5h4.5A1.5 1.5 0 0 0 21 20v-9.4a1.6 1.6 0 0 0-.5-1.2l-7.8-6.6a1.1 1.1 0 0 0-1.4 0Z"/></svg>',
   salidas: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"><path d="M9 3.5 7.3 5.6H4.3A2.3 2.3 0 0 0 2 7.9v10.2a2.3 2.3 0 0 0 2.3 2.3h15.4a2.3 2.3 0 0 0 2.3-2.3V7.9a2.3 2.3 0 0 0-2.3-2.3h-3L15 3.5H9Zm3 4.4a4.6 4.6 0 1 0 0 9.2 4.6 4.6 0 0 0 0-9.2Zm0 2.1a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5Z"/></svg>',
-  nosotros: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.6-4.7-10-9.4C.7 8.9 2 5.4 5.2 5a4.6 4.6 0 0 1 4.3 2 1 1 0 0 0 1.7 0A4.6 4.6 0 0 1 18.8 5c3.2.4 4.5 3.9 3.2 6.6C19.6 16.3 12 21 12 21Z"/></svg>',
+  nosotros: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
 };
 const ICON = (k: string) => `<img src="icons/${k}.png" alt="">`;
 const MEGRAD = "linear-gradient(135deg,#6FB1E8,#3E7BC2)";
@@ -240,6 +240,30 @@ async function home() {
   await loadSharing();
   appView();
   initPush();
+  initViewportVar();
+}
+
+// Teclado: reposiciona los overlays al área realmente visible usando VisualViewport,
+// así el input nunca queda tapado por el teclado (sin depender del resize nativo).
+let vvInited = false;
+function initViewportVar() {
+  if (vvInited) return;
+  const vv = window.visualViewport;
+  if (!vv) return;
+  vvInited = true;
+  const upd = () => {
+    document.documentElement.style.setProperty("--vvh", vv.height + "px");
+    document.documentElement.style.setProperty("--vvt", vv.offsetTop + "px");
+  };
+  vv.addEventListener("resize", upd);
+  vv.addEventListener("scroll", upd);
+  upd();
+  // Al enfocar un campo dentro de un panel, lo centra cuando terminó de abrir el teclado.
+  document.addEventListener("focusin", (e) => {
+    const el = e.target as HTMLElement;
+    if (!el.matches("input, textarea") || !el.closest(".psheet")) return;
+    setTimeout(() => el.scrollIntoView({ block: "center", behavior: "smooth" }), 320);
+  });
 }
 
 // Notificaciones push (solo en la app Android). Pide permiso, registra el token
@@ -278,7 +302,7 @@ function logout() {
 // ---------- APP SHELL ----------
 function chipHtml() {
   const live = S.sharing;
-  const bg = live ? "linear-gradient(150deg,#ECF7E6,#D8EFCE)" : "linear-gradient(150deg,#F3EFE2,#E4DCC6)";
+  const bg = live ? "#E8F5E6" : "#F2F0EC";
   const col = live ? "#2E6B37" : "#8A8065";
   const dot = live ? "#4FA85B" : "#B8B29A";
   return `<button class="chip" id="chip" style="background:${bg};color:${col}" data-act="open-settings"><span class="dot"><i style="background:${dot}"></i></span>${live ? "En vivo" : "En pausa"}</button>`;
@@ -392,7 +416,7 @@ function placeEl(icon: string, name: string) {
 function initMap() {
   const el = $("map"); if (!el) return;
   if (S.map) { try { S.map.remove(); } catch { } S.map = null; }
-  const map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/positron", center: [-56.1881, -34.9078], zoom: 13, attributionControl: { compact: true } as any });
+  const map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/liberty", center: [-56.1881, -34.9078], zoom: 13, attributionControl: { compact: true } as any });
   S.map = map;
   map.on("load", () => {
     map.addSource("link", { type: "geojson", data: lineData() } as any);
@@ -494,6 +518,7 @@ async function loadPlaces() {
 function emptyState(kind: "pin" | "cam" | "juntos", title: string, sub: string) {
   const animal = S.who === "mari" ? "terrier" : "leon";
   const img = kind === "juntos" ? "juntos" : `${animal}_${kind}`;
+  if (kind === "juntos") return `<div class="empty empty-j"><div class="empty-an empty-juntos"><img src="icons/juntos.png" alt=""></div></div>`;
   return `<div class="empty"><div class="empty-an empty-${kind}"><img src="icons/${img}.png" alt=""></div><div class="empty-t">${esc(title)}</div><div class="empty-s">${esc(sub)}</div></div>`;
 }
 function scrHead(title: string, sub: string) {
@@ -537,15 +562,15 @@ function nosotrosScreen() {
   const total = t ? segToHM(t.total_seconds) : "—";
   const weeks = t?.weeks ?? [0, 0, 0, 0, 0, 0];
   const max = Math.max(1, ...weeks);
-  const best = weeks.indexOf(Math.max(...weeks));
   const labels = ["-5", "-4", "-3", "-2", "-1", "Hoy"];
-  const bars = weeks.map((w, i) => { const h = Math.max(6, Math.round((w / max) * 100)); return `<div class="barwrap"><div class="barval">${w ? String(w).replace(".", ",") + "h" : ""}</div><div class="bar${i === best && w > 0 ? " hi" : ""}" style="height:${h}%"></div><div class="barlbl">${labels[i]}</div></div>`; }).join("");
+  const cols = [["#FFD86E", "#FFC23E"], ["#FFD068", "#FFB53B"], ["#FFC35F", "#FFA23A"], ["#FFAD57", "#FF8C3C"], ["#FF9656", "#FF7342"], ["#FF7E66", "#F2574C"]];
+  const bars = weeks.map((w, i) => { const h = w > 0 ? Math.max(9, Math.round((w / max) * 100)) : (i === 5 ? 24 : 10); return `<div class="barwrap"><div class="barval">${w ? String(w).replace(".", ",") + "h" : ""}</div><div class="bar" style="height:${h}%;background:linear-gradient(180deg,${cols[i][0]},${cols[i][1]})"></div><div class="barlbl">${labels[i]}</div></div>`; }).join("");
   const week = t ? segToHM(t.week_seconds) : "—";
   const month = t ? segToHM(t.month_seconds) : "—";
   return `<div class="screen scroll">
     <div class="hero"><div class="heroIc">${ICON("corazon")}</div><div class="heroTx"><div class="heroLbl">Vos y ${esc(ptName)}, juntos</div><div class="heroBig">${total}</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 10 minutos o más.</div></div><div class="heroChev">${SVG.chev}</div></div>
     <div class="card" style="padding:18px"><div class="rowhead"><div style="display:flex;align-items:center;gap:7px;font-size:15px;font-weight:800;min-width:0">${SVG.clockm}<span style="white-space:nowrap">Horas juntos por semana</span></div><div class="seg">Últimas 6 ${SVG.caret}</div></div><div class="bars">${bars}</div></div>
-    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px"><div class="card" style="padding:16px"><div class="statlbl">${SVG.cal} Esta semana</div><div class="statn">${week}</div></div><div class="card" style="padding:16px"><div class="statlbl">${SVG.cal} Este mes</div><div class="statn">${month}</div></div></div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px"><div class="card statc sa" style="padding:16px 16px 18px"><div class="statlbl">${SVG.cal} Esta semana</div><div class="statn">${week}</div></div><div class="card statc sb" style="padding:16px 16px 18px"><div class="statlbl">${SVG.cal} Este mes</div><div class="statn">${month}</div></div></div>
     ${!t || t.total_seconds === 0 ? emptyState("juntos", "Todavía sin tiempo juntos", "Se empieza a contar cuando los dos comparten ubicación y están cerca, a menos de 100 m.") : ""}
   </div>`;
 }
@@ -593,7 +618,7 @@ function initMemMap() {
   killMap("memMap");
   const pts = (S.outings ?? []).filter((o) => o.lat != null && o.lng != null);
   const center: [number, number] = pts.length ? [pts[0].lng!, pts[0].lat!] : (S.myPos ? [S.myPos.lng, S.myPos.lat] : [-56.1881, -34.9078]);
-  const map = new maplibregl.Map({ container: "memMap", style: "https://tiles.openfreemap.org/styles/positron", center, zoom: 13, attributionControl: { compact: true } as any });
+  const map = new maplibregl.Map({ container: "memMap", style: "https://tiles.openfreemap.org/styles/liberty", center, zoom: 13, attributionControl: { compact: true } as any });
   S.memMap = map;
   map.on("load", () => {
     const b = new maplibregl.LngLatBounds();
@@ -653,7 +678,7 @@ function initOutMap() {
   // Al editar arrancamos en el punto ya guardado; al crear, en tu ubicación.
   const start: [number, number] = S.newOutingPos ? [S.newOutingPos.lng, S.newOutingPos.lat] : (S.myPos ? [S.myPos.lng, S.myPos.lat] : [-56.1881, -34.9078]);
   S.newOutingPos = { lat: start[1], lng: start[0] };
-  const map = new maplibregl.Map({ container: "outMap", style: "https://tiles.openfreemap.org/styles/positron", center: start, zoom: 15, attributionControl: false as any });
+  const map = new maplibregl.Map({ container: "outMap", style: "https://tiles.openfreemap.org/styles/liberty", center: start, zoom: 15, attributionControl: false as any });
   S.outMap = map;
   const pin = document.createElement("div"); pin.className = "outpin"; pin.innerHTML = `<div class="p">${SVG.pin.replace("currentColor", "#fff")}</div><div class="s"></div>`; el.appendChild(pin);
   const sync = () => { const c = map.getCenter(); S.newOutingPos = { lat: c.lat, lng: c.lng }; };
@@ -669,7 +694,7 @@ function initPlaceMap() {
   killMap("outMap");
   const start: [number, number] = S.newPlacePos ? [S.newPlacePos.lng, S.newPlacePos.lat] : (S.myPos ? [S.myPos.lng, S.myPos.lat] : [-56.1881, -34.9078]);
   S.newPlacePos = { lat: start[1], lng: start[0] };
-  const map = new maplibregl.Map({ container: "placeMap", style: "https://tiles.openfreemap.org/styles/positron", center: start, zoom: 15, attributionControl: false as any });
+  const map = new maplibregl.Map({ container: "placeMap", style: "https://tiles.openfreemap.org/styles/liberty", center: start, zoom: 15, attributionControl: false as any });
   S.outMap = map;
   const pin = document.createElement("div"); pin.className = "outpin"; pin.innerHTML = `<div class="p">${SVG.pin.replace("currentColor", "#fff")}</div><div class="s"></div>`; el.appendChild(pin);
   const sync = () => { const c = map.getCenter(); S.newPlacePos = { lat: c.lat, lng: c.lng }; };
