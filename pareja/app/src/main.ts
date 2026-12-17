@@ -2,6 +2,8 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { API, call, getToken, setToken } from "./api";
 import { startSharing, stopSharing } from "./tracking";
+import { Capacitor } from "@capacitor/core";
+import { PushNotifications } from "@capacitor/push-notifications";
 
 const root = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -233,6 +235,27 @@ async function home() {
   S.who = r.data.me?.id === "near-mari" ? "mari" : "braian";
   await loadSharing();
   appView();
+  initPush();
+}
+
+// Notificaciones push (solo en la app Android). Pide permiso, registra el token
+// del dispositivo en el Worker y, si no está disponible, no hace nada.
+let pushInited = false;
+async function initPush() {
+  if (pushInited || !Capacitor.isNativePlatform()) return;
+  pushInited = true;
+  try {
+    let perm = await PushNotifications.checkPermissions();
+    if (perm.receive === "prompt" || perm.receive === "prompt-with-rationale") {
+      perm = await PushNotifications.requestPermissions();
+    }
+    if (perm.receive !== "granted") { pushInited = false; return; }
+    await PushNotifications.addListener("registration", (t) => {
+      call("POST", "/api/push/register", { token: t.value }).catch(() => {});
+    });
+    await PushNotifications.addListener("registrationError", () => {});
+    await PushNotifications.register();
+  } catch { pushInited = false; }
 }
 
 async function loadSharing() {
