@@ -149,8 +149,8 @@ function whoView(msg = "") {
     <div class="authlogo">${ICON("pin")}</div>
     <h1 class="authttl">Near</h1>
     <div class="authsub">Un poco más cerca, siempre.</div>
-    <button class="who" data-who="braian"><span class="wav" style="background:${MEGRAD}">B</span><span class="wtx"><b>Soy Braian</b></span></button>
-    <button class="who" data-who="mari"><span class="wav" style="background:${PTGRAD}">M</span><span class="wtx"><b>Soy Mari</b></span></button>
+    <button class="who" data-who="braian"><span class="wav" style="background:${MEGRAD}"><img src="icons/leon.png" alt=""></span><span class="wtx"><b>Soy Braian</b></span></button>
+    <button class="who" data-who="mari"><span class="wav" style="background:${PTGRAD}"><img src="icons/terrier.png" alt=""></span><span class="wtx"><b>Soy Mari</b></span></button>
     <div class="amsg" id="amsg">${esc(msg)}</div>
   </div>`;
   root.querySelectorAll<HTMLButtonElement>(".who").forEach((b) => (b.onclick = () => claim(b.dataset.who!)));
@@ -176,7 +176,11 @@ function tourView(who: string) {
   const slides = who === "mari"
     ? [{ ic: ICON("corazon"), t: "Para vos, Mari", m: MARI_MSG }]
     : [{ ic: ICON("pin"), t: "Bienvenido a Near", m: `Vos y ${partner}, un poco más cerca aunque no estén juntos.` }];
+  const avatarMsg = who === "mari"
+    ? `Vos sos el bull terrier 🐶 y Braian el león marino 🦭. Cada uno aparece así en la app.`
+    : `Vos sos el león marino 🦭 y Mari el bull terrier 🐶. Cada uno aparece así en la app.`;
   slides.push(
+    { ic: `<div class="tpair"><img src="icons/leon.png" alt=""><img src="icons/terrier.png" alt=""></div>`, t: "Ustedes dos", m: avatarMsg },
     { ic: ICON("pin"), t: "El mapa", m: `Se ven los dos en tiempo real, con la distancia que hay entre ustedes.` },
     { ic: ICON("casa"), t: "Lugares", m: `Marcá tu casa, la iglesia o el trabajo y te avisa cuando ${partner} llega.` },
     { ic: ICON("helado"), t: "Nosotros y Salidas", m: `El tiempo que pasan cerca se suma solo, y guardan los momentos que quieran.` },
@@ -416,12 +420,21 @@ async function loadPlaces() {
   const r = await call<any>("GET", "/api/places");
   if (r.status === 200) { S.places = r.data.places ?? []; cacheSet("places", S.places); if (S.tab === "mapa" && S.map) drawPlaceMarkers(); else if (S.tab === "lugares") renderTab(); }
 }
+// Estado vacío amistoso con el avatar del usuario.
+function emptyState(title: string, sub: string) {
+  const animal = S.who === "mari" ? "terrier" : "leon";
+  return `<div class="empty"><div class="empty-an"><img src="icons/${animal}.png" alt=""></div><div class="empty-t">${esc(title)}</div><div class="empty-s">${esc(sub)}</div></div>`;
+}
+function scrHead(title: string, sub: string) {
+  return `<div class="scrh"><div class="scrh-t">${esc(title)}</div><div class="scrh-s">${esc(sub)}</div></div>`;
+}
 function lugaresScreen() {
+  const head = scrHead("Lugares", `Marcá lugares y avisá cuando ${esc(S.partner?.name ?? "la otra persona")} llegue.`);
   const add = `<button class="addbtn" data-act="add-place">${SVG.plus} Agregar un lugar</button>`;
-  if (S.places === null) return `<div class="screen scroll">${add}${skRows(3)}</div>`;
-  if (!S.places.length) return `<div class="screen scroll">${add}<div class="emptybox">Todavía no guardaste lugares.<br>Marcá tu casa, la iglesia o el trabajo y te avisamos cuando lleguen.</div></div>`;
+  if (S.places === null) return `<div class="screen scroll">${head}${add}${skRows(3)}</div>`;
+  if (!S.places.length) return `<div class="screen scroll">${head}${add}${emptyState("Todavía no marcaron lugares", "Sumá tu casa, la iglesia o un lugar favorito y te avisamos cuando lleguen.")}</div>`;
   const rows = S.places.map((p) => `<div class="card lugar"><div class="ic">${ICON(p.icon)}</div><div class="big"><div class="n">${esc(p.name)}</div><div class="m">Avisa al llegar · ${p.radius} m</div></div><button class="del" data-del-place="${p.id}">${SVG.trash}</button></div>`).join("");
-  return `<div class="screen scroll">${add}<div style="font-size:13px;color:#8A8065;line-height:1.45;padding:0 4px">Cuando vos o ${esc(S.partner?.name ?? "la otra persona")} lleguen a un lugar guardado, al otro le llega un aviso.</div>${rows}</div>`;
+  return `<div class="screen scroll">${head}${add}${rows}</div>`;
 }
 function addPlaceOverlay() {
   const grid = PLACE_ICONS.map((k) => `<button class="iconopt${k === S.newIcon ? " sel" : ""}" data-pick-icon="${k}"><img src="icons/${k}.png" alt=""></button>`).join("");
@@ -459,7 +472,7 @@ function nosotrosScreen() {
     ${now ? `<div style="display:flex;justify-content:center">${now}</div>` : ""}
     <div class="card" style="padding:18px"><div class="rowhead"><div style="font-size:16px;font-weight:800">Horas juntos por semana</div><div class="seg">últimas 6</div></div><div class="bars">${bars}</div></div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px"><div class="card" style="padding:16px"><div style="font-size:12px;font-weight:700;color:#8A8065">Esta semana</div><div class="statn">${week}</div></div><div class="card" style="padding:16px"><div style="font-size:12px;font-weight:700;color:#8A8065">Este mes</div><div class="statn">${month}</div></div></div>
-    ${!t || t.total_seconds === 0 ? `<div class="emptybox">Todavía no hay tiempo juntos registrado. Se empieza a contar cuando los dos comparten ubicación y están cerca.</div>` : ""}
+    ${!t || t.total_seconds === 0 ? emptyState("Todavía sin tiempo juntos", "Se empieza a contar cuando los dos comparten ubicación y están cerca, a menos de 100 m.") : ""}
   </div>`;
 }
 
@@ -474,8 +487,9 @@ function segHtml() {
 function salidasScreen() {
   const add = `<button class="addbtn" data-act="add-outing">${SVG.plus} Agregar una salida</button>`;
   const noPhotos = !S.photosEnabled ? `<div style="font-size:12.5px;color:#B07A2E;background:linear-gradient(150deg,#FFF3DF,#FFE6BE);padding:10px 13px;border-radius:14px;line-height:1.4">Las fotos se activan cuando prendas R2 en Cloudflare (gratis). Por ahora podés guardar salidas con título y nota.</div>` : "";
-  if (S.outings === null) return `<div class="screen scroll">${add}${skCards(2)}</div>`;
-  const head = `${add}${segHtml()}${noPhotos}`;
+  const title = scrHead("Salidas", "Guarden los momentos juntos y vean dónde fueron.");
+  if (S.outings === null) return `<div class="screen scroll">${title}${add}${skCards(2)}</div>`;
+  const head = `${title}${add}${segHtml()}${noPhotos}`;
   if (S.salidasView === "mapa") {
     const withLoc = (S.outings ?? []).filter((o) => o.lat != null && o.lng != null).length;
     const hint = !S.outings.length
@@ -483,7 +497,7 @@ function salidasScreen() {
       : withLoc === 0 ? `<div class="emptybox" style="margin-top:12px">Ninguna salida tiene ubicación todavía.</div>` : "";
     return `<div class="screen scroll">${head}<div class="memmap" id="memMap"></div>${hint}</div>`;
   }
-  if (!S.outings.length) return `<div class="screen scroll">${head}<div class="emptybox">Todavía no hay salidas.<br>Guardá los momentos juntos y, cuando actives las fotos, sumales imágenes.</div></div>`;
+  if (!S.outings.length) return `<div class="screen scroll">${head}${emptyState("Todavía no hay salidas", "Guarden su primera salida juntos. Cuando actives las fotos, sumales imágenes.")}</div>`;
   const cards = S.outings.map((o) => {
     const cover = o.cover ? `<div class="ph ph-real" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>` : `<div class="ph" style="background:linear-gradient(135deg,#FFD77A,#F0A93C)"><div class="g"></div><span>${o.photo_count ? o.photo_count + " fotos" : "Sin foto"}</span></div>`;
     const loc = o.lat != null ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#8A8065">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="13" height="13"')} en el mapa</span>` : "";
