@@ -54,11 +54,12 @@ function pairView(msg = "") {
 
 async function mapView(partnerName: string | null) {
   root.innerHTML = `<div id="map"></div><div class="bar"><div id="me" class="muted"></div><div id="st" class="muted"></div>
+    <button id="center" class="sec">Centrar en mí</button>
     <div class="row"><button id="on">Compartir mi ubicación</button><button id="p30" class="sec">Pausar 30 min</button><button id="off" class="sec">Dejar de compartir</button></div>
     ${partnerName ? "" : '<button id="link" class="sec">Conectar con alguien</button>'}
     <button id="out" class="sec">Salir</button></div>`;
   const map = new maplibregl.Map({
-    container: "map", center: [-56.16, -34.9], zoom: 12,
+    container: "map", center: [-56.0, -32.8], zoom: 5.5,
     style: { version: 8, sources: { osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, attribution: "© OpenStreetMap" } }, layers: [{ id: "osm", type: "raster", source: "osm" }] },
   });
   let marker: maplibregl.Marker | null = null;
@@ -75,6 +76,17 @@ async function mapView(partnerName: string | null) {
     await call("PUT", "/api/sharing", { enabled, pause_minutes: pause });
     if (enabled && !pause) { me.textContent = "Buscando tu ubicación…"; await startSharing((m) => (me.textContent = m), onOwn); } else { await stopSharing(); me.textContent = enabled ? "Pausado 30 min." : "Dejaste de compartir."; }
   };
+  const locate = (flyIfKnown: boolean) => {
+    if (!("geolocation" in navigator)) { me.textContent = "Este teléfono no ofrece ubicación."; return; }
+    me.textContent = "Buscando tu ubicación…";
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { onOwn({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }); if (flyIfKnown) map.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 16 }); },
+      (err) => { me.textContent = err.code === 1 ? "Sin permiso de ubicación. Activalo en Ajustes → Apps → Nosotros → Permisos." : "No pude obtener tu ubicación. Revisá que el GPS esté encendido."; },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
+    );
+  };
+  document.getElementById("center")!.onclick = () => locate(true);
+  locate(false);
   document.getElementById("on")!.onclick = () => setSharing(true);
   document.getElementById("p30")!.onclick = () => setSharing(true, 30);
   document.getElementById("off")!.onclick = () => setSharing(false);
