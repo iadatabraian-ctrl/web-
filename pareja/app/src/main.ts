@@ -106,9 +106,9 @@ function whoView(msg = "") {
   root.innerHTML = `<div class="authwrap">
     <div class="authlogo">${ICON("pin")}</div>
     <h1 class="authttl">Near</h1>
-    <div class="authsub">Un poco más cerca, siempre.<br>Tocá quién sos para entrar.</div>
-    <button class="who" data-who="braian"><span class="wav" style="background:${MEGRAD}">B</span><span class="wtx"><b>Soy Braian</b><i>Entrar como vos</i></span></button>
-    <button class="who" data-who="mari"><span class="wav" style="background:${PTGRAD}">M</span><span class="wtx"><b>Soy Mari</b><i>Entrar como Mari</i></span></button>
+    <div class="authsub">Un poco más cerca, siempre.</div>
+    <button class="who" data-who="braian"><span class="wav" style="background:${MEGRAD}">B</span><span class="wtx"><b>Soy Braian</b></span></button>
+    <button class="who" data-who="mari"><span class="wav" style="background:${PTGRAD}">M</span><span class="wtx"><b>Soy Mari</b></span></button>
     <div class="amsg" id="amsg">${esc(msg)}</div>
   </div>`;
   root.querySelectorAll<HTMLButtonElement>(".who").forEach((b) => (b.onclick = () => claim(b.dataset.who!)));
@@ -261,7 +261,7 @@ function markerEl(letter: string, grad: string, badge: string, ring: boolean) {
 }
 function placeEl(icon: string) {
   const d = document.createElement("div"); d.className = "placemk";
-  d.innerHTML = `<div class="tear"><img src="icons/${icon}.png" alt=""></div>`;
+  d.innerHTML = `<div class="face"><img src="icons/${icon}.png" alt=""></div><div class="tail"></div>`;
   return d;
 }
 function initMap() {
@@ -532,6 +532,8 @@ async function delOuting(id: string) {
 document.addEventListener("click", (e) => {
   const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-del-place],[data-del-outing],[data-pick-icon]") as HTMLElement | null;
   if (!t) return;
+  // El fondo del overlay cierra solo si se toca el fondo mismo, no un campo o botón de adentro.
+  if (t.classList.contains("ovl") && e.target !== t) return;
   const tab = t.getAttribute("data-tab");
   if (tab) { S.tab = tab as any; renderTab(); if (tab === "nosotros") loadTogether(); if (tab === "salidas") loadOutings(); if (tab === "lugares") loadPlaces(); return; }
   const pause = t.getAttribute("data-pause"); if (pause) { S.sheetPause = false; setSharing(true, parseInt(pause, 10)); return; }
