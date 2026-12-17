@@ -36,7 +36,7 @@ type Partner = { id: string; name: string } | null;
 type PLoc = { sharing: boolean; lat?: number; lng?: number; battery?: number | null; ts?: number; name?: string; paused_until?: number | null } | null;
 type Place = { id: string; name: string; icon: string; lat: number; lng: number; radius: number };
 type Together = { total_seconds: number; week_seconds: number; month_seconds: number; weeks: number[]; together_now: boolean };
-type Outing = { id: string; title: string; note: string | null; taken_at: number; cover: string | null; photo_count: number };
+type Outing = { id: string; title: string; note: string | null; taken_at: number; cover: string | null; photo_count: number; lat?: number | null; lng?: number | null };
 
 const S = {
   view: "auth" as "auth" | "app",
@@ -50,6 +50,11 @@ const S = {
   sheetPause: false,
   addPlace: false,
   addOuting: false,
+  salidasView: "lista" as "lista" | "mapa",
+  newOutingPos: null as { lat: number; lng: number } | null,
+  detailOuting: null as Outing | null,
+  outMap: null as any,
+  memMap: null as any,
   newIcon: "casa",
   myPos: null as { lat: number; lng: number; accuracy: number } | null,
   partnerLoc: null as PLoc,
@@ -237,20 +242,26 @@ function appView() {
 }
 
 const TABS = ["mapa", "lugares", "salidas", "nosotros"];
+function killMap(k: "map" | "outMap" | "memMap") { if (S[k]) { try { S[k].remove(); } catch { } S[k] = null; } }
 function renderTab() {
   const stage = $("stage"); if (!stage) return;
-  if (S.tab !== "mapa" && S.map) { try { S.map.remove(); } catch { } S.map = null; S.mkMe = null; S.mkPt = null; S.placeMk = []; }
+  // Cada re-render rehace el DOM: destruyo las instancias de mapa antes.
+  if (S.tab !== "mapa") killMap("map");
+  if (S.tab === "mapa") { S.mkMe = null; S.mkPt = null; S.placeMk = []; }
+  killMap("outMap"); killMap("memMap");
   if (S.tab === "mapa") stage.innerHTML = mapaScreen();
   else if (S.tab === "lugares") stage.innerHTML = lugaresScreen();
   else if (S.tab === "salidas") stage.innerHTML = salidasScreen();
   else stage.innerHTML = nosotrosScreen();
-  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace ? addPlaceOverlay() : "") + (S.addOuting ? addOutingOverlay() : ""));
+  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace ? addPlaceOverlay() : "") + (S.addOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : ""));
   const idx = TABS.indexOf(S.tab);
   const pill = $("pill"); if (pill) pill.style.transform = `translateX(calc(${idx} * 100%))`;
   $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
   const chip = $("chip");
   if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); chip.replaceWith(h.firstElementChild as HTMLElement); }
   if (S.tab === "mapa") setTimeout(initMap, 0);
+  if (S.tab === "salidas" && S.salidasView === "mapa") setTimeout(initMemMap, 0);
+  if (S.addOuting) setTimeout(initOutMap, 0);
 }
 
 // ---------- MAPA ----------
@@ -438,16 +449,75 @@ async function loadOutings() {
   const r = await call<any>("GET", "/api/outings");
   if (r.status === 200) { S.outings = r.data.outings ?? []; S.photosEnabled = !!r.data.photos_enabled; cacheSet("outings", { outings: S.outings, photos: S.photosEnabled }); if (S.tab === "salidas") renderTab(); }
 }
+function segHtml() {
+  return `<div class="seg2"><button class="${S.salidasView === "lista" ? "on" : ""}" data-view="lista">Lista</button><button class="${S.salidasView === "mapa" ? "on" : ""}" data-view="mapa">Mapa</button></div>`;
+}
 function salidasScreen() {
   const add = `<button class="addbtn" data-act="add-outing">${SVG.plus} Agregar una salida</button>`;
   const noPhotos = !S.photosEnabled ? `<div style="font-size:12.5px;color:#B07A2E;background:linear-gradient(150deg,#FFF3DF,#FFE6BE);padding:10px 13px;border-radius:14px;line-height:1.4">Las fotos se activan cuando prendas R2 en Cloudflare (gratis). Por ahora podés guardar salidas con título y nota.</div>` : "";
   if (S.outings === null) return `<div class="screen scroll">${add}${skCards(2)}</div>`;
-  if (!S.outings.length) return `<div class="screen scroll">${add}${noPhotos}<div class="emptybox">Todavía no hay salidas.<br>Guardá los momentos juntos y, cuando actives las fotos, sumales imágenes.</div></div>`;
+  const head = `${add}${segHtml()}${noPhotos}`;
+  if (S.salidasView === "mapa") {
+    const withLoc = (S.outings ?? []).filter((o) => o.lat != null && o.lng != null).length;
+    const hint = !S.outings.length
+      ? `<div class="emptybox" style="margin-top:12px">Todavía no hay recuerdos en el mapa. Agregá una salida y elegí dónde fue.</div>`
+      : withLoc === 0 ? `<div class="emptybox" style="margin-top:12px">Ninguna salida tiene ubicación todavía.</div>` : "";
+    return `<div class="screen scroll">${head}<div class="memmap" id="memMap"></div>${hint}</div>`;
+  }
+  if (!S.outings.length) return `<div class="screen scroll">${head}<div class="emptybox">Todavía no hay salidas.<br>Guardá los momentos juntos y, cuando actives las fotos, sumales imágenes.</div></div>`;
   const cards = S.outings.map((o) => {
     const cover = o.cover ? `<div class="ph ph-real" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>` : `<div class="ph" style="background:linear-gradient(135deg,#FFD77A,#F0A93C)"><div class="g"></div><span>${o.photo_count ? o.photo_count + " fotos" : "Sin foto"}</span></div>`;
-    return `<div class="card salida"><div data-open-outing="${o.id}">${cover}</div><div class="bd"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:16px;font-weight:800">${esc(o.title)}</div><div style="font-size:12px;color:#8A8065;white-space:nowrap">${fmtDate(o.taken_at)}</div></div>${o.note ? `<div style="font-size:14px;line-height:1.45">${esc(o.note)}</div>` : ""}<div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px"><div style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#8A8065">${SVG.cam.replace("currentColor", "#F0A93C").replace('width="22" height="22"', 'width="15" height="15"')} ${o.photo_count} ${o.photo_count === 1 ? "foto" : "fotos"}</div><button class="del" data-del-outing="${o.id}">${SVG.trash}</button></div></div></div>`;
+    const loc = o.lat != null ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#8A8065">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="13" height="13"')} en el mapa</span>` : "";
+    return `<div class="card salida"><div data-open-outing="${o.id}">${cover}</div><div class="bd" data-open-outing="${o.id}"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:16px;font-weight:800">${esc(o.title)}</div><div style="font-size:12px;color:#8A8065;white-space:nowrap">${fmtDate(o.taken_at)}</div></div>${o.note ? `<div style="font-size:14px;line-height:1.45">${esc(o.note)}</div>` : ""}<div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px"><div style="display:inline-flex;align-items:center;gap:10px"><div style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#8A8065">${SVG.cam.replace("currentColor", "#F0A93C").replace('width="22" height="22"', 'width="15" height="15"')} ${o.photo_count} ${o.photo_count === 1 ? "foto" : "fotos"}</div>${loc}</div><button class="del" data-del-outing="${o.id}">${SVG.trash}</button></div></div></div>`;
   }).join("");
-  return `<div class="screen scroll">${add}${noPhotos}${cards}</div>`;
+  return `<div class="screen scroll">${head}${cards}</div>`;
+}
+// Mapa de recuerdos: un globito con foto por cada salida ubicada.
+function memMarkerEl(o: Outing) {
+  const d = document.createElement("div"); d.className = "memmk"; d.dataset.openOuting = o.id;
+  const inner = o.cover
+    ? `<div class="face" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>`
+    : `<div class="face noimg">${ICON("corazon")}</div>`;
+  d.innerHTML = `${inner}<div class="tail"></div>`;
+  return d;
+}
+function initMemMap() {
+  const el = $("memMap"); if (!el) return;
+  killMap("memMap");
+  const pts = (S.outings ?? []).filter((o) => o.lat != null && o.lng != null);
+  const center: [number, number] = pts.length ? [pts[0].lng!, pts[0].lat!] : (S.myPos ? [S.myPos.lng, S.myPos.lat] : [-56.1881, -34.9078]);
+  const map = new maplibregl.Map({ container: "memMap", style: "https://tiles.openfreemap.org/styles/positron", center, zoom: 13, attributionControl: { compact: true } as any });
+  S.memMap = map;
+  map.on("load", () => {
+    const b = new maplibregl.LngLatBounds();
+    for (const o of pts) {
+      new maplibregl.Marker({ element: memMarkerEl(o), anchor: "bottom" }).setLngLat([o.lng!, o.lat!]).addTo(map);
+      b.extend([o.lng!, o.lat!]);
+    }
+    if (pts.length >= 2) map.fitBounds(b, { padding: 70, maxZoom: 15, animate: false });
+    else if (pts.length === 1) map.easeTo({ center: [pts[0].lng!, pts[0].lat!], zoom: 15, duration: 0 });
+  });
+  new ResizeObserver(() => S.memMap && S.memMap.resize()).observe(el);
+}
+function openOuting(id: string) {
+  const o = (S.outings ?? []).find((x) => x.id === id); if (!o) return;
+  S.detailOuting = o; renderTab();
+}
+function outingDetailOverlay() {
+  const o = S.detailOuting!;
+  const photo = o.cover
+    ? `<div class="detph" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>`
+    : `<div class="detph noimg">${ICON("corazon")}</div>`;
+  const extra = o.photo_count > 1 ? `<div style="font-size:12.5px;color:#8A8065">+${o.photo_count - 1} ${o.photo_count - 1 === 1 ? "foto más" : "fotos más"}</div>` : "";
+  return `<div class="ovl" data-act="close-detail"><div class="psheet">
+    ${photo}
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:20px;font-weight:800">${esc(o.title)}</div><div style="font-size:13px;color:#8A8065;white-space:nowrap">${fmtDate(o.taken_at)}</div></div>
+    ${o.note ? `<div style="font-size:15px;line-height:1.5;color:#5A5040">${esc(o.note)}</div>` : ""}
+    ${extra}
+    ${o.lat != null ? `<div style="font-size:12.5px;color:#8A8065;display:inline-flex;align-items:center;gap:5px">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="14" height="14"')} Guardada en el mapa de recuerdos</div>` : ""}
+    <button class="cancel" data-del-outing="${o.id}" style="color:#9C3A27">Eliminar salida</button>
+    <button class="cancel" data-act="close-detail">Cerrar</button>
+  </div></div>`;
 }
 function addOutingOverlay() {
   const photoRow = S.photosEnabled
@@ -458,10 +528,28 @@ function addOutingOverlay() {
     <input class="field" id="outTitle" placeholder="Título (Tarde de café, Cena…)" maxlength="80">
     <textarea class="field" id="outNote" placeholder="Una nota (opcional)" maxlength="300"></textarea>
     ${photoRow}
+    <div style="font-size:13px;color:#8A8065;margin-top:2px">¿Dónde fue? Arrastrá el mapa para ajustar el punto.</div>
+    <div class="outmap" id="outMap"></div>
     <div class="amsg" id="outMsg" style="text-align:left;color:#C0442A"></div>
     <button class="opt" data-act="save-outing">Guardar</button>
     <button class="cancel" data-act="close-add-outing">Cancelar</button>
   </div></div>`;
+}
+// Mini-mapa del formulario: un pin fijo al centro; arrastrar el mapa mueve el punto.
+function initOutMap() {
+  const el = $("outMap"); if (!el) return;
+  killMap("outMap");
+  const start: [number, number] = S.myPos ? [S.myPos.lng, S.myPos.lat] : (S.newOutingPos ? [S.newOutingPos.lng, S.newOutingPos.lat] : [-56.1881, -34.9078]);
+  S.newOutingPos = { lat: start[1], lng: start[0] };
+  const map = new maplibregl.Map({ container: "outMap", style: "https://tiles.openfreemap.org/styles/positron", center: start, zoom: 15, attributionControl: false as any });
+  S.outMap = map;
+  const pin = document.createElement("div"); pin.className = "outpin"; pin.innerHTML = `<div class="p">${SVG.pin.replace("currentColor", "#fff")}</div><div class="s"></div>`; el.appendChild(pin);
+  const sync = () => { const c = map.getCenter(); S.newOutingPos = { lat: c.lat, lng: c.lng }; };
+  map.on("moveend", sync);
+  map.on("load", () => {
+    if (!S.myPos && "geolocation" in navigator) navigator.geolocation.getCurrentPosition((p) => { map.easeTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 15, duration: 0 }); sync(); }, () => { }, { enableHighAccuracy: true, timeout: 12000 });
+  });
+  new ResizeObserver(() => S.outMap && S.outMap.resize()).observe(el);
 }
 
 // ---------- overlays sharing ----------
@@ -534,7 +622,8 @@ async function saveOuting() {
   if (!title) { if (msg) msg.textContent = "Poné un título."; return; }
   if (S.busy) return; S.busy = true;
   if (msg) msg.textContent = "Guardando…";
-  const r = await call<any>("POST", "/api/outings", { title, note, taken_at: Date.now() });
+  const pos = S.newOutingPos ?? S.myPos;
+  const r = await call<any>("POST", "/api/outings", { title, note, taken_at: Date.now(), lat: pos?.lat, lng: pos?.lng });
   if (r.status !== 200) { S.busy = false; if (msg) msg.textContent = r.data?.error ?? "No se pudo."; return; }
   const file = (($("outPhoto") as HTMLInputElement)?.files || [])[0];
   if (file && S.photosEnabled) {
@@ -553,15 +642,17 @@ async function delOuting(id: string) {
 
 // ---------- eventos ----------
 document.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-del-place],[data-del-outing],[data-pick-icon]") as HTMLElement | null;
+  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-del-place],[data-del-outing],[data-pick-icon],[data-view],[data-open-outing]") as HTMLElement | null;
   if (!t) return;
   // El fondo del overlay cierra solo si se toca el fondo mismo, no un campo o botón de adentro.
   if (t.classList.contains("ovl") && e.target !== t) return;
   const tab = t.getAttribute("data-tab");
   if (tab) { S.tab = tab as any; renderTab(); if (tab === "nosotros") loadTogether(); if (tab === "salidas") loadOutings(); if (tab === "lugares") loadPlaces(); return; }
+  const view = t.getAttribute("data-view"); if (view) { S.salidasView = view as any; renderTab(); return; }
+  const oo = t.getAttribute("data-open-outing"); if (oo) { openOuting(oo); return; }
   const pause = t.getAttribute("data-pause"); if (pause) { S.sheetPause = false; setSharing(true, parseInt(pause, 10)); return; }
   const dp = t.getAttribute("data-del-place"); if (dp) { delPlace(dp); return; }
-  const dou = t.getAttribute("data-del-outing"); if (dou) { delOuting(dou); return; }
+  const dou = t.getAttribute("data-del-outing"); if (dou) { S.detailOuting = null; delOuting(dou); return; }
   const pi = t.getAttribute("data-pick-icon"); if (pi) { S.newIcon = pi; document.querySelectorAll(".iconopt").forEach((b) => b.classList.remove("sel")); t.classList.add("sel"); return; }
   const act = t.getAttribute("data-act");
   if (act === "open-settings") { S.settings = true; renderTab(); }
@@ -573,9 +664,10 @@ document.addEventListener("click", (e) => {
   else if (act === "add-place") { S.addPlace = true; renderTab(); }
   else if (act === "close-add-place") { S.addPlace = false; renderTab(); }
   else if (act === "save-place") savePlace();
-  else if (act === "add-outing") { S.addOuting = true; renderTab(); }
-  else if (act === "close-add-outing") { S.addOuting = false; renderTab(); }
+  else if (act === "add-outing") { S.addOuting = true; S.newOutingPos = null; renderTab(); }
+  else if (act === "close-add-outing") { S.addOuting = false; S.newOutingPos = null; renderTab(); }
   else if (act === "save-outing") saveOuting();
+  else if (act === "close-detail") { S.detailOuting = null; renderTab(); }
   else if (act === "pick-photo") $("outPhoto")?.click();
 });
 document.addEventListener("change", (e) => {

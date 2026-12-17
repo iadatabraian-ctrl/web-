@@ -333,7 +333,7 @@ app.get("/api/outings", async (c) => {
   const cid = await coupleOf(c, c.get("userId"));
   if (!cid) return c.json({ outings: [], photos_enabled: !!c.env.PHOTOS });
   const r = await c.env.DB.prepare(
-    `SELECT o.id,o.title,o.note,o.taken_at,
+    `SELECT o.id,o.title,o.note,o.taken_at,o.lat,o.lng,
        (SELECT id FROM photos WHERE outing_id = o.id ORDER BY created_at LIMIT 1) AS cover,
        (SELECT COUNT(*) FROM photos WHERE outing_id = o.id) AS photo_count
      FROM outings o WHERE o.couple_id = ? ORDER BY o.taken_at DESC`,
@@ -344,11 +344,13 @@ app.post("/api/outings", async (c) => {
   const id = c.get("userId");
   const cid = await coupleOf(c, id);
   if (!cid) return c.json({ error: "sin pareja" }, 409);
-  const b = await c.req.json<{ title?: string; note?: string; taken_at?: number }>();
+  const b = await c.req.json<{ title?: string; note?: string; taken_at?: number; lat?: number; lng?: number }>();
   if (!b.title) return c.json({ error: "falta título" }, 400);
+  const lat = typeof b.lat === "number" && Math.abs(b.lat) <= 90 ? b.lat : null;
+  const lng = typeof b.lng === "number" && Math.abs(b.lng) <= 180 ? b.lng : null;
   const oid = randomToken(10);
-  await c.env.DB.prepare("INSERT INTO outings (id,couple_id,title,note,taken_at,created_by,created_at) VALUES (?,?,?,?,?,?,?)")
-    .bind(oid, cid, b.title.trim().slice(0, 80), (b.note ?? "").trim().slice(0, 300), b.taken_at ?? now(), id, now()).run();
+  await c.env.DB.prepare("INSERT INTO outings (id,couple_id,title,note,taken_at,created_by,created_at,lat,lng) VALUES (?,?,?,?,?,?,?,?,?)")
+    .bind(oid, cid, b.title.trim().slice(0, 80), (b.note ?? "").trim().slice(0, 300), b.taken_at ?? now(), id, now(), lat, lng).run();
   return c.json({ id: oid });
 });
 app.post("/api/outings/:id/photo", async (c) => {
