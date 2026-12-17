@@ -7,7 +7,6 @@ const root = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const $ = (id: string) => document.getElementById(id);
 
-// ---------- SVG icons ----------
 const SVG = {
   gear: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#8A8065" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>',
   bell: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFD77A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>',
@@ -19,16 +18,23 @@ const SVG = {
   check: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#4FA85B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
   locArrow: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#3E7BC2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" fill="#3E7BC2" stroke="none"/><path d="M5 12a7 7 0 0 1 14 0"/></svg>',
   pause: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#B8B29A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+  plus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A3F2E" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  trash: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#C0442A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
+  clock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F0A93C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
 };
 const ICON = (k: string) => `<img src="icons/${k}.png" alt="">`;
 const MEGRAD = "linear-gradient(135deg,#6FB1E8,#3E7BC2)";
 const MEGRAD_OFF = "linear-gradient(135deg,#C9C3AE,#A8A28C)";
 const PTGRAD = "linear-gradient(135deg,#FFD77A,#F0A93C)";
+const PLACE_ICONS = ["casa", "iglesia", "trabajo", "cafe", "restaurante", "parque", "gym", "compras", "playa", "cine", "estudio", "helado", "corazon", "pin"];
 
-// ---------- estado ----------
 type Me = { id: string; name: string; email: string; couple_id: string | null };
 type Partner = { id: string; name: string } | null;
 type PLoc = { sharing: boolean; lat?: number; lng?: number; battery?: number | null; ts?: number; name?: string; paused_until?: number | null } | null;
+type Place = { id: string; name: string; icon: string; lat: number; lng: number; radius: number };
+type Together = { total_seconds: number; week_seconds: number; month_seconds: number; weeks: number[]; together_now: boolean };
+type Outing = { id: string; title: string; note: string | null; taken_at: number; cover: string | null; photo_count: number };
+
 const S = {
   view: "auth" as "auth" | "pair" | "app",
   tab: "mapa" as "mapa" | "lugares" | "salidas" | "nosotros",
@@ -38,11 +44,20 @@ const S = {
   pausedUntil: null as number | null,
   settings: false,
   sheetPause: false,
+  addPlace: false,
+  addOuting: false,
+  newIcon: "casa",
   myPos: null as { lat: number; lng: number; accuracy: number } | null,
   partnerLoc: null as PLoc,
+  places: [] as Place[],
+  together: null as Together | null,
+  outings: null as Outing[] | null,
+  photosEnabled: false,
+  busy: false,
   map: null as any,
   mkMe: null as any,
   mkPt: null as any,
+  placeMk: [] as any[],
   sock: null as WebSocket | null,
   poll: undefined as number | undefined,
   retry: undefined as number | undefined,
@@ -65,18 +80,25 @@ function agoTxt(ts?: number) {
   const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
   return m <= 0 ? "recién" : m === 1 ? "hace 1 min" : `hace ${m} min`;
 }
+function segToHM(s: number) {
+  const tot = Math.round(s / 60); const h = Math.floor(tot / 60); const m = tot % 60;
+  if (h <= 0) return `${m} min`;
+  return `${h} h${m ? ` ${m} min` : ""}`;
+}
+function fmtDate(ts: number) {
+  return new Date(ts).toLocaleDateString("es-UY", { day: "numeric", month: "short" });
+}
 function toast(msg: string) {
   const old = $("nt"); if (old) old.remove();
   const t = document.createElement("div");
   t.className = "toast"; t.id = "nt"; t.innerHTML = SVG.bell + esc(msg);
   root.appendChild(t);
-  clearTimeout(S.toastT); S.toastT = window.setTimeout(() => $("nt")?.remove(), 2800);
+  clearTimeout(S.toastT); S.toastT = window.setTimeout(() => $("nt")?.remove(), 3000);
 }
 
 // ---------- AUTH ----------
 function authView(msg = "") {
-  teardown();
-  S.view = "auth";
+  teardown(); S.view = "auth";
   root.innerHTML = `<div class="authwrap">
     <div class="authlogo">${ICON("pin")}</div>
     <h1 class="authttl">Near</h1>
@@ -106,8 +128,7 @@ function authView(msg = "") {
 
 // ---------- PAIR ----------
 function pairView(msg = "") {
-  teardown();
-  S.view = "pair";
+  teardown(); S.view = "pair";
   root.innerHTML = `<div class="authwrap">
     <div class="authlogo">${ICON("corazon")}</div>
     <h1 class="authttl">Conectá con tu persona</h1>
@@ -152,16 +173,12 @@ async function loadSharing() {
   const mine = r.data?.mine;
   S.sharing = !!mine?.enabled && !(mine?.paused_until && mine.paused_until > Date.now());
   S.pausedUntil = mine?.paused_until && mine.paused_until > Date.now() ? mine.paused_until : null;
-  // Si ya estaba compartiendo, reanuda el tracking al abrir.
   if (S.sharing) startSharing((m) => toast(m), onOwnPoint).catch(() => {});
 }
-
 function logout() {
-  teardown();
-  stopSharing().catch(() => {});
+  teardown(); stopSharing().catch(() => {});
   call("PUT", "/api/sharing", { enabled: false }).catch(() => {});
-  setToken(null);
-  authView();
+  setToken(null); authView();
 }
 
 // ---------- APP SHELL ----------
@@ -170,12 +187,10 @@ function chipHtml() {
   const bg = live ? "linear-gradient(150deg,#ECF7E6,#D8EFCE)" : "linear-gradient(150deg,#F3EFE2,#E4DCC6)";
   const col = live ? "#2E6B37" : "#8A8065";
   const dot = live ? "#4FA85B" : "#B8B29A";
-  const txt = live ? "En vivo" : "En pausa";
-  return `<button class="chip" id="chip" style="background:${bg};color:${col}" data-act="open-settings"><span class="dot"><i style="background:${dot}"></i></span>${txt}</button>`;
+  return `<button class="chip" id="chip" style="background:${bg};color:${col}" data-act="open-settings"><span class="dot"><i style="background:${dot}"></i></span>${live ? "En vivo" : "En pausa"}</button>`;
 }
 function appView() {
-  teardown();
-  S.view = "app";
+  teardown(); S.view = "app";
   root.innerHTML = `
     <div class="hdr">
       <div class="brand"><div class="logo">${ICON("pin")}</div>Near</div>
@@ -190,31 +205,29 @@ function appView() {
       <button data-tab="nosotros">${SVG.heart}<span>Nosotros</span></button>
     </nav>`;
   renderTab();
+  loadPlaces();
   if (S.partner) { tick(); connectWs(); S.poll = window.setInterval(tick, 60000); }
 }
 
 const TABS = ["mapa", "lugares", "salidas", "nosotros"];
 function renderTab() {
-  const stage = $("stage")!;
-  if (S.tab !== "mapa" && S.map) { try { S.map.remove(); } catch { } S.map = null; S.mkMe = null; S.mkPt = null; }
+  const stage = $("stage"); if (!stage) return;
+  if (S.tab !== "mapa" && S.map) { try { S.map.remove(); } catch { } S.map = null; S.mkMe = null; S.mkPt = null; S.placeMk = []; }
   if (S.tab === "mapa") stage.innerHTML = mapaScreen();
   else if (S.tab === "lugares") stage.innerHTML = lugaresScreen();
   else if (S.tab === "salidas") stage.innerHTML = salidasScreen();
   else stage.innerHTML = nosotrosScreen();
-  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : ""));
-  // nav pill + estado
+  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace ? addPlaceOverlay() : "") + (S.addOuting ? addOutingOverlay() : ""));
   const idx = TABS.indexOf(S.tab);
   const pill = $("pill"); if (pill) pill.style.transform = `translateX(calc(${idx} * 100%))`;
-  const btns = $("nav")!.querySelectorAll("button");
-  btns.forEach((b, i) => (b.className = i === idx ? "on" : ""));
+  $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
   const chip = $("chip");
-  if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); const nc = h.firstElementChild as HTMLElement; chip.replaceWith(nc); }
+  if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); chip.replaceWith(h.firstElementChild as HTMLElement); }
   if (S.tab === "mapa") setTimeout(initMap, 0);
 }
 
 // ---------- MAPA ----------
 function miniHtml() {
-  const meName = S.me?.name ?? "Vos";
   const ptName = S.partner?.name ?? "Tu persona";
   const meGrad = S.sharing ? MEGRAD : MEGRAD_OFF;
   const meDot = S.sharing ? "#4FA85B" : "#B8B29A";
@@ -224,7 +237,7 @@ function miniHtml() {
   const ptDot = p?.sharing ? "#4FA85B" : "#B8B29A";
   const ptBat = p?.sharing && p.battery != null ? `<div class="bat" style="color:#4FA85B">${SVG.bat}${p.battery}%</div>` : "";
   return `<div class="mcard"><div class="av sm" style="background:${PTGRAD}">${esc((ptName[0] || "?").toUpperCase())}<span class="s" style="background:${ptDot}"></span></div><div class="big"><div class="n">${esc(ptName)}</div><div class="m">${esc(ptSub)}</div></div>${ptBat}</div>
-    <div class="mcard"><div class="av sm" style="background:${meGrad}">${esc((meName[0] || "?").toUpperCase())}<span class="s" style="background:${meDot}"></span></div><div class="big"><div class="n">Vos</div><div class="m">${esc(meSub)}</div></div></div>`;
+    <div class="mcard"><div class="av sm" style="background:${meGrad}">${esc((S.me?.name?.[0] || "V").toUpperCase())}<span class="s" style="background:${meDot}"></span></div><div class="big"><div class="n">Vos</div><div class="m">${esc(meSub)}</div></div></div>`;
 }
 function mapaScreen() {
   return `<div class="screen">
@@ -235,58 +248,61 @@ function mapaScreen() {
   </div>`;
 }
 function markerEl(letter: string, grad: string, badge: string, ring: boolean) {
-  const d = document.createElement("div");
-  d.className = "mk";
+  const d = document.createElement("div"); d.className = "mk";
   d.innerHTML = `<div class="face" style="background:${grad}">${ring ? '<span class="ring"></span>' : ""}${esc(letter)}<div class="badge">${badge}</div></div><div class="tail"></div>`;
+  return d;
+}
+function placeEl(icon: string) {
+  const d = document.createElement("div"); d.className = "placemk";
+  d.innerHTML = `<div class="tear"><img src="icons/${icon}.png" alt=""></div>`;
   return d;
 }
 function initMap() {
   const el = $("map"); if (!el) return;
   if (S.map) { try { S.map.remove(); } catch { } S.map = null; }
-  // Mapa vectorial limpio (estilo "positron": gris claro, calles con nombre, sin numeración de casas).
   const map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/positron", center: [-56.1881, -34.9078], zoom: 13, attributionControl: { compact: true } as any });
   S.map = map;
   map.on("load", () => {
     map.addSource("link", { type: "geojson", data: lineData() } as any);
     map.addLayer({ id: "link-w", type: "line", source: "link", paint: { "line-color": "#FFFFFF", "line-width": 5, "line-opacity": 0.8 } });
     map.addLayer({ id: "link", type: "line", source: "link", paint: { "line-color": "#E0553F", "line-width": 2.4, "line-dasharray": [1, 2.2] } });
+    drawPlaceMarkers();
     refreshMarkers();
-    locateOnce(true);
+    locateOnce();
   });
   new ResizeObserver(() => S.map && S.map.resize()).observe(el);
 }
+function drawPlaceMarkers() {
+  if (!S.map) return;
+  S.placeMk.forEach((m) => { try { m.remove(); } catch { } }); S.placeMk = [];
+  for (const pl of S.places) {
+    const m = new maplibregl.Marker({ element: placeEl(pl.icon), anchor: "bottom" }).setLngLat([pl.lng, pl.lat]).addTo(S.map);
+    S.placeMk.push(m);
+  }
+}
 function lineData(): any {
   const feats: any[] = [];
-  if (S.myPos && S.partnerLoc?.sharing && S.partnerLoc.lat != null) {
-    feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: [[S.myPos.lng, S.myPos.lat], [S.partnerLoc.lng, S.partnerLoc.lat]] } });
-  }
+  if (S.myPos && S.partnerLoc?.sharing && S.partnerLoc.lat != null) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: [[S.myPos.lng, S.myPos.lat], [S.partnerLoc.lng, S.partnerLoc.lat]] } });
   return { type: "FeatureCollection", features: feats };
 }
 function refreshMarkers() {
   if (!S.map || !S.map.getContainer()) return;
   const meName = (S.me?.name?.[0] || "V").toUpperCase();
   const ptName = (S.partner?.name?.[0] || "?").toUpperCase();
-  // yo
   if (S.myPos) {
     const grad = S.sharing ? MEGRAD : MEGRAD_OFF;
     const badge = S.sharing ? SVG.locArrow : SVG.pause;
     if (S.mkMe) { try { S.mkMe.remove(); } catch { } }
     S.mkMe = new maplibregl.Marker({ element: markerEl(meName, grad, badge, false), anchor: "bottom" }).setLngLat([S.myPos.lng, S.myPos.lat]).addTo(S.map);
   }
-  // partner
   const p = S.partnerLoc;
   if (p?.sharing && p.lat != null) {
     if (S.mkPt) { try { S.mkPt.remove(); } catch { } }
     S.mkPt = new maplibregl.Marker({ element: markerEl(ptName, PTGRAD, SVG.check, true), anchor: "bottom" }).setLngLat([p.lng!, p.lat!]).addTo(S.map);
   } else if (S.mkPt) { try { S.mkPt.remove(); } catch { } S.mkPt = null; }
-  // línea + distancia
-  const src = S.map.getSource && S.map.getSource("link");
-  if (src) (src as any).setData(lineData());
+  const src = S.map.getSource && S.map.getSource("link"); if (src) (src as any).setData(lineData());
   const dc = $("distchip");
-  if (dc) {
-    if (S.myPos && p?.sharing && p.lat != null) { dc.textContent = fmtDist(haversine(S.myPos, { lat: p.lat!, lng: p.lng! })); dc.style.display = "block"; }
-    else dc.style.display = "none";
-  }
+  if (dc) { if (S.myPos && p?.sharing && p.lat != null) { dc.textContent = fmtDist(haversine(S.myPos, { lat: p.lat!, lng: p.lng! })); dc.style.display = "block"; } else dc.style.display = "none"; }
   const nc = $("notechip"); if (nc) nc.style.display = S.myPos ? "block" : "none";
   const mini = document.querySelector(".mini"); if (mini) mini.innerHTML = miniHtml();
   fitView();
@@ -295,19 +311,15 @@ function fitView() {
   if (!S.map) return;
   const p = S.partnerLoc;
   if (S.myPos && p?.sharing && p.lat != null) {
-    const b = new maplibregl.LngLatBounds([S.myPos.lng, S.myPos.lat], [S.myPos.lng, S.myPos.lat]);
-    b.extend([p.lng!, p.lat!]);
+    const b = new maplibregl.LngLatBounds([S.myPos.lng, S.myPos.lat], [S.myPos.lng, S.myPos.lat]); b.extend([p.lng!, p.lat!]);
     S.map.fitBounds(b, { padding: { top: 120, bottom: 260, left: 70, right: 70 }, maxZoom: 16, animate: false });
-  } else if (S.myPos) {
-    S.map.easeTo({ center: [S.myPos.lng, S.myPos.lat - 0.004], zoom: 15, duration: 0 });
-  }
+  } else if (S.myPos) S.map.easeTo({ center: [S.myPos.lng, S.myPos.lat - 0.004], zoom: 15, duration: 0 });
 }
-function locateOnce(center: boolean) {
+function locateOnce() {
   if (!("geolocation" in navigator)) return;
   navigator.geolocation.getCurrentPosition(
-    (pos) => { onOwnPoint({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }); },
-    () => { },
-    { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
+    (pos) => onOwnPoint({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }),
+    () => { }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
   );
 }
 function onOwnPoint(p: { lat: number; lng: number; accuracy: number }) {
@@ -315,24 +327,23 @@ function onOwnPoint(p: { lat: number; lng: number; accuracy: number }) {
   if (S.tab === "mapa" && S.map) refreshMarkers();
 }
 
-// ---------- partner realtime ----------
+// ---------- realtime ----------
 async function tick() {
   const r = await call<any>("GET", "/api/partner/location");
   if (r.status !== 200) return;
   const d = r.data;
   S.partnerLoc = d?.sharing ? { sharing: true, lat: d.lat, lng: d.lng, battery: d.battery, ts: d.ts, name: d.name } : { sharing: false, name: d?.name, paused_until: d?.paused_until ?? null };
   if (S.tab === "mapa" && S.map) refreshMarkers();
-  else if (S.view === "app") { /* sheet se actualiza al volver a mapa */ }
 }
 function connectWs() {
   const t = getToken(); if (!t) return;
   try {
-    const sock = new WebSocket(API.replace(/^http/, "ws") + "/ws", ["pareja", t]);
-    S.sock = sock;
+    const sock = new WebSocket(API.replace(/^http/, "ws") + "/ws", ["pareja", t]); S.sock = sock;
     sock.onmessage = (e) => {
       const m = JSON.parse(String(e.data));
       if (m.type === "loc") { S.partnerLoc = { sharing: true, lat: m.lat, lng: m.lng, battery: m.battery, ts: m.ts, name: S.partner?.name }; if (S.tab === "mapa" && S.map) refreshMarkers(); }
-      else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; if (S.tab === "mapa" && S.map) refreshMarkers(); if (S.tab === "mapa") { const sheet = $("stage"); if (sheet && S.view === "app") renderTab(); } toast(`${S.partner?.name ?? "Tu persona"} pausó su ubicación`); }
+      else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; if (S.tab === "mapa" && S.map) refreshMarkers(); toast(`${S.partner?.name ?? "Tu persona"} pausó su ubicación`); }
+      else if (m.type === "arrival") toast(`${S.partner?.name ?? "Tu persona"} llegó a ${m.place}`);
     };
     sock.onclose = () => { S.sock = null; S.retry = window.setTimeout(connectWs, 5000); };
   } catch { }
@@ -342,41 +353,88 @@ function teardown() {
   if (S.sock) { S.sock.onclose = null; try { S.sock.close(); } catch { } S.sock = null; }
 }
 
-// ---------- LUGARES / SALIDAS / NOSOTROS (ejemplo; datos reales en próximas etapas) ----------
-const EX = '<div style="font-size:11px;font-weight:800;color:#B07A2E;background:linear-gradient(150deg,#FFF3DF,#FFE6BE);padding:7px 12px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;align-self:flex-start">Ejemplo · se activa en la próxima etapa</div>';
-const PLACES: [string, string, string][] = [["casa", "Casa", "Tu lugar"], ["trabajo", "Trabajo", "Lun a vie"], ["cafe", "Café de siempre", "Favorito"], ["iglesia", "Iglesia", "Domingos"], ["gym", "Gimnasio", "Cerca"]];
+// ---------- LUGARES ----------
+async function loadPlaces() {
+  const r = await call<any>("GET", "/api/places");
+  if (r.status === 200) { S.places = r.data.places ?? []; if (S.tab === "mapa" && S.map) drawPlaceMarkers(); else if (S.tab === "lugares") renderTab(); }
+}
 function lugaresScreen() {
-  const rows = PLACES.map((p) => `<div class="card lugar"><div class="ic">${ICON(p[0])}</div><div class="big"><div class="n">${p[1]}</div><div class="m">${p[2]}</div></div><button class="edit">${SVG.gear}</button></div>`).join("");
-  return `<div class="screen scroll">${EX}<div style="font-size:13px;color:#8A8065;line-height:1.45;padding:0 4px">Pronto vas a poder marcar tus lugares (casa, iglesia, trabajo) tocando el mapa, y aparecen acá con su ícono.</div>${rows}</div>`;
+  const add = `<button class="addbtn" data-act="add-place">${SVG.plus} Agregar un lugar</button>`;
+  if (!S.places.length) return `<div class="screen scroll">${add}<div class="emptybox">Todavía no guardaste lugares.<br>Marcá tu casa, la iglesia o el trabajo y te avisamos cuando lleguen.</div></div>`;
+  const rows = S.places.map((p) => `<div class="card lugar"><div class="ic">${ICON(p.icon)}</div><div class="big"><div class="n">${esc(p.name)}</div><div class="m">Avisa al llegar · ${p.radius} m</div></div><button class="del" data-del-place="${p.id}">${SVG.trash}</button></div>`).join("");
+  return `<div class="screen scroll">${add}<div style="font-size:13px;color:#8A8065;line-height:1.45;padding:0 4px">Cuando vos o ${esc(S.partner?.name ?? "tu persona")} lleguen a un lugar guardado, al otro le llega un aviso.</div>${rows}</div>`;
 }
-const SAL: [string, string, string, string, string][] = [
-  ["linear-gradient(135deg,#FFD77A,#F0A93C)", "Tarde de café", "15 dic", "Nos quedamos charlando hasta tarde.", "2 h 10 min"],
-  ["linear-gradient(135deg,#8FD89B,#4FA85B)", "Caminata", "12 dic", "Vuelta por el parque al atardecer.", "1 h 25 min"],
-  ["linear-gradient(135deg,#FF9FB5,#E5486E)", "Cena", "6 dic", "Salida de aniversario.", "3 h 05 min"],
-];
-function calendar() {
-  let cells = ""; const lead = 1, out = [6, 12], today = 17;
-  for (let i = 0; i < 35; i++) { const num = i - lead + 1, ok = num >= 1 && num <= 31; const cls = ok && num === today ? "cal-day today" : "cal-day"; cells += `<div class="cal-cell"><div class="${cls}">${ok ? num : ""}${ok && out.indexOf(num) > -1 ? '<span class="d"></span>' : ""}</div></div>`; }
-  const wd = "LMMJVSD".split("").map((x) => `<div style="text-align:center;font-size:11px;font-weight:800;color:#A79F82">${x}</div>`).join("");
-  return `<div class="card" style="padding:18px"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px"><div style="font-size:17px;font-weight:800">Diciembre 2026</div><div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#8A8065"><span style="width:8px;height:8px;border-radius:50%;background:#E0553F"></span>2 salidas</div></div><div class="cal-grid" style="margin-bottom:6px">${wd}</div><div class="cal-grid">${cells}</div></div>`;
+function addPlaceOverlay() {
+  const grid = PLACE_ICONS.map((k) => `<button class="iconopt${k === S.newIcon ? " sel" : ""}" data-pick-icon="${k}"><img src="icons/${k}.png" alt=""></button>`).join("");
+  return `<div class="ovl" data-act="close-add-place"><div class="psheet">
+    <div style="font-size:19px;font-weight:800">Nuevo lugar</div>
+    <div style="font-size:13.5px;color:#8A8065;line-height:1.4">Se guarda en tu ubicación actual. Poné un nombre y elegí un ícono.</div>
+    <input class="field" id="placeName" placeholder="Nombre (Casa, Iglesia, Trabajo…)" maxlength="40">
+    <div class="iconpick">${grid}</div>
+    <div class="amsg" id="placeMsg" style="text-align:left;color:#C0442A"></div>
+    <button class="opt" data-act="save-place">Guardar acá</button>
+    <button class="cancel" data-act="close-add-place">Cancelar</button>
+  </div></div>`;
 }
-function salidasScreen() {
-  const cards = SAL.map((s) => `<div class="card salida"><div class="ph" style="background:${s[0]}"><div class="g"></div><span>Foto de ejemplo</span></div><div class="bd"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:16px;font-weight:800">${s[1]}</div><div style="font-size:12px;color:#8A8065;white-space:nowrap">${s[2]}</div></div><div style="font-size:14px;line-height:1.45">${s[3]}</div><div style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#8A8065;margin-top:2px">${SVG.bat.replace("currentColor", "#F0A93C")}${s[4]}</div></div></div>`).join("");
-  return `<div class="screen scroll">${EX}${calendar()}${cards}</div>`;
+
+// ---------- NOSOTROS ----------
+async function loadTogether() {
+  const r = await call<any>("GET", "/api/together");
+  if (r.status === 200) { S.together = r.data; if (S.tab === "nosotros") renderTab(); }
 }
 function nosotrosScreen() {
-  const wk = [["S1", 3], ["S2", 6.5], ["S3", 4], ["S4", 8], ["S5", 5.5], ["S6", 6.7]] as [string, number][];
-  const max = 8, best = 3;
-  const bars = wk.map((w, i) => { const h = Math.max(10, Math.round((w[1] / max) * 100)); return `<div class="barwrap"><div class="barval">${String(w[1]).replace(".", ",")}h</div><div class="bar${i === best ? " hi" : ""}" style="height:${h}%"></div><div class="barlbl">${w[0]}</div></div>`; }).join("");
+  const t = S.together;
   const ptName = S.partner?.name ?? "tu persona";
-  return `<div class="screen scroll">${EX}
-    <div class="hero"><div class="heroIc">${ICON("corazon")}</div><div class="heroTx"><div class="heroLbl">Vos y ${esc(ptName)}, juntos</div><div class="heroBig">48 h 20 min</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 10 minutos o más.</div></div></div>
-    <div class="card" style="padding:18px"><div class="rowhead"><div style="font-size:16px;font-weight:800">Horas juntos por semana</div><div class="seg">mejor 8 h</div></div><div class="bars">${bars}</div></div>
-    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px"><div class="card" style="padding:16px"><div style="font-size:12px;font-weight:700;color:#8A8065">Esta semana</div><div class="statn">6 h 40 min</div></div><div class="card" style="padding:16px"><div style="font-size:12px;font-weight:700;color:#8A8065">Este mes</div><div class="statn">21 h 15 min</div></div></div>
+  const total = t ? segToHM(t.total_seconds) : "—";
+  const now = t?.together_now ? `<div class="tognow">${SVG.check} Están juntos ahora</div>` : "";
+  const weeks = t?.weeks ?? [0, 0, 0, 0, 0, 0];
+  const max = Math.max(1, ...weeks);
+  const best = weeks.indexOf(Math.max(...weeks));
+  const labels = ["-5", "-4", "-3", "-2", "-1", "Hoy"];
+  const bars = weeks.map((w, i) => { const h = Math.max(6, Math.round((w / max) * 100)); return `<div class="barwrap"><div class="barval">${w ? String(w).replace(".", ",") + "h" : ""}</div><div class="bar${i === best && w > 0 ? " hi" : ""}" style="height:${h}%"></div><div class="barlbl">${labels[i]}</div></div>`; }).join("");
+  const week = t ? segToHM(t.week_seconds) : "—";
+  const month = t ? segToHM(t.month_seconds) : "—";
+  return `<div class="screen scroll">
+    <div class="hero"><div class="heroIc">${ICON("corazon")}</div><div class="heroTx"><div class="heroLbl">Vos y ${esc(ptName)}, juntos</div><div class="heroBig">${total}</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 10 minutos o más.</div></div></div>
+    ${now ? `<div style="display:flex;justify-content:center">${now}</div>` : ""}
+    <div class="card" style="padding:18px"><div class="rowhead"><div style="font-size:16px;font-weight:800">Horas juntos por semana</div><div class="seg">últimas 6</div></div><div class="bars">${bars}</div></div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px"><div class="card" style="padding:16px"><div style="font-size:12px;font-weight:700;color:#8A8065">Esta semana</div><div class="statn">${week}</div></div><div class="card" style="padding:16px"><div style="font-size:12px;font-weight:700;color:#8A8065">Este mes</div><div class="statn">${month}</div></div></div>
+    ${!t || t.total_seconds === 0 ? `<div class="emptybox">Todavía no hay tiempo juntos registrado. Se empieza a contar cuando los dos comparten ubicación y están cerca.</div>` : ""}
   </div>`;
 }
 
-// ---------- OVERLAYS ----------
+// ---------- SALIDAS ----------
+async function loadOutings() {
+  const r = await call<any>("GET", "/api/outings");
+  if (r.status === 200) { S.outings = r.data.outings ?? []; S.photosEnabled = !!r.data.photos_enabled; if (S.tab === "salidas") renderTab(); }
+}
+function salidasScreen() {
+  const add = `<button class="addbtn" data-act="add-outing">${SVG.plus} Agregar una salida</button>`;
+  const noPhotos = !S.photosEnabled ? `<div style="font-size:12.5px;color:#B07A2E;background:linear-gradient(150deg,#FFF3DF,#FFE6BE);padding:10px 13px;border-radius:14px;line-height:1.4">Las fotos se activan cuando prendas R2 en Cloudflare (gratis). Por ahora podés guardar salidas con título y nota.</div>` : "";
+  if (S.outings === null) return `<div class="screen scroll">${add}${noPhotos}<div class="emptybox">Cargando…</div></div>`;
+  if (!S.outings.length) return `<div class="screen scroll">${add}${noPhotos}<div class="emptybox">Todavía no hay salidas.<br>Guardá los momentos juntos y, cuando actives las fotos, sumales imágenes.</div></div>`;
+  const cards = S.outings.map((o) => {
+    const cover = o.cover ? `<div class="ph ph-real" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>` : `<div class="ph" style="background:linear-gradient(135deg,#FFD77A,#F0A93C)"><div class="g"></div><span>${o.photo_count ? o.photo_count + " fotos" : "Sin foto"}</span></div>`;
+    return `<div class="card salida"><div data-open-outing="${o.id}">${cover}</div><div class="bd"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:16px;font-weight:800">${esc(o.title)}</div><div style="font-size:12px;color:#8A8065;white-space:nowrap">${fmtDate(o.taken_at)}</div></div>${o.note ? `<div style="font-size:14px;line-height:1.45">${esc(o.note)}</div>` : ""}<div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px"><div style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#8A8065">${SVG.cam.replace("currentColor", "#F0A93C").replace('width="22" height="22"', 'width="15" height="15"')} ${o.photo_count} ${o.photo_count === 1 ? "foto" : "fotos"}</div><button class="del" data-del-outing="${o.id}">${SVG.trash}</button></div></div></div>`;
+  }).join("");
+  return `<div class="screen scroll">${add}${noPhotos}${cards}</div>`;
+}
+function addOutingOverlay() {
+  const photoRow = S.photosEnabled
+    ? `<input type="file" id="outPhoto" accept="image/*" style="display:none"><button class="cancel" data-act="pick-photo" id="pickBtn">Elegir foto (opcional)</button><div id="photoName" style="font-size:12.5px;color:#8A8065;text-align:center"></div>`
+    : "";
+  return `<div class="ovl" data-act="close-add-outing"><div class="psheet">
+    <div style="font-size:19px;font-weight:800">Nueva salida</div>
+    <input class="field" id="outTitle" placeholder="Título (Tarde de café, Cena…)" maxlength="80">
+    <textarea class="field" id="outNote" placeholder="Una nota (opcional)" maxlength="300"></textarea>
+    ${photoRow}
+    <div class="amsg" id="outMsg" style="text-align:left;color:#C0442A"></div>
+    <button class="opt" data-act="save-outing">Guardar</button>
+    <button class="cancel" data-act="close-add-outing">Cancelar</button>
+  </div></div>`;
+}
+
+// ---------- overlays sharing ----------
 function pauseOverlay() {
   return `<div class="ovl" data-act="close-pause"><div class="psheet">
     <div style="font-size:19px;font-weight:800">Pausar mi ubicación</div>
@@ -401,24 +459,78 @@ function settingsOverlay() {
   </div></div>`;
 }
 
-// ---------- sharing actions ----------
+// ---------- acciones ----------
 async function setSharing(enabled: boolean, pauseMin = 0) {
   S.sharing = enabled && !pauseMin;
   S.pausedUntil = pauseMin ? Date.now() + pauseMin * 60000 : null;
   await call("PUT", "/api/sharing", { enabled, pause_minutes: pauseMin });
-  if (enabled && !pauseMin) { await startSharing((m) => toast(m), onOwnPoint); }
+  if (enabled && !pauseMin) await startSharing((m) => toast(m), onOwnPoint);
   else { await stopSharing(); if (pauseMin) toast(`Le avisamos a ${S.partner?.name ?? "tu persona"} que pausaste`); }
   renderTab();
+}
+async function savePlace() {
+  const name = (($("placeName") as HTMLInputElement)?.value || "").trim();
+  const msg = $("placeMsg");
+  if (!name) { if (msg) msg.textContent = "Poné un nombre."; return; }
+  const pos = S.myPos;
+  if (!pos) { if (msg) msg.textContent = "Todavía no tengo tu ubicación. Abrí el mapa un momento y volvé."; return; }
+  if (msg) msg.textContent = "Guardando…";
+  const r = await call<any>("POST", "/api/places", { name, icon: S.newIcon, lat: pos.lat, lng: pos.lng });
+  if (r.status === 200) { S.addPlace = false; await loadPlaces(); renderTab(); toast(`Guardaste ${name}`); }
+  else if (msg) msg.textContent = r.data?.error ?? "No se pudo guardar.";
+}
+async function delPlace(id: string) {
+  await call("DELETE", "/api/places/" + id);
+  await loadPlaces(); renderTab();
+}
+function resizeImage(file: File): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 1280; let { width, height } = img;
+      if (width > max || height > max) { if (width > height) { height = Math.round(height * max / width); width = max; } else { width = Math.round(width * max / height); height = max; } }
+      const cv = document.createElement("canvas"); cv.width = width; cv.height = height;
+      cv.getContext("2d")!.drawImage(img, 0, 0, width, height);
+      cv.toBlob((b) => b ? resolve(b) : reject(new Error("no se pudo procesar")), "image/jpeg", 0.82);
+    };
+    img.onerror = () => reject(new Error("imagen inválida"));
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function saveOuting() {
+  const title = (($("outTitle") as HTMLInputElement)?.value || "").trim();
+  const note = (($("outNote") as HTMLTextAreaElement)?.value || "").trim();
+  const msg = $("outMsg");
+  if (!title) { if (msg) msg.textContent = "Poné un título."; return; }
+  if (S.busy) return; S.busy = true;
+  if (msg) msg.textContent = "Guardando…";
+  const r = await call<any>("POST", "/api/outings", { title, note, taken_at: Date.now() });
+  if (r.status !== 200) { S.busy = false; if (msg) msg.textContent = r.data?.error ?? "No se pudo."; return; }
+  const file = (($("outPhoto") as HTMLInputElement)?.files || [])[0];
+  if (file && S.photosEnabled) {
+    try {
+      if (msg) msg.textContent = "Subiendo foto…";
+      const blob = await resizeImage(file);
+      await fetch(`${API}/api/outings/${r.data.id}/photo`, { method: "POST", headers: { "Content-Type": "image/jpeg", authorization: `Bearer ${getToken()}` }, body: blob });
+    } catch { if (msg) msg.textContent = "Salida guardada, pero la foto falló."; }
+  }
+  S.busy = false; S.addOuting = false; await loadOutings(); renderTab(); toast("Salida guardada");
+}
+async function delOuting(id: string) {
+  await call("DELETE", "/api/outings/" + id);
+  await loadOutings(); renderTab();
 }
 
 // ---------- eventos ----------
 document.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause]") as HTMLElement | null;
+  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-del-place],[data-del-outing],[data-pick-icon]") as HTMLElement | null;
   if (!t) return;
   const tab = t.getAttribute("data-tab");
-  if (tab) { S.tab = tab as any; renderTab(); return; }
-  const pause = t.getAttribute("data-pause");
-  if (pause) { S.sheetPause = false; setSharing(true, parseInt(pause, 10)); return; }
+  if (tab) { S.tab = tab as any; renderTab(); if (tab === "nosotros") loadTogether(); if (tab === "salidas") loadOutings(); if (tab === "lugares") loadPlaces(); return; }
+  const pause = t.getAttribute("data-pause"); if (pause) { S.sheetPause = false; setSharing(true, parseInt(pause, 10)); return; }
+  const dp = t.getAttribute("data-del-place"); if (dp) { delPlace(dp); return; }
+  const dou = t.getAttribute("data-del-outing"); if (dou) { delOuting(dou); return; }
+  const pi = t.getAttribute("data-pick-icon"); if (pi) { S.newIcon = pi; document.querySelectorAll(".iconopt").forEach((b) => b.classList.remove("sel")); t.classList.add("sel"); return; }
   const act = t.getAttribute("data-act");
   if (act === "open-settings") { S.settings = true; renderTab(); }
   else if (act === "close-settings") { S.settings = false; renderTab(); }
@@ -426,10 +538,20 @@ document.addEventListener("click", (e) => {
   else if (act === "close-pause") { S.sheetPause = false; renderTab(); }
   else if (act === "toggle") { S.settings = false; setSharing(!S.sharing); }
   else if (act === "logout") logout();
+  else if (act === "add-place") { S.addPlace = true; renderTab(); }
+  else if (act === "close-add-place") { S.addPlace = false; renderTab(); }
+  else if (act === "save-place") savePlace();
+  else if (act === "add-outing") { S.addOuting = true; renderTab(); }
+  else if (act === "close-add-outing") { S.addOuting = false; renderTab(); }
+  else if (act === "save-outing") saveOuting();
+  else if (act === "pick-photo") $("outPhoto")?.click();
+});
+document.addEventListener("change", (e) => {
+  if ((e.target as HTMLElement).id === "outPhoto") {
+    const f = (($("outPhoto") as HTMLInputElement).files || [])[0];
+    const n = $("photoName"); if (n) n.textContent = f ? "Foto lista: " + f.name : "";
+  }
 });
 
-// ---------- arranque ----------
-async function boot() {
-  if (getToken()) await home(); else authView();
-}
+async function boot() { if (getToken()) await home(); else authView(); }
 boot();

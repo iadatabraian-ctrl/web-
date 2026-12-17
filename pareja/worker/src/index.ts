@@ -4,25 +4,42 @@ import { hashPassword, randomToken, safeEqual, signJwt, verifyJwt } from "./cryp
 
 export { CoupleRoom } from "./room";
 
-type Env = { DB: D1Database; JWT_SECRET: string; ROOM: DurableObjectNamespace };
+type Env = { DB: D1Database; JWT_SECRET: string; ROOM: DurableObjectNamespace; PHOTOS?: R2Bucket };
 type Vars = { userId: string };
 
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 const now = () => Date.now();
+const NEAR_M = 100;        // cercanía para contar "juntos"
+const MIN_TOGETHER = 600_000; // 10 min en ms
+const FRESH_MS = 6 * 60_000;  // ubicación del otro válida si es de los últimos 6 min
 
-async function notifyPartner(c: { env: Env }, userId: string, message: unknown) {
+function distM(aLat: number, aLng: number, bLat: number, bLng: number) {
+  const R = 6371000, toR = Math.PI / 180;
+  const dLat = (bLat - aLat) * toR, dLng = (bLng - aLng) * toR;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * toR) * Math.cos(bLat * toR) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
+async function coupleOf(c: { env: Env }, userId: string) {
   const u = await c.env.DB.prepare("SELECT couple_id FROM users WHERE id = ?").bind(userId).first<{ couple_id: string | null }>();
-  if (!u?.couple_id) return;
-  const stub = c.env.ROOM.get(c.env.ROOM.idFromName(u.couple_id));
+  return u?.couple_id ?? null;
+}
+async function partnerId(c: { env: Env }, userId: string, coupleId: string) {
+  const r = await c.env.DB.prepare("SELECT id FROM users WHERE couple_id = ? AND id != ?").bind(coupleId, userId).first<{ id: string }>();
+  return r?.id ?? null;
+}
+async function notifyPartner(c: { env: Env }, userId: string, message: unknown) {
+  const cid = await coupleOf(c, userId);
+  if (!cid) return;
+  const stub = c.env.ROOM.get(c.env.ROOM.idFromName(cid));
   await stub.fetch("https://room/broadcast", { method: "POST", body: JSON.stringify({ from: userId, message }) });
 }
 const TOKEN_TTL = 60 * 60 * 24 * 30;
 const INVITE_TTL_MS = 48 * 60 * 60 * 1000;
 
-// La app Android corre en un WebView con origen https://localhost (Capacitor). Solo esos orígenes pueden llamar a la API.
 app.use("*", cors({
   origin: ["https://localhost", "http://localhost", "capacitor://localhost"],
-  allowMethods: ["GET", "POST", "PUT", "OPTIONS"],
+  allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
   allowHeaders: ["Authorization", "Content-Type"],
   maxAge: 86400,
 }));
@@ -49,21 +66,32 @@ app.post("/auth/login", async (c) => {
   const { email, password } = await c.req.json<{ email?: string; password?: string }>();
   if (!email || !password) return c.json({ error: "datos inválidos" }, 400);
   const u = await c.env.DB.prepare("SELECT id,pass_salt,pass_hash FROM users WHERE email = ?").bind(email.trim().toLowerCase()).first<{ id: string; pass_salt: string; pass_hash: string }>();
-  // Mismo costo de cómputo exista o no el usuario.
   const hash = await hashPassword(password, u?.pass_salt ?? randomToken(16));
   if (!u || !safeEqual(hash, u.pass_hash)) return c.json({ error: "credenciales inválidas" }, 401);
   return c.json({ token: await signJwt({ sub: u.id }, c.env.JWT_SECRET, TOKEN_TTL) });
 });
 
-// WebSocket: el token viaja en el subprotocolo (["pareja", token]) y no en la URL, para que no quede en logs.
+// Foto: el token viaja por query para poder usarse en <img src>. Solo lectura, solo de tu pareja.
+app.get("/photo/:id", async (c) => {
+  if (!c.env.PHOTOS) return c.text("sin almacenamiento", 503);
+  const p = await verifyJwt(c.req.query("t") ?? "", c.env.JWT_SECRET);
+  if (!p?.sub) return c.text("no autorizado", 401);
+  const cid = await coupleOf(c, p.sub);
+  const ph = await c.env.DB.prepare("SELECT r2_key,couple_id FROM photos WHERE id = ?").bind(c.req.param("id")).first<{ r2_key: string; couple_id: string }>();
+  if (!ph || !cid || ph.couple_id !== cid) return c.text("no encontrada", 404);
+  const obj = await c.env.PHOTOS.get(ph.r2_key);
+  if (!obj) return c.text("no encontrada", 404);
+  return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType ?? "image/jpeg", "Cache-Control": "private, max-age=86400" } });
+});
+
 app.get("/ws", async (c) => {
   if (c.req.header("Upgrade") !== "websocket") return c.text("esperaba websocket", 426);
   const protos = (c.req.header("Sec-WebSocket-Protocol") ?? "").split(",").map((x) => x.trim());
   const p = protos[0] === "pareja" && protos[1] ? await verifyJwt(protos[1], c.env.JWT_SECRET) : null;
   if (!p?.sub) return c.text("no autorizado", 401);
-  const u = await c.env.DB.prepare("SELECT couple_id FROM users WHERE id = ?").bind(p.sub).first<{ couple_id: string | null }>();
-  if (!u?.couple_id) return c.text("sin pareja", 409);
-  const stub = c.env.ROOM.get(c.env.ROOM.idFromName(u.couple_id));
+  const cid = await coupleOf(c, p.sub);
+  if (!cid) return c.text("sin pareja", 409);
+  const stub = c.env.ROOM.get(c.env.ROOM.idFromName(cid));
   return stub.fetch("https://room/connect", { headers: { Upgrade: "websocket", "X-User-Id": p.sub } });
 });
 
@@ -85,7 +113,6 @@ app.get("/api/me", async (c) => {
   return c.json({ me, partner });
 });
 
-// Crea la pareja (si hace falta) y devuelve un código de un solo uso.
 app.post("/api/invite", async (c) => {
   const id = c.get("userId");
   const me = await c.env.DB.prepare("SELECT couple_id FROM users WHERE id = ?").bind(id).first<{ couple_id: string | null }>();
@@ -111,7 +138,6 @@ app.post("/api/join", async (c) => {
   if (!code) return c.json({ error: "falta código" }, 400);
   const me = await c.env.DB.prepare("SELECT couple_id FROM users WHERE id = ?").bind(id).first<{ couple_id: string | null }>();
   if (me?.couple_id) return c.json({ error: "ya tenés pareja vinculada" }, 409);
-  // Canje atómico: solo uno gana si dos intentan a la vez.
   const claim = await c.env.DB.prepare("UPDATE invites SET used_at = ? WHERE code = ? AND used_at IS NULL AND expires_at > ? AND created_by != ? RETURNING couple_id")
     .bind(now(), code.trim().toUpperCase(), now(), id).first<{ couple_id: string }>();
   if (!claim) return c.json({ error: "código inválido, vencido o usado" }, 400);
@@ -121,14 +147,16 @@ app.post("/api/join", async (c) => {
   return c.json({ ok: true });
 });
 
-// Cada persona controla solo su propia compartición. Nadie puede activarla por el otro.
 app.put("/api/sharing", async (c) => {
   const id = c.get("userId");
   const { enabled, pause_minutes } = await c.req.json<{ enabled?: boolean; pause_minutes?: number }>();
   const pausedUntil = pause_minutes && pause_minutes > 0 ? now() + pause_minutes * 60_000 : null;
   await c.env.DB.prepare("UPDATE sharing SET enabled = ?, paused_until = ?, updated_at = ? WHERE user_id = ?")
     .bind(enabled ? 1 : 0, pausedUntil, now(), id).run();
-  if (!enabled || pausedUntil) c.executionCtx.waitUntil(notifyPartner(c, id, { type: "stopped" }));
+  if (!enabled || pausedUntil) {
+    await closeTogether(c, id); // si deja de compartir, corta el tramo "juntos"
+    c.executionCtx.waitUntil(notifyPartner(c, id, { type: "stopped" }));
+  }
   return c.json({ enabled: !!enabled, paused_until: pausedUntil });
 });
 
@@ -141,7 +169,6 @@ app.get("/api/sharing", async (c) => {
   return c.json({ mine, partner });
 });
 
-// El servidor hace cumplir el consentimiento: si la persona no está compartiendo, no se guarda nada.
 app.post("/api/location", async (c) => {
   const id = c.get("userId");
   const b = await c.req.json<{ lat?: number; lng?: number; accuracy?: number; battery?: number }>();
@@ -154,6 +181,7 @@ app.post("/api/location", async (c) => {
     "INSERT INTO last_location (user_id,lat,lng,accuracy,battery,ts) VALUES (?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET lat=excluded.lat,lng=excluded.lng,accuracy=excluded.accuracy,battery=excluded.battery,ts=excluded.ts",
   ).bind(id, b.lat, b.lng, b.accuracy ?? null, battery, now()).run();
   c.executionCtx.waitUntil(notifyPartner(c, id, { type: "loc", lat: b.lat, lng: b.lng, accuracy: b.accuracy ?? null, battery, ts: now() }));
+  c.executionCtx.waitUntil(processLocation(c, id, b.lat, b.lng));
   return c.json({ ok: true });
 });
 
@@ -168,6 +196,169 @@ app.get("/api/partner/location", async (c) => {
   const paused = !!row.paused_until && row.paused_until > now();
   if (!row.enabled || paused || row.lat == null) return c.json({ partner: true, name: row.name, sharing: false, paused_until: paused ? row.paused_until : null });
   return c.json({ partner: true, name: row.name, sharing: true, lat: row.lat, lng: row.lng, accuracy: row.accuracy, battery: row.battery, ts: row.ts });
+});
+
+// ---------- lógica de lugares + "juntos" ----------
+async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promise<unknown>): void } }, id: string, lat: number, lng: number) {
+  const cid = await coupleOf(c, id);
+  if (!cid) return;
+  // 1) presencia en lugares
+  const places = await c.env.DB.prepare("SELECT id,name,lat,lng,radius FROM places WHERE couple_id = ?").bind(cid).all<{ id: string; name: string; lat: number; lng: number; radius: number }>();
+  let inPlace: { id: string; name: string } | null = null;
+  for (const pl of places.results ?? []) {
+    if (distM(lat, lng, pl.lat, pl.lng) <= pl.radius) { inPlace = { id: pl.id, name: pl.name }; break; }
+  }
+  const prev = await c.env.DB.prepare("SELECT place_id FROM presence WHERE user_id = ?").bind(id).first<{ place_id: string | null }>();
+  const prevId = prev?.place_id ?? null;
+  const curId = inPlace?.id ?? null;
+  if (curId !== prevId) {
+    await c.env.DB.prepare("INSERT INTO presence (user_id,place_id,since) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET place_id=excluded.place_id,since=excluded.since")
+      .bind(id, curId, now()).run();
+    if (inPlace) c.executionCtx.waitUntil(notifyPartner(c, id, { type: "arrival", place: inPlace.name }));
+  }
+  // 2) cercanía con la pareja → tramos "juntos"
+  const pid = await partnerId(c, id, cid);
+  if (!pid) return;
+  const pl = await c.env.DB.prepare("SELECT l.lat,l.lng,l.ts,s.enabled,s.paused_until FROM last_location l JOIN sharing s ON s.user_id=l.user_id WHERE l.user_id = ?").bind(pid).first<any>();
+  const partnerFresh = pl && pl.enabled && !(pl.paused_until && pl.paused_until > now()) && pl.ts && now() - pl.ts < FRESH_MS;
+  const near = partnerFresh && distM(lat, lng, pl.lat, pl.lng) <= NEAR_M;
+  const st = await c.env.DB.prepare("SELECT together,since FROM together_state WHERE couple_id = ?").bind(cid).first<{ together: number; since: number | null }>();
+  if (near && !(st?.together)) {
+    await c.env.DB.prepare("INSERT INTO together_state (couple_id,together,since) VALUES (?,1,?) ON CONFLICT(couple_id) DO UPDATE SET together=1,since=excluded.since").bind(cid, now()).run();
+  } else if (!near && st?.together) {
+    await closeTogetherCouple(c, cid, st.since);
+  }
+}
+async function closeTogetherCouple(c: { env: Env }, cid: string, since: number | null) {
+  const end = now();
+  if (since && end - since >= MIN_TOGETHER) {
+    await c.env.DB.prepare("INSERT INTO together_sessions (id,couple_id,start,end,seconds) VALUES (?,?,?,?,?)")
+      .bind(randomToken(10), cid, since, end, Math.round((end - since) / 1000)).run();
+  }
+  await c.env.DB.prepare("UPDATE together_state SET together=0, since=NULL WHERE couple_id = ?").bind(cid).run();
+}
+async function closeTogether(c: { env: Env }, userId: string) {
+  const cid = await coupleOf(c, userId);
+  if (!cid) return;
+  const st = await c.env.DB.prepare("SELECT together,since FROM together_state WHERE couple_id = ?").bind(cid).first<{ together: number; since: number | null }>();
+  if (st?.together) await closeTogetherCouple(c, cid, st.since);
+}
+
+// ---------- LUGARES ----------
+const OK_ICONS = ["casa", "iglesia", "estudio", "cafe", "restaurante", "parque", "helado", "cine", "playa", "gym", "compras", "trabajo", "corazon", "pin"];
+app.get("/api/places", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ places: [] });
+  const r = await c.env.DB.prepare("SELECT id,name,icon,lat,lng,radius FROM places WHERE couple_id = ? ORDER BY created_at").bind(cid).all();
+  return c.json({ places: r.results ?? [] });
+});
+app.post("/api/places", async (c) => {
+  const id = c.get("userId");
+  const cid = await coupleOf(c, id);
+  if (!cid) return c.json({ error: "necesitás una pareja vinculada" }, 409);
+  const b = await c.req.json<{ name?: string; icon?: string; lat?: number; lng?: number; radius?: number }>();
+  if (!b.name || !b.icon || typeof b.lat !== "number" || typeof b.lng !== "number") return c.json({ error: "datos inválidos" }, 400);
+  if (!OK_ICONS.includes(b.icon)) return c.json({ error: "ícono inválido" }, 400);
+  const pid = randomToken(10);
+  const radius = Math.max(50, Math.min(1000, Math.round(b.radius ?? 150)));
+  await c.env.DB.prepare("INSERT INTO places (id,couple_id,name,icon,lat,lng,radius,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?)")
+    .bind(pid, cid, b.name.trim().slice(0, 40), b.icon, b.lat, b.lng, radius, id, now()).run();
+  return c.json({ id: pid });
+});
+app.delete("/api/places/:id", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ error: "sin pareja" }, 409);
+  await c.env.DB.prepare("DELETE FROM places WHERE id = ? AND couple_id = ?").bind(c.req.param("id"), cid).run();
+  return c.json({ ok: true });
+});
+
+// ---------- HORAS JUNTOS ----------
+app.get("/api/together", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ total_seconds: 0, week_seconds: 0, month_seconds: 0, weeks: [], together_now: false });
+  const since = now() - 1000 * 60 * 60 * 24 * 56; // 8 semanas
+  const r = await c.env.DB.prepare("SELECT start,seconds FROM together_sessions WHERE couple_id = ? AND start >= ?").bind(cid, since).all<{ start: number; seconds: number }>();
+  const all = await c.env.DB.prepare("SELECT COALESCE(SUM(seconds),0) AS s FROM together_sessions WHERE couple_id = ?").bind(cid).first<{ s: number }>();
+  const st = await c.env.DB.prepare("SELECT together,since FROM together_state WHERE couple_id = ?").bind(cid).first<{ together: number; since: number | null }>();
+  const n = now();
+  const DAY = 86400_000, WEEK = 7 * DAY;
+  let week = 0, month = 0;
+  const weeks = [0, 0, 0, 0, 0, 0]; // weeks[5] = esta semana (rolling)
+  for (const s of r.results ?? []) {
+    if (n - s.start < WEEK) week += s.seconds;
+    if (n - s.start < 30 * DAY) month += s.seconds;
+    const idx = 5 - Math.floor((n - s.start) / WEEK);
+    if (idx >= 0 && idx <= 5) weeks[idx] += s.seconds;
+  }
+  // suma el tramo en curso
+  let liveExtra = 0;
+  if (st?.together && st.since) { liveExtra = Math.round((n - st.since) / 1000); week += liveExtra; month += liveExtra; weeks[5] += liveExtra; }
+  return c.json({
+    total_seconds: (all?.s ?? 0) + liveExtra,
+    week_seconds: week, month_seconds: month,
+    weeks: weeks.map((s) => Math.round((s / 3600) * 10) / 10),
+    together_now: !!st?.together,
+  });
+});
+
+// ---------- SALIDAS / FOTOS (Bloque 4; fotos requieren R2) ----------
+app.get("/api/outings", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ outings: [], photos_enabled: !!c.env.PHOTOS });
+  const r = await c.env.DB.prepare(
+    `SELECT o.id,o.title,o.note,o.taken_at,
+       (SELECT id FROM photos WHERE outing_id = o.id ORDER BY created_at LIMIT 1) AS cover,
+       (SELECT COUNT(*) FROM photos WHERE outing_id = o.id) AS photo_count
+     FROM outings o WHERE o.couple_id = ? ORDER BY o.taken_at DESC`,
+  ).bind(cid).all();
+  return c.json({ outings: r.results ?? [], photos_enabled: !!c.env.PHOTOS });
+});
+app.post("/api/outings", async (c) => {
+  const id = c.get("userId");
+  const cid = await coupleOf(c, id);
+  if (!cid) return c.json({ error: "sin pareja" }, 409);
+  const b = await c.req.json<{ title?: string; note?: string; taken_at?: number }>();
+  if (!b.title) return c.json({ error: "falta título" }, 400);
+  const oid = randomToken(10);
+  await c.env.DB.prepare("INSERT INTO outings (id,couple_id,title,note,taken_at,created_by,created_at) VALUES (?,?,?,?,?,?,?)")
+    .bind(oid, cid, b.title.trim().slice(0, 80), (b.note ?? "").trim().slice(0, 300), b.taken_at ?? now(), id, now()).run();
+  return c.json({ id: oid });
+});
+app.post("/api/outings/:id/photo", async (c) => {
+  if (!c.env.PHOTOS) return c.json({ error: "las fotos no están habilitadas todavía" }, 503);
+  const id = c.get("userId");
+  const cid = await coupleOf(c, id);
+  if (!cid) return c.json({ error: "sin pareja" }, 409);
+  const oid = c.req.param("id");
+  const own = await c.env.DB.prepare("SELECT 1 FROM outings WHERE id = ? AND couple_id = ?").bind(oid, cid).first();
+  if (!own) return c.json({ error: "no encontrada" }, 404);
+  const ct = c.req.header("Content-Type") ?? "image/jpeg";
+  if (!ct.startsWith("image/")) return c.json({ error: "debe ser una imagen" }, 400);
+  const buf = await c.req.arrayBuffer();
+  if (buf.byteLength > 6_000_000) return c.json({ error: "imagen demasiado grande" }, 413);
+  const photoId = randomToken(12);
+  const key = `couple/${cid}/${photoId}.jpg`;
+  await c.env.PHOTOS.put(key, buf, { httpMetadata: { contentType: ct } });
+  await c.env.DB.prepare("INSERT INTO photos (id,outing_id,couple_id,r2_key,created_at) VALUES (?,?,?,?,?)").bind(photoId, oid, cid, key, now()).run();
+  return c.json({ id: photoId });
+});
+app.get("/api/outings/:id/photos", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ photos: [] });
+  const r = await c.env.DB.prepare("SELECT id FROM photos WHERE outing_id = ? AND couple_id = ? ORDER BY created_at").bind(c.req.param("id"), cid).all();
+  return c.json({ photos: r.results ?? [] });
+});
+app.delete("/api/outings/:id", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ error: "sin pareja" }, 409);
+  const oid = c.req.param("id");
+  if (c.env.PHOTOS) {
+    const ph = await c.env.DB.prepare("SELECT r2_key FROM photos WHERE outing_id = ? AND couple_id = ?").bind(oid, cid).all<{ r2_key: string }>();
+    for (const p of ph.results ?? []) c.executionCtx.waitUntil(c.env.PHOTOS.delete(p.r2_key));
+  }
+  await c.env.DB.prepare("DELETE FROM photos WHERE outing_id = ? AND couple_id = ?").bind(oid, cid).run();
+  await c.env.DB.prepare("DELETE FROM outings WHERE id = ? AND couple_id = ?").bind(oid, cid).run();
+  return c.json({ ok: true });
 });
 
 export default app;
