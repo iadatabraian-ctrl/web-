@@ -24,10 +24,10 @@ const SVG = {
   trash: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#C0442A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
   clock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F0A93C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   pencil: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8A6D3A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
-  cal: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><g fill="#1F1F1F" stroke="none"><circle cx="8" cy="13.5" r="1.1"/><circle cx="12" cy="13.5" r="1.1"/><circle cx="16" cy="13.5" r="1.1"/><circle cx="8" cy="17.3" r="1.1"/><circle cx="12" cy="17.3" r="1.1"/><circle cx="16" cy="17.3" r="1.1"/></g></svg>',
+  cal: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><g fill="#1F1F1F" stroke="none"><circle cx="8" cy="13.5" r="1.1"/><circle cx="12" cy="13.5" r="1.1"/><circle cx="16" cy="13.5" r="1.1"/><circle cx="8" cy="17.3" r="1.1"/><circle cx="12" cy="17.3" r="1.1"/><circle cx="16" cy="17.3" r="1.1"/></g></svg>',
   chev: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
   caret: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
-  clockm: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
+  clockm: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F1F1F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
 };
 // Íconos rellenos solo para la barra de navegación (más presencia que los de línea).
 const NAV = {
@@ -569,8 +569,8 @@ function nosotrosScreen() {
   const month = t ? segToHM(t.month_seconds) : "—";
   return `<div class="screen scroll">
     <div class="hero"><div class="heroIc">${ICON("corazon")}</div><div class="heroTx"><div class="heroLbl">Vos y ${esc(ptName)}, juntos</div><div class="heroBig">${total}</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 10 minutos o más.</div></div><div class="heroChev">${SVG.chev}</div></div>
-    <div class="card" style="padding:18px"><div class="rowhead"><div style="display:flex;align-items:center;gap:7px;font-size:15px;font-weight:800;min-width:0">${SVG.clockm}<span style="white-space:nowrap">Horas juntos por semana</span></div><div class="seg">Últimas 6 ${SVG.caret}</div></div><div class="bars">${bars}</div></div>
-    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px"><div class="card statc sa" style="padding:16px 16px 18px"><div class="statlbl">${SVG.cal} Esta semana</div><div class="statn">${week}</div></div><div class="card statc sb" style="padding:16px 16px 18px"><div class="statlbl">${SVG.cal} Este mes</div><div class="statn">${month}</div></div></div>
+    <div class="card" style="padding:14px"><div class="rowhead"><div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;min-width:0">${SVG.clockm}<span style="white-space:nowrap">Horas juntos por semana</span></div><div class="seg">Últimas 6 ${SVG.caret}</div></div><div class="bars">${bars}</div></div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px"><div class="card statc sa" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Esta semana</div><div class="statn">${week}</div></div><div class="card statc sb" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Este mes</div><div class="statn">${month}</div></div></div>
     ${!t || t.total_seconds === 0 ? emptyState("juntos", "Todavía sin tiempo juntos", "Se empieza a contar cuando los dos comparten ubicación y están cerca, a menos de 100 m.") : ""}
   </div>`;
 }
