@@ -35,3 +35,6 @@ next-env.d.ts
 
 # Carpeta de trabajo local de la app (APKs, capturas) — no va al repo
 pareja/app/scratchpad/
+
+# Firebase config de Android (contiene api_key) — fuera del repo, se copia en build
+pareja/app/android/app/google-services.json

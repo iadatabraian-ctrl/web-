@@ -1,10 +1,11 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { hashPassword, randomToken, safeEqual, signJwt, verifyJwt } from "./crypto";
+import { sendPush } from "./fcm";
 
 export { CoupleRoom } from "./room";
 
-type Env = { DB: D1Database; JWT_SECRET: string; ROOM: DurableObjectNamespace; PHOTOS?: R2Bucket; PAIR_KEY?: string };
+type Env = { DB: D1Database; JWT_SECRET: string; ROOM: DurableObjectNamespace; PHOTOS?: R2Bucket; PAIR_KEY?: string; FCM_SA?: string };
 type Vars = { userId: string };
 
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -33,6 +34,21 @@ async function notifyPartner(c: { env: Env }, userId: string, message: unknown) 
   if (!cid) return;
   const stub = c.env.ROOM.get(c.env.ROOM.idFromName(cid));
   await stub.fetch("https://room/broadcast", { method: "POST", body: JSON.stringify({ from: userId, message }) });
+}
+async function nameOf(c: { env: Env }, userId: string) {
+  const u = await c.env.DB.prepare("SELECT name FROM users WHERE id = ?").bind(userId).first<{ name: string }>();
+  return u?.name ?? "Tu persona";
+}
+// Push a la otra persona (si hay credencial FCM y tokens registrados). No bloquea nada crítico.
+async function pushToPartner(c: { env: Env }, fromUserId: string, title: string, body: string) {
+  if (!c.env.FCM_SA) return;
+  const cid = await coupleOf(c, fromUserId); if (!cid) return;
+  const pid = await partnerId(c, fromUserId, cid); if (!pid) return;
+  const toks = await c.env.DB.prepare("SELECT token FROM device_tokens WHERE user_id = ?").bind(pid).all<{ token: string }>();
+  const list = (toks.results ?? []).map((t) => t.token);
+  if (!list.length) return;
+  const dead = await sendPush(c.env.FCM_SA, list, title, body);
+  for (const d of dead) await c.env.DB.prepare("DELETE FROM device_tokens WHERE token = ?").bind(d).run();
 }
 const TOKEN_TTL = 60 * 60 * 24 * 30;
 const INVITE_TTL_MS = 48 * 60 * 60 * 1000;
@@ -183,6 +199,9 @@ app.put("/api/sharing", async (c) => {
   if (!enabled || pausedUntil) {
     await closeTogether(c, id); // si deja de compartir, corta el tramo "juntos"
     c.executionCtx.waitUntil(notifyPartner(c, id, { type: "stopped" }));
+    c.executionCtx.waitUntil(
+      nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${n} pausó su ubicación`)),
+    );
   }
   return c.json({ enabled: !!enabled, paused_until: pausedUntil });
 });
@@ -209,6 +228,17 @@ app.post("/api/location", async (c) => {
   ).bind(id, b.lat, b.lng, b.accuracy ?? null, battery, now()).run();
   c.executionCtx.waitUntil(notifyPartner(c, id, { type: "loc", lat: b.lat, lng: b.lng, accuracy: b.accuracy ?? null, battery, ts: now() }));
   c.executionCtx.waitUntil(processLocation(c, id, b.lat, b.lng));
+  return c.json({ ok: true });
+});
+
+app.post("/api/push/register", async (c) => {
+  const id = c.get("userId");
+  const b = await c.req.json<{ token?: string }>();
+  const tok = typeof b.token === "string" ? b.token.trim() : "";
+  if (!tok || tok.length > 400) return c.json({ error: "token inválido" }, 400);
+  await c.env.DB.prepare(
+    "INSERT INTO device_tokens (user_id,token,updated_at) VALUES (?,?,?) ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id,updated_at=excluded.updated_at",
+  ).bind(id, tok, now()).run();
   return c.json({ ok: true });
 });
 
@@ -241,7 +271,12 @@ async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promi
   if (curId !== prevId) {
     await c.env.DB.prepare("INSERT INTO presence (user_id,place_id,since) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET place_id=excluded.place_id,since=excluded.since")
       .bind(id, curId, now()).run();
-    if (inPlace) c.executionCtx.waitUntil(notifyPartner(c, id, { type: "arrival", place: inPlace.name }));
+    if (inPlace) {
+      c.executionCtx.waitUntil(notifyPartner(c, id, { type: "arrival", place: inPlace.name }));
+      c.executionCtx.waitUntil(
+        nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${n} llegó a ${inPlace.name}`)),
+      );
+    }
   }
   // 2) cercanía con la pareja → tramos "juntos"
   const pid = await partnerId(c, id, cid);

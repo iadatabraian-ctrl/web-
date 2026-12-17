@@ -43,3 +43,11 @@ CREATE TABLE IF NOT EXISTS last_location (
 );
 
 CREATE INDEX IF NOT EXISTS idx_users_couple ON users(couple_id);
+
+-- Tokens de dispositivo para push (FCM). Una persona puede tener varios.
+CREATE TABLE IF NOT EXISTS device_tokens (
+  token TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_device_tokens_user ON device_tokens(user_id);
