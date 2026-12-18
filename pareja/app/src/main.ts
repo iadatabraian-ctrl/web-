@@ -218,6 +218,19 @@ async function claim(who: string) {
 }
 
 // ---------- RECORRIDO ----------
+// Corazones flotantes: fondo continuo (n corazones que suben y se repiten) o ráfaga única.
+const HEART_COLORS = ["#F4978E", "#E35A38", "#FF7E8B", "#F9B4B0", "#D94B5B", "#FFB38A"];
+function spawnHearts(host: HTMLElement | null, n: number, burst = false) {
+  if (!host || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  const r = (a: number, b: number) => a + Math.random() * (b - a);
+  for (let k = 0; k < n; k++) {
+    const h = document.createElement("i");
+    h.style.cssText = `--x:${burst ? r(25, 75) : r(2, 94)}%;--s:${Math.round(r(14, burst ? 40 : 34))}px;--c:${HEART_COLORS[k % HEART_COLORS.length]};--d:${burst ? r(2.6, 4.4) : r(6, 11)}s;--dl:${burst ? r(0, 0.9) : -r(0, 9)}s;--dx:${Math.round(r(-40, 40))}px;--r:${Math.round(r(-25, 25))}deg;--o:${(burst ? r(0.6, 0.95) : r(0.35, 0.7)).toFixed(2)}`;
+    h.className = burst ? "hb" : "";
+    host.appendChild(h);
+  }
+  if (burst) window.setTimeout(() => host.querySelectorAll("i.hb").forEach((e) => e.remove()), 6000);
+}
 function tourView(who: string) {
   teardown(); S.view = "auth";
   const partner = who === "braian" ? "Mari" : "Braian";
@@ -253,22 +266,25 @@ function tourView(who: string) {
       const [c1, c2] = vd.bg.split(",");
       root.innerHTML = `<div class="tour vtour" style="background:linear-gradient(${c1},${c2})">
         <div class="vtxt" id="vtxt">${esc(vd.t1)}</div>
-        <video id="tvid" muted playsinline autoplay preload="auto" aria-hidden="true"><source src="${vd.f}.mp4" type="video/mp4"><source src="${vd.f}.webm" type="video/webm"></video>
+        <video id="tvid" muted playsinline autoplay preload="auto" aria-hidden="true" poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><source src="${vd.f}.mp4" type="video/mp4"><source src="${vd.f}.webm" type="video/webm"></video>
+        <div class="hearts" id="hrt2"></div>
         <div class="tfoot"><div class="dots">${dots}</div><button class="pbtn late" id="tnext">${last ? "Empezar" : "Siguiente"}</button></div>
       </div>`;
       const v = $("tvid") as HTMLVideoElement, tx = $("vtxt")!;
       if (vd.t1) tx.classList.add("on");
-      const swap = () => { tx.classList.remove("on"); window.setTimeout(() => { tx.textContent = vd.t2; tx.classList.add("on"); }, 260); };
+      const swap = () => { if (vd.f === "bienvenida-abrazo") spawnHearts($("hrt2"), 34, true); tx.classList.remove("on"); window.setTimeout(() => { tx.textContent = vd.t2; tx.classList.add("on"); }, 260); };
       let t = window.setTimeout(swap, vd.at + 1500);
-      v.addEventListener("playing", () => { clearTimeout(t); t = window.setTimeout(swap, Math.max(0, vd.at - v.currentTime * 1000)); }, { once: true });
+      v.addEventListener("playing", () => { v.classList.add("rdy"); clearTimeout(t); t = window.setTimeout(swap, Math.max(0, vd.at - v.currentTime * 1000)); }, { once: true });
       const reveal = () => $("tnext")?.classList.add("on");
       v.addEventListener("ended", reveal, { once: true });
       const tr = window.setTimeout(reveal, 9000);
+      v.addEventListener("loadeddata", () => v.classList.add("rdy"), { once: true }); window.setTimeout(() => v.classList.add("rdy"), 1500);
       v.play().catch(() => {});
       $("tnext")!.onclick = async () => { clearTimeout(t); clearTimeout(tr); await fadeOut(); if (last) finishTour(); else { i++; render(); } };
       return;
     }
     root.innerHTML = `<div class="tour">
+      ${who === "mari" && i === 0 ? `<div class="hearts" id="hrt"></div>` : ""}
       <div class="tcard">
         <div class="tbig">${s.ic}</div>
         <div class="ttl">${esc(s.t)}</div>
@@ -280,6 +296,7 @@ function tourView(who: string) {
         ${last ? "" : `<button class="tskip" id="tskip">Saltar</button>`}
       </div>
     </div>`;
+    if (who === "mari" && i === 0) spawnHearts($("hrt"), 36);
     $("tnext")!.onclick = async () => { await fadeOut(); if (last) finishTour(); else { i++; render(); } };
     const sk = $("tskip"); if (sk) sk.onclick = async () => { await fadeOut(); finishTour(); };
   };
