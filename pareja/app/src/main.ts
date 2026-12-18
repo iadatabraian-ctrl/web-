@@ -225,7 +225,14 @@ function spawnHearts(host: HTMLElement | null, n: number, burst = false) {
   const r = (a: number, b: number) => a + Math.random() * (b - a);
   for (let k = 0; k < n; k++) {
     const h = document.createElement("i");
-    h.style.cssText = `--x:${burst ? r(25, 75) : r(2, 94)}%;--s:${Math.round(r(14, burst ? 40 : 34))}px;--c:${HEART_COLORS[k % HEART_COLORS.length]};--d:${burst ? r(2.6, 4.4) : r(6, 11)}s;--dl:${burst ? r(0, 0.9) : -r(0, 9)}s;--dx:${Math.round(r(-40, 40))}px;--r:${Math.round(r(-25, 25))}deg;--o:${(burst ? r(0.6, 0.95) : r(0.35, 0.7)).toFixed(2)}`;
+    let x: number, y: number, dx: number, dy: number;
+    if (burst) { // explotan desde el abrazo en todas direcciones
+      const a = r(0, Math.PI * 2), d = r(120, 460); x = r(42, 58); y = r(48, 62); dx = Math.cos(a) * d; dy = Math.sin(a) * d - 60;
+    } else {     // aparecen por toda la pantalla y flotan hacia cualquier lado (con tendencia a subir)
+      x = r(-2, 96); y = r(-2, 96); dx = r(-90, 90); dy = r(-200, 40);
+    }
+    const sz = burst ? r(26, 78) : r(20, 66);
+    h.style.cssText = `--x:${x.toFixed(1)}%;--y:${y.toFixed(1)}%;--s:${Math.round(sz)}px;--c:${HEART_COLORS[k % HEART_COLORS.length]};--d:${(burst ? r(2.4, 4.2) : r(3.5, 7)).toFixed(2)}s;--dl:${(burst ? r(0, 0.8) : -r(0, 7)).toFixed(2)}s;--dx:${Math.round(dx)}px;--dy:${Math.round(dy)}px;--r:${Math.round(r(-30, 30))}deg;--o:${(burst ? r(0.7, 1) : r(0.45, 0.85)).toFixed(2)}`;
     h.className = burst ? "hb" : "";
     host.appendChild(h);
   }
@@ -272,7 +279,7 @@ function tourView(who: string) {
       </div>`;
       const v = $("tvid") as HTMLVideoElement, tx = $("vtxt")!;
       if (vd.t1) tx.classList.add("on");
-      const swap = () => { if (vd.f === "bienvenida-abrazo") spawnHearts($("hrt2"), 34, true); tx.classList.remove("on"); window.setTimeout(() => { tx.textContent = vd.t2; tx.classList.add("on"); }, 260); };
+      const swap = () => { if (vd.f === "bienvenida-abrazo") spawnHearts($("hrt2"), 90, true); tx.classList.remove("on"); window.setTimeout(() => { tx.textContent = vd.t2; tx.classList.add("on"); }, 260); };
       let t = window.setTimeout(swap, vd.at + 1500);
       v.addEventListener("playing", () => { v.classList.add("rdy"); clearTimeout(t); t = window.setTimeout(swap, Math.max(0, vd.at - v.currentTime * 1000)); }, { once: true });
       const reveal = () => $("tnext")?.classList.add("on");
@@ -296,7 +303,7 @@ function tourView(who: string) {
         ${last ? "" : `<button class="tskip" id="tskip">Saltar</button>`}
       </div>
     </div>`;
-    if (who === "mari" && i === 0) spawnHearts($("hrt"), 36);
+    if (who === "mari" && i === 0) spawnHearts($("hrt"), 80);
     $("tnext")!.onclick = async () => { await fadeOut(); if (last) finishTour(); else { i++; render(); } };
     const sk = $("tskip"); if (sk) sk.onclick = async () => { await fadeOut(); finishTour(); };
   };
