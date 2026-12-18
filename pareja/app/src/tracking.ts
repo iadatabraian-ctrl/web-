@@ -17,7 +17,7 @@ export async function startSharing(onError: (m: string) => void, onPoint?: (p: {
   if (watcherId) return;
   watcherId = await BG.addWatcher(
     {
-      backgroundTitle: "Nosotros: compartiendo tu ubicación",
+      backgroundTitle: "Near: compartiendo tu ubicación",
       backgroundMessage: "Abrí la app para pausar o dejar de compartir cuando quieras.",
       requestPermissions: true,
       stale: false,

@@ -1,6 +1,7 @@
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { API, call, getToken, setToken } from "./api";
+import { readExif } from "./exif";
 import { startSharing, stopSharing } from "./tracking";
 import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
@@ -65,6 +66,7 @@ const S = {
   sheetPause: false,
   addPlace: false,
   addOuting: false,
+  imp: null as null | { groups: { title: string; takenAt: number; lat: number | null; lng: number | null; files: File[] }[]; busy: boolean; msg: string },
   editPlace: null as Place | null,
   editOuting: null as Outing | null,
   salidasView: "lista" as "lista" | "mapa",
@@ -339,7 +341,7 @@ function renderTab() {
   else if (S.tab === "lugares") stage.innerHTML = lugaresScreen();
   else if (S.tab === "salidas") stage.innerHTML = salidasScreen();
   else stage.innerHTML = nosotrosScreen();
-  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
+  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
   const idx = TABS.indexOf(S.tab);
   $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
   const chip = $("chip");
@@ -589,20 +591,21 @@ function salidasScreen() {
   const title = scrHead("Salidas", "Guarden los momentos juntos y vean dónde fueron.");
   if (S.outings === null) return `<div class="screen scroll">${title}${add}${skCards(2)}</div>`;
   const head = `${title}${add}${segHtml()}${noPhotos}`;
+  const fab = S.photosEnabled ? `<input type="file" id="impFiles" accept="image/*" multiple style="display:none"><button class="fab" data-act="import-photos" aria-label="Subir fotos">${SVG.plus}</button>` : "";
   if (S.salidasView === "mapa") {
     const withLoc = (S.outings ?? []).filter((o) => o.lat != null && o.lng != null).length;
     const hint = !S.outings.length
       ? `<div class="emptybox" style="margin-top:12px">Todavía no hay recuerdos en el mapa. Agregá una salida y elegí dónde fue.</div>`
       : withLoc === 0 ? `<div class="emptybox" style="margin-top:12px">Ninguna salida tiene ubicación todavía.</div>` : "";
-    return `<div class="screen scroll">${head}<div class="memmap" id="memMap"></div>${hint}</div>`;
+    return `<div class="screen scroll">${head}<div class="memmap" id="memMap"></div>${hint}</div>${fab}`;
   }
-  if (!S.outings.length) return `<div class="screen scroll">${head}${emptyState("cam", "Todavía no hay salidas", "Guarden su primera salida juntos. Cuando actives las fotos, sumales imágenes.")}</div>`;
+  if (!S.outings.length) return `<div class="screen scroll">${head}${emptyState("cam", "Todavía no hay salidas", "Guarden su primera salida juntos. Cuando actives las fotos, sumales imágenes.")}</div>${fab}`;
   const cards = S.outings.map((o) => {
-    const cover = o.cover ? `<div class="ph ph-real" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>` : `<div class="ph" style="background:linear-gradient(135deg,#FFD77A,#F0A93C)"><div class="g"></div><span>${o.photo_count ? o.photo_count + " fotos" : "Sin foto"}</span></div>`;
+    const cover = o.cover ? `<div class="ph ph-real" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>` : `<div class="ph" style="background:linear-gradient(135deg,#FFD77A,#F0A93C)"><div class="g"></div><span>${o.photo_count ? o.photo_count + (o.photo_count === 1 ? " foto" : " fotos") : "Sin foto"}</span></div>`;
     const loc = o.lat != null ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#8A8065">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="13" height="13"')} en el mapa</span>` : "";
     return `<div class="card salida"><div data-open-outing="${o.id}">${cover}</div><div class="bd" data-open-outing="${o.id}"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:16px;font-weight:800">${esc(o.title)}</div><div style="font-size:12px;color:#8A8065;white-space:nowrap">${fmtDate(o.taken_at)}</div></div>${o.note ? `<div style="font-size:14px;line-height:1.45">${esc(o.note)}</div>` : ""}<div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px"><div style="display:inline-flex;align-items:center;gap:10px"><div style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#8A8065">${SVG.cam.replace("currentColor", "#F0A93C").replace('width="22" height="22"', 'width="15" height="15"')} ${o.photo_count} ${o.photo_count === 1 ? "foto" : "fotos"}</div>${loc}</div><button class="del" data-del-outing="${o.id}">${SVG.trash}</button></div></div></div>`;
   }).join("");
-  return `<div class="screen scroll">${head}${cards}</div>`;
+  return `<div class="screen scroll">${head}${cards}</div>${fab}`;
 }
 // Mapa de recuerdos: un globito con foto por cada salida ubicada.
 function memMarkerEl(o: Outing) {
@@ -651,6 +654,53 @@ function outingDetailOverlay() {
     <button class="cancel" data-del-outing="${o.id}" style="color:#9C3A27">Eliminar salida</button>
     <button class="cancel" data-act="close-detail">Cerrar</button>
   </div></div>`;
+}
+
+const fmtDay = (ms: number) => new Date(ms).toLocaleDateString("es-UY", { day: "numeric", month: "short" }).replace(".", "");
+async function onImportFiles(files: File[]) {
+  const list = files.filter((f) => f.type.startsWith("image/")).slice(0, 40);
+  if (!list.length) return;
+  S.imp = { groups: [], busy: true, msg: "Leyendo fotos…" }; renderTab();
+  const info = await Promise.all(list.map(async (f) => ({ f, ex: await readExif(f) })));
+  const byDay = new Map<string, { takenAt: number; pts: { lat: number; lng: number }[]; files: File[] }>();
+  for (const { f, ex } of info) {
+    const ts = ex.takenAt ?? f.lastModified ?? Date.now();
+    const d = new Date(ts); const k = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    const g = byDay.get(k) ?? { takenAt: ts, pts: [], files: [] };
+    g.files.push(f); if (ex.lat != null && ex.lng != null) g.pts.push({ lat: ex.lat, lng: ex.lng });
+    g.takenAt = Math.min(g.takenAt, ts); byDay.set(k, g);
+  }
+  const groups = [...byDay.values()].sort((a, b) => b.takenAt - a.takenAt).map((g) => ({
+    title: "Salida del " + fmtDay(g.takenAt), takenAt: g.takenAt, files: g.files,
+    lat: g.pts.length ? g.pts.reduce((s, p) => s + p.lat, 0) / g.pts.length : null,
+    lng: g.pts.length ? g.pts.reduce((s, p) => s + p.lng, 0) / g.pts.length : null,
+  }));
+  S.imp = { groups, busy: false, msg: "" }; renderTab();
+}
+function importOverlay() {
+  const im = S.imp!;
+  const rows = im.groups.map((g, i) => `<div class="improw"><input class="field" data-imp-title="${i}" maxlength="80" value="${esc(g.title)}"><div class="impmeta">${g.files.length} ${g.files.length === 1 ? "foto" : "fotos"} · ${fmtDay(g.takenAt)} · ${g.lat != null ? "lugar detectado" : "sin lugar (lo ponés después)"}</div></div>`).join("");
+  return `<div class="ovl" data-act="close-import"><div class="psheet">
+    <div style="font-size:17px;font-weight:800">Subir fotos</div>
+    <div style="font-size:12.5px;color:#8A8065">Agrupé por día. Podés editar los títulos.</div>
+    <div class="implist">${rows || ""}</div>
+    <div class="amsg" style="text-align:left">${esc(im.msg)}</div>
+    <button class="opt" data-act="confirm-import" ${im.busy ? "disabled" : ""}>${im.busy ? "Un momento…" : "Crear " + im.groups.length + (im.groups.length === 1 ? " salida" : " salidas")}</button>
+    <button class="cancel" data-act="close-import">Cancelar</button>
+  </div></div>`;
+}
+async function confirmImport() {
+  const im = S.imp; if (!im || im.busy) return;
+  im.busy = true; let done = 0, failed = 0;
+  for (const g of im.groups) {
+    im.msg = `Guardando ${++done} de ${im.groups.length}…`; const m = document.querySelector(".psheet .amsg"); if (m) m.textContent = im.msg;
+    const r = await call<any>("POST", "/api/outings", { title: g.title.trim() || "Salida", note: "", taken_at: g.takenAt, lat: g.lat ?? undefined, lng: g.lng ?? undefined });
+    if (r.status !== 200) { failed += g.files.length; continue; }
+    for (const f of g.files) {
+      try { const blob = await resizeImage(f); const x = await fetch(`${API}/api/outings/${r.data.id}/photo`, { method: "POST", headers: { "Content-Type": "image/jpeg", authorization: `Bearer ${getToken()}` }, body: blob }); if (!x.ok) failed++; } catch { failed++; }
+    }
+  }
+  S.imp = null; await loadOutings(); renderTab(); celebrate(failed ? `Listo, ${failed} fotos fallaron` : "Fotos subidas");
 }
 function addOutingOverlay() {
   const ed = S.editOuting;
@@ -867,6 +917,9 @@ document.addEventListener("click", (e) => {
   else if (act === "close-detail") { S.detailOuting = null; renderTab(); }
   else if (act === "confirm-yes") { const c = S.confirmDel; S.confirmDel = null; if (c?.kind === "place") delPlace(c.id); else if (c) { S.detailOuting = null; delOuting(c.id); } }
   else if (act === "confirm-no") { S.confirmDel = null; renderTab(); }
+  else if (act === "import-photos") $("impFiles")?.click();
+  else if (act === "close-import") { S.imp = null; renderTab(); }
+  else if (act === "confirm-import") confirmImport();
   else if (act === "pick-photo") $("outPhoto")?.click();
 });
 // Con el teclado abierto, subo el campo enfocado a la vista (Android achica la pantalla).
@@ -876,7 +929,9 @@ document.addEventListener("focusin", (e) => {
   if (!el.closest(".psheet")) return;
   window.setTimeout(() => { try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch { } }, 280);
 });
+document.addEventListener("input", (e) => { const el = e.target as HTMLInputElement; const i = el.getAttribute?.("data-imp-title"); if (i != null && S.imp) S.imp.groups[+i].title = el.value; });
 document.addEventListener("change", (e) => {
+  if ((e.target as HTMLElement).id === "impFiles") { const inp = e.target as HTMLInputElement; const fs = Array.from(inp.files ?? []); inp.value = ""; onImportFiles(fs); return; }
   if ((e.target as HTMLElement).id === "outPhoto") {
     const f = (($("outPhoto") as HTMLInputElement).files || [])[0];
     const n = $("photoName"); if (n) n.textContent = f ? "Foto lista: " + f.name : "";
