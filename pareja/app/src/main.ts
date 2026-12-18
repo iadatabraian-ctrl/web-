@@ -567,7 +567,9 @@ function personOverlay() {
   const name = isMe ? "Tú" : (S.partner?.name ?? "La otra persona");
   const loc = personLoc(pp.who); const pl = loc ? placeAt(loc.lat, loc.lng) : null;
   const p = S.partnerLoc;
-  const status = isMe ? (S.sharing ? "En vivo" : S.pausedUntil ? "En pausa" : "Sin compartir") : (p?.sharing ? "En vivo · " + agoTxt(p.ts) : (p?.paused_until && p.paused_until > Date.now() ? "En pausa" : "No comparte ahora"));
+  const status0 = isMe ? (S.sharing ? "En vivo" : S.pausedUntil ? "En pausa" : "Sin compartir") : (p?.sharing ? "En vivo · " + agoTxt(p.ts) : (p?.paused_until && p.paused_until > Date.now() ? "En pausa" : "No comparte ahora"));
+  const rk = rideKmh(isMe ? "me" : "pt");
+  const status = rk ? `En movimiento · ${rk} km/h` : status0;
   const dot = (isMe ? S.sharing : !!p?.sharing) ? "#4FA85B" : "#B8B29A";
   const bat = !isMe && p?.sharing && p.battery != null ? `<div class="pst"><b>${p.battery}%</b><span>Batería</span></div>` : "";
   const dist = !isMe && loc && S.myPos ? `<div class="pst"><b>${mTxt(haversine(S.myPos, loc))}</b><span>De distancia</span></div>` : "";
@@ -575,7 +577,7 @@ function personOverlay() {
   const route = !isMe && loc ? `<button class="cancel" data-act="person-route">Cómo llegar</button>` : "";
   const hug = !isMe ? `<button class="opt hugbtn" data-act="send-hug"><img src="icons/${myAnimal()}_hug.png" alt="">Mandarle un abrazo</button>` : "";
   return `<div class="ovl" data-act="close-person"><div class="psheet">
-    <div class="phead"><div class="av" style="background:${isMe ? MEGRAD : PTGRAD}"><img class="an" src="icons/${isMe ? myAnimal() : ptAnimal()}.png" alt=""><span class="s" style="background:${dot}"></span></div><div><div class="pnm">${esc(name)}</div><div class="psub">${esc(status)}</div></div></div>
+    <div class="phead"><div class="av" style="background:${isMe ? MEGRAD : PTGRAD}"><img class="an" src="icons/${isMe ? myAnimal() : ptAnimal()}${rk ? "_moto" : ""}.png" alt=""><span class="s" style="background:${dot}"></span></div><div><div class="pnm">${esc(name)}</div><div class="psub">${esc(status)}</div></div></div>
     <div class="pnow"><div class="pn1">${loc ? "Ahora está en" : "Sin ubicación"}</div><div class="pn2" id="pAddr">Buscando dirección…</div><div class="pn3" id="pSince"></div></div>
     ${bat || dist || place ? `<div class="pstats">${place}${bat}${dist}</div>` : ""}
     <div class="ptit">Recorrido de hoy</div>
@@ -730,6 +732,7 @@ function miniHtml() {
     const pl = placeAt(p!.lat!, p!.lng!);
     if (pl) { where = "En " + pl.name; whereIcon = `<img class="wic" src="icons/${pl.icon}.png" alt="">`; }
     else where = distTo(p!.lat!, p!.lng!);
+    const rk = rideKmh("pt"); if (rk) { where = `En movimiento · ${rk} km/h`; whereIcon = ""; }
   } else {
     where = p?.paused_until && p.paused_until > Date.now() ? "Está en pausa" : "No comparte ahora";
   }
@@ -737,9 +740,9 @@ function miniHtml() {
   const ptBat = sharing && p!.battery != null ? `<div class="bat" style="color:${p!.battery <= 15 ? "#C0442A" : "#4FA85B"}">${SVG.bat}${p!.battery}%</div>` : "";
   // Tu propio estado, en una línea discreta.
   const meDot = S.sharing ? "#4FA85B" : "#B8B29A";
-  const meSub = S.sharing ? "Estás compartiendo en vivo" : (S.pausedUntil ? "Estás en pausa" : "No estás compartiendo");
+  const meSub = S.sharing ? (rideKmh("me") ? `En movimiento · ${rideKmh("me")} km/h` : "Estás compartiendo en vivo") : (S.pausedUntil ? "Estás en pausa" : "No estás compartiendo");
   return `<div class="mcard pt" data-act="person-pt">
-      <div class="av" style="background:${PTGRAD}"><img class="an" src="icons/${ptAnimal()}.png" alt=""><span class="s" style="background:${ptDot}"></span></div>
+      <div class="av" style="background:${PTGRAD}"><img class="an" src="icons/${ptAnimal()}${sharing && rideKmh("pt") ? "_moto" : ""}.png" alt=""><span class="s" style="background:${ptDot}"></span></div>
       <div class="big"><div class="n">${esc(ptName)}</div><div class="where">${whereIcon}${esc(where)}</div>${sharing ? `<div class="addr" id="ptAddr">${esc(S.ptAddr)}</div>` : ""}${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
       ${ptBat}
     </div>
@@ -759,24 +762,34 @@ function mapaScreen() {
 function myAnimal() { return S.who === "mari" ? "terrier" : "leon"; }
 function ptAnimal() { return S.who === "mari" ? "leon" : "terrier"; }
 // Estado del animalito según lo que hace: caminando, durmiendo (de noche y quieto) o cansado (batería baja).
-const moveHist: Record<string, { lat: number; lng: number; ts: number; moveTs: number; speed: number }> = {};
+const moveHist: Record<string, { lat: number; lng: number; ts: number; moveTs: number; speed: number; kmh: number; ride: boolean }> = {};
+const RIDE_ON = 10, RIDE_OFF = 7; // km/h: desde 10 cuenta como "en movimiento" (vehículo/bici); baja de 7 para volver a normal
 function isMoving(key: string, lat: number, lng: number, ts: number): boolean {
   const h = moveHist[key];
-  if (!h) { moveHist[key] = { lat, lng, ts, moveTs: 0, speed: 0 }; return false; }
+  if (!h) { moveHist[key] = { lat, lng, ts, moveTs: 0, speed: 0, kmh: 0, ride: false }; return false; }
   const d = haversine({ lat: h.lat, lng: h.lng }, { lat, lng });
-  if (d > 8) { const dt = Math.max(1, (ts - h.ts) / 1000); h.speed = d / dt; h.moveTs = ts; h.lat = lat; h.lng = lng; h.ts = ts; }
+  if (d > 8) {
+    const dt = Math.max(1, (ts - h.ts) / 1000); h.speed = d / dt; h.moveTs = ts; h.lat = lat; h.lng = lng; h.ts = ts;
+    const inst = h.speed * 3.6; if (inst < 250) h.kmh = h.kmh ? h.kmh * 0.5 + inst * 0.5 : inst; // suavizado: evita saltos por ruido del GPS
+    h.ride = h.ride ? h.kmh >= RIDE_OFF : h.kmh >= RIDE_ON;
+  }
+  if (Date.now() - h.moveTs > 45_000) { h.ride = false; h.kmh = 0; }
   return h.speed > 0.6 && Date.now() - h.moveTs < 90_000;
 }
-function petState(moving: boolean, battery?: number | null): "" | "walk" | "sleep" | "tired" {
+// Velocidad suavizada (km/h) si va "en movimiento" (≥10 km/h sostenido); 0 si no.
+function rideKmh(key: string): number { const h = moveHist[key]; return h?.ride ? Math.round(h.kmh) : 0; }
+function petState(moving: boolean, battery?: number | null, ride = 0): "" | "walk" | "sleep" | "tired" | "ride" {
+  if (ride > 0) return "ride";
   if (battery != null && battery <= 15) return "tired";
   if (moving) return "walk";
   const hr = new Date().getHours();
   return hr >= 23 || hr < 6 ? "sleep" : "";
 }
-function markerEl(animal: string, grad: string, badge: string, ring: boolean, st: "" | "walk" | "sleep" | "tired" = "") {
+function markerEl(animal: string, grad: string, badge: string, ring: boolean, st: "" | "walk" | "sleep" | "tired" | "ride" = "", kmh = 0) {
   if (st === "sleep" || st === "tired") { animal = animal + "_" + st; badge = st === "sleep" ? "💤" : "🪫"; }
-  const d = document.createElement("div"); d.className = "mk" + (st === "walk" ? " walk" : "");
-  d.innerHTML = `<div class="face" style="background:${grad}">${ring ? '<span class="ring"></span>' : ""}<img class="an" src="icons/${animal}.png" alt=""><div class="badge">${badge}</div></div><div class="tail"></div>`;
+  if (st === "ride") { animal = animal + "_moto"; badge = ""; }
+  const d = document.createElement("div"); d.className = "mk" + (st === "walk" ? " walk" : st === "ride" ? " ride" : "");
+  d.innerHTML = `<div class="face" style="background:${grad}">${ring ? '<span class="ring"></span>' : ""}<img class="an" src="icons/${animal}.png" alt="">${st === "ride" ? "" : `<div class="badge">${badge}</div>`}</div><div class="tail"></div>${st === "ride" ? `<div class="spd">${kmh} km/h</div>` : ""}`;
   return d;
 }
 function placeEl(icon: string, name: string) {
@@ -889,13 +902,13 @@ function refreshMarkers(fit = true) {
     const grad = S.sharing ? MEGRAD : MEGRAD_OFF;
     const badge = S.sharing ? SVG.locArrow : SVG.pause;
     if (S.mkMe) { try { S.mkMe.remove(); } catch { } }
-    const meEl = markerEl(myAnimal(), grad, badge, false, S.sharing ? petState(isMoving("me", S.myPos.lat, S.myPos.lng, Date.now())) : ""); meEl.style.cursor = "pointer"; meEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("me"); });
+    const meEl = markerEl(myAnimal(), grad, badge, false, S.sharing ? petState(isMoving("me", S.myPos.lat, S.myPos.lng, Date.now()), null, rideKmh("me")) : "", rideKmh("me")); meEl.style.cursor = "pointer"; meEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("me"); });
     S.mkMe = new maplibregl.Marker({ element: meEl, anchor: "bottom" }).setLngLat([S.myPos.lng, S.myPos.lat]).addTo(S.map);
   }
   const p = S.partnerLoc;
   if (p?.sharing && p.lat != null) {
     if (S.mkPt) { try { S.mkPt.remove(); } catch { } }
-    const ptEl = markerEl(ptAnimal(), PTGRAD, SVG.check, true, petState(isMoving("pt", p.lat!, p.lng!, p.ts ?? Date.now()), p.battery)); ptEl.style.cursor = "pointer"; ptEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("pt"); });
+    const ptEl = markerEl(ptAnimal(), PTGRAD, SVG.check, true, petState(isMoving("pt", p.lat!, p.lng!, p.ts ?? Date.now()), p.battery, rideKmh("pt")), rideKmh("pt")); ptEl.style.cursor = "pointer"; ptEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("pt"); });
     S.mkPt = new maplibregl.Marker({ element: ptEl, anchor: "bottom" }).setLngLat([p.lng!, p.lat!]).addTo(S.map);
   } else if (S.mkPt) { try { S.mkPt.remove(); } catch { } S.mkPt = null; }
   const src = S.map.getSource && S.map.getSource("link"); if (src) (src as any).setData(lineData());
