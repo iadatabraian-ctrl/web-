@@ -1493,7 +1493,7 @@ document.addEventListener("click", (e) => {
   // El fondo del overlay cierra solo si se toca el fondo mismo, no un campo o botón de adentro.
   if (t.classList.contains("ovl") && e.target !== t) return;
   const tab = t.getAttribute("data-tab");
-  if (tab) { S.tab = tab as any; renderTab(); if (tab === "nosotros") loadTogether(); if (tab === "salidas") loadOutings(); if (tab === "lugares") loadPlaces(); return; }
+  if (tab) { if (tab !== S.tab) { tabHist.push(S.tab); if (tabHist.length > 12) tabHist.shift(); } S.tab = tab as any; renderTab(); if (tab === "nosotros") loadTogether(); if (tab === "salidas") loadOutings(); if (tab === "lugares") loadPlaces(); return; }
   const mood = t.getAttribute("data-mood"); if (mood !== null) { S.myMood = mood || null; call("PUT", "/api/mood", { mood: mood || null }).catch(() => {}); if (S.map) refreshMarkers(false); renderTab(); toast(mood ? "Estado cambiado" : "Estado normal", myAnimal() + (mood ? "_" + mood : "")); return; }
   const view = t.getAttribute("data-view"); if (view) { S.salidasView = view as any; renderTab(); return; }
   const oo = t.getAttribute("data-open-outing"); if (oo) { openOuting(oo); return; }
@@ -1567,6 +1567,7 @@ document.addEventListener("focusin", (e) => {
   window.setTimeout(() => { try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch { } }, 280);
 });
 // Botón/gesto "atrás" de Android: cierra lo que esté arriba; si no hay nada, vuelve al mapa; en el mapa minimiza (no cierra) la app.
+const tabHist: string[] = [];
 function handleBack() {
   const stage = $("stage");
   if (S.view === "app" && stage) {
@@ -1574,7 +1575,13 @@ function handleBack() {
     if (S.trips && S.trips.sel !== null) { document.querySelector<HTMLElement>('[data-act="trip-back"]')?.click(); return; }
     const ovls = stage.querySelectorAll<HTMLElement>(".ovl[data-act]");
     if (ovls.length) { ovls[ovls.length - 1].click(); return; }
-    if (S.tab !== "mapa") { document.querySelector<HTMLElement>('nav [data-tab="mapa"]')?.click(); return; }
+    // Sin capas abiertas: vuelve a la pestaña donde estabas antes (y, si no hay, al mapa).
+    if (S.tab !== "mapa" || tabHist.length) {
+      const prev = tabHist.pop() ?? "mapa";
+      S.tab = (prev === S.tab ? "mapa" : prev) as any; renderTab();
+      if (S.tab === "nosotros") loadTogether(); if (S.tab === "salidas") loadOutings(); if (S.tab === "lugares") loadPlaces();
+      return;
+    }
   }
   CapApp.minimizeApp().catch(() => {});
 }
