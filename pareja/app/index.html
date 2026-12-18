@@ -346,6 +346,13 @@ textarea.field{resize:none;min-height:70px;font-family:inherit}
 @keyframes hfloat{0%{transform:translate3d(0,0,0) rotate(0) scale(.2);opacity:0}18%{opacity:var(--o)}100%{transform:translate3d(var(--dx),var(--dy),0) rotate(var(--r)) scale(1.15);opacity:0}}
 .tour>.tcard{position:relative;z-index:2}
 .tour>.hearts{z-index:3}
+.tour.letter{background:linear-gradient(165deg,#F7D8D0,#EFB8AE 70%,#E9A79D)}
+.tcard.paper{background:#FFF9EF;border-radius:6px;padding:34px 28px 30px;text-align:left;box-shadow:0 2px 0 rgba(255,255,255,.8) inset,0 18px 36px rgba(120,50,40,.22),0 2px 6px rgba(120,50,40,.12);border:1px solid #EAD9BD;position:relative}
+.tcard.paper::before{content:"";position:absolute;inset:8px;border:1px solid #EAD3B0;border-radius:3px;pointer-events:none}
+.tcard.paper .ttl{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:600;font-size:26px;color:#7A3B2E;margin:0 0 14px;text-align:left}
+.tcard.paper .tmsg{font-family:Georgia,"Times New Roman",serif;font-size:15.5px;line-height:1.55;color:#4F3D30;text-align:left;white-space:pre-line}
+.tour.letter .tskip{color:#8C5148}
+.tour.letter .pbtn{background:linear-gradient(#C9503F,#B23F30);box-shadow:0 8px 18px rgba(150,50,40,.35)}
 .vtxt{position:absolute;left:0;right:0;top:calc(64px + env(safe-area-inset-top));text-align:center;font-size:36px;font-weight:800;letter-spacing:-.6px;color:#4A3F2E;opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;z-index:2;padding:0 24px}
 .vtxt.on{opacity:1;transform:none}
 .vtour .tfoot{position:relative;z-index:2;padding:0 24px calc(26px + env(safe-area-inset-bottom))}.tour{overflow-y:auto}.tcard{padding:28px 24px;flex:none}.tcard .tmsg{font-size:15px;line-height:1.45}

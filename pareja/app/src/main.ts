@@ -279,7 +279,7 @@ function tourView(who: string) {
       </div>`;
       const v = $("tvid") as HTMLVideoElement, tx = $("vtxt")!;
       if (vd.t1) tx.classList.add("on");
-      const swap = () => { if (vd.f === "bienvenida-abrazo") spawnHearts($("hrt2"), 90, true); tx.classList.remove("on"); window.setTimeout(() => { tx.textContent = vd.t2; tx.classList.add("on"); }, 260); };
+      const swap = () => { tx.classList.remove("on"); window.setTimeout(() => { tx.textContent = vd.t2; tx.classList.add("on"); }, 260); };
       let t = window.setTimeout(swap, vd.at + 1500);
       v.addEventListener("playing", () => { v.classList.add("rdy"); clearTimeout(t); t = window.setTimeout(swap, Math.max(0, vd.at - v.currentTime * 1000)); }, { once: true });
       const reveal = () => $("tnext")?.classList.add("on");
@@ -290,10 +290,11 @@ function tourView(who: string) {
       $("tnext")!.onclick = async () => { clearTimeout(t); clearTimeout(tr); await fadeOut(); if (last) finishTour(); else { i++; render(); } };
       return;
     }
-    root.innerHTML = `<div class="tour">
-      ${who === "mari" && i === 0 ? `<div class="hearts" id="hrt"></div>` : ""}
-      <div class="tcard">
-        <div class="tbig">${s.ic}</div>
+    const letter = who === "mari" && i === 0;
+    root.innerHTML = `<div class="tour${letter ? " letter" : ""}">
+      ${letter ? `<div class="hearts" id="hrt"></div>` : ""}
+      <div class="tcard${letter ? " paper" : ""}">
+        ${letter ? "" : `<div class="tbig">${s.ic}</div>`}
         <div class="ttl">${esc(s.t)}</div>
         <div class="tmsg">${esc(s.m)}</div>
       </div>
