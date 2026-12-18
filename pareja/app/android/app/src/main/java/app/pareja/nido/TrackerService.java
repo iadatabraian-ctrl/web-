@@ -29,7 +29,8 @@ public class TrackerService extends Service implements LocationListener {
     static final String CH = "near_tracking";
     private LocationManager lm;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
-    private long lastSent = 0;
+    private long lastSent = 0, lastGps = 0;
+    private int rejects = 0;
     private Location lastLoc = null;
 
     static void start(Context c) {
@@ -72,8 +73,18 @@ public class TrackerService extends Service implements LocationListener {
 
     @Override
     public void onLocationChanged(Location l) {
-        if (l.getAccuracy() > 150) return;
+        // Antenas/Wi-Fi dan saltos de kilómetros: sólo se aceptan con buena precisión y, si hubo GPS reciente, se ignoran.
+        boolean gps = LocationManager.GPS_PROVIDER.equals(l.getProvider());
         long now = System.currentTimeMillis();
+        if (gps) lastGps = now;
+        else if (l.getAccuracy() > 60 || now - lastGps < 60000) return;
+        if (l.getAccuracy() > 100) return;
+        // Salto imposible respecto del último punto (>50 m/s): se descarta, salvo que se repita 3 veces (movimiento real).
+        if (lastLoc != null) {
+            float dt = Math.max(1f, (now - lastSent) / 1000f);
+            if (l.distanceTo(lastLoc) / dt > 50 && ++rejects < 3) return;
+        }
+        rejects = 0;
         // Evita ráfagas: mínimo 8 s entre envíos, salvo que se haya movido bastante.
         if (now - lastSent < 8000 && (lastLoc == null || l.distanceTo(lastLoc) < 40)) return;
         lastSent = now; lastLoc = l;

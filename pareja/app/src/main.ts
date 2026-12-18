@@ -1,6 +1,6 @@
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { API, call, getToken, setToken } from "./api";
+import { API, call, getToken, setToken, net } from "./api";
 import { readExif } from "./exif";
 import { startSharing, stopSharing, setupStatus, openAppSettings, requestBattery, openAutostart, requestLocationPerm } from "./tracking";
 import { Capacitor } from "@capacitor/core";
@@ -350,12 +350,21 @@ function logout() {
 
 // ---------- APP SHELL ----------
 function chipHtml() {
+  if (net.off || !navigator.onLine) return `<button class="chip" id="chip" style="background:#3D3A2E;color:#fff" data-act="open-settings"><span class="dot"><i style="background:#F2B84B;animation:none"></i></span>Sin conexión</button>`;
   const live = S.sharing;
   const bg = live ? "#E8F5E6" : "#F2F0EC";
   const col = live ? "#2E6B37" : "#8A8065";
   const dot = live ? "#4FA85B" : "#B8B29A";
   return `<button class="chip" id="chip" style="background:${bg};color:${col}" data-act="open-settings"><span class="dot"><i style="background:${dot}"></i></span>${live ? "En vivo" : "En pausa"}</button>`;
 }
+function paintOffline() {
+  const b = $("offbar"); if (b) b.style.display = net.off || !navigator.onLine ? "block" : "none";
+  const chip = $("chip");
+  if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); const nc = h.firstElementChild as HTMLElement; if (nc.outerHTML !== chip.outerHTML) chip.replaceWith(nc); }
+}
+window.addEventListener("netchange", paintOffline);
+window.addEventListener("offline", paintOffline);
+window.addEventListener("online", () => { paintOffline(); if (S.view === "app") renderTab(); });
 function appView() {
   teardown(); S.view = "app";
   root.innerHTML = `
@@ -363,6 +372,7 @@ function appView() {
       <div class="brand"><div class="logo">${ICON("pin")}</div>Near</div>
       <div class="hgroup">${chipHtml()}<button class="gear" data-act="open-settings">${SVG.gear}</button></div>
     </div>
+    <div id="offbar" style="display:none">Sin conexión · mostrando lo último guardado</div>
     <div id="stage"></div>
     <nav id="nav">
       <button data-tab="mapa">${NAV.mapa}<span>Mapa</span></button>
@@ -371,6 +381,7 @@ function appView() {
       <button data-tab="nosotros">${NAV.nosotros}<span>Nosotros</span></button>
     </nav>`;
   hydrateCache();
+  paintOffline();
   renderTab();
   loadPlaces(); loadTogether(); loadOutings();
   if (S.partner) { tick(); connectWs(); S.poll = window.setInterval(tick, 60000); }
@@ -620,7 +631,21 @@ function initMap() {
 }
 // ---- Recorrido de hoy (últimas 24 h) ----
 const TRAIL_GAP_MS = 15 * 60_000; // si hay un hueco mayor (pausa, sin señal) se corta la línea
-function trailSegs(pts: number[][]): number[][][] {
+// Descarta saltos imposibles (>50 m/s ≈ 180 km/h respecto del último punto válido): son errores del GPS/antenas.
+function cleanTrail(pts: number[][]): number[][] {
+  const out: number[][] = [];
+  for (const p of pts) {
+    const l = out[out.length - 1];
+    if (l) {
+      const dt = Math.max(1, (p[0] - l[0]) / 1000);
+      if (haversine({ lat: l[1], lng: l[2] }, { lat: p[1], lng: p[2] }) / dt > 50) continue;
+    }
+    out.push(p);
+  }
+  return out;
+}
+function trailSegs(pts0: number[][]): number[][][] {
+  const pts = cleanTrail(pts0);
   const segs: number[][][] = []; let cur: number[][] = []; let lastTs = 0;
   for (const [ts, lat, lng] of pts) {
     if (cur.length && ts - lastTs > TRAIL_GAP_MS) { if (cur.length > 1) segs.push(cur); cur = []; }

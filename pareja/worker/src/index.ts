@@ -228,7 +228,7 @@ app.post("/api/location", async (c) => {
   ).bind(id, b.lat, b.lng, b.accuracy ?? null, battery, now()).run();
   c.executionCtx.waitUntil(notifyPartner(c, id, { type: "loc", lat: b.lat, lng: b.lng, accuracy: b.accuracy ?? null, battery, ts: now() }));
   c.executionCtx.waitUntil(processLocation(c, id, b.lat, b.lng));
-  c.executionCtx.waitUntil(recordTrail(c, id, b.lat, b.lng));
+  if (!(typeof b.accuracy === "number" && b.accuracy > 80)) c.executionCtx.waitUntil(recordTrail(c, id, b.lat, b.lng));
   return c.json({ ok: true });
 });
 
@@ -291,6 +291,8 @@ const TRAIL_MIN_DIST_M = 50;            // …o cada 50 m, lo que pase primero
 async function recordTrail(c: { env: Env }, id: string, lat: number, lng: number) {
   const t = now();
   const last = await c.env.DB.prepare("SELECT ts,lat,lng FROM trail_points WHERE user_id = ? ORDER BY ts DESC LIMIT 1").bind(id).first<{ ts: number; lat: number; lng: number }>();
+  // Salto imposible (>50 m/s ≈ 180 km/h): error de GPS/antenas, no se guarda en el recorrido.
+  if (last && distM(last.lat, last.lng, lat, lng) / Math.max(1, (t - last.ts) / 1000) > 50) return;
   if (last && t - last.ts < TRAIL_MIN_GAP_MS && distM(last.lat, last.lng, lat, lng) < TRAIL_MIN_DIST_M) return;
   await c.env.DB.prepare("INSERT INTO trail_points (user_id,ts,lat,lng) VALUES (?,?,?,?)").bind(id, t, lat, lng).run();
   await c.env.DB.prepare("DELETE FROM trail_points WHERE user_id = ? AND ts < ?").bind(id, t - TRAIL_TTL_MS).run();
