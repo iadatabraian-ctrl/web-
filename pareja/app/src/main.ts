@@ -1,3 +1,4 @@
+import { App as CapApp } from "@capacitor/app";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { API, call, getToken, setToken, net } from "./api";
@@ -1186,13 +1187,27 @@ function openOuting(id: string) {
   const o = (S.outings ?? []).find((x) => x.id === id); if (!o) return;
   S.detailOuting = o; S.detailPhotos = []; renderTab(); setTimeout(fillAddrs, 0); if (o.photo_count > 0) loadDetailPhotos(id);
 }
+// Cambia de foto sin redibujar toda la pantalla (evita el parpadeo del fondo).
+function viewerGo(d: number) {
+  const v = S.viewer; if (!v || v.ids.length < 2) return;
+  const n = v.ids.length; v.i = (v.i + d + n) % n;
+  const needBar = v.confirm; v.confirm = false;
+  if (needBar) { renderTab(); return; }
+  const img = document.querySelector<HTMLElement>(".viewer .vimg"), cnt = document.querySelector<HTMLElement>(".viewer .vcnt");
+  if (!img) { renderTab(); return; }
+  img.style.backgroundImage = `url('${API}/photo/${v.ids[v.i]}?t=${getToken()}')`;
+  img.classList.remove("slide"); void img.offsetWidth; img.classList.add("slide");
+  if (cnt) cnt.textContent = `${v.i + 1} / ${n}`;
+  for (const k of [1, -1]) { const im = new Image(); im.src = `${API}/photo/${v.ids[(v.i + k + n) % n]}?t=${getToken()}`; }
+}
 function viewerOverlay() {
   const v = S.viewer!; const id = v.ids[v.i];
   const nav = v.ids.length > 1 ? `<button class="vnav l" data-act="viewer-prev" aria-label="Anterior">‹</button><button class="vnav r" data-act="viewer-next" aria-label="Siguiente">›</button>` : "";
   const bar = v.confirm
     ? `<div class="vconf"><span>¿Borrar esta foto?</span><button data-act="viewer-del-yes">${v.busy ? "Borrando…" : "Borrar"}</button><button class="g" data-act="viewer-del-no">Cancelar</button></div>`
     : `<button class="vbtn" data-act="viewer-del" aria-label="Borrar foto">${SVG.trash}</button>`;
-  return `<div class="viewer"><div class="vtop"><button class="vbtn" data-act="viewer-close" aria-label="Cerrar">✕</button><div class="vcnt">${v.i + 1} / ${v.ids.length}</div>${bar}</div><div class="vimg" style="background-image:url('${API}/photo/${id}?t=${getToken()}')"></div>${nav}</div>`;
+  const quiet = (v as any).shown ? " noanim" : ""; (v as any).shown = true;
+  return `<div class="viewer${quiet}"><div class="vtop"><button class="vbtn" data-act="viewer-close" aria-label="Cerrar">✕</button><div class="vcnt">${v.i + 1} / ${v.ids.length}</div>${bar}</div><div class="vimg" style="background-image:url('${API}/photo/${id}?t=${getToken()}')"></div>${nav}</div>`;
 }
 async function viewerDelete() {
   const v = S.viewer; if (!v || v.busy) return;
@@ -1519,8 +1534,8 @@ document.addEventListener("click", (e) => {
   else if (act === "trip-back") { if (S.trips) { closeTripMap(); S.trips.sel = null; renderTab(); } }
   else if (act === "person-route") { const l = personLoc("pt"); if (l) window.open(`https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}&travelmode=walking`, "_blank"); }
   else if (act === "viewer-close") { S.viewer = null; renderTab(); }
-  else if (act === "viewer-next" && S.viewer) { S.viewer.i = (S.viewer.i + 1) % S.viewer.ids.length; S.viewer.confirm = false; renderTab(); }
-  else if (act === "viewer-prev" && S.viewer) { S.viewer.i = (S.viewer.i - 1 + S.viewer.ids.length) % S.viewer.ids.length; S.viewer.confirm = false; renderTab(); }
+  else if (act === "viewer-next" && S.viewer) viewerGo(1);
+  else if (act === "viewer-prev" && S.viewer) viewerGo(-1);
   else if (act === "viewer-del" && S.viewer) { S.viewer.confirm = true; renderTab(); }
   else if (act === "viewer-del-no" && S.viewer) { S.viewer.confirm = false; renderTab(); }
   else if (act === "viewer-del-yes") viewerDelete();
@@ -1538,12 +1553,25 @@ document.addEventListener("focusin", (e) => {
   if (!el.closest(".psheet")) return;
   window.setTimeout(() => { try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch { } }, 280);
 });
+// Botón/gesto "atrás" de Android: cierra lo que esté arriba; si no hay nada, vuelve al mapa; en el mapa minimiza (no cierra) la app.
+function handleBack() {
+  const stage = $("stage");
+  if (S.view === "app" && stage) {
+    const vw = document.querySelector<HTMLElement>('.viewer [data-act="viewer-close"]'); if (vw) { vw.click(); return; }
+    if (S.trips && S.trips.sel !== null) { document.querySelector<HTMLElement>('[data-act="trip-back"]')?.click(); return; }
+    const ovls = stage.querySelectorAll<HTMLElement>(".ovl[data-act]");
+    if (ovls.length) { ovls[ovls.length - 1].click(); return; }
+    if (S.tab !== "mapa") { document.querySelector<HTMLElement>('nav [data-tab="mapa"]')?.click(); return; }
+  }
+  CapApp.minimizeApp().catch(() => {});
+}
+if (Capacitor.isNativePlatform()) CapApp.addListener("backButton", handleBack);
 let swipeX = 0;
 document.addEventListener("touchstart", (e) => { if ((e.target as HTMLElement).closest?.(".viewer")) swipeX = e.touches[0].clientX; }, { passive: true });
 document.addEventListener("touchend", (e) => {
   if (!S.viewer || !(e.target as HTMLElement).closest?.(".viewer")) return;
   const dx = e.changedTouches[0].clientX - swipeX; if (Math.abs(dx) < 50 || S.viewer.ids.length < 2) return;
-  const n = S.viewer.ids.length; S.viewer.i = (S.viewer.i + (dx < 0 ? 1 : -1) + n) % n; S.viewer.confirm = false; renderTab();
+  viewerGo(dx < 0 ? 1 : -1);
 });
 let srchT = 0;
 document.addEventListener("input", (e) => {
