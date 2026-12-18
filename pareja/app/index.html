@@ -327,7 +327,18 @@ textarea.field{resize:none;min-height:70px;font-family:inherit}
 .tcard .tmsg{white-space:pre-line}
 .vtour{padding:0;gap:0;overflow:hidden;background:linear-gradient(#F6ECD6,#F3E6D1);justify-content:flex-end}
 .vtour video{position:absolute;left:-7%;bottom:0;width:114%;height:auto;pointer-events:none}
-.vtxt{position:absolute;left:0;right:0;top:calc(64px + env(safe-area-inset-top));text-align:center;font-size:27px;font-weight:800;letter-spacing:-.4px;color:#4A3F2E;opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;z-index:2;padding:0 24px}
+.tour,.authwrap{animation:pgIn .45s cubic-bezier(.2,.8,.2,1) both}
+.tour.out,.authwrap.out{animation:pgOut .23s ease-in both}
+@keyframes pgIn{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+@keyframes pgOut{from{opacity:1;transform:none}to{opacity:0;transform:translateX(-26px)}}
+.vtour video{will-change:transform;transform:translateZ(0);backface-visibility:hidden}
+.asktour .askmid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:0 30px 90px;text-align:center}
+.askq{width:132px;height:132px;border-radius:42px;display:flex;align-items:center;justify-content:center;font-size:78px;font-weight:800;color:#F7634A;background:linear-gradient(145deg,#FFF3D4,#FFE2A6);box-shadow:0 14px 28px rgba(224,85,63,.2),inset 0 2px 3px rgba(255,255,255,.9);animation:askpop 1.6s ease-in-out infinite}
+@keyframes askpop{0%,100%{transform:scale(1) rotate(-3deg)}50%{transform:scale(1.06) rotate(3deg)}}
+.askt{font-size:34px;line-height:1.15;font-weight:800;letter-spacing:-.6px;color:#4A3F2E}
+.pbtn.late{opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .45s,transform .45s}
+.pbtn.late.on{opacity:1;pointer-events:auto;transform:none}
+.vtxt{position:absolute;left:0;right:0;top:calc(64px + env(safe-area-inset-top));text-align:center;font-size:36px;font-weight:800;letter-spacing:-.6px;color:#4A3F2E;opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;z-index:2;padding:0 24px}
 .vtxt.on{opacity:1;transform:none}
 .vtour .tfoot{position:relative;z-index:2;padding:0 24px calc(26px + env(safe-area-inset-bottom))}.tour{overflow-y:auto}.tcard{padding:28px 24px;flex:none}.tcard .tmsg{font-size:15px;line-height:1.45}
 .heroChev{border:0;background:none;color:inherit;padding:0}button.seg{border:0;font-family:inherit;cursor:pointer}

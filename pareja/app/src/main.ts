@@ -177,6 +177,19 @@ function celebrate(text: string, done?: () => void, img?: string) {
   }, 1500);
 }
 
+// Transición entre pantallas: sale la actual y entra la siguiente.
+function fadeOut(): Promise<void> {
+  const el = root.firstElementChild as HTMLElement | null;
+  if (!el) return Promise.resolve();
+  el.classList.add("out");
+  return new Promise((r) => window.setTimeout(r, 230));
+}
+let preVid: HTMLVideoElement[] = [];
+function preloadVideos(files: string[]) {
+  const probe = document.createElement("video");
+  const ext = probe.canPlayType('video/mp4; codecs="avc1.42E01E"') ? "mp4" : "webm";
+  preVid = files.map((f) => { const v = document.createElement("video"); v.preload = "auto"; v.muted = true; v.src = `${f}.${ext}`; v.load(); return v; });
+}
 // ---------- QUIÉN SOS ----------
 function whoView(msg = "") {
   teardown(); S.view = "auth"; killMap("map"); S.mkMe = null; S.mkPt = null; S.placeMk = []; S.lastTab = "";
@@ -196,7 +209,7 @@ async function claim(who: string) {
   const r = await call<any>("POST", "/claim", { key: PAIR_KEY, who });
   if (r.data?.token) {
     setToken(r.data.token); S.who = who;
-    if (!localStorage.getItem("near_tour_done")) tourView(who);
+    if (!localStorage.getItem("near_tour_done")) { await fadeOut(); tourView(who); }
     else await home();
   } else {
     if (box) box.textContent = r.status === 0 ? "Sin conexión. Probá de nuevo." : (r.data?.error ?? "No se pudo entrar.");
@@ -216,29 +229,42 @@ function tourView(who: string) {
     { ic: `<div class="tpair"><img src="icons/leon.png" alt=""><img src="icons/terrier.png" alt=""></div>`, t: "Nosotros dos", m: avatarMsg },
   );
   else slides.push(
-    { ic: "", t: "", m: "", vid: { f: "bienvenida-terrier", bg: "#F6ECD6,#F3E6D1", t1: "Adivina qué eres tú", t2: "Esta eres tú", at: 4300 } } as any,
-    { ic: "", t: "", m: "", vid: { f: "bienvenida-leon", bg: "#F0E5CF,#F1E8D3", t1: "", t2: "Y yo soy este", at: 3600 } } as any,
+    { ic: "", t: "", m: "", ask: true } as any,
+    { ic: "", t: "", m: "", vid: { f: "bienvenida-terrier", bg: "#F6ECD6,#F3E6D1", t1: "", t2: "Esta eres tú", at: 3300 } } as any,
+    { ic: "", t: "", m: "", vid: { f: "bienvenida-leon", bg: "#F0E5CF,#F1E8D3", t1: "", t2: "Y yo soy este", at: 2800 } } as any,
   );
+  if (who === "mari") preloadVideos(["bienvenida-terrier", "bienvenida-leon"]);
   let i = 0;
   const render = () => {
     const s = slides[i];
     const last = i === slides.length - 1;
     const dots = slides.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("");
+    if ((s as any).ask) {
+      root.innerHTML = `<div class="tour vtour asktour" style="background:linear-gradient(#F6ECD6,#F3E6D1)">
+        <div class="askmid"><div class="askq">?</div><div class="askt">Adivina qué avatar vas a ser tú</div></div>
+        <div class="tfoot"><div class="dots">${dots}</div><button class="pbtn" id="tnext">Siguiente</button></div>
+      </div>`;
+      $("tnext")!.onclick = async () => { await fadeOut(); i++; render(); };
+      return;
+    }
     const vd = (s as any).vid as { f: string; bg: string; t1: string; t2: string; at: number } | undefined;
     if (vd) {
       const [c1, c2] = vd.bg.split(",");
       root.innerHTML = `<div class="tour vtour" style="background:linear-gradient(${c1},${c2})">
         <div class="vtxt" id="vtxt">${esc(vd.t1)}</div>
-        <video id="tvid" muted playsinline autoplay preload="auto" aria-hidden="true"><source src="${vd.f}.webm" type="video/webm"><source src="${vd.f}.mp4" type="video/mp4"></video>
-        <div class="tfoot"><div class="dots">${dots}</div><button class="pbtn" id="tnext">${last ? "Empezar" : "Siguiente"}</button></div>
+        <video id="tvid" muted playsinline autoplay preload="auto" aria-hidden="true"><source src="${vd.f}.mp4" type="video/mp4"><source src="${vd.f}.webm" type="video/webm"></video>
+        <div class="tfoot"><div class="dots">${dots}</div><button class="pbtn late" id="tnext">${last ? "Empezar" : "Siguiente"}</button></div>
       </div>`;
       const v = $("tvid") as HTMLVideoElement, tx = $("vtxt")!;
       if (vd.t1) tx.classList.add("on");
       const swap = () => { tx.classList.remove("on"); window.setTimeout(() => { tx.textContent = vd.t2; tx.classList.add("on"); }, 260); };
       let t = window.setTimeout(swap, vd.at + 1500);
       v.addEventListener("playing", () => { clearTimeout(t); t = window.setTimeout(swap, Math.max(0, vd.at - v.currentTime * 1000)); }, { once: true });
+      const reveal = () => $("tnext")?.classList.add("on");
+      v.addEventListener("ended", reveal, { once: true });
+      const tr = window.setTimeout(reveal, 9000);
       v.play().catch(() => {});
-      $("tnext")!.onclick = () => { clearTimeout(t); if (last) finishTour(); else { i++; render(); } };
+      $("tnext")!.onclick = async () => { clearTimeout(t); clearTimeout(tr); await fadeOut(); if (last) finishTour(); else { i++; render(); } };
       return;
     }
     root.innerHTML = `<div class="tour">
@@ -253,8 +279,8 @@ function tourView(who: string) {
         ${last ? "" : `<button class="tskip" id="tskip">Saltar</button>`}
       </div>
     </div>`;
-    $("tnext")!.onclick = () => { if (last) finishTour(); else { i++; render(); } };
-    const sk = $("tskip"); if (sk) sk.onclick = finishTour;
+    $("tnext")!.onclick = async () => { await fadeOut(); if (last) finishTour(); else { i++; render(); } };
+    const sk = $("tskip"); if (sk) sk.onclick = async () => { await fadeOut(); finishTour(); };
   };
   render();
 }
