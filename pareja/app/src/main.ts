@@ -250,9 +250,9 @@ function tourView(who: string) {
   );
   else slides.push(
     { ic: "", t: "", m: "", ask: true } as any,
-    { ic: "", t: "", m: "", vid: { f: "bienvenida-terrier", bg: "#F6ECD6,#F3E6D1", t1: "", t2: "Esta eres tú", at: 3300 } } as any,
-    { ic: "", t: "", m: "", vid: { f: "bienvenida-leon", bg: "#F0E5CF,#F1E8D3", t1: "", t2: "Y yo soy este", at: 2800 } } as any,
-    { ic: "", t: "", m: "", vid: { f: "bienvenida-abrazo", bg: "#F3E8D2,#F3E8D2", t1: "", t2: "Y juntos", at: 3300 } } as any,
+    { ic: "", t: "", m: "", vid: { f: "bienvenida-terrier", bg: "#F7EBD6,#F4EAD4", t1: "", t2: "Esta eres tú", at: 700 } } as any,
+    { ic: "", t: "", m: "", vid: { f: "bienvenida-leon", bg: "#EFE5CF,#F2E9D5", t1: "", t2: "Este soy yo", at: 600 } } as any,
+    { ic: "", t: "", m: "", vid: { f: "bienvenida-abrazo", bg: "#EDE3CD,#EDE2CE", t1: "", t2: "Estos somos nosotros juntos", at: 1500 } } as any,
   );
   if (who === "mari") preloadVideos(["bienvenida-terrier", "bienvenida-leon", "bienvenida-abrazo"]);
   let i = 0;
@@ -271,7 +271,7 @@ function tourView(who: string) {
     const vd = (s as any).vid as { f: string; bg: string; t1: string; t2: string; at: number } | undefined;
     if (vd) {
       const [c1, c2] = vd.bg.split(",");
-      root.innerHTML = `<div class="tour vtour" style="background:linear-gradient(${c1},${c2})">
+      root.innerHTML = `<div class="tour vtour${vd.f === "bienvenida-leon" ? " vsm" : ""}" style="background:linear-gradient(${c1},${c2})">
         <div class="vtxt" id="vtxt">${esc(vd.t1)}</div>
         <video id="tvid" muted playsinline autoplay preload="auto" aria-hidden="true" poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><source src="${vd.f}.mp4" type="video/mp4"><source src="${vd.f}.webm" type="video/webm"></video>
         <div class="hearts" id="hrt2"></div>
