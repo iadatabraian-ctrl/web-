@@ -35,6 +35,7 @@ async function notifyPartner(c: { env: Env }, userId: string, message: unknown) 
   const stub = c.env.ROOM.get(c.env.ROOM.idFromName(cid));
   await stub.fetch("https://room/broadcast", { method: "POST", body: JSON.stringify({ from: userId, message }) });
 }
+const animalOf = (id: string) => (id === "near-mari" ? "🐶" : "🦭");
 async function nameOf(c: { env: Env }, userId: string) {
   const u = await c.env.DB.prepare("SELECT name FROM users WHERE id = ?").bind(userId).first<{ name: string }>();
   return u?.name ?? "Tu persona";
@@ -200,7 +201,7 @@ app.put("/api/sharing", async (c) => {
     await closeTogether(c, id); // si deja de compartir, corta el tramo "juntos"
     c.executionCtx.waitUntil(notifyPartner(c, id, { type: "stopped" }));
     c.executionCtx.waitUntil(
-      nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${n} pausó su ubicación`)),
+      nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${animalOf(id)} ${n} pausó su ubicación`)),
     );
   }
   return c.json({ enabled: !!enabled, paused_until: pausedUntil });
@@ -229,6 +230,17 @@ app.post("/api/location", async (c) => {
   c.executionCtx.waitUntil(notifyPartner(c, id, { type: "loc", lat: b.lat, lng: b.lng, accuracy: b.accuracy ?? null, battery, ts: now() }));
   c.executionCtx.waitUntil(processLocation(c, id, b.lat, b.lng));
   if (!(typeof b.accuracy === "number" && b.accuracy > 80)) c.executionCtx.waitUntil(recordTrail(c, id, b.lat, b.lng));
+  return c.json({ ok: true });
+});
+
+// "Toque": un abrazo a la otra persona (animación en la app + notificación).
+app.post("/api/nudge", async (c) => {
+  const id = c.get("userId");
+  const b = await c.req.json<{ kind?: string }>().catch(() => ({} as { kind?: string }));
+  const kind = b.kind === "hug" ? "hug" : "hug";
+  const n = await nameOf(c, id);
+  c.executionCtx.waitUntil(notifyPartner(c, id, { type: "nudge", kind, from: n }));
+  c.executionCtx.waitUntil(pushToPartner(c, id, "Near", `${animalOf(id)} ${n} te mandó un abrazo`));
   return c.json({ ok: true });
 });
 
@@ -342,14 +354,14 @@ async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promi
     if (inPlace) {
       c.executionCtx.waitUntil(notifyPartner(c, id, { type: "arrival", place: inPlace.name }));
       c.executionCtx.waitUntil(
-        nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${n} llegó a ${inPlace.name}`)),
+        nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${animalOf(id)} ${n} llegó a ${inPlace.name}`)),
       );
     } else if (prevId) {
       const left = (places.results ?? []).find((x) => x.id === prevId);
       if (left) {
         c.executionCtx.waitUntil(notifyPartner(c, id, { type: "departure", place: left.name }));
         c.executionCtx.waitUntil(
-          nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${n} salió de ${left.name}`)),
+          nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${animalOf(id)} ${n} salió de ${left.name}`)),
         );
       }
     }

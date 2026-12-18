@@ -150,16 +150,16 @@ function segToHM(s: number) {
 function fmtDate(ts: number) {
   return new Date(ts).toLocaleDateString("es-UY", { day: "numeric", month: "short" });
 }
-function toast(msg: string) {
+function toast(msg: string, img?: string) {
   const old = $("nt"); if (old) old.remove();
   const t = document.createElement("div");
-  t.className = "toast"; t.id = "nt"; t.innerHTML = SVG.bell + esc(msg);
+  t.className = "toast"; t.id = "nt"; t.innerHTML = (img ? `<img class="tan" src="icons/${img}.png" alt="">` : SVG.bell) + esc(msg);
   root.appendChild(t);
   clearTimeout(S.toastT); S.toastT = window.setTimeout(() => $("nt")?.remove(), 3000);
 }
 // Confirmación a pantalla completa: el animalito salta desde abajo y aparece el texto.
-function celebrate(text: string, done?: () => void) {
-  const animal = S.who === "mari" ? "terrier_cel" : "leon_cel";
+function celebrate(text: string, done?: () => void, img?: string) {
+  const animal = img ?? (S.who === "mari" ? "terrier_cel" : "leon_cel");
   $("celebrate")?.remove();
   const el = document.createElement("div");
   el.className = "celebrate"; el.id = "celebrate";
@@ -527,13 +527,15 @@ function personOverlay() {
   const dist = !isMe && loc && S.myPos ? `<div class="pst"><b>${mTxt(haversine(S.myPos, loc))}</b><span>De distancia</span></div>` : "";
   const place = pl ? `<div class="pst"><b>${esc(pl.name)}</b><span>Lugar guardado</span></div>` : "";
   const route = !isMe && loc ? `<button class="cancel" data-act="person-route">Cómo llegar</button>` : "";
+  const hug = !isMe ? `<button class="opt hugbtn" data-act="send-hug"><img src="icons/${myAnimal()}_hug.png" alt="">Mandarle un abrazo</button>` : "";
   return `<div class="ovl" data-act="close-person"><div class="psheet">
     <div class="phead"><div class="av" style="background:${isMe ? MEGRAD : PTGRAD}"><img class="an" src="icons/${isMe ? myAnimal() : ptAnimal()}.png" alt=""><span class="s" style="background:${dot}"></span></div><div><div class="pnm">${esc(name)}</div><div class="psub">${esc(status)}</div></div></div>
     <div class="pnow"><div class="pn1">${loc ? "Ahora está en" : "Sin ubicación"}</div><div class="pn2" id="pAddr">Buscando dirección…</div><div class="pn3" id="pSince"></div></div>
     ${bat || dist || place ? `<div class="pstats">${place}${bat}${dist}</div>` : ""}
     <div class="ptit">Recorrido de hoy</div>
     <div class="ptl" id="pTl"></div>
-    <button class="opt" data-act="person-trail">Ver recorrido en el mapa</button>
+    ${hug}
+    <button class="opt" data-act="person-trail">Ver recorridos</button>
     ${route}
     <button class="cancel" data-act="close-person">Cerrar</button>
   </div></div>`;
@@ -569,6 +571,7 @@ async function openPerson(who: "me" | "pt") {
 }
 
 // ---------- RECORRIDOS (viajes de las últimas 24 h, cada uno con su mapa) ----------
+function emptyPet(text: string) { return `<div class="pload emp"><img src="icons/${myAnimal()}_sleep.png" alt=""><span>${text}</span></div>`; }
 function tripsOf(pts: number[][]): Trip[] {
   return buildTimeline(pts)
     .filter((x): x is Move => x.kind === "move" && x.m >= 150 && x.to - x.from >= 2 * 60_000 && (x.pts?.length ?? 0) > 1)
@@ -596,7 +599,7 @@ function tripsOverlay() {
   }
   const list = T.data ? T.data[T.who] : null;
   const body = list === null ? `<div class="pload">Cargando recorridos…</div>`
-    : !list.length ? `<div class="pload">No hay recorridos en las últimas 24 h. Aparecen cuando hay un traslado de más de 150 m.</div>`
+    : !list.length ? `${emptyPet("No hay recorridos en las últimas 24 h. Aparecen cuando hay un traslado de más de 150 m.")}`
     : list.map((t, i) => `<button class="tcardx" data-trip="${i}"><div class="tmini" data-mi="${i}"></div><div class="ttx"><b data-tl="${i}">Recorrido</b><span>${hhmm(t.from)} – ${hhmm(t.to)} · ${durTxt(t.to - t.from)} · ${mTxt(t.m)}</span></div></button>`).join("");
   return `<div class="ovl" data-act="close-trips"><div class="psheet" style="max-height:92%">
     <div class="ptit" style="font-size:16px">Recorridos · últimas 24 h</div>
@@ -709,8 +712,24 @@ function mapaScreen() {
 // Quién es qué animal: vos y la otra persona, según con qué perfil entraste.
 function myAnimal() { return S.who === "mari" ? "terrier" : "leon"; }
 function ptAnimal() { return S.who === "mari" ? "leon" : "terrier"; }
-function markerEl(animal: string, grad: string, badge: string, ring: boolean) {
-  const d = document.createElement("div"); d.className = "mk";
+// Estado del animalito según lo que hace: caminando, durmiendo (de noche y quieto) o cansado (batería baja).
+const moveHist: Record<string, { lat: number; lng: number; ts: number; moveTs: number; speed: number }> = {};
+function isMoving(key: string, lat: number, lng: number, ts: number): boolean {
+  const h = moveHist[key];
+  if (!h) { moveHist[key] = { lat, lng, ts, moveTs: 0, speed: 0 }; return false; }
+  const d = haversine({ lat: h.lat, lng: h.lng }, { lat, lng });
+  if (d > 8) { const dt = Math.max(1, (ts - h.ts) / 1000); h.speed = d / dt; h.moveTs = ts; h.lat = lat; h.lng = lng; h.ts = ts; }
+  return h.speed > 0.6 && Date.now() - h.moveTs < 90_000;
+}
+function petState(moving: boolean, battery?: number | null): "" | "walk" | "sleep" | "tired" {
+  if (battery != null && battery <= 15) return "tired";
+  if (moving) return "walk";
+  const hr = new Date().getHours();
+  return hr >= 23 || hr < 6 ? "sleep" : "";
+}
+function markerEl(animal: string, grad: string, badge: string, ring: boolean, st: "" | "walk" | "sleep" | "tired" = "") {
+  if (st === "sleep" || st === "tired") { animal = animal + "_" + st; badge = st === "sleep" ? "💤" : "🪫"; }
+  const d = document.createElement("div"); d.className = "mk" + (st === "walk" ? " walk" : "");
   d.innerHTML = `<div class="face" style="background:${grad}">${ring ? '<span class="ring"></span>' : ""}<img class="an" src="icons/${animal}.png" alt=""><div class="badge">${badge}</div></div><div class="tail"></div>`;
   return d;
 }
@@ -811,24 +830,31 @@ function lineData(): any {
   if (S.myPos && S.partnerLoc?.sharing && S.partnerLoc.lat != null) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: [[S.myPos.lng, S.myPos.lat], [S.partnerLoc.lng, S.partnerLoc.lat]] } });
   return { type: "FeatureCollection", features: feats };
 }
+// Barra de distancia: las dos mascotas se acercan a medida que se acercan ustedes; a menos de 100 m se juntan.
+function distBar(d: number) {
+  const p = Math.min(1, Math.max(0, Math.log(Math.max(d, 100) / 100) / Math.log(50)));
+  const together = d < 100;
+  const w = together ? 0 : Math.round(34 + p * 96);
+  return `<img class="da" src="icons/${ptAnimal()}${together ? "_hug" : ""}.png" alt=""><span class="dl${together ? " tg" : ""}" style="width:${w}px"><b>${together ? "Juntos" : (d < 1000 ? Math.round(d / 10) * 10 + " m" : (d / 1000).toFixed(1).replace(".", ",") + " km")}</b></span><img class="da" src="icons/${myAnimal()}${together ? "_hug" : ""}.png" alt="">`;
+}
 function refreshMarkers(fit = true) {
   if (!S.map || !S.map.getContainer()) return;
   if (S.myPos) {
     const grad = S.sharing ? MEGRAD : MEGRAD_OFF;
     const badge = S.sharing ? SVG.locArrow : SVG.pause;
     if (S.mkMe) { try { S.mkMe.remove(); } catch { } }
-    const meEl = markerEl(myAnimal(), grad, badge, false); meEl.style.cursor = "pointer"; meEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("me"); });
+    const meEl = markerEl(myAnimal(), grad, badge, false, S.sharing ? petState(isMoving("me", S.myPos.lat, S.myPos.lng, Date.now())) : ""); meEl.style.cursor = "pointer"; meEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("me"); });
     S.mkMe = new maplibregl.Marker({ element: meEl, anchor: "bottom" }).setLngLat([S.myPos.lng, S.myPos.lat]).addTo(S.map);
   }
   const p = S.partnerLoc;
   if (p?.sharing && p.lat != null) {
     if (S.mkPt) { try { S.mkPt.remove(); } catch { } }
-    const ptEl = markerEl(ptAnimal(), PTGRAD, SVG.check, true); ptEl.style.cursor = "pointer"; ptEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("pt"); });
+    const ptEl = markerEl(ptAnimal(), PTGRAD, SVG.check, true, petState(isMoving("pt", p.lat!, p.lng!, p.ts ?? Date.now()), p.battery)); ptEl.style.cursor = "pointer"; ptEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("pt"); });
     S.mkPt = new maplibregl.Marker({ element: ptEl, anchor: "bottom" }).setLngLat([p.lng!, p.lat!]).addTo(S.map);
   } else if (S.mkPt) { try { S.mkPt.remove(); } catch { } S.mkPt = null; }
   const src = S.map.getSource && S.map.getSource("link"); if (src) (src as any).setData(lineData());
   const dc = $("distchip");
-  if (dc) { if (S.myPos && p?.sharing && p.lat != null) { dc.textContent = fmtDist(haversine(S.myPos, { lat: p.lat!, lng: p.lng! })); dc.style.display = "block"; } else dc.style.display = "none"; }
+  if (dc) { if (S.myPos && p?.sharing && p.lat != null) { dc.innerHTML = distBar(haversine(S.myPos, { lat: p.lat!, lng: p.lng! })); dc.style.display = "flex"; } else dc.style.display = "none"; }
   const nc = $("notechip"); if (nc) nc.style.display = S.myPos ? "block" : "none";
   const mini = document.querySelector(".mini"); if (mini) mini.innerHTML = miniHtml();
   refreshAddrs();
@@ -839,7 +865,7 @@ function fitView() {
   const p = S.partnerLoc;
   if (S.myPos && p?.sharing && p.lat != null) {
     const b = new maplibregl.LngLatBounds([S.myPos.lng, S.myPos.lat], [S.myPos.lng, S.myPos.lat]); b.extend([p.lng!, p.lat!]);
-    S.map.fitBounds(b, { padding: { top: 120, bottom: 260, left: 70, right: 70 }, maxZoom: 16, animate: false });
+    S.map.fitBounds(b, { padding: { top: 200, bottom: 260, left: 70, right: 70 }, maxZoom: 16, animate: false });
   } else if (S.myPos) S.map.easeTo({ center: [S.myPos.lng, S.myPos.lat - 0.004], zoom: 15, duration: 0 });
 }
 function locateOnce() {
@@ -863,6 +889,7 @@ async function tick() {
   cacheSet("ploc", S.partnerLoc);
   if (S.tab === "mapa" && S.map) refreshMarkers();
 }
+let hugAt = 0;
 function connectWs() {
   const t = getToken(); if (!t) return;
   try {
@@ -870,9 +897,10 @@ function connectWs() {
     sock.onmessage = (e) => {
       const m = JSON.parse(String(e.data));
       if (m.type === "loc") { S.partnerLoc = { sharing: true, lat: m.lat, lng: m.lng, battery: m.battery, ts: m.ts, name: S.partner?.name }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); }
-      else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); toast(`${S.partner?.name ?? "La otra persona"} pausó su ubicación`); }
-      else if (m.type === "arrival") toast(`${S.partner?.name ?? "La otra persona"} llegó a ${m.place}`);
-      else if (m.type === "departure") toast(`${S.partner?.name ?? "La otra persona"} salió de ${m.place}`);
+      else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); toast(`${S.partner?.name ?? "La otra persona"} pausó su ubicación`, ptAnimal() + "_sleep"); }
+      else if (m.type === "arrival") toast(`${S.partner?.name ?? "La otra persona"} llegó a ${m.place}`, ptAnimal() + "_peek");
+      else if (m.type === "nudge") celebrate(`${m.from ?? S.partner?.name ?? "Alguien"} te mandó un abrazo`, undefined, ptAnimal() + "_hug");
+      else if (m.type === "departure") toast(`${S.partner?.name ?? "La otra persona"} salió de ${m.place}`, ptAnimal());
     };
     sock.onclose = () => { S.sock = null; S.retry = window.setTimeout(connectWs, 5000); };
   } catch { }
@@ -940,7 +968,7 @@ function histOverlay() {
   if (d === null) body = `<div class="pload">Cargando…</div>`;
   else {
     const items: any[] = [...(d.now ? [{ live: true, start: d.now.start, end: Date.now(), seconds: Math.round((Date.now() - d.now.start) / 1000), lat: d.now.lat, lng: d.now.lng }] : []), ...d.sessions];
-    if (!items.length) body = `<div class="pload">Todavía no hay momentos juntos. Se registran cuando están a menos de 100 m por 10 minutos o más.</div>`;
+    if (!items.length) body = emptyPet("Todavía no hay momentos juntos. Se registran cuando están a menos de 100 m por 10 minutos o más.");
     let last = "";
     items.forEach((it, i) => {
       const day = dayTxt(it.start);
@@ -978,7 +1006,7 @@ function nosotrosScreen() {
   const week = t ? segToHM(t.week_seconds) : "—";
   const month = t ? segToHM(t.month_seconds) : "—";
   return `<div class="screen scroll">
-    <div class="hero"><div class="heroIc">${ICON("corazon")}</div><div class="heroTx"><div class="heroLbl">Vos y ${esc(ptName)}, juntos</div><div class="heroBig">${total}</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 10 minutos o más.</div></div><button class="heroChev" data-act="open-hist" aria-label="Historial juntos">${SVG.chev}</button></div>
+    <div class="hero"><div class="heroIc"><div class="duo${t.together_now ? " tgn" : ""}"><img src="icons/${t.together_now ? "leon_hug" : "leon"}.png" alt=""><img src="icons/${t.together_now ? "terrier_hug" : "terrier"}.png" alt=""></div></div><div class="heroTx"><div class="heroLbl">Vos y ${esc(ptName)}, juntos</div><div class="heroBig">${total}</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 10 minutos o más.</div></div><button class="heroChev" data-act="open-hist" aria-label="Historial juntos">${SVG.chev}</button></div>
     <div class="card" style="padding:14px"><div class="rowhead"><div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;min-width:0">${SVG.clockm}<span style="white-space:nowrap">Horas juntos por semana</span></div><button class="seg" data-act="toggle-weeks">Últimas ${S.weeksN} ${SVG.caret}</button></div><div class="bars">${bars}</div></div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px"><div class="card statc sa" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Esta semana</div><div class="statn">${week}</div></div><div class="card statc sb" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Este mes</div><div class="statn">${month}</div></div></div>
     ${!t || t.total_seconds === 0 ? emptyState("juntos", "Todavía sin tiempo juntos", "Se empieza a contar cuando los dos comparten ubicación y están cerca, a menos de 100 m.") : ""}
@@ -1374,6 +1402,11 @@ document.addEventListener("click", (e) => {
   else if (act === "person-trail") { const w = S.person!.who; S.person = null; openTrips(w); }
   else if (act === "open-trips") openTrips("pt");
   else if (act === "open-hist") openHist();
+  else if (act === "send-hug") {
+    if (Date.now() - hugAt < 20_000) { toast("Esperá unos segundos para mandar otro abrazo"); return; }
+    hugAt = Date.now(); S.person = null; renderTab();
+    call("POST", "/api/nudge", { kind: "hug" }).then((r) => toast(r.status === 200 ? `Abrazo enviado a ${S.partner?.name ?? "la otra persona"}` : "No se pudo enviar", myAnimal() + "_hug"));
+  }
   else if (act === "close-hist") { S.hist = null; renderTab(); }
   else if (act === "toggle-weeks") { S.weeksN = S.weeksN === 6 ? 12 : 6; renderTab(); loadTogether(); }
   else if (act === "close-trips") { closeTripMap(); S.trips = null; renderTab(); }
