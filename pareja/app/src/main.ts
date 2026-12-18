@@ -68,6 +68,7 @@ const S = {
   addPlace: false,
   addOuting: false,
   detailPhotos: [] as string[],
+  viewer: null as null | { ids: string[]; i: number; confirm: boolean; busy: boolean },
   imp: null as null | { groups: { title: string; takenAt: number; lat: number | null; lng: number | null; files: File[] }[]; busy: boolean; msg: string },
   editPlace: null as Place | null,
   editOuting: null as Outing | null,
@@ -345,9 +346,10 @@ function renderTab() {
   else if (S.tab === "lugares") stage.innerHTML = lugaresScreen();
   else if (S.tab === "salidas") stage.innerHTML = salidasScreen();
   else stage.innerHTML = nosotrosScreen();
-  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
+  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
   const idx = TABS.indexOf(S.tab);
   $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
+  $("nav")!.style.display = S.viewer ? "none" : "";
   const chip = $("chip");
   if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); chip.replaceWith(h.firstElementChild as HTMLElement); }
   if (S.tab === "mapa") setTimeout(initMap, 0);
@@ -696,12 +698,31 @@ function openOuting(id: string) {
   const o = (S.outings ?? []).find((x) => x.id === id); if (!o) return;
   S.detailOuting = o; S.detailPhotos = []; renderTab(); if (o.photo_count > 0) loadDetailPhotos(id);
 }
+function viewerOverlay() {
+  const v = S.viewer!; const id = v.ids[v.i];
+  const nav = v.ids.length > 1 ? `<button class="vnav l" data-act="viewer-prev" aria-label="Anterior">‹</button><button class="vnav r" data-act="viewer-next" aria-label="Siguiente">›</button>` : "";
+  const bar = v.confirm
+    ? `<div class="vconf"><span>¿Borrar esta foto?</span><button data-act="viewer-del-yes">${v.busy ? "Borrando…" : "Borrar"}</button><button class="g" data-act="viewer-del-no">Cancelar</button></div>`
+    : `<button class="vbtn" data-act="viewer-del" aria-label="Borrar foto">${SVG.trash}</button>`;
+  return `<div class="viewer"><div class="vtop"><button class="vbtn" data-act="viewer-close" aria-label="Cerrar">✕</button><div class="vcnt">${v.i + 1} / ${v.ids.length}</div>${bar}</div><div class="vimg" style="background-image:url('${API}/photo/${id}?t=${getToken()}')"></div>${nav}</div>`;
+}
+async function viewerDelete() {
+  const v = S.viewer; if (!v || v.busy) return;
+  v.busy = true; renderTab();
+  const id = v.ids[v.i]; const r = await call<any>("DELETE", "/api/photos/" + id);
+  if (r.status === 200) {
+    v.ids.splice(v.i, 1); S.detailPhotos = S.detailPhotos.filter((x) => x !== id);
+    await loadOutings(); const o = S.detailOuting; if (o) { const fresh = (S.outings ?? []).find((x) => x.id === o.id); if (fresh) S.detailOuting = fresh; }
+    if (!v.ids.length) S.viewer = null; else { v.i = Math.min(v.i, v.ids.length - 1); v.confirm = false; v.busy = false; }
+  } else { v.busy = false; v.confirm = false; }
+  renderTab();
+}
 function outingDetailOverlay() {
   const o = S.detailOuting!;
   const photo = o.cover
-    ? `<div class="detph" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>`
+    ? `<div class="detph" data-view-photo="0" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>`
     : `<div class="detph noimg">${ICON("corazon")}</div>`;
-  const gal = S.detailPhotos.length > 1 ? `<div class="gal">${S.detailPhotos.map((id) => `<div class="gph" style="background-image:url('${API}/photo/${id}?t=${getToken()}')"></div>`).join("")}</div>` : "";
+  const gal = S.detailPhotos.length > 1 ? `<div class="gal">${S.detailPhotos.map((id, i) => `<div class="gph" data-view-photo="${i}" style="background-image:url('${API}/photo/${id}?t=${getToken()}')"></div>`).join("")}</div>` : "";
   const extra = (S.photosEnabled ? `<input type="file" id="addPhotos" accept="image/*" multiple style="display:none"><button class="cancel" data-act="add-photos" id="addPhotosBtn">${SVG.plus.replace('stroke="#4A3F2E"', 'stroke="currentColor"').replace('width="18" height="18"', 'width="15" height="15"')} Agregar fotos</button><div class="amsg" id="addPhotosMsg" style="text-align:left;color:#8A8065"></div>` : "");
   return `<div class="ovl" data-act="close-detail"><div class="psheet">
     ${photo}${gal}
@@ -947,7 +968,7 @@ async function delOuting(id: string) {
 
 // ---------- eventos ----------
 document.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing]") as HTMLElement | null;
+  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo]") as HTMLElement | null;
   if (!t) return;
   // El fondo del overlay cierra solo si se toca el fondo mismo, no un campo o botón de adentro.
   if (t.classList.contains("ovl") && e.target !== t) return;
@@ -959,6 +980,8 @@ document.addEventListener("click", (e) => {
   const dp = t.getAttribute("data-del-place"); if (dp) { const pl = (S.places ?? []).find((x) => x.id === dp); S.confirmDel = { kind: "place", id: dp, name: pl?.name ?? "este lugar" }; renderTab(); return; }
   const dou = t.getAttribute("data-del-outing"); if (dou) { const o = (S.outings ?? []).find((x) => x.id === dou) ?? S.detailOuting; S.confirmDel = { kind: "outing", id: dou, name: o?.title ?? "esta salida" }; renderTab(); return; }
   const epl = t.getAttribute("data-edit-place"); if (epl) { const pl = (S.places ?? []).find((x) => x.id === epl); if (pl) { S.editPlace = pl; S.addPlace = false; S.newIcon = pl.icon; S.newPlacePos = { lat: pl.lat, lng: pl.lng }; renderTab(); } return; }
+  const vp = t.getAttribute("data-view-photo");
+  if (vp != null) { const ids = S.detailPhotos.length ? S.detailPhotos.slice() : (S.detailOuting?.cover ? [S.detailOuting.cover] : []); if (ids.length) { S.viewer = { ids, i: Math.min(+vp, ids.length - 1), confirm: false, busy: false }; renderTab(); } return; }
   const eou = t.getAttribute("data-edit-outing"); if (eou) { const o = (S.outings ?? []).find((x) => x.id === eou) ?? S.detailOuting; if (o) { S.editOuting = o; S.addOuting = false; S.detailOuting = null; S.newOutingPos = o.lat != null ? { lat: o.lat, lng: o.lng! } : null; renderTab(); } return; }
   const pi = t.getAttribute("data-pick-icon"); if (pi) { S.newIcon = pi; document.querySelectorAll(".iconopt").forEach((b) => b.classList.remove("sel")); t.classList.add("sel"); return; }
   const act = t.getAttribute("data-act");
@@ -982,6 +1005,12 @@ document.addEventListener("click", (e) => {
   else if (act === "confirm-yes") { const c = S.confirmDel; S.confirmDel = null; if (c?.kind === "place") delPlace(c.id); else if (c) { S.detailOuting = null; delOuting(c.id); } }
   else if (act === "confirm-no") { S.confirmDel = null; renderTab(); }
   else if (act === "toggle-trail") toggleTrail();
+  else if (act === "viewer-close") { S.viewer = null; renderTab(); }
+  else if (act === "viewer-next" && S.viewer) { S.viewer.i = (S.viewer.i + 1) % S.viewer.ids.length; S.viewer.confirm = false; renderTab(); }
+  else if (act === "viewer-prev" && S.viewer) { S.viewer.i = (S.viewer.i - 1 + S.viewer.ids.length) % S.viewer.ids.length; S.viewer.confirm = false; renderTab(); }
+  else if (act === "viewer-del" && S.viewer) { S.viewer.confirm = true; renderTab(); }
+  else if (act === "viewer-del-no" && S.viewer) { S.viewer.confirm = false; renderTab(); }
+  else if (act === "viewer-del-yes") viewerDelete();
   else if (act === "add-photos") $("addPhotos")?.click();
   else if (act === "import-photos") $("impFiles")?.click();
   else if (act === "close-import") { S.imp = null; renderTab(); }
@@ -994,6 +1023,13 @@ document.addEventListener("focusin", (e) => {
   if (!el || (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA")) return;
   if (!el.closest(".psheet")) return;
   window.setTimeout(() => { try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch { } }, 280);
+});
+let swipeX = 0;
+document.addEventListener("touchstart", (e) => { if ((e.target as HTMLElement).closest?.(".viewer")) swipeX = e.touches[0].clientX; }, { passive: true });
+document.addEventListener("touchend", (e) => {
+  if (!S.viewer || !(e.target as HTMLElement).closest?.(".viewer")) return;
+  const dx = e.changedTouches[0].clientX - swipeX; if (Math.abs(dx) < 50 || S.viewer.ids.length < 2) return;
+  const n = S.viewer.ids.length; S.viewer.i = (S.viewer.i + (dx < 0 ? 1 : -1) + n) % n; S.viewer.confirm = false; renderTab();
 });
 document.addEventListener("input", (e) => { const el = e.target as HTMLInputElement; const i = el.getAttribute?.("data-imp-title"); if (i != null && S.imp) S.imp.groups[+i].title = el.value; });
 document.addEventListener("change", async (e) => {

@@ -463,6 +463,15 @@ app.put("/api/outings/:id", async (c) => {
     .bind(b.title.trim().slice(0, 80), (b.note ?? "").trim().slice(0, 300), lat, lng, oid, cid).run();
   return c.json({ ok: true });
 });
+app.delete("/api/photos/:id", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
+  const ph = await c.env.DB.prepare("SELECT r2_key FROM photos WHERE id = ? AND couple_id = ?").bind(c.req.param("id"), cid).first<{ r2_key: string }>();
+  if (!ph) return c.json({ error: "no encontrada" }, 404);
+  if (c.env.PHOTOS) c.executionCtx.waitUntil(c.env.PHOTOS.delete(ph.r2_key));
+  await c.env.DB.prepare("DELETE FROM photos WHERE id = ? AND couple_id = ?").bind(c.req.param("id"), cid).run();
+  return c.json({ ok: true });
+});
 app.delete("/api/outings/:id", async (c) => {
   const cid = await coupleOf(c, c.get("userId"));
   if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
