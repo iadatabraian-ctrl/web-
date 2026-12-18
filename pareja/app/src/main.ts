@@ -155,7 +155,7 @@ function toast(msg: string, img?: string) {
   const t = document.createElement("div");
   t.className = "toast"; t.id = "nt"; t.innerHTML = (img ? `<img class="tan" src="icons/${img}.png" alt="">` : SVG.bell) + esc(msg);
   root.appendChild(t);
-  clearTimeout(S.toastT); S.toastT = window.setTimeout(() => $("nt")?.remove(), 3000);
+  clearTimeout(S.toastT); S.toastT = window.setTimeout(() => $("nt")?.remove(), 3500);
 }
 // Confirmación a pantalla completa: el animalito salta desde abajo y aparece el texto.
 function celebrate(text: string, done?: () => void, img?: string) {
