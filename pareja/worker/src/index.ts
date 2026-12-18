@@ -325,12 +325,14 @@ async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promi
   if (!cid) return;
   // 1) presencia en lugares
   const places = await c.env.DB.prepare("SELECT id,name,lat,lng,radius FROM places WHERE couple_id = ?").bind(cid).all<{ id: string; name: string; lat: number; lng: number; radius: number }>();
-  let inPlace: { id: string; name: string } | null = null;
-  for (const pl of places.results ?? []) {
-    if (distM(lat, lng, pl.lat, pl.lng) <= pl.radius) { inPlace = { id: pl.id, name: pl.name }; break; }
-  }
   const prev = await c.env.DB.prepare("SELECT place_id FROM presence WHERE user_id = ?").bind(id).first<{ place_id: string | null }>();
   const prevId = prev?.place_id ?? null;
+  // Histéresis: para considerar que salió hay que alejarse un 25 % más que el radio (evita avisos falsos por el ruido del GPS).
+  let inPlace: { id: string; name: string } | null = null;
+  for (const pl of places.results ?? []) {
+    const limit = pl.id === prevId ? pl.radius * 1.25 : pl.radius;
+    if (distM(lat, lng, pl.lat, pl.lng) <= limit) { inPlace = { id: pl.id, name: pl.name }; break; }
+  }
   const curId = inPlace?.id ?? null;
   if (curId !== prevId) {
     await c.env.DB.prepare("INSERT INTO presence (user_id,place_id,since) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET place_id=excluded.place_id,since=excluded.since")
@@ -340,6 +342,14 @@ async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promi
       c.executionCtx.waitUntil(
         nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${n} llegó a ${inPlace.name}`)),
       );
+    } else if (prevId) {
+      const left = (places.results ?? []).find((x) => x.id === prevId);
+      if (left) {
+        c.executionCtx.waitUntil(notifyPartner(c, id, { type: "departure", place: left.name }));
+        c.executionCtx.waitUntil(
+          nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${n} salió de ${left.name}`)),
+        );
+      }
     }
   }
   // 2) cercanía con la pareja → tramos "juntos"

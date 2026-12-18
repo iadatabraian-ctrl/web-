@@ -697,6 +697,7 @@ function connectWs() {
       if (m.type === "loc") { S.partnerLoc = { sharing: true, lat: m.lat, lng: m.lng, battery: m.battery, ts: m.ts, name: S.partner?.name }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); }
       else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); toast(`${S.partner?.name ?? "La otra persona"} pausó su ubicación`); }
       else if (m.type === "arrival") toast(`${S.partner?.name ?? "La otra persona"} llegó a ${m.place}`);
+      else if (m.type === "departure") toast(`${S.partner?.name ?? "La otra persona"} salió de ${m.place}`);
     };
     sock.onclose = () => { S.sock = null; S.retry = window.setTimeout(connectWs, 5000); };
   } catch { }
