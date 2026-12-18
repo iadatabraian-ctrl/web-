@@ -46,7 +46,7 @@ const PINKGRAD = "linear-gradient(135deg,#FFBBD8,#F074A8)";
 const PLACE_ICONS = ["casa", "iglesia", "trabajo", "cafe", "restaurante", "parque", "gym", "compras", "playa", "cine", "estudio", "helado", "corazon", "pin"];
 const PAIR_KEY = (import.meta as any).env?.VITE_PAIR_KEY ?? "";
 // Mensaje que ve Mari la primera vez. Borrador — se puede cambiar antes de entregar.
-const MARI_MSG = "Esto lo hice con mucho amor y mucho cariño, pensando en todas las cosas que te gustan. Ojalá nos ayude a construir un lindo recuerdo de acá a muchos años. Quiero que compartamos mucho tiempo juntos, que esta app siempre funcione y que jamás dejemos de usarla.\n\nTe amo.\nBraian";
+const MARI_MSG = "Esto lo hice con mucho amor y con mucho cariño.\n\nEspero que en algún futuro esta aplicación nos sirva como recuerdo de todos los momentos lindos que pasamos juntos. Y también que funcione ahora, para que me puedas controlar. Jaja.\n\nQuiero recordar cada día que salgo contigo.\n\nNo sé todo lo que vendrá, pero quiero que esto crezca contigo, año tras año. Que cada lugar, cada foto y cada día juntos quede guardado, y que sigamos sumando muchos más.\n\nTe amo.\nBraian";
 
 type Me = { id: string; name: string; email: string; couple_id: string | null };
 type Partner = { id: string; name: string } | null;
@@ -209,7 +209,7 @@ function tourView(who: string) {
   teardown(); S.view = "auth";
   const partner = who === "braian" ? "Mari" : "Braian";
   const slides = who === "mari"
-    ? [{ ic: ICON("corazon"), t: "Para vos, Mari", m: MARI_MSG }]
+    ? [{ ic: ICON("corazon"), t: "Para ti, Mari", m: MARI_MSG }]
     : [{ ic: ICON("pin"), t: "Bienvenido a Near", m: `Vos y ${partner}, un poco más cerca, estén donde estén.` }];
   const avatarMsg = who === "mari"
     ? `Vos, Mari, sos el bull terrier 🐶 y yo soy el león marino 🦭.`
