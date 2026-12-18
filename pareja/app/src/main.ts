@@ -73,6 +73,7 @@ const S = {
   editPlace: null as Place | null,
   editOuting: null as Outing | null,
   salidasView: "lista" as "lista" | "mapa",
+  camPhoto: null as File | null,
   newOutingPos: null as { lat: number; lng: number } | null,
   newPlacePos: null as { lat: number; lng: number } | null,
   detailOuting: null as Outing | null,
@@ -581,17 +582,6 @@ async function pointLabel(p: number[]): Promise<string> {
   if (a) tripLbl[k] = a;   // si no hubo dirección (sin internet) no se guarda, se reintenta después
   return a || "Punto del recorrido";
 }
-function tripSvg(pts: number[][], col: string) {
-  const la = pts.map((p) => p[1]), lo = pts.map((p) => p[2]);
-  const minLa = Math.min(...la), maxLa = Math.max(...la), minLo = Math.min(...lo), maxLo = Math.max(...lo);
-  const k = Math.cos(((minLa + maxLa) / 2) * Math.PI / 180);
-  const w = Math.max((maxLo - minLo) * k, 1e-6), h = Math.max(maxLa - minLa, 1e-6);
-  const sc = Math.min(92 / w, 52 / h), ox = (100 - w * sc) / 2, oy = (60 - h * sc) / 2;
-  const xy = (p: number[]) => [ox + (p[2] - minLo) * k * sc, oy + (maxLa - p[1]) * sc];
-  const path = pts.map((p, i) => { const [x, y] = xy(p); return (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1); }).join("");
-  const a = xy(pts[0]), b = xy(pts[pts.length - 1]);
-  return `<svg viewBox="0 0 100 60" class="tsvg"><path d="${path}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${a[0]}" cy="${a[1]}" r="3.4" fill="#4FA85B" stroke="#fff" stroke-width="1.4"/><circle cx="${b[0]}" cy="${b[1]}" r="3.4" fill="#E0553F" stroke="#fff" stroke-width="1.4"/></svg>`;
-}
 function tripsOverlay() {
   const T = S.trips!; const col = T.who === "me" ? "#3E7BC2" : "#E35A38";
   const ptName = S.partner?.name ?? "Mari";
@@ -605,8 +595,8 @@ function tripsOverlay() {
   const list = T.data ? T.data[T.who] : null;
   const body = list === null ? `<div class="pload">Cargando recorridos…</div>`
     : !list.length ? `<div class="pload">No hay recorridos en las últimas 24 h. Aparecen cuando hay un traslado de más de 150 m.</div>`
-    : list.map((t, i) => `<button class="tcardx" data-trip="${i}">${tripSvg(t.pts, col)}<div class="ttx"><b data-tl="${i}">Recorrido</b><span>${hhmm(t.from)} – ${hhmm(t.to)} · ${durTxt(t.to - t.from)} · ${mTxt(t.m)}</span></div></button>`).join("");
-  return `<div class="ovl" data-act="close-trips"><div class="psheet" style="max-height:86%">
+    : list.map((t, i) => `<button class="tcardx" data-trip="${i}"><div class="tmini" data-mi="${i}"></div><div class="ttx"><b data-tl="${i}">Recorrido</b><span>${hhmm(t.from)} – ${hhmm(t.to)} · ${durTxt(t.to - t.from)} · ${mTxt(t.m)}</span></div></button>`).join("");
+  return `<div class="ovl" data-act="close-trips"><div class="psheet" style="max-height:92%">
     <div class="ptit" style="font-size:16px">Recorridos · últimas 24 h</div>
     <div class="seg"><button class="${T.who === "me" ? "on" : ""}" data-trips-who="me">Vos</button><button class="${T.who === "pt" ? "on" : ""}" data-trips-who="pt">${esc(ptName)}</button></div>
     <div class="tlist">${body}</div>
@@ -636,6 +626,28 @@ async function paintTrips() {
     return;
   }
   const list = T.data[T.who];
+  const col = T.who === "me" ? "#3E7BC2" : "#E35A38";
+  const io = new IntersectionObserver((ents) => {
+    for (const en of ents) {
+      const el = en.target as HTMLElement; const i = Number(el.dataset.mi); const t = list[i]; if (!t) continue;
+      if (en.isIntersecting && !miniMaps.has(i)) {
+        const m = new maplibregl.Map({ container: el, style: "https://tiles.openfreemap.org/styles/liberty", interactive: false, attributionControl: false, center: [t.pts[0][2], t.pts[0][1]], zoom: 13 });
+        miniMaps.set(i, m);
+        m.on("load", () => {
+          const coords = t.pts.map((p) => [p[2], p[1]]);
+          m.addSource("t", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } } } as any);
+          m.addLayer({ id: "tw", type: "line", source: "t", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": 7 } });
+          m.addLayer({ id: "tl", type: "line", source: "t", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": col, "line-width": 4 } });
+          const mk = (c: string, p: number[]) => { const d = document.createElement("div"); d.style.cssText = `width:13px;height:13px;border-radius:50%;background:${c};border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)`; new maplibregl.Marker({ element: d }).setLngLat([p[2], p[1]]).addTo(m); };
+          mk("#4FA85B", t.pts[0]); mk("#E0553F", t.pts[t.pts.length - 1]);
+          const b = new maplibregl.LngLatBounds(coords[0] as any, coords[0] as any); coords.forEach((c) => b.extend(c as any));
+          m.fitBounds(b, { padding: 28, maxZoom: 17, animate: false });
+        });
+      } else if (!en.isIntersecting && miniMaps.has(i) && Math.abs(en.boundingClientRect.top) > 1200) { try { miniMaps.get(i)!.remove(); } catch { } miniMaps.delete(i); }
+    }
+  }, { root: document.querySelector(".tlist"), rootMargin: "200px" });
+  document.querySelectorAll(".tmini").forEach((e) => io.observe(e));
+  miniIO = io;
   for (let i = 0; i < list.length; i++) {
     const t = list[i];
     const a = await pointLabel(t.pts[0]), z = await pointLabel(t.pts[t.pts.length - 1]);
@@ -652,7 +664,10 @@ async function openTrips(who: "me" | "pt") {
   T.data = { me: tripsOf(me), pt: tripsOf(pt) };
   renderTab();
 }
-function closeTripMap() { if (S.tripMap) { try { S.tripMap.remove(); } catch { } S.tripMap = null; } }
+const miniMaps = new Map<number, any>(); let miniIO: IntersectionObserver | null = null;
+function closeTripMap() {
+  if (miniIO) { miniIO.disconnect(); miniIO = null; }
+  miniMaps.forEach((m) => { try { m.remove(); } catch { } }); miniMaps.clear(); if (S.tripMap) { try { S.tripMap.remove(); } catch { } S.tripMap = null; } }
 function miniHtml() {
   const ptName = S.partner?.name ?? "La otra persona";
   const p = S.partnerLoc;
@@ -947,8 +962,9 @@ function salidasScreen() {
   const noPhotos = !S.photosEnabled ? `<div style="font-size:12.5px;color:#B07A2E;background:#FFF4E5;padding:10px 13px;border-radius:14px;line-height:1.4">Las fotos se activan cuando prendas R2 en Cloudflare (gratis). Por ahora podés guardar salidas con título y nota.</div>` : "";
   const title = scrHead("Salidas", "Guarden los momentos juntos y vean dónde fueron.");
   if (S.outings === null) return `<div class="screen scroll">${title}${add}${skCards(2)}</div>`;
-  const head = `${title}${add}${segHtml()}${noPhotos}`;
-  const fab = S.photosEnabled ? `<input type="file" id="impFiles" accept="image/*" multiple style="display:none"><button class="fab" data-act="import-photos" aria-label="Subir fotos">${SVG.plus}</button>` : "";
+  const gal = S.photosEnabled ? `<input type="file" id="impFiles" accept="image/*" multiple style="display:none"><button class="cancel" data-act="import-photos" style="min-height:38px;font-size:13px">Importar fotos de la galería</button>` : "";
+  const head = `${title}${add}${gal}${segHtml()}${noPhotos}`;
+  const fab = S.photosEnabled ? `<input type="file" id="camFile" accept="image/*" capture="environment" style="display:none"><button class="fab" data-act="camera" aria-label="Sacar una foto">${SVG.plus}</button>` : "";
   if (S.salidasView === "mapa") {
     const withLoc = (S.outings ?? []).filter((o) => o.lat != null && o.lng != null).length;
     const hint = !S.outings.length
@@ -1083,17 +1099,20 @@ async function confirmImport() {
   }
   S.imp = null; await loadOutings(); renderTab(); celebrate(failed ? `Listo, ${failed} fotos fallaron` : "Fotos subidas");
 }
+function nowLocal() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
 function addOutingOverlay() {
   const ed = S.editOuting;
   // En edición no mostramos el selector de foto (las fotos se gestionan aparte).
   const photoRow = !ed && S.photosEnabled
-    ? `<input type="file" id="outPhoto" accept="image/*" multiple style="display:none"><button class="cancel" data-act="pick-photo" id="pickBtn">Elegir fotos (opcional)</button><div id="photoName" style="font-size:12.5px;color:#8A8065;text-align:center"></div>`
+    ? `<input type="file" id="outPhoto" accept="image/*" multiple style="display:none"><button class="cancel" data-act="pick-photo" id="pickBtn">${S.camPhoto ? "Agregar más fotos (opcional)" : "Elegir fotos (opcional)"}</button><div id="photoName" style="font-size:12.5px;color:#8A8065;text-align:center"></div>`
     : "";
   const closeAct = ed ? "close-edit-outing" : "close-add-outing";
   return `<div class="ovl" data-act="${closeAct}"><div class="psheet">
     <div style="font-size:19px;font-weight:800">${ed ? "Editar salida" : "Nueva salida"}</div>
     <input class="field" id="outTitle" placeholder="Título (Tarde de café, Cena…)" maxlength="80" value="${ed ? esc(ed.title) : ""}">
     <textarea class="field" id="outNote" placeholder="Una nota (opcional)" maxlength="300">${ed && ed.note ? esc(ed.note) : ""}</textarea>
+    ${!ed ? `<div style="font-size:12.5px;color:#8A8065;margin-bottom:-4px">Fecha y hora</div><input class="field" type="datetime-local" id="outWhen" value="${nowLocal()}">` : ""}
+    ${!ed && S.camPhoto ? `<img class="campv" id="camPv" alt="">` : ""}
     ${photoRow}
     ${addrSearchHtml()}
     <div style="font-size:13px;color:#8A8065;margin-top:2px">¿Dónde fue? Arrastrá el mapa para ajustar el punto.</div>
@@ -1241,14 +1260,15 @@ async function saveOuting() {
   if (S.busy) return; S.busy = true;
   if (msg) msg.textContent = "Guardando…";
   const pos = S.newOutingPos ?? S.myPos;
-  const r = await call<any>("POST", "/api/outings", { title, note, taken_at: Date.now(), lat: pos?.lat, lng: pos?.lng });
+  const whenV = ($("outWhen") as HTMLInputElement | null)?.value; const when = whenV ? new Date(whenV).getTime() : NaN;
+  const r = await call<any>("POST", "/api/outings", { title, note, taken_at: isFinite(when) ? when : Date.now(), lat: pos?.lat, lng: pos?.lng });
   if (r.status !== 200) { S.busy = false; if (msg) msg.textContent = r.data?.error ?? "No se pudo."; return; }
-  const files = Array.from(($("outPhoto") as HTMLInputElement)?.files ?? []).slice(0, 30);
+  const files = [...(S.camPhoto ? [S.camPhoto] : []), ...Array.from(($("outPhoto") as HTMLInputElement)?.files ?? [])].slice(0, 30);
   if (files.length && S.photosEnabled) {
     const bad = await uploadPhotos(r.data.id, files, (i) => { if (msg) msg.textContent = `Subiendo foto ${i} de ${files.length}…`; });
     if (bad && msg) msg.textContent = `Salida guardada, pero ${bad} ${bad === 1 ? "foto falló" : "fotos fallaron"}.`;
   }
-  S.busy = false; S.addOuting = false; S.newOutingPos = null; await loadOutings(); renderTab(); celebrate("Recuerdo guardado");
+  S.busy = false; S.addOuting = false; S.newOutingPos = null; S.camPhoto = null; await loadOutings(); renderTab(); celebrate("Recuerdo guardado");
 }
 async function updateOuting() {
   const ed = S.editOuting; if (!ed) return;
@@ -1304,7 +1324,7 @@ document.addEventListener("click", (e) => {
   else if (act === "update-place") updatePlace();
   else if (act === "close-edit-place") { S.editPlace = null; S.newPlacePos = null; renderTab(); }
   else if (act === "add-outing") { S.addOuting = true; S.editOuting = null; S.newOutingPos = null; renderTab(); }
-  else if (act === "close-add-outing") { S.addOuting = false; S.newOutingPos = null; renderTab(); }
+  else if (act === "close-add-outing") { S.addOuting = false; S.newOutingPos = null; S.camPhoto = null; renderTab(); }
   else if (act === "save-outing") saveOuting();
   else if (act === "update-outing") updateOuting();
   else if (act === "close-edit-outing") { S.editOuting = null; S.newOutingPos = null; renderTab(); }
@@ -1328,6 +1348,7 @@ document.addEventListener("click", (e) => {
   else if (act === "viewer-del-yes") viewerDelete();
   else if (act === "add-photos") $("addPhotos")?.click();
   else if (act === "import-photos") $("impFiles")?.click();
+  else if (act === "camera") $("camFile")?.click();
   else if (act === "close-import") { S.imp = null; renderTab(); }
   else if (act === "confirm-import") confirmImport();
   else if (act === "pick-photo") $("outPhoto")?.click();
@@ -1368,6 +1389,17 @@ document.addEventListener("change", async (e) => {
     await loadOutings(); const fresh = (S.outings ?? []).find((x) => x.id === o.id); if (fresh) S.detailOuting = fresh;
     S.detailPhotos = []; renderTab(); await loadDetailPhotos(o.id);
     if (bad) { const m2 = $("addPhotosMsg"); if (m2) m2.textContent = `${bad} ${bad === 1 ? "foto falló" : "fotos fallaron"}.`; }
+    return;
+  }
+  if ((e.target as HTMLElement).id === "camFile") {
+    const inp = e.target as HTMLInputElement; const f = inp.files?.[0]; inp.value = ""; if (!f) return;
+    S.camPhoto = f; S.addOuting = true; S.editOuting = null;
+    S.newOutingPos = S.myPos ? { lat: S.myPos.lat, lng: S.myPos.lng } : null;
+    renderTab();
+    const pv = $("camPv") as HTMLImageElement | null; if (pv) pv.src = URL.createObjectURL(f);
+    // Nombre sugerido: el lugar guardado o la dirección actual (editable).
+    const pos = S.newOutingPos;
+    if (pos) { const pl = placeAt(pos.lat, pos.lng); const set = (v: string) => { const t = $("outTitle") as HTMLInputElement | null; if (t && !t.value && v) t.value = v; }; if (pl) set(pl.name); else addrOf(pos.lat, pos.lng).then((a) => set(addrLabel(a))); }
     return;
   }
   if ((e.target as HTMLElement).id === "impFiles") { const inp = e.target as HTMLInputElement; const fs = Array.from(inp.files ?? []); inp.value = ""; onImportFiles(fs); return; }
