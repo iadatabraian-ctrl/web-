@@ -228,6 +228,7 @@ app.post("/api/location", async (c) => {
   ).bind(id, b.lat, b.lng, b.accuracy ?? null, battery, now()).run();
   c.executionCtx.waitUntil(notifyPartner(c, id, { type: "loc", lat: b.lat, lng: b.lng, accuracy: b.accuracy ?? null, battery, ts: now() }));
   c.executionCtx.waitUntil(processLocation(c, id, b.lat, b.lng));
+  c.executionCtx.waitUntil(recordTrail(c, id, b.lat, b.lng));
   return c.json({ ok: true });
 });
 
@@ -240,6 +241,28 @@ app.post("/api/push/register", async (c) => {
     "INSERT INTO device_tokens (user_id,token,updated_at) VALUES (?,?,?) ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id,updated_at=excluded.updated_at",
   ).bind(id, tok, now()).run();
   return c.json({ ok: true });
+});
+
+// ---------- historial de recorrido (24 h) ----------
+const TRAIL_TTL_MS = 24 * 60 * 60 * 1000;
+const TRAIL_MIN_GAP_MS = 2 * 60 * 1000; // un punto cada 2 min…
+const TRAIL_MIN_DIST_M = 50;            // …o cada 50 m, lo que pase primero
+async function recordTrail(c: { env: Env }, id: string, lat: number, lng: number) {
+  const t = now();
+  const last = await c.env.DB.prepare("SELECT ts,lat,lng FROM trail_points WHERE user_id = ? ORDER BY ts DESC LIMIT 1").bind(id).first<{ ts: number; lat: number; lng: number }>();
+  if (last && t - last.ts < TRAIL_MIN_GAP_MS && distM(last.lat, last.lng, lat, lng) < TRAIL_MIN_DIST_M) return;
+  await c.env.DB.prepare("INSERT INTO trail_points (user_id,ts,lat,lng) VALUES (?,?,?,?)").bind(id, t, lat, lng).run();
+  await c.env.DB.prepare("DELETE FROM trail_points WHERE user_id = ? AND ts < ?").bind(id, t - TRAIL_TTL_MS).run();
+}
+app.get("/api/trail", async (c) => {
+  const id = c.get("userId");
+  const cid = await coupleOf(c, id);
+  const since = now() - TRAIL_TTL_MS;
+  const rows = async (uid: string | null) => uid
+    ? ((await c.env.DB.prepare("SELECT ts,lat,lng FROM trail_points WHERE user_id = ? AND ts >= ? ORDER BY ts LIMIT 2000").bind(uid, since).all<{ ts: number; lat: number; lng: number }>()).results ?? []).map((r) => [r.ts, r.lat, r.lng])
+    : [];
+  const pid = cid ? await partnerId(c, id, cid) : null;
+  return c.json({ me: await rows(id), partner: await rows(pid) });
 });
 
 app.get("/api/partner/location", async (c) => {

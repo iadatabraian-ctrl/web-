@@ -13,6 +13,7 @@ const $ = (id: string) => document.getElementById(id);
 const SVG = {
   gear: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#8A8065" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>',
   bell: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFD77A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>',
+  route: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></svg>',
   pin: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
   home: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9 21v-6h6v6"/></svg>',
   cam: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3.2"/></svg>',
@@ -88,6 +89,8 @@ const S = {
   map: null as any,
   mkMe: null as any,
   mkPt: null as any,
+  trailOn: false,
+  trail: null as null | { me: number[][]; partner: number[][] },
   placeMk: [] as any[],
   sock: null as WebSocket | null,
   poll: undefined as number | undefined,
@@ -399,6 +402,8 @@ function mapaScreen() {
   return `<div class="screen">
     <div id="map"></div>
     <div class="distchip" id="distchip" style="display:none"></div>
+    <button class="trailbtn${S.trailOn ? " on" : ""}" data-act="toggle-trail" id="trailbtn">${SVG.route} Recorrido de hoy</button>
+    <div class="trailinfo" id="trailinfo" style="display:none"></div>
     <div class="notechip" id="notechip" style="display:none">Ubicaciones reales por GPS</div>
     <div class="sheet"><div class="grab"></div><div class="mini">${miniHtml()}</div></div>
   </div>`;
@@ -422,6 +427,11 @@ function initMap() {
   const map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/liberty", center: [-56.1881, -34.9078], zoom: 13, attributionControl: { compact: true } as any });
   S.map = map;
   map.on("load", () => {
+    for (const [k, col] of [["me", "#3E7BC2"], ["pt", "#E35A38"]] as const) {
+      map.addSource("trail-" + k, { type: "geojson", data: trailGeo(k) } as any);
+      map.addLayer({ id: "trail-" + k + "-w", type: "line", source: "trail-" + k, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#FFFFFF", "line-width": 7, "line-opacity": 0.9 } });
+      map.addLayer({ id: "trail-" + k, type: "line", source: "trail-" + k, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": col, "line-width": 4 } });
+    }
     map.addSource("link", { type: "geojson", data: lineData() } as any);
     map.addLayer({ id: "link-w", type: "line", source: "link", paint: { "line-color": "#FFFFFF", "line-width": 5, "line-opacity": 0.8 } });
     map.addLayer({ id: "link", type: "line", source: "link", paint: { "line-color": "#E0553F", "line-width": 2.4, "line-dasharray": [1, 2.2] } });
@@ -430,6 +440,49 @@ function initMap() {
     locateOnce();
   });
   new ResizeObserver(() => S.map && S.map.resize()).observe(el);
+}
+// ---- Recorrido de hoy (últimas 24 h) ----
+const TRAIL_GAP_MS = 15 * 60_000; // si hay un hueco mayor (pausa, sin señal) se corta la línea
+function trailSegs(pts: number[][]): number[][][] {
+  const segs: number[][][] = []; let cur: number[][] = []; let lastTs = 0;
+  for (const [ts, lat, lng] of pts) {
+    if (cur.length && ts - lastTs > TRAIL_GAP_MS) { if (cur.length > 1) segs.push(cur); cur = []; }
+    cur.push([lng, lat]); lastTs = ts;
+  }
+  if (cur.length > 1) segs.push(cur);
+  return segs;
+}
+function trailGeo(k: "me" | "pt"): any {
+  const pts = S.trailOn && S.trail ? (k === "me" ? S.trail.me : S.trail.partner) : [];
+  const segs = trailSegs(pts);
+  return { type: "FeatureCollection", features: segs.map((c) => ({ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: {} })) };
+}
+function trailKm(pts: number[][]) {
+  let m = 0; for (const s of trailSegs(pts)) for (let i = 1; i < s.length; i++) m += haversine({ lat: s[i - 1][1], lng: s[i - 1][0] }, { lat: s[i][1], lng: s[i][0] });
+  return m;
+}
+function paintTrail(fit: boolean) {
+  const info = $("trailinfo"); const btn = $("trailbtn");
+  if (btn) btn.className = "trailbtn" + (S.trailOn ? " on" : "");
+  if (S.map) for (const k of ["me", "pt"] as const) { const src = S.map.getSource && S.map.getSource("trail-" + k); if (src) (src as any).setData(trailGeo(k)); }
+  if (!info) return;
+  if (!S.trailOn || !S.trail) { info.style.display = "none"; return; }
+  const mine = trailKm(S.trail.me), theirs = trailKm(S.trail.partner);
+  const km = (m: number) => m < 1000 ? Math.round(m) + " m" : (m / 1000).toFixed(1).replace(".", ",") + " km";
+  const none = !S.trail.me.length && !S.trail.partner.length;
+  info.innerHTML = none ? "Todavía no hay recorrido en las últimas 24 h." : `<span class="td" style="background:#3E7BC2"></span>Vos ${km(mine)}<span class="td" style="background:#E35A38;margin-left:10px"></span>${esc(S.partnerLoc?.name ?? "Mari")} ${km(theirs)}`;
+  info.style.display = "block";
+  if (fit && S.map) {
+    const all = [...S.trail.me, ...S.trail.partner];
+    if (all.length > 1) { const b = new maplibregl.LngLatBounds([all[0][2], all[0][1]], [all[0][2], all[0][1]]); for (const p of all) b.extend([p[2], p[1]]); S.map.fitBounds(b, { padding: { top: 130, bottom: 270, left: 50, right: 50 }, maxZoom: 16, animate: true }); }
+  }
+}
+async function toggleTrail() {
+  if (S.trailOn) { S.trailOn = false; paintTrail(false); fitView(); return; }
+  S.trailOn = true; const btn = $("trailbtn"); if (btn) btn.className = "trailbtn on";
+  const r = await call<any>("GET", "/api/trail");
+  S.trail = r.status === 200 ? { me: r.data?.me ?? [], partner: r.data?.partner ?? [] } : { me: [], partner: [] };
+  paintTrail(true);
 }
 function drawPlaceMarkers() {
   if (!S.map) return;
@@ -928,6 +981,7 @@ document.addEventListener("click", (e) => {
   else if (act === "close-detail") { S.detailOuting = null; renderTab(); }
   else if (act === "confirm-yes") { const c = S.confirmDel; S.confirmDel = null; if (c?.kind === "place") delPlace(c.id); else if (c) { S.detailOuting = null; delOuting(c.id); } }
   else if (act === "confirm-no") { S.confirmDel = null; renderTab(); }
+  else if (act === "toggle-trail") toggleTrail();
   else if (act === "add-photos") $("addPhotos")?.click();
   else if (act === "import-photos") $("impFiles")?.click();
   else if (act === "close-import") { S.imp = null; renderTab(); }

@@ -51,3 +51,10 @@ CREATE TABLE IF NOT EXISTS device_tokens (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_device_tokens_user ON device_tokens(user_id);
+CREATE TABLE IF NOT EXISTS trail_points (
+  user_id TEXT NOT NULL,
+  ts INTEGER NOT NULL,
+  lat REAL NOT NULL,
+  lng REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_trail_user_ts ON trail_points(user_id, ts);
