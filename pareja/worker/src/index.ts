@@ -243,6 +243,47 @@ app.post("/api/push/register", async (c) => {
   return c.json({ ok: true });
 });
 
+// ---------- direcciones (OpenStreetMap / Nominatim) ----------
+const GEO_UA = "Near-app/1.0 (app privada de dos personas)";
+type Addr = { short: string; name: string; full: string };
+function shortAddr(a: any): Addr {
+  const ad = a?.address ?? {};
+  const road = ad.road || ad.pedestrian || ad.footway || ad.path || ad.cycleway || "";
+  const hn = String(ad.house_number ?? "").split(/[,;]/)[0].trim();
+  const street = road ? (hn ? `${road} ${hn}` : road) : "";
+  const area = ad.suburb || ad.neighbourhood || ad.quarter || ad.city_district || "";
+  const name = (a?.name && a?.category !== "highway" && a?.category !== "place" ? a.name : "") || ad.amenity || "";
+  const short = street ? (area ? `${street}, ${area}` : street) : (area || ad.city || ad.town || ad.village || "");
+  return { short, name: typeof name === "string" ? name : "", full: a?.display_name ?? short };
+}
+app.get("/api/geocode/reverse", async (c) => {
+  const lat = Number(c.req.query("lat")), lng = Number(c.req.query("lng"));
+  if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return c.json({ error: "coordenadas inválidas" }, 400);
+  const rl = Math.round(lat * 1e4) / 1e4, rg = Math.round(lng * 1e4) / 1e4; // ~10 m: solo esto sale del sistema
+  const k = `${rl},${rg}`;
+  const hit = await c.env.DB.prepare("SELECT short,name,full FROM geo_cache WHERE k = ?").bind(k).first<Addr>();
+  if (hit) return c.json({ ...hit, c: 1 });
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=es&lat=${rl}&lon=${rg}`, { headers: { "User-Agent": GEO_UA } });
+    if (!r.ok) return c.json({ short: "", name: "", full: "" });
+    const a = shortAddr(await r.json());
+    if (a.short || a.name) await c.env.DB.prepare("INSERT OR REPLACE INTO geo_cache (k,short,name,full,ts) VALUES (?,?,?,?,?)").bind(k, a.short, a.name, a.full, now()).run();
+    return c.json(a);
+  } catch { return c.json({ short: "", name: "", full: "" }); }
+});
+app.get("/api/geocode/search", async (c) => {
+  const q = (c.req.query("q") ?? "").trim().slice(0, 120);
+  if (q.length < 3) return c.json({ results: [] });
+  const lat = Number(c.req.query("lat")), lng = Number(c.req.query("lng"));
+  const bias = isFinite(lat) && isFinite(lng) && c.req.query("lat") ? `&viewbox=${lng - 0.4},${lat + 0.4},${lng + 0.4},${lat - 0.4}` : "";
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&countrycodes=uy&accept-language=es${bias}&q=${encodeURIComponent(q)}`, { headers: { "User-Agent": GEO_UA } });
+    if (!r.ok) return c.json({ results: [] });
+    const arr = (await r.json()) as any[];
+    return c.json({ results: arr.map((x) => { const a = shortAddr(x); return { label: a.name ? `${a.name}${a.short ? " · " + a.short : ""}` : (a.short || x.display_name), lat: Number(x.lat), lng: Number(x.lon) }; }) });
+  } catch { return c.json({ results: [] }); }
+});
+
 // ---------- historial de recorrido (24 h) ----------
 const TRAIL_TTL_MS = 24 * 60 * 60 * 1000;
 const TRAIL_MIN_GAP_MS = 2 * 60 * 1000; // un punto cada 2 min…

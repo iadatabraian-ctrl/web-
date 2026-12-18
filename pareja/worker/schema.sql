@@ -58,3 +58,10 @@ CREATE TABLE IF NOT EXISTS trail_points (
   lng REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_trail_user_ts ON trail_points(user_id, ts);
+CREATE TABLE IF NOT EXISTS geo_cache (
+  k TEXT PRIMARY KEY,
+  short TEXT,
+  name TEXT,
+  full TEXT,
+  ts INTEGER NOT NULL
+);

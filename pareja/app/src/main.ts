@@ -90,6 +90,10 @@ const S = {
   map: null as any,
   mkMe: null as any,
   mkPt: null as any,
+  lastTab: "",
+  ptAddr: "", ptAddrAt: null as null | { lat: number; lng: number },
+  meAddr: "", meAddrAt: null as null | { lat: number; lng: number },
+  person: null as null | { who: "me" | "pt"; addr: string; since: number; tl: (Stop | Move)[] | null; saddr: Record<number, string> },
   trailOn: false,
   trail: null as null | { me: number[][]; partner: number[][] },
   placeMk: [] as any[],
@@ -170,7 +174,7 @@ function celebrate(text: string, done?: () => void) {
 
 // ---------- QUIÉN SOS ----------
 function whoView(msg = "") {
-  teardown(); S.view = "auth";
+  teardown(); S.view = "auth"; killMap("map"); S.mkMe = null; S.mkPt = null; S.placeMk = []; S.lastTab = "";
   root.innerHTML = `<div class="authwrap">
     <div class="authlogo">${ICON("pin")}</div>
     <h1 class="authttl">Near</h1>
@@ -338,20 +342,21 @@ const TABS = ["mapa", "lugares", "salidas", "nosotros"];
 function killMap(k: "map" | "outMap" | "memMap") { if (S[k]) { try { S[k].remove(); } catch { } S[k] = null; } }
 function renderTab() {
   const stage = $("stage"); if (!stage) return;
-  // Cada re-render rehace el DOM: destruyo las instancias de mapa antes.
-  if (S.tab !== "mapa") killMap("map");
-  if (S.tab === "mapa") { S.mkMe = null; S.mkPt = null; S.placeMk = []; }
+  // El mapa principal se conserva entre pestañas (evita recargar los tiles y el parpadeo).
   killMap("outMap"); killMap("memMap");
+  stage.classList.toggle("still", S.lastTab === S.tab); S.lastTab = S.tab;
   if (S.tab === "mapa") stage.innerHTML = mapaScreen();
   else if (S.tab === "lugares") stage.innerHTML = lugaresScreen();
   else if (S.tab === "salidas") stage.innerHTML = salidasScreen();
   else stage.innerHTML = nosotrosScreen();
-  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
+  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
   const idx = TABS.indexOf(S.tab);
   $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
   $("nav")!.style.display = S.viewer ? "none" : "";
   const chip = $("chip");
-  if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); chip.replaceWith(h.firstElementChild as HTMLElement); }
+  if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); const nc = h.firstElementChild as HTMLElement; if (nc.outerHTML !== chip.outerHTML) chip.replaceWith(nc); }
+  if (S.person) paintPerson();
+  if (S.tab === "lugares" || S.tab === "salidas") setTimeout(fillAddrs, 0);
   if (S.tab === "mapa") setTimeout(initMap, 0);
   if (S.tab === "salidas" && S.salidasView === "mapa") setTimeout(initMemMap, 0);
   if (S.addOuting || S.editOuting) setTimeout(initOutMap, 0);
@@ -374,6 +379,136 @@ function distTo(lat: number, lng: number): string {
   if (m < 1000) { const c = Math.round(m / 100); return `A ${c === 1 ? "1 cuadra" : c + " cuadras"} de vos`; }
   return `A ${(m / 1000).toFixed(1).replace(".", ",")} km de vos`;
 }
+// ---------- DIRECCIONES (vía nuestro Worker → OpenStreetMap; cada punto se consulta una sola vez) ----------
+type Addr = { short: string; name: string };
+const addrMem = new Map<string, Addr>();
+const addrBusy = new Map<string, Promise<Addr | null>>();
+let addrChain: Promise<unknown> = Promise.resolve();
+function addrKey(lat: number, lng: number) { return lat.toFixed(4) + "," + lng.toFixed(4); }
+function addrLabel(a: Addr | null) { return !a ? "" : (a.name && !a.short.startsWith(a.name) ? (a.short ? a.name + " · " + a.short : a.name) : (a.short || a.name)); }
+function addrOf(lat: number, lng: number): Promise<Addr | null> {
+  const k = addrKey(lat, lng);
+  const m = addrMem.get(k) ?? cacheGet<Addr>("a:" + k);
+  if (m) { addrMem.set(k, m); return Promise.resolve(m); }
+  const b = addrBusy.get(k); if (b) return b;
+  // En fila: el servicio público pide como máximo ~1 consulta por segundo.
+  const pr = (addrChain = addrChain.then(async () => {
+    const r = await call<any>("GET", `/api/geocode/reverse?lat=${lat}&lng=${lng}`);
+    if (!r.data?.c) await new Promise((res) => setTimeout(res, 1000));
+    if (r.status !== 200 || !(r.data?.short || r.data?.name)) return null;
+    const a: Addr = { short: r.data.short ?? "", name: r.data.name ?? "" }; addrMem.set(k, a); cacheSet("a:" + k, a); return a;
+  }).catch(() => null).finally(() => addrBusy.delete(k))) as Promise<Addr | null>;
+  addrBusy.set(k, pr); return pr;
+}
+function refreshAddrs() {
+  const upd = (pos: { lat: number; lng: number } | null, at: "ptAddrAt" | "meAddrAt", txt: "ptAddr" | "meAddr", el: string, prefix: string) => {
+    if (!pos) { S[txt] = ""; S[at] = null; return; }
+    if (S[at] && haversine(S[at]!, pos) < 40) return;
+    S[at] = { lat: pos.lat, lng: pos.lng };
+    addrOf(pos.lat, pos.lng).then((a) => { if (!S[at] || S[at]!.lat !== pos.lat) return; S[txt] = a ? (a.short || a.name) : ""; const e = $(el); if (e) e.textContent = S[txt] ? prefix + S[txt] : ""; });
+  };
+  const p = S.partnerLoc;
+  upd(p?.sharing && p.lat != null ? { lat: p.lat, lng: p.lng! } : null, "ptAddrAt", "ptAddr", "ptAddr", "");
+  upd(S.myPos, "meAddrAt", "meAddr", "meAddr", " · ");
+}
+async function fillAddrs() {
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>("[data-paddr]"))) {
+    const pl = (S.places ?? []).find((x) => x.id === el.dataset.paddr); if (!pl) continue;
+    const a = await addrOf(pl.lat, pl.lng); if (a && el.isConnected) el.textContent = `${addrLabel(a)} · ${pl.radius} m`;
+  }
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>("[data-oaddr]"))) {
+    const [la, lo] = (el.dataset.oaddr ?? "").split(",").map(Number); if (!isFinite(la)) continue;
+    const a = await addrOf(la, lo); if (a && el.isConnected) el.textContent = addrLabel(a);
+  }
+}
+// Buscador de direcciones de los formularios (Nuevo lugar / Nueva salida).
+function addrSearchHtml() { return `<div class="srch"><input class="field" id="addrQ" placeholder="Buscar dirección o lugar (ej: 18 de Julio 1200)" autocomplete="off" maxlength="100"><div class="srchres" id="addrRes"></div></div>`; }
+let pickT = 0;
+function pickAddrUpdate(lat: number, lng: number) {
+  clearTimeout(pickT);
+  pickT = window.setTimeout(async () => { const a = await addrOf(lat, lng); const e = $("pickAddr"); if (e) e.textContent = a ? "Dirección: " + addrLabel(a) : ""; }, 500);
+}
+// ---------- LÍNEA DE TIEMPO (paradas y tramos en movimiento, a partir de los puntos del recorrido) ----------
+type Stop = { kind: "stop"; from: number; to: number; lat: number; lng: number };
+type Move = { kind: "move"; from: number; to: number; m: number };
+function buildTimeline(pts: number[][]): (Stop | Move)[] {
+  const items: (Stop | Move)[] = []; const n = pts.length;
+  const d = (a: number[], b: number[]) => haversine({ lat: a[1], lng: a[2] }, { lat: b[1], lng: b[2] });
+  let i = 0, moveFrom = -1, moveM = 0;
+  const flush = (toTs: number) => { if (moveFrom >= 0 && toTs - moveFrom >= 60_000) items.push({ kind: "move", from: moveFrom, to: toTs, m: moveM }); moveFrom = -1; moveM = 0; };
+  while (i < n) {
+    let j = i; while (j + 1 < n && d(pts[i], pts[j + 1]) <= 70) j++;
+    if (j > i && pts[j][0] - pts[i][0] >= 5 * 60_000) {
+      flush(pts[i][0]);
+      items.push({ kind: "stop", from: pts[i][0], to: pts[j][0], lat: pts[i][1], lng: pts[i][2] });
+      moveFrom = pts[j][0]; moveM = j + 1 < n ? d(pts[j], pts[j + 1]) : 0; i = j + 1;
+    } else {
+      if (moveFrom < 0) { moveFrom = pts[i][0]; moveM = 0; }
+      if (i + 1 < n) { if (pts[i + 1][0] - pts[i][0] > TRAIL_GAP_MS) flush(pts[i][0]); else moveM += d(pts[i], pts[i + 1]); }
+      i++;
+    }
+  }
+  if (n) flush(pts[n - 1][0]);
+  return items;
+}
+const hhmm = (ms: number) => new Date(ms).toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit", hour12: false });
+function durTxt(ms: number) { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + " min" : ""}`.trim(); }
+const mTxt = (m: number) => m < 1000 ? Math.round(m) + " m" : (m / 1000).toFixed(1).replace(".", ",") + " km";
+function personLoc(who: "me" | "pt"): { lat: number; lng: number } | null {
+  if (who === "me") return S.myPos ? { lat: S.myPos.lat, lng: S.myPos.lng } : null;
+  const p = S.partnerLoc; return p?.sharing && p.lat != null ? { lat: p.lat, lng: p.lng! } : null;
+}
+function personOverlay() {
+  const pp = S.person!; const isMe = pp.who === "me";
+  const name = isMe ? "Vos" : (S.partner?.name ?? "La otra persona");
+  const loc = personLoc(pp.who); const pl = loc ? placeAt(loc.lat, loc.lng) : null;
+  const p = S.partnerLoc;
+  const status = isMe ? (S.sharing ? "En vivo" : S.pausedUntil ? "En pausa" : "Sin compartir") : (p?.sharing ? "En vivo · " + agoTxt(p.ts) : (p?.paused_until && p.paused_until > Date.now() ? "En pausa" : "No comparte ahora"));
+  const dot = (isMe ? S.sharing : !!p?.sharing) ? "#4FA85B" : "#B8B29A";
+  const bat = !isMe && p?.sharing && p.battery != null ? `<div class="pst"><b>${p.battery}%</b><span>Batería</span></div>` : "";
+  const dist = !isMe && loc && S.myPos ? `<div class="pst"><b>${mTxt(haversine(S.myPos, loc))}</b><span>De distancia</span></div>` : "";
+  const place = pl ? `<div class="pst"><b>${esc(pl.name)}</b><span>Lugar guardado</span></div>` : "";
+  const route = !isMe && loc ? `<button class="cancel" data-act="person-route">Cómo llegar</button>` : "";
+  return `<div class="ovl" data-act="close-person"><div class="psheet">
+    <div class="phead"><div class="av" style="background:${isMe ? MEGRAD : PTGRAD}"><img class="an" src="icons/${isMe ? myAnimal() : ptAnimal()}.png" alt=""><span class="s" style="background:${dot}"></span></div><div><div class="pnm">${esc(name)}</div><div class="psub">${esc(status)}</div></div></div>
+    <div class="pnow"><div class="pn1">${loc ? "Ahora está en" : "Sin ubicación"}</div><div class="pn2" id="pAddr">Buscando dirección…</div><div class="pn3" id="pSince"></div></div>
+    ${bat || dist || place ? `<div class="pstats">${place}${bat}${dist}</div>` : ""}
+    <div class="ptit">Recorrido de hoy</div>
+    <div class="ptl" id="pTl"></div>
+    <button class="opt" data-act="person-trail">Ver recorrido en el mapa</button>
+    ${route}
+    <button class="cancel" data-act="close-person">Cerrar</button>
+  </div></div>`;
+}
+function paintPerson() {
+  const pp = S.person; if (!pp) return;
+  const a = $("pAddr"); if (a) a.textContent = pp.addr || "Buscando dirección…";
+  const s = $("pSince"); if (s) s.textContent = pp.since ? `Ahí desde las ${hhmm(pp.since)}` : "";
+  const tl = $("pTl"); if (!tl) return;
+  if (pp.tl === null) { tl.innerHTML = `<div class="pload">Cargando recorrido…</div>`; return; }
+  if (!pp.tl.length) { tl.innerHTML = `<div class="pload">Todavía no hay paradas ni tramos en las últimas 24 h.</div>`; return; }
+  tl.innerHTML = [...pp.tl].reverse().slice(0, 12).map((it) => it.kind === "stop"
+    ? `<div class="tli"><div class="tld"></div><div class="tlb"><b>${esc(pp.saddr[it.from] ?? "Parada")}</b><span>${hhmm(it.from)} – ${hhmm(it.to)} · ${durTxt(it.to - it.from)}</span></div></div>`
+    : `<div class="tli mv"><div class="tld"></div><div class="tlb"><b>En movimiento</b><span>${hhmm(it.from)} – ${hhmm(it.to)} · ${durTxt(it.to - it.from)} · ${mTxt(it.m)}</span></div></div>`).join("");
+}
+async function openPerson(who: "me" | "pt") {
+  const pp = { who, addr: "", since: 0, tl: null as (Stop | Move)[] | null, saddr: {} as Record<number, string> };
+  S.person = pp; renderTab();
+  const loc = personLoc(who);
+  if (loc) addrOf(loc.lat, loc.lng).then((a) => { if (S.person !== pp) return; pp.addr = addrLabel(a) || "Dirección no disponible"; paintPerson(); });
+  else { pp.addr = who === "me" ? "Todavía no tengo tu ubicación" : "No está compartiendo su ubicación"; paintPerson(); }
+  const r = await call<any>("GET", "/api/trail");
+  if (S.person !== pp) return;
+  if (r.status === 200) S.trail = { me: r.data?.me ?? [], partner: r.data?.partner ?? [] };
+  const pts: number[][] = r.status === 200 ? ((who === "me" ? r.data?.me : r.data?.partner) ?? []) : [];
+  pp.tl = buildTimeline(pts);
+  if (loc && pts.length) { let k = pts.length - 1; while (k > 0 && haversine(loc, { lat: pts[k - 1][1], lng: pts[k - 1][2] }) <= 75) k--; if (pts[pts.length - 1][0] - pts[k][0] >= 3 * 60_000) pp.since = pts[k][0]; }
+  paintPerson();
+  for (const st of pp.tl.filter((x): x is Stop => x.kind === "stop").slice(-8).reverse()) {
+    if (S.person !== pp) return;
+    pp.saddr[st.from] = addrLabel(await addrOf(st.lat, st.lng)) || "Parada"; paintPerson();
+  }
+}
 function miniHtml() {
   const ptName = S.partner?.name ?? "La otra persona";
   const p = S.partnerLoc;
@@ -393,12 +528,12 @@ function miniHtml() {
   // Tu propio estado, en una línea discreta.
   const meDot = S.sharing ? "#4FA85B" : "#B8B29A";
   const meSub = S.sharing ? "Estás compartiendo en vivo" : (S.pausedUntil ? "Estás en pausa" : "No estás compartiendo");
-  return `<div class="mcard pt">
+  return `<div class="mcard pt" data-act="person-pt">
       <div class="av" style="background:${PTGRAD}"><img class="an" src="icons/${ptAnimal()}.png" alt=""><span class="s" style="background:${ptDot}"></span></div>
-      <div class="big"><div class="n">${esc(ptName)}</div><div class="where">${whereIcon}${esc(where)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
+      <div class="big"><div class="n">${esc(ptName)}</div><div class="where">${whereIcon}${esc(where)}</div>${sharing ? `<div class="addr" id="ptAddr">${esc(S.ptAddr)}</div>` : ""}${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
       ${ptBat}
     </div>
-    <div class="meline"><span class="medot" style="background:${meDot}"></span>Vos · ${esc(meSub)}</div>`;
+    <div class="meline" data-act="person-me"><span class="medot" style="background:${meDot}"></span><span>Vos · ${esc(meSub)}<span id="meAddr">${S.meAddr ? " · " + esc(S.meAddr) : ""}</span></span></div>`;
 }
 function mapaScreen() {
   return `<div class="screen">
@@ -425,7 +560,9 @@ function placeEl(icon: string, name: string) {
 }
 function initMap() {
   const el = $("map"); if (!el) return;
-  if (S.map) { try { S.map.remove(); } catch { } S.map = null; }
+  if (S.map) { // reutilizo el mapa ya cargado
+    el.replaceWith(S.map.getContainer()); S.map.resize(); drawPlaceMarkers(); refreshMarkers(false); paintTrail(false); return;
+  }
   const map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/liberty", center: [-56.1881, -34.9078], zoom: 13, attributionControl: { compact: true } as any });
   S.map = map;
   map.on("load", () => {
@@ -499,25 +636,28 @@ function lineData(): any {
   if (S.myPos && S.partnerLoc?.sharing && S.partnerLoc.lat != null) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: [[S.myPos.lng, S.myPos.lat], [S.partnerLoc.lng, S.partnerLoc.lat]] } });
   return { type: "FeatureCollection", features: feats };
 }
-function refreshMarkers() {
+function refreshMarkers(fit = true) {
   if (!S.map || !S.map.getContainer()) return;
   if (S.myPos) {
     const grad = S.sharing ? MEGRAD : MEGRAD_OFF;
     const badge = S.sharing ? SVG.locArrow : SVG.pause;
     if (S.mkMe) { try { S.mkMe.remove(); } catch { } }
-    S.mkMe = new maplibregl.Marker({ element: markerEl(myAnimal(), grad, badge, false), anchor: "bottom" }).setLngLat([S.myPos.lng, S.myPos.lat]).addTo(S.map);
+    const meEl = markerEl(myAnimal(), grad, badge, false); meEl.style.cursor = "pointer"; meEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("me"); });
+    S.mkMe = new maplibregl.Marker({ element: meEl, anchor: "bottom" }).setLngLat([S.myPos.lng, S.myPos.lat]).addTo(S.map);
   }
   const p = S.partnerLoc;
   if (p?.sharing && p.lat != null) {
     if (S.mkPt) { try { S.mkPt.remove(); } catch { } }
-    S.mkPt = new maplibregl.Marker({ element: markerEl(ptAnimal(), PTGRAD, SVG.check, true), anchor: "bottom" }).setLngLat([p.lng!, p.lat!]).addTo(S.map);
+    const ptEl = markerEl(ptAnimal(), PTGRAD, SVG.check, true); ptEl.style.cursor = "pointer"; ptEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("pt"); });
+    S.mkPt = new maplibregl.Marker({ element: ptEl, anchor: "bottom" }).setLngLat([p.lng!, p.lat!]).addTo(S.map);
   } else if (S.mkPt) { try { S.mkPt.remove(); } catch { } S.mkPt = null; }
   const src = S.map.getSource && S.map.getSource("link"); if (src) (src as any).setData(lineData());
   const dc = $("distchip");
   if (dc) { if (S.myPos && p?.sharing && p.lat != null) { dc.textContent = fmtDist(haversine(S.myPos, { lat: p.lat!, lng: p.lng! })); dc.style.display = "block"; } else dc.style.display = "none"; }
   const nc = $("notechip"); if (nc) nc.style.display = S.myPos ? "block" : "none";
   const mini = document.querySelector(".mini"); if (mini) mini.innerHTML = miniHtml();
-  fitView();
+  refreshAddrs();
+  if (fit) fitView();
 }
 function fitView() {
   if (!S.map) return;
@@ -569,7 +709,7 @@ function teardown() {
 // ---------- LUGARES ----------
 async function loadPlaces() {
   const r = await call<any>("GET", "/api/places");
-  if (r.status === 200) { S.places = r.data.places ?? []; cacheSet("places", S.places); if (S.tab === "mapa" && S.map) drawPlaceMarkers(); else if (S.tab === "lugares") renderTab(); }
+  if (r.status === 200) { const nv = r.data.places ?? []; const same = JSON.stringify(nv) === JSON.stringify(S.places); S.places = nv; cacheSet("places", S.places); if (same) return; if (S.tab === "mapa" && S.map) drawPlaceMarkers(); else if (S.tab === "lugares") renderTab(); }
 }
 // Estado vacío amistoso con una ilustración temática del animal del usuario.
 // kind: "pin" (Lugares), "cam" (Salidas) o "juntos" (Nosotros, los dos).
@@ -587,7 +727,7 @@ function lugaresScreen() {
   const add = `<button class="addbtn" data-act="add-place">${SVG.plus} Agregar un lugar</button>`;
   if (S.places === null) return `<div class="screen scroll">${head}${add}${skRows(3)}</div>`;
   if (!S.places.length) return `<div class="screen scroll">${head}${add}${emptyState("pin", "Todavía no marcaron lugares", "Sumá tu casa, la iglesia o un lugar favorito y te avisamos cuando lleguen.")}</div>`;
-  const rows = S.places.map((p) => `<div class="card lugar"><div class="ic">${ICON(p.icon)}</div><div class="big"><div class="n">${esc(p.name)}</div><div class="m">Avisa al llegar · ${p.radius} m</div></div><button class="edit" data-edit-place="${p.id}">${SVG.pencil}</button><button class="del" data-del-place="${p.id}">${SVG.trash}</button></div>`).join("");
+  const rows = S.places.map((p) => `<div class="card lugar"><div class="ic">${ICON(p.icon)}</div><div class="big"><div class="n">${esc(p.name)}</div><div class="m" data-paddr="${p.id}">Avisa al llegar · ${p.radius} m</div></div><button class="edit" data-edit-place="${p.id}">${SVG.pencil}</button><button class="del" data-del-place="${p.id}">${SVG.trash}</button></div>`).join("");
   return `<div class="screen scroll">${head}${add}${rows}</div>`;
 }
 function addPlaceOverlay() {
@@ -600,8 +740,10 @@ function addPlaceOverlay() {
     <div style="font-size:13.5px;color:#8A8065;line-height:1.4">${ed ? "Cambiá el nombre, el ícono o movê el punto en el mapa." : "Poné un nombre, elegí un ícono y ajustá el punto en el mapa (podés marcar un lugar donde no estás)."}</div>
     <input class="field" id="placeName" placeholder="Nombre (Casa, Iglesia, Trabajo…)" maxlength="40" value="${ed ? esc(ed.name) : ""}">
     <div class="iconpick">${grid}</div>
+    ${addrSearchHtml()}
     <div style="font-size:13px;color:#8A8065;margin-top:2px">¿Dónde queda? Arrastrá el mapa para ajustar el punto.</div>
     <div class="outmap" id="placeMap"></div>
+    <div class="pickaddr" id="pickAddr"></div>
     <div class="amsg" id="placeMsg" style="text-align:left;color:#C0442A"></div>
     <button class="opt" data-act="${ed ? "update-place" : "save-place"}">${ed ? "Guardar cambios" : "Guardar lugar"}</button>
     <button class="cancel" data-act="${closeAct}">Cancelar</button>
@@ -611,7 +753,7 @@ function addPlaceOverlay() {
 // ---------- NOSOTROS ----------
 async function loadTogether() {
   const r = await call<any>("GET", "/api/together");
-  if (r.status === 200) { S.together = r.data; cacheSet("together", S.together); if (S.tab === "nosotros") renderTab(); }
+  if (r.status === 200) { const same = JSON.stringify(r.data) === JSON.stringify(S.together); S.together = r.data; cacheSet("together", S.together); if (!same && S.tab === "nosotros") renderTab(); }
 }
 function nosotrosScreen() {
   const t = S.together;
@@ -636,7 +778,7 @@ function nosotrosScreen() {
 // ---------- SALIDAS ----------
 async function loadOutings() {
   const r = await call<any>("GET", "/api/outings");
-  if (r.status === 200) { S.outings = r.data.outings ?? []; S.photosEnabled = !!r.data.photos_enabled; cacheSet("outings", { outings: S.outings, photos: S.photosEnabled }); if (S.tab === "salidas") renderTab(); }
+  if (r.status === 200) { const nv = r.data.outings ?? []; const same = JSON.stringify(nv) === JSON.stringify(S.outings) && S.photosEnabled === !!r.data.photos_enabled; S.outings = nv; S.photosEnabled = !!r.data.photos_enabled; cacheSet("outings", { outings: S.outings, photos: S.photosEnabled }); if (!same && S.tab === "salidas") renderTab(); }
 }
 function segHtml() {
   return `<div class="seg2"><button class="${S.salidasView === "lista" ? "on" : ""}" data-view="lista">Lista</button><button class="${S.salidasView === "mapa" ? "on" : ""}" data-view="mapa">Mapa</button></div>`;
@@ -658,7 +800,7 @@ function salidasScreen() {
   if (!S.outings.length) return `<div class="screen scroll">${head}${emptyState("cam", "Todavía no hay salidas", "Guarden su primera salida juntos. Cuando actives las fotos, sumales imágenes.")}</div>${fab}`;
   const cards = S.outings.map((o) => {
     const cover = o.cover ? `<div class="ph ph-real" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>` : `<div class="ph" style="background:#FFEBD0"><div class="g"></div><span>${o.photo_count ? o.photo_count + (o.photo_count === 1 ? " foto" : " fotos") : "Sin foto"}</span></div>`;
-    const loc = o.lat != null ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#8A8065">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="13" height="13"')} en el mapa</span>` : "";
+    const loc = o.lat != null ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#8A8065">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="13" height="13"')} <span data-oaddr="${o.lat},${o.lng}">en el mapa</span></span>` : "";
     return `<div class="card salida"><div data-open-outing="${o.id}">${cover}</div><div class="bd" data-open-outing="${o.id}"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:16px;font-weight:800">${esc(o.title)}</div><div style="font-size:12px;color:#8A8065;white-space:nowrap">${fmtDate(o.taken_at)}</div></div>${o.note ? `<div style="font-size:14px;line-height:1.45">${esc(o.note)}</div>` : ""}<div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px"><div style="display:inline-flex;align-items:center;gap:10px"><div style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#8A8065">${SVG.cam.replace("currentColor", "#F0A93C").replace('width="22" height="22"', 'width="15" height="15"')} ${o.photo_count} ${o.photo_count === 1 ? "foto" : "fotos"}</div>${loc}</div><button class="del" data-del-outing="${o.id}">${SVG.trash}</button></div></div></div>`;
   }).join("");
   return `<div class="screen scroll">${head}${cards}</div>${fab}`;
@@ -696,7 +838,7 @@ async function loadDetailPhotos(id: string) {
 }
 function openOuting(id: string) {
   const o = (S.outings ?? []).find((x) => x.id === id); if (!o) return;
-  S.detailOuting = o; S.detailPhotos = []; renderTab(); if (o.photo_count > 0) loadDetailPhotos(id);
+  S.detailOuting = o; S.detailPhotos = []; renderTab(); setTimeout(fillAddrs, 0); if (o.photo_count > 0) loadDetailPhotos(id);
 }
 function viewerOverlay() {
   const v = S.viewer!; const id = v.ids[v.i];
@@ -729,7 +871,7 @@ function outingDetailOverlay() {
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:20px;font-weight:800">${esc(o.title)}</div><div style="font-size:13px;color:#8A8065;white-space:nowrap">${fmtDate(o.taken_at)}</div></div>
     ${o.note ? `<div style="font-size:15px;line-height:1.5;color:#5A5040">${esc(o.note)}</div>` : ""}
     ${extra}
-    ${o.lat != null ? `<div style="font-size:12.5px;color:#8A8065;display:inline-flex;align-items:center;gap:5px">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="14" height="14"')} Guardada en el mapa de recuerdos</div>` : ""}
+    ${o.lat != null ? `<div style="font-size:12.5px;color:#8A8065;display:inline-flex;align-items:center;gap:5px">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="14" height="14"')} <span data-oaddr="${o.lat},${o.lng}">Guardada en el mapa de recuerdos</span></div>` : ""}
     <button class="opt" data-edit-outing="${o.id}">Editar salida</button>
     <button class="cancel" data-del-outing="${o.id}" style="color:#9C3A27">Eliminar salida</button>
     <button class="cancel" data-act="close-detail">Cerrar</button>
@@ -794,8 +936,10 @@ function addOutingOverlay() {
     <input class="field" id="outTitle" placeholder="Título (Tarde de café, Cena…)" maxlength="80" value="${ed ? esc(ed.title) : ""}">
     <textarea class="field" id="outNote" placeholder="Una nota (opcional)" maxlength="300">${ed && ed.note ? esc(ed.note) : ""}</textarea>
     ${photoRow}
+    ${addrSearchHtml()}
     <div style="font-size:13px;color:#8A8065;margin-top:2px">¿Dónde fue? Arrastrá el mapa para ajustar el punto.</div>
     <div class="outmap" id="outMap"></div>
+    <div class="pickaddr" id="pickAddr"></div>
     <div class="amsg" id="outMsg" style="text-align:left;color:#C0442A"></div>
     <button class="opt" data-act="${ed ? "update-outing" : "save-outing"}">${ed ? "Guardar cambios" : "Guardar"}</button>
     <button class="cancel" data-act="${closeAct}">Cancelar</button>
@@ -811,7 +955,7 @@ function initOutMap() {
   const map = new maplibregl.Map({ container: "outMap", style: "https://tiles.openfreemap.org/styles/liberty", center: start, zoom: 15, attributionControl: false as any });
   S.outMap = map;
   const pin = document.createElement("div"); pin.className = "outpin"; pin.innerHTML = `<div class="p">${SVG.pin.replace("currentColor", "#fff")}</div><div class="s"></div>`; el.appendChild(pin);
-  const sync = () => { const c = map.getCenter(); S.newOutingPos = { lat: c.lat, lng: c.lng }; };
+  const sync = () => { const c = map.getCenter(); S.newOutingPos = { lat: c.lat, lng: c.lng }; pickAddrUpdate(c.lat, c.lng); };
   map.on("moveend", sync);
   map.on("load", () => {
     if (!S.editOuting && !S.myPos && "geolocation" in navigator) navigator.geolocation.getCurrentPosition((p) => { map.easeTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 15, duration: 0 }); sync(); }, () => { }, { enableHighAccuracy: true, timeout: 12000 });
@@ -827,7 +971,7 @@ function initPlaceMap() {
   const map = new maplibregl.Map({ container: "placeMap", style: "https://tiles.openfreemap.org/styles/liberty", center: start, zoom: 15, attributionControl: false as any });
   S.outMap = map;
   const pin = document.createElement("div"); pin.className = "outpin"; pin.innerHTML = `<div class="p">${SVG.pin.replace("currentColor", "#fff")}</div><div class="s"></div>`; el.appendChild(pin);
-  const sync = () => { const c = map.getCenter(); S.newPlacePos = { lat: c.lat, lng: c.lng }; };
+  const sync = () => { const c = map.getCenter(); S.newPlacePos = { lat: c.lat, lng: c.lng }; pickAddrUpdate(c.lat, c.lng); };
   map.on("moveend", sync);
   map.on("load", () => {
     if (!S.editPlace && !S.myPos && "geolocation" in navigator) navigator.geolocation.getCurrentPosition((p) => { map.easeTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 15, duration: 0 }); sync(); }, () => { }, { enableHighAccuracy: true, timeout: 12000 });
@@ -968,7 +1112,7 @@ async function delOuting(id: string) {
 
 // ---------- eventos ----------
 document.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo]") as HTMLElement | null;
+  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo],[data-geo]") as HTMLElement | null;
   if (!t) return;
   // El fondo del overlay cierra solo si se toca el fondo mismo, no un campo o botón de adentro.
   if (t.classList.contains("ovl") && e.target !== t) return;
@@ -980,6 +1124,8 @@ document.addEventListener("click", (e) => {
   const dp = t.getAttribute("data-del-place"); if (dp) { const pl = (S.places ?? []).find((x) => x.id === dp); S.confirmDel = { kind: "place", id: dp, name: pl?.name ?? "este lugar" }; renderTab(); return; }
   const dou = t.getAttribute("data-del-outing"); if (dou) { const o = (S.outings ?? []).find((x) => x.id === dou) ?? S.detailOuting; S.confirmDel = { kind: "outing", id: dou, name: o?.title ?? "esta salida" }; renderTab(); return; }
   const epl = t.getAttribute("data-edit-place"); if (epl) { const pl = (S.places ?? []).find((x) => x.id === epl); if (pl) { S.editPlace = pl; S.addPlace = false; S.newIcon = pl.icon; S.newPlacePos = { lat: pl.lat, lng: pl.lng }; renderTab(); } return; }
+  const geo = t.getAttribute("data-geo");
+  if (geo) { const [la, lo] = geo.split(",").map(Number); if (S.outMap) S.outMap.jumpTo({ center: [lo, la], zoom: 17 }); const box = $("addrRes"); if (box) box.innerHTML = ""; const q = $("addrQ") as HTMLInputElement | null; if (q) q.value = t.textContent ?? ""; return; }
   const vp = t.getAttribute("data-view-photo");
   if (vp != null) { const ids = S.detailPhotos.length ? S.detailPhotos.slice() : (S.detailOuting?.cover ? [S.detailOuting.cover] : []); if (ids.length) { S.viewer = { ids, i: Math.min(+vp, ids.length - 1), confirm: false, busy: false }; renderTab(); } return; }
   const eou = t.getAttribute("data-edit-outing"); if (eou) { const o = (S.outings ?? []).find((x) => x.id === eou) ?? S.detailOuting; if (o) { S.editOuting = o; S.addOuting = false; S.detailOuting = null; S.newOutingPos = o.lat != null ? { lat: o.lat, lng: o.lng! } : null; renderTab(); } return; }
@@ -1005,6 +1151,11 @@ document.addEventListener("click", (e) => {
   else if (act === "confirm-yes") { const c = S.confirmDel; S.confirmDel = null; if (c?.kind === "place") delPlace(c.id); else if (c) { S.detailOuting = null; delOuting(c.id); } }
   else if (act === "confirm-no") { S.confirmDel = null; renderTab(); }
   else if (act === "toggle-trail") toggleTrail();
+  else if (act === "person-pt") openPerson("pt");
+  else if (act === "person-me") openPerson("me");
+  else if (act === "close-person") { S.person = null; renderTab(); }
+  else if (act === "person-trail") { S.person = null; renderTab(); if (!S.trailOn) toggleTrail(); }
+  else if (act === "person-route") { const l = personLoc("pt"); if (l) window.open(`https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}&travelmode=walking`, "_blank"); }
   else if (act === "viewer-close") { S.viewer = null; renderTab(); }
   else if (act === "viewer-next" && S.viewer) { S.viewer.i = (S.viewer.i + 1) % S.viewer.ids.length; S.viewer.confirm = false; renderTab(); }
   else if (act === "viewer-prev" && S.viewer) { S.viewer.i = (S.viewer.i - 1 + S.viewer.ids.length) % S.viewer.ids.length; S.viewer.confirm = false; renderTab(); }
@@ -1030,6 +1181,18 @@ document.addEventListener("touchend", (e) => {
   if (!S.viewer || !(e.target as HTMLElement).closest?.(".viewer")) return;
   const dx = e.changedTouches[0].clientX - swipeX; if (Math.abs(dx) < 50 || S.viewer.ids.length < 2) return;
   const n = S.viewer.ids.length; S.viewer.i = (S.viewer.i + (dx < 0 ? 1 : -1) + n) % n; S.viewer.confirm = false; renderTab();
+});
+let srchT = 0;
+document.addEventListener("input", (e) => {
+  const el = e.target as HTMLInputElement; if (el.id !== "addrQ") return;
+  clearTimeout(srchT); const q = el.value.trim(); const box = $("addrRes");
+  if (q.length < 3) { if (box) box.innerHTML = ""; return; }
+  srchT = window.setTimeout(async () => {
+    const pos = S.myPos; const r = await call<any>("GET", `/api/geocode/search?q=${encodeURIComponent(q)}${pos ? `&lat=${pos.lat.toFixed(2)}&lng=${pos.lng.toFixed(2)}` : ""}`);
+    const b2 = $("addrRes"); if (!b2) return;
+    const list = (r.data?.results ?? []) as { label: string; lat: number; lng: number }[];
+    b2.innerHTML = list.length ? list.map((x) => `<button type="button" data-geo="${x.lat},${x.lng}">${esc(x.label)}</button>`).join("") : `<div class="srchnone">Sin resultados</div>`;
+  }, 650);
 });
 document.addEventListener("input", (e) => { const el = e.target as HTMLInputElement; const i = el.getAttribute?.("data-imp-title"); if (i != null && S.imp) S.imp.groups[+i].title = el.value; });
 document.addEventListener("change", async (e) => {
