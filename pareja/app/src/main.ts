@@ -359,13 +359,19 @@ function setupView() {
 }
 
 async function home() {
-  const r = await call<any>("GET", "/api/me");
+  // Con internet lento no se espera más de 3 s: se abre con lo guardado y /api/me sigue en segundo plano.
+  const r = await Promise.race([call<any>("GET", "/api/me"), new Promise<{ status: number; data: any }>((ok) => setTimeout(() => { net.off = true; ok({ status: 0, data: {} }); }, 3000))]);
   if (r.status === 401) { setToken(null); return whoView(); }
-  if (r.status === 0) return whoView("Sin conexión. Prueba de nuevo.");
+  if (r.status === 0) {
+    // Sin internet y sin copia de /api/me: se usa la identidad guardada para abrir igual con lo último que hay.
+    const snap = (() => { try { return JSON.parse(localStorage.getItem("near_me") || "null"); } catch { return null; } })();
+    if (!snap?.me) return whoView("Sin conexión. Prueba de nuevo.");
+    r.status = 200; r.data = snap;
+  } else if (r.status === 200 && r.data?.me) { try { localStorage.setItem("near_me", JSON.stringify({ me: r.data.me, partner: r.data.partner ?? null })); } catch { } }
   S.me = r.data.me; S.partner = r.data.partner ?? null;
   S.who = r.data.me?.id === "near-mari" ? "mari" : "braian";
   if (Capacitor.isNativePlatform() && !(await setupState()).ok) return setupView();
-  await loadSharing();
+  if (net.off) loadSharing(); else await loadSharing();
   appView();
   initPush();
   initViewportVar();
