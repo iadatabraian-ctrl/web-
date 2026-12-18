@@ -1189,17 +1189,30 @@ function openOuting(id: string) {
 }
 // Cambia de foto sin redibujar toda la pantalla (evita el parpadeo del fondo).
 function viewerGo(d: number) {
-  const v = S.viewer; if (!v || v.ids.length < 2) return;
+  const v = S.viewer; if (!v || v.ids.length < 2 || viewerAnim) return;
   const n = v.ids.length; v.i = (v.i + d + n) % n;
   const needBar = v.confirm; v.confirm = false;
   if (needBar) { renderTab(); return; }
-  const img = document.querySelector<HTMLElement>(".viewer .vimg"), cnt = document.querySelector<HTMLElement>(".viewer .vcnt");
-  if (!img) { renderTab(); return; }
-  img.style.backgroundImage = `url('${API}/photo/${v.ids[v.i]}?t=${getToken()}')`;
-  img.classList.remove("slide"); void img.offsetWidth; img.classList.add("slide");
+  const cur = document.querySelector<HTMLElement>(".viewer .vimg"), cnt = document.querySelector<HTMLElement>(".viewer .vcnt");
+  if (!cur) { renderTab(); return; }
   if (cnt) cnt.textContent = `${v.i + 1} / ${n}`;
-  for (const k of [1, -1]) { const im = new Image(); im.src = `${API}/photo/${v.ids[(v.i + k + n) % n]}?t=${getToken()}`; }
+  const url = `${API}/photo/${v.ids[v.i]}?t=${getToken()}`;
+  // Foto entrante: se desliza desde el costado mientras la actual sale hacia el otro (sin redibujar la pantalla).
+  const nxt = document.createElement("div"); nxt.className = "vimg";
+  nxt.style.cssText = `background-image:url('${url}');transform:translateX(${d * 100}%)`;
+  cur.after(nxt); viewerAnim = true;
+  let started = false;
+  const run = () => {
+    if (started) return; started = true;
+    void nxt.offsetWidth;
+    cur.style.transition = nxt.style.transition = "transform .28s cubic-bezier(.22,.8,.25,1)";
+    cur.style.transform = `translateX(${-d * 100}%)`; nxt.style.transform = "translateX(0)";
+    window.setTimeout(() => { cur.remove(); viewerAnim = false; }, 300);
+  };
+  const im = new Image(); im.onload = run; im.onerror = run; im.src = url; window.setTimeout(run, 600);
+  const o = v.ids[(v.i + d + n) % n]; const pre = new Image(); pre.src = `${API}/photo/${o}?t=${getToken()}`;
 }
+let viewerAnim = false;
 function viewerOverlay() {
   const v = S.viewer!; const id = v.ids[v.i];
   const nav = v.ids.length > 1 ? `<button class="vnav l" data-act="viewer-prev" aria-label="Anterior">‹</button><button class="vnav r" data-act="viewer-next" aria-label="Siguiente">›</button>` : "";
