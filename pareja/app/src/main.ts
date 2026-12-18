@@ -74,6 +74,8 @@ const S = {
   editOuting: null as Outing | null,
   salidasView: "lista" as "lista" | "mapa",
   camPhoto: null as File | null,
+  weeksN: 6 as 6 | 12,
+  hist: null as null | { open: boolean; data: any },
   newOutingPos: null as { lat: number; lng: number } | null,
   newPlacePos: null as { lat: number; lng: number } | null,
   detailOuting: null as Outing | null,
@@ -401,7 +403,7 @@ function renderTab() {
   else if (S.tab === "lugares") stage.innerHTML = lugaresScreen();
   else if (S.tab === "salidas") stage.innerHTML = salidasScreen();
   else stage.innerHTML = nosotrosScreen();
-  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
+  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.hist ? histOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
   const idx = TABS.indexOf(S.tab);
   $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
   $("nav")!.style.display = S.viewer ? "none" : "";
@@ -598,7 +600,7 @@ function tripsOverlay() {
     : list.map((t, i) => `<button class="tcardx" data-trip="${i}"><div class="tmini" data-mi="${i}"></div><div class="ttx"><b data-tl="${i}">Recorrido</b><span>${hhmm(t.from)} – ${hhmm(t.to)} · ${durTxt(t.to - t.from)} · ${mTxt(t.m)}</span></div></button>`).join("");
   return `<div class="ovl" data-act="close-trips"><div class="psheet" style="max-height:92%">
     <div class="ptit" style="font-size:16px">Recorridos · últimas 24 h</div>
-    <div class="seg"><button class="${T.who === "me" ? "on" : ""}" data-trips-who="me">Vos</button><button class="${T.who === "pt" ? "on" : ""}" data-trips-who="pt">${esc(ptName)}</button></div>
+    <div class="segx"><button class="${T.who === "me" ? "on" : ""}" data-trips-who="me">Vos</button><button class="${T.who === "pt" ? "on" : ""}" data-trips-who="pt">${esc(ptName)}</button></div>
     <div class="tlist">${body}</div>
     <button class="cancel" data-act="close-trips">Cerrar</button>
   </div></div>`;
@@ -926,24 +928,58 @@ function addPlaceOverlay() {
 
 // ---------- NOSOTROS ----------
 async function loadTogether() {
-  const r = await call<any>("GET", "/api/together");
+  const r = await call<any>("GET", "/api/together?weeks=" + S.weeksN);
   if (r.status === 200) { const same = JSON.stringify(r.data) === JSON.stringify(S.together); S.together = r.data; cacheSet("together", S.together); if (!same && S.tab === "nosotros") renderTab(); }
+}
+
+// ---------- HISTORIAL JUNTOS ----------
+function histOverlay() {
+  const d = S.hist!.data;
+  const dayTxt = (ms: number) => { const dt = new Date(ms), t0 = new Date(); const same = (a: Date, b: Date) => a.toDateString() === b.toDateString(); const y = new Date(); y.setDate(y.getDate() - 1); return same(dt, t0) ? "Hoy" : same(dt, y) ? "Ayer" : dt.toLocaleDateString("es-UY", { weekday: "long", day: "numeric", month: "long" }); };
+  let body = "";
+  if (d === null) body = `<div class="pload">Cargando…</div>`;
+  else {
+    const items: any[] = [...(d.now ? [{ live: true, start: d.now.start, end: Date.now(), seconds: Math.round((Date.now() - d.now.start) / 1000), lat: d.now.lat, lng: d.now.lng }] : []), ...d.sessions];
+    if (!items.length) body = `<div class="pload">Todavía no hay momentos juntos. Se registran cuando están a menos de 100 m por 10 minutos o más.</div>`;
+    let last = "";
+    items.forEach((it, i) => {
+      const day = dayTxt(it.start);
+      if (day !== last) { body += `<div class="hday">${esc(day)}</div>`; last = day; }
+      const pl = it.lat != null ? placeAt(it.lat, it.lng) : null;
+      body += `<div class="tli"><div class="tld"${it.live ? ' style="background:#4FA85B"' : ""}></div><div class="tlb"><b${it.lat != null && !pl ? ` data-hloc="${it.lat},${it.lng}"` : ""}>${it.live ? "Ahora juntos · " : ""}${pl ? esc(pl.name) : it.lat != null ? "Buscando lugar…" : "Juntos"}</b><span>${hhmm(it.start)} – ${it.live ? "ahora" : hhmm(it.end)} · ${durTxt(it.seconds * 1000)}</span></div></div>`;
+    });
+  }
+  return `<div class="ovl" data-act="close-hist"><div class="psheet" style="max-height:88%"><div class="ptit" style="font-size:16px">Historial juntos</div><div class="hlist">${body}</div><button class="cancel" data-act="close-hist">Cerrar</button></div></div>`;
+}
+async function openHist() {
+  const H = { open: true, data: null as any }; S.hist = H; renderTab();
+  const r = await call<any>("GET", "/api/together/sessions");
+  if (S.hist !== H) return;
+  H.data = r.status === 200 ? r.data : { sessions: [], now: null };
+  renderTab();
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>("[data-hloc]"))) {
+    if (S.hist !== H) return;
+    const [la, lo] = el.dataset.hloc!.split(",").map(Number);
+    const a = addrLabel(await addrOf(la, lo)); if (el.isConnected) el.textContent = (el.textContent?.startsWith("Ahora") ? "Ahora juntos · " : "") + (a || "Juntos");
+  }
 }
 function nosotrosScreen() {
   const t = S.together;
   if (t === null) return `<div class="screen scroll">${skNosotros()}</div>`;
   const ptName = S.partner?.name ?? "la otra persona";
   const total = t ? segToHM(t.total_seconds) : "—";
-  const weeks = t?.weeks ?? [0, 0, 0, 0, 0, 0];
+  const weeks = t?.weeks?.length === S.weeksN ? t.weeks : new Array(S.weeksN).fill(0);
   const max = Math.max(1, ...weeks);
-  const labels = ["-5", "-4", "-3", "-2", "-1", "Hoy"];
-  const cols = [["#FFD86E", "#FFC23E"], ["#FFD068", "#FFB53B"], ["#FFC35F", "#FFA23A"], ["#FFAD57", "#FF8C3C"], ["#FF9656", "#FF7342"], ["#FF7E66", "#F2574C"]];
-  const bars = weeks.map((w, i) => { const h = w > 0 ? Math.max(9, Math.round((w / max) * 100)) : (i === 5 ? 24 : 10); return `<div class="barwrap"><div class="barval">${w ? String(w).replace(".", ",") + "h" : ""}</div><div class="bar" style="height:${h}%;background:linear-gradient(180deg,${cols[i][0]},${cols[i][1]})"></div><div class="barlbl">${labels[i]}</div></div>`; }).join("");
+  const N = weeks.length;
+  const labels = weeks.map((_, i) => (i === N - 1 ? "Hoy" : "-" + (N - 1 - i)));
+  const pal = [["#FFD86E", "#FFC23E"], ["#FFD068", "#FFB53B"], ["#FFC35F", "#FFA23A"], ["#FFAD57", "#FF8C3C"], ["#FF9656", "#FF7342"], ["#FF7E66", "#F2574C"]];
+  const cols = weeks.map((_, i) => pal[Math.min(5, Math.round((i / Math.max(1, N - 1)) * 5))]);
+  const bars = weeks.map((w, i) => { const h = w > 0 ? Math.max(9, Math.round((w / max) * 100)) : (i === N - 1 ? 24 : 10); return `<div class="barwrap"><div class="barval">${w ? String(w).replace(".", ",") + "h" : ""}</div><div class="bar" style="height:${h}%;background:linear-gradient(180deg,${cols[i][0]},${cols[i][1]})"></div><div class="barlbl">${labels[i]}</div></div>`; }).join("");
   const week = t ? segToHM(t.week_seconds) : "—";
   const month = t ? segToHM(t.month_seconds) : "—";
   return `<div class="screen scroll">
-    <div class="hero"><div class="heroIc">${ICON("corazon")}</div><div class="heroTx"><div class="heroLbl">Vos y ${esc(ptName)}, juntos</div><div class="heroBig">${total}</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 10 minutos o más.</div></div><div class="heroChev">${SVG.chev}</div></div>
-    <div class="card" style="padding:14px"><div class="rowhead"><div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;min-width:0">${SVG.clockm}<span style="white-space:nowrap">Horas juntos por semana</span></div><div class="seg">Últimas 6 ${SVG.caret}</div></div><div class="bars">${bars}</div></div>
+    <div class="hero"><div class="heroIc">${ICON("corazon")}</div><div class="heroTx"><div class="heroLbl">Vos y ${esc(ptName)}, juntos</div><div class="heroBig">${total}</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 10 minutos o más.</div></div><button class="heroChev" data-act="open-hist" aria-label="Historial juntos">${SVG.chev}</button></div>
+    <div class="card" style="padding:14px"><div class="rowhead"><div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;min-width:0">${SVG.clockm}<span style="white-space:nowrap">Horas juntos por semana</span></div><button class="seg" data-act="toggle-weeks">Últimas ${S.weeksN} ${SVG.caret}</button></div><div class="bars">${bars}</div></div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px"><div class="card statc sa" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Esta semana</div><div class="statn">${week}</div></div><div class="card statc sb" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Este mes</div><div class="statn">${month}</div></div></div>
     ${!t || t.total_seconds === 0 ? emptyState("juntos", "Todavía sin tiempo juntos", "Se empieza a contar cuando los dos comparten ubicación y están cerca, a menos de 100 m.") : ""}
   </div>`;
@@ -1337,6 +1373,9 @@ document.addEventListener("click", (e) => {
   else if (act === "close-person") { S.person = null; renderTab(); }
   else if (act === "person-trail") { const w = S.person!.who; S.person = null; openTrips(w); }
   else if (act === "open-trips") openTrips("pt");
+  else if (act === "open-hist") openHist();
+  else if (act === "close-hist") { S.hist = null; renderTab(); }
+  else if (act === "toggle-weeks") { S.weeksN = S.weeksN === 6 ? 12 : 6; renderTab(); loadTogether(); }
   else if (act === "close-trips") { closeTripMap(); S.trips = null; renderTab(); }
   else if (act === "trip-back") { if (S.trips) { closeTripMap(); S.trips.sel = null; renderTab(); } }
   else if (act === "person-route") { const l = personLoc("pt"); if (l) window.open(`https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}&travelmode=walking`, "_blank"); }

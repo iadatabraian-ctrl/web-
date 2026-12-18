@@ -362,7 +362,7 @@ async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promi
   const near = partnerFresh && distM(lat, lng, pl.lat, pl.lng) <= NEAR_M;
   const st = await c.env.DB.prepare("SELECT together,since FROM together_state WHERE couple_id = ?").bind(cid).first<{ together: number; since: number | null }>();
   if (near && !(st?.together)) {
-    await c.env.DB.prepare("INSERT INTO together_state (couple_id,together,since) VALUES (?,1,?) ON CONFLICT(couple_id) DO UPDATE SET together=1,since=excluded.since").bind(cid, now()).run();
+    await c.env.DB.prepare("INSERT INTO together_state (couple_id,together,since,lat,lng) VALUES (?,1,?,?,?) ON CONFLICT(couple_id) DO UPDATE SET together=1,since=excluded.since,lat=excluded.lat,lng=excluded.lng").bind(cid, now(), lat, lng).run();
   } else if (!near && st?.together) {
     await closeTogetherCouple(c, cid, st.since);
   }
@@ -370,8 +370,9 @@ async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promi
 async function closeTogetherCouple(c: { env: Env }, cid: string, since: number | null) {
   const end = now();
   if (since && end - since >= MIN_TOGETHER) {
-    await c.env.DB.prepare("INSERT INTO together_sessions (id,couple_id,start,end,seconds) VALUES (?,?,?,?,?)")
-      .bind(randomToken(10), cid, since, end, Math.round((end - since) / 1000)).run();
+    const ps = await c.env.DB.prepare("SELECT lat,lng FROM together_state WHERE couple_id = ?").bind(cid).first<{ lat: number | null; lng: number | null }>();
+    await c.env.DB.prepare("INSERT INTO together_sessions (id,couple_id,start,end,seconds,lat,lng) VALUES (?,?,?,?,?,?,?)")
+      .bind(randomToken(10), cid, since, end, Math.round((end - since) / 1000), ps?.lat ?? null, ps?.lng ?? null).run();
   }
   await c.env.DB.prepare("UPDATE together_state SET together=0, since=NULL WHERE couple_id = ?").bind(cid).run();
 }
@@ -428,29 +429,38 @@ app.delete("/api/places/:id", async (c) => {
 app.get("/api/together", async (c) => {
   const cid = await coupleOf(c, c.get("userId"));
   if (!cid) return c.json({ total_seconds: 0, week_seconds: 0, month_seconds: 0, weeks: [], together_now: false });
-  const since = now() - 1000 * 60 * 60 * 24 * 56; // 8 semanas
+  const NW = c.req.query("weeks") === "12" ? 12 : 6;
+  const since = now() - 1000 * 60 * 60 * 24 * 7 * (NW + 2);
   const r = await c.env.DB.prepare("SELECT start,seconds FROM together_sessions WHERE couple_id = ? AND start >= ?").bind(cid, since).all<{ start: number; seconds: number }>();
   const all = await c.env.DB.prepare("SELECT COALESCE(SUM(seconds),0) AS s FROM together_sessions WHERE couple_id = ?").bind(cid).first<{ s: number }>();
   const st = await c.env.DB.prepare("SELECT together,since FROM together_state WHERE couple_id = ?").bind(cid).first<{ together: number; since: number | null }>();
   const n = now();
   const DAY = 86400_000, WEEK = 7 * DAY;
   let week = 0, month = 0;
-  const weeks = [0, 0, 0, 0, 0, 0]; // weeks[5] = esta semana (rolling)
+  const weeks = new Array(NW).fill(0); // weeks[NW-1] = esta semana (rolling)
   for (const s of r.results ?? []) {
     if (n - s.start < WEEK) week += s.seconds;
     if (n - s.start < 30 * DAY) month += s.seconds;
-    const idx = 5 - Math.floor((n - s.start) / WEEK);
-    if (idx >= 0 && idx <= 5) weeks[idx] += s.seconds;
+    const idx = NW - 1 - Math.floor((n - s.start) / WEEK);
+    if (idx >= 0 && idx < NW) weeks[idx] += s.seconds;
   }
   // suma el tramo en curso
   let liveExtra = 0;
-  if (st?.together && st.since) { liveExtra = Math.round((n - st.since) / 1000); week += liveExtra; month += liveExtra; weeks[5] += liveExtra; }
+  if (st?.together && st.since) { liveExtra = Math.round((n - st.since) / 1000); week += liveExtra; month += liveExtra; weeks[NW - 1] += liveExtra; }
   return c.json({
     total_seconds: (all?.s ?? 0) + liveExtra,
     week_seconds: week, month_seconds: month,
     weeks: weeks.map((s) => Math.round((s / 3600) * 10) / 10),
     together_now: !!st?.together,
   });
+});
+
+app.get("/api/together/sessions", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ sessions: [], now: null });
+  const r = await c.env.DB.prepare("SELECT start,end,seconds,lat,lng FROM together_sessions WHERE couple_id = ? ORDER BY start DESC LIMIT 60").bind(cid).all();
+  const st = await c.env.DB.prepare("SELECT together,since,lat,lng FROM together_state WHERE couple_id = ?").bind(cid).first<{ together: number; since: number | null; lat: number | null; lng: number | null }>();
+  return c.json({ sessions: r.results ?? [], now: st?.together && st.since ? { start: st.since, lat: st.lat, lng: st.lng } : null });
 });
 
 // ---------- SALIDAS / FOTOS (Bloque 4; fotos requieren R2) ----------
