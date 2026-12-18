@@ -184,8 +184,8 @@ function whoView(msg = "") {
     <div class="authlogo">${ICON("pin")}</div>
     <h1 class="authttl">Near</h1>
     <div class="authsub">Un poco más cerca, siempre.</div>
-    <button class="who" data-who="braian"><span class="wav" style="background:${MEGRAD}"><img src="icons/leon.png" alt=""></span><span class="wtx"><b>Soy Braian</b></span></button>
-    <button class="who" data-who="mari"><span class="wav" style="background:${PINKGRAD}"><img src="icons/terrier.png" alt=""></span><span class="wtx"><b>Soy Mari</b></span></button>
+    <button class="who" data-who="braian"><span class="wav" style="background:${MEGRAD}">B</span><span class="wtx"><b>Soy Braian</b></span></button>
+    <button class="who" data-who="mari"><span class="wav" style="background:${PINKGRAD}">M</span><span class="wtx"><b>Soy Mari</b></span></button>
     <div class="amsg" id="amsg">${esc(msg)}</div>
   </div>`;
   root.querySelectorAll<HTMLButtonElement>(".who").forEach((b) => (b.onclick = () => claim(b.dataset.who!)));
@@ -210,18 +210,31 @@ function tourView(who: string) {
   const partner = who === "braian" ? "Mari" : "Braian";
   const slides = who === "mari"
     ? [{ ic: ICON("corazon"), t: "Para ti, Mari", m: MARI_MSG }]
-    : [{ ic: ICON("pin"), t: "Bienvenido a Near", m: `Vos y ${partner}, un poco más cerca, estén donde estén.` }];
-  const avatarMsg = who === "mari"
-    ? `Vos, Mari, sos el bull terrier 🐶 y yo soy el león marino 🦭.`
-    : `Vos sos el león marino 🦭 y Mari es el bull terrier 🐶.`;
-  slides.push(
+    : [{ ic: ICON("pin"), t: "Bienvenido a Near", m: `Tú y ${partner}, un poco más cerca, estén donde estén.` }];
+  const avatarMsg = `Tú eres el león marino 🦭 y Mari es el bull terrier 🐶.`;
+  if (who !== "mari") slides.push(
     { ic: `<div class="tpair"><img src="icons/leon.png" alt=""><img src="icons/terrier.png" alt=""></div>`, t: "Nosotros dos", m: avatarMsg },
   );
+  else slides.push({ ic: "", t: "", m: "", vid: true } as any);
   let i = 0;
   const render = () => {
     const s = slides[i];
     const last = i === slides.length - 1;
     const dots = slides.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("");
+    if ((s as any).vid) {
+      root.innerHTML = `<div class="tour vtour">
+        <video id="tvid" muted playsinline autoplay preload="auto" aria-hidden="true"><source src="bienvenida-terrier.webm" type="video/webm"><source src="bienvenida-terrier.mp4" type="video/mp4"></video>
+        <img id="tleon" class="tleon" src="icons/leon.png" alt="">
+        <div class="tfoot"><div class="dots">${dots}</div><button class="pbtn" id="tnext">Empezar</button></div>
+      </div>`;
+      const v = $("tvid") as HTMLVideoElement, lg = $("tleon")!;
+      const show = () => lg.classList.add("in");
+      let t = window.setTimeout(show, 6500);
+      v.addEventListener("playing", () => { clearTimeout(t); t = window.setTimeout(show, Math.max(0, 4800 - v.currentTime * 1000)); }, { once: true });
+      v.play().catch(() => {});
+      $("tnext")!.onclick = () => { clearTimeout(t); finishTour(); };
+      return;
+    }
     root.innerHTML = `<div class="tour">
       <div class="tcard">
         <div class="tbig">${s.ic}</div>
