@@ -55,7 +55,7 @@ public class TrackerService extends Service implements LocationListener {
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? new Notification.Builder(this, CH) : new Notification.Builder(this);
         Notification n = b.setContentTitle("Near").setContentText("Compartiendo ubicación")
-            .setSmallIcon(getApplicationInfo().icon).setContentIntent(pi).setOngoing(true).build();
+            .setSmallIcon(R.drawable.ic_stat_near).setContentIntent(pi).setOngoing(true).build();
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(1701, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
             else startForeground(1701, n);
