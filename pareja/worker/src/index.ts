@@ -233,6 +233,69 @@ app.post("/api/location", async (c) => {
   return c.json({ ok: true });
 });
 
+// Puntos guardados sin conexión: se suben en lote con la hora real del GPS y se recalculan los tramos "juntos".
+app.post("/api/location/batch", async (c) => {
+  const id = c.get("userId");
+  type BP = { ts?: number; lat?: number; lng?: number; accuracy?: number };
+  const b = await c.req.json<{ points?: BP[] }>().catch(() => ({} as { points?: BP[] }));
+  const sh = await c.env.DB.prepare("SELECT enabled FROM sharing WHERE user_id = ?").bind(id).first<{ enabled: number }>();
+  if (!sh?.enabled) return c.json({ error: "compartición desactivada" }, 403);
+  const t = now();
+  const pts = (Array.isArray(b.points) ? b.points : [])
+    .filter((p: BP) => typeof p.ts === "number" && typeof p.lat === "number" && typeof p.lng === "number"
+      && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 && p.ts <= t + 60_000 && p.ts >= t - TRAIL_TTL_MS
+      && !(typeof p.accuracy === "number" && p.accuracy > 80))
+    .sort((x: BP, y: BP) => x.ts! - y.ts!)
+    .slice(0, 500) as { ts: number; lat: number; lng: number }[];
+  if (!pts.length) return c.json({ ok: true, saved: 0 });
+  const from = pts[0].ts, to = pts[pts.length - 1].ts;
+  const have = new Set(((await c.env.DB.prepare("SELECT ts FROM trail_points WHERE user_id = ? AND ts BETWEEN ? AND ?").bind(id, from, to).all<{ ts: number }>()).results ?? []).map((r) => r.ts));
+  const stmts = pts.filter((p) => !have.has(p.ts)).map((p) => c.env.DB.prepare("INSERT INTO trail_points (user_id,ts,lat,lng) VALUES (?,?,?,?)").bind(id, p.ts, p.lat, p.lng));
+  for (let i = 0; i < stmts.length; i += 50) await c.env.DB.batch(stmts.slice(i, i + 50));
+  const cid = await coupleOf(c, id);
+  let sessions = 0;
+  if (cid) sessions = await rebuildTogether(c, cid, id, from, to);
+  return c.json({ ok: true, saved: stmts.length, sessions });
+});
+
+// Cruza los recorridos de ambos en [from,to] y agrega tramos juntos (≥10 min a <100 m) que no existan ya.
+async function rebuildTogether(c: { env: Env }, cid: string, id: string, from: number, to: number): Promise<number> {
+  const pid = await partnerId(c, id, cid);
+  if (!pid) return 0;
+  const GAP = 6 * 60_000; // dos puntos de personas distintas se emparejan si están a ≤6 min
+  const lo = from - 15 * 60_000, hi = to + 15 * 60_000;
+  const q = async (u: string) => ((await c.env.DB.prepare("SELECT ts,lat,lng FROM trail_points WHERE user_id = ? AND ts BETWEEN ? AND ? ORDER BY ts").bind(u, lo, hi).all<{ ts: number; lat: number; lng: number }>()).results ?? []);
+  const A = await q(id), B = await q(pid);
+  if (!A.length || !B.length) return 0;
+  // Muestras "cerca": cada punto de A con el punto de B más próximo en el tiempo.
+  const near: { ts: number; lat: number; lng: number }[] = [];
+  let j = 0;
+  for (const a of A) {
+    while (j + 1 < B.length && Math.abs(B[j + 1].ts - a.ts) <= Math.abs(B[j].ts - a.ts)) j++;
+    const bp = B[j];
+    if (Math.abs(bp.ts - a.ts) <= GAP && distM(a.lat, a.lng, bp.lat, bp.lng) <= NEAR_M) near.push(a);
+  }
+  // Agrupa muestras cercanas en tramos (huecos ≤ GAP).
+  const runs: { s: number; e: number; lat: number; lng: number }[] = [];
+  for (const n of near) {
+    const r = runs[runs.length - 1];
+    if (r && n.ts - r.e <= GAP) r.e = n.ts; else runs.push({ s: n.ts, e: n.ts, lat: n.lat, lng: n.lng });
+  }
+  const ex = ((await c.env.DB.prepare("SELECT start,end FROM together_sessions WHERE couple_id = ? AND end >= ? AND start <= ?").bind(cid, lo, hi).all<{ start: number; end: number }>()).results ?? []);
+  const st = await c.env.DB.prepare("SELECT together,since FROM together_state WHERE couple_id = ?").bind(cid).first<{ together: number; since: number | null }>();
+  let added = 0;
+  for (const r of runs) {
+    if (r.e - r.s < MIN_TOGETHER) continue;
+    if (ex.some((x) => r.s < x.end && r.e > x.start)) continue;           // ya contado en vivo: no se duplica
+    if (st?.together && st.since && r.e > st.since) continue;              // tramo en curso
+    await c.env.DB.prepare("INSERT INTO together_sessions (id,couple_id,start,end,seconds,lat,lng) VALUES (?,?,?,?,?,?,?)")
+      .bind(randomToken(10), cid, r.s, r.e, Math.round((r.e - r.s) / 1000), r.lat, r.lng).run();
+    ex.push({ start: r.s, end: r.e });
+    added++;
+  }
+  return added;
+}
+
 // "Toque": un abrazo a la otra persona (animación en la app + notificación).
 app.post("/api/nudge", async (c) => {
   const id = c.get("userId");

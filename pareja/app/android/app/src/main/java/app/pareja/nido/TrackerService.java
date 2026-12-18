@@ -16,7 +16,14 @@ import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
+import java.io.File;
+import java.io.FileWriter;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.concurrent.ExecutorService;
@@ -32,6 +39,10 @@ public class TrackerService extends Service implements LocationListener {
     private long lastSent = 0, lastGps = 0;
     private int rejects = 0;
     private Location lastLoc = null;
+    private long lastQueuedTs = 0;
+    private double lastQLat = 0, lastQLng = 0;
+    static final long QUEUE_MAX_AGE = 24L * 3600_000L;
+    static final int QUEUE_MAX = 1500;
 
     static void start(Context c) {
         Intent i = new Intent(c, TrackerService.class);
@@ -97,10 +108,14 @@ public class TrackerService extends Service implements LocationListener {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
         String token = p.getString("token", null), api = p.getString("api", null);
         if (token == null || api == null) return;
-        HttpURLConnection c = null;
+        int bat = -1;
         try {
             BatteryManager bm = (BatteryManager) getSystemService(BATTERY_SERVICE);
-            int bat = bm != null ? bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) : -1;
+            bat = bm != null ? bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) : -1;
+        } catch (Exception ignored) {}
+        HttpURLConnection c = null;
+        boolean ok = false;
+        try {
             JSONObject j = new JSONObject().put("lat", l.getLatitude()).put("lng", l.getLongitude()).put("accuracy", l.getAccuracy());
             if (bat > 0) j.put("battery", bat);
             c = (HttpURLConnection) new URL(api + "/api/location").openConnection();
@@ -114,9 +129,89 @@ public class TrackerService extends Service implements LocationListener {
             if (code == 403 || code == 401) {
                 p.edit().putBoolean("enabled", false).apply();
                 stopSelf();
+                return;
             }
+            ok = code >= 200 && code < 300;
+            if (!ok && code < 500) return; // error de datos: no vale la pena reintentar
         } catch (Exception ignored) {
         } finally { if (c != null) c.disconnect(); }
+        if (ok) flushQueue(token, api);
+        else enqueue(l, bat);
+    }
+
+    // ---- Cola sin conexión: guarda los puntos con la hora real del GPS y los sube cuando vuelve la red. ----
+    private File qfile() { return new File(getFilesDir(), "offline_points.jsonl"); }
+
+    private synchronized void enqueue(Location l, int bat) {
+        try {
+            long ts = l.getTime() > 0 ? l.getTime() : System.currentTimeMillis();
+            // Un punto cada 2 min o 50 m es suficiente para reconstruir los tramos juntos.
+            float[] d = new float[1];
+            if (lastQueuedTs != 0) {
+                Location.distanceBetween(lastQLat, lastQLng, l.getLatitude(), l.getLongitude(), d);
+                if (ts - lastQueuedTs < 120000 && d[0] < 50) return;
+            }
+            lastQueuedTs = ts; lastQLat = l.getLatitude(); lastQLng = l.getLongitude();
+            JSONObject j = new JSONObject().put("ts", ts).put("lat", l.getLatitude()).put("lng", l.getLongitude()).put("accuracy", l.getAccuracy());
+            if (bat > 0) j.put("battery", bat);
+            File f = qfile();
+            try (FileWriter w = new FileWriter(f, true)) { w.write(j.toString() + "\n"); }
+            trimQueue();
+        } catch (Exception ignored) {}
+    }
+
+    private List<String> readQueue() {
+        List<String> out = new ArrayList<>();
+        try {
+            File f = qfile();
+            if (!f.exists()) return out;
+            long minTs = System.currentTimeMillis() - QUEUE_MAX_AGE;
+            for (String line : Files.readAllLines(f.toPath(), StandardCharsets.UTF_8)) {
+                if (line.isEmpty()) continue;
+                try { if (new JSONObject(line).getLong("ts") >= minTs) out.add(line); } catch (Exception ignored) {}
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    private void writeQueue(List<String> lines) {
+        try {
+            File f = qfile();
+            if (lines.isEmpty()) { f.delete(); return; }
+            try (FileWriter w = new FileWriter(f, false)) { for (String s : lines) w.write(s + "\n"); }
+        } catch (Exception ignored) {}
+    }
+
+    private void trimQueue() {
+        List<String> q = readQueue();
+        if (q.size() > QUEUE_MAX) q = q.subList(q.size() - QUEUE_MAX, q.size());
+        writeQueue(q);
+    }
+
+    private synchronized void flushQueue(String token, String api) {
+        List<String> q = readQueue();
+        while (!q.isEmpty()) {
+            int n = Math.min(300, q.size());
+            JSONArray arr = new JSONArray();
+            for (int i = 0; i < n; i++) { try { arr.put(new JSONObject(q.get(i))); } catch (Exception ignored) {} }
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(api + "/api/location/batch").openConnection();
+                c.setRequestMethod("POST");
+                c.setConnectTimeout(15000); c.setReadTimeout(30000);
+                c.setRequestProperty("content-type", "application/json");
+                c.setRequestProperty("authorization", "Bearer " + token);
+                c.setDoOutput(true);
+                try (OutputStream o = c.getOutputStream()) { o.write(new JSONObject().put("points", arr).toString().getBytes("UTF-8")); }
+                int code = c.getResponseCode();
+                if (code >= 500) break;           // reintenta en el próximo envío
+                q = new ArrayList<>(q.subList(n, q.size())); // aceptado (o rechazado por datos): se descarta
+                writeQueue(q);
+            } catch (Exception e) {
+                break;
+            } finally { if (c != null) c.disconnect(); }
+        }
+        if (q.isEmpty()) { lastQueuedTs = 0; }
     }
 
     @Override public void onStatusChanged(String s, int st, Bundle b) {}
