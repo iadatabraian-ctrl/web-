@@ -17,6 +17,31 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 /** Estado y atajos de ajustes del sistema que la app necesita para compartir ubicación en segundo plano. */
 @CapacitorPlugin(name = "NearSetup")
 public class NearSetupPlugin extends Plugin {
+    private static NearSetupPlugin inst;
+
+    @Override public void load() { inst = this; }
+
+    static void emit(double lat, double lng, double acc) {
+        if (inst == null) return;
+        JSObject o = new JSObject();
+        o.put("lat", lat); o.put("lng", lng); o.put("accuracy", acc);
+        inst.notifyListeners("point", o);
+    }
+
+    @PluginMethod
+    public void startTracking(PluginCall call) {
+        getContext().getSharedPreferences(TrackerService.PREFS, android.content.Context.MODE_PRIVATE).edit()
+            .putString("token", call.getString("token")).putString("api", call.getString("api")).putBoolean("enabled", true).apply();
+        try { TrackerService.start(getContext()); call.resolve(); } catch (Exception e) { call.reject(e.getMessage()); }
+    }
+
+    @PluginMethod
+    public void stopTracking(PluginCall call) {
+        getContext().getSharedPreferences(TrackerService.PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean("enabled", false).apply();
+        TrackerService.stop(getContext());
+        call.resolve();
+    }
+
 
     @PluginMethod
     public void status(PluginCall call) {
