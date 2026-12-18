@@ -96,6 +96,8 @@ const S = {
   person: null as null | { who: "me" | "pt"; addr: string; since: number; tl: (Stop | Move)[] | null; saddr: Record<number, string> },
   trailOn: false,
   trail: null as null | { me: number[][]; partner: number[][] },
+  tripMap: null as any,
+  trips: null as null | { who: "me" | "pt"; sel: number | null; data: { me: Trip[]; pt: Trip[] } | null },
   placeMk: [] as any[],
   sock: null as WebSocket | null,
   poll: undefined as number | undefined,
@@ -398,13 +400,14 @@ function renderTab() {
   else if (S.tab === "lugares") stage.innerHTML = lugaresScreen();
   else if (S.tab === "salidas") stage.innerHTML = salidasScreen();
   else stage.innerHTML = nosotrosScreen();
-  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
+  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
   const idx = TABS.indexOf(S.tab);
   $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
   $("nav")!.style.display = S.viewer ? "none" : "";
   const chip = $("chip");
   if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); const nc = h.firstElementChild as HTMLElement; if (nc.outerHTML !== chip.outerHTML) chip.replaceWith(nc); }
   if (S.person) paintPerson();
+  if (S.trips) { closeTripMap(); setTimeout(paintTrips, 0); }
   if (S.tab === "lugares" || S.tab === "salidas") setTimeout(fillAddrs, 0);
   if (S.tab === "mapa") setTimeout(initMap, 0);
   if (S.tab === "salidas" && S.salidasView === "mapa") setTimeout(initMemMap, 0);
@@ -479,15 +482,17 @@ function pickAddrUpdate(lat: number, lng: number) {
 }
 // ---------- LÍNEA DE TIEMPO (paradas y tramos en movimiento, a partir de los puntos del recorrido) ----------
 type Stop = { kind: "stop"; from: number; to: number; lat: number; lng: number };
-type Move = { kind: "move"; from: number; to: number; m: number };
-function buildTimeline(pts: number[][]): (Stop | Move)[] {
+type Move = { kind: "move"; from: number; to: number; m: number; pts?: number[][] };
+type Trip = { from: number; to: number; m: number; pts: number[][] };
+function buildTimeline(pts0: number[][]): (Stop | Move)[] {
+  const pts = cleanTrail(pts0);
   const items: (Stop | Move)[] = []; const n = pts.length;
   const d = (a: number[], b: number[]) => haversine({ lat: a[1], lng: a[2] }, { lat: b[1], lng: b[2] });
   let i = 0, moveFrom = -1, moveM = 0;
   const flush = (toTs: number) => { if (moveFrom >= 0 && toTs - moveFrom >= 60_000) items.push({ kind: "move", from: moveFrom, to: toTs, m: moveM }); moveFrom = -1; moveM = 0; };
   while (i < n) {
     let j = i; while (j + 1 < n && d(pts[i], pts[j + 1]) <= 70) j++;
-    if (j > i && pts[j][0] - pts[i][0] >= 5 * 60_000) {
+    if (j > i && pts[j][0] - pts[i][0] >= 8 * 60_000) {
       flush(pts[i][0]);
       items.push({ kind: "stop", from: pts[i][0], to: pts[j][0], lat: pts[i][1], lng: pts[i][2] });
       moveFrom = pts[j][0]; moveM = j + 1 < n ? d(pts[j], pts[j + 1]) : 0; i = j + 1;
@@ -498,6 +503,7 @@ function buildTimeline(pts: number[][]): (Stop | Move)[] {
     }
   }
   if (n) flush(pts[n - 1][0]);
+  for (const it of items) if (it.kind === "move") it.pts = pts.filter((p) => p[0] >= it.from && p[0] <= it.to);
   return items;
 }
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -558,6 +564,95 @@ async function openPerson(who: "me" | "pt") {
     pp.saddr[st.from] = addrLabel(await addrOf(st.lat, st.lng)) || "Parada"; paintPerson();
   }
 }
+
+// ---------- RECORRIDOS (viajes de las últimas 24 h, cada uno con su mapa) ----------
+function tripsOf(pts: number[][]): Trip[] {
+  return buildTimeline(pts)
+    .filter((x): x is Move => x.kind === "move" && x.m >= 150 && x.to - x.from >= 2 * 60_000 && (x.pts?.length ?? 0) > 1)
+    .map((x) => ({ from: x.from, to: x.to, m: x.m, pts: x.pts! })).reverse();
+}
+const tripLbl: Record<string, string> = {};
+const ptKey = (p: number[]) => p[1].toFixed(4) + "," + p[2].toFixed(4);
+async function pointLabel(p: number[]): Promise<string> {
+  const k = ptKey(p); if (tripLbl[k]) return tripLbl[k];
+  const pl = placeAt(p[1], p[2]);
+  if (pl) return (tripLbl[k] = pl.name);
+  const a = addrLabel(await addrOf(p[1], p[2]));
+  if (a) tripLbl[k] = a;   // si no hubo dirección (sin internet) no se guarda, se reintenta después
+  return a || "Punto del recorrido";
+}
+function tripSvg(pts: number[][], col: string) {
+  const la = pts.map((p) => p[1]), lo = pts.map((p) => p[2]);
+  const minLa = Math.min(...la), maxLa = Math.max(...la), minLo = Math.min(...lo), maxLo = Math.max(...lo);
+  const k = Math.cos(((minLa + maxLa) / 2) * Math.PI / 180);
+  const w = Math.max((maxLo - minLo) * k, 1e-6), h = Math.max(maxLa - minLa, 1e-6);
+  const sc = Math.min(92 / w, 52 / h), ox = (100 - w * sc) / 2, oy = (60 - h * sc) / 2;
+  const xy = (p: number[]) => [ox + (p[2] - minLo) * k * sc, oy + (maxLa - p[1]) * sc];
+  const path = pts.map((p, i) => { const [x, y] = xy(p); return (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1); }).join("");
+  const a = xy(pts[0]), b = xy(pts[pts.length - 1]);
+  return `<svg viewBox="0 0 100 60" class="tsvg"><path d="${path}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${a[0]}" cy="${a[1]}" r="3.4" fill="#4FA85B" stroke="#fff" stroke-width="1.4"/><circle cx="${b[0]}" cy="${b[1]}" r="3.4" fill="#E0553F" stroke="#fff" stroke-width="1.4"/></svg>`;
+}
+function tripsOverlay() {
+  const T = S.trips!; const col = T.who === "me" ? "#3E7BC2" : "#E35A38";
+  const ptName = S.partner?.name ?? "Mari";
+  if (T.sel !== null && T.data) {
+    const t = T.data[T.who][T.sel];
+    if (t) return `<div class="tripfull" id="tripfull">
+      <div id="tmap"></div>
+      <button class="tback" data-act="trip-back">‹ Recorridos</button>
+      <div class="tinfo"><b id="tTitle">…</b><span>${hhmm(t.from)} – ${hhmm(t.to)} · ${durTxt(t.to - t.from)} · ${mTxt(t.m)}</span></div></div>`;
+  }
+  const list = T.data ? T.data[T.who] : null;
+  const body = list === null ? `<div class="pload">Cargando recorridos…</div>`
+    : !list.length ? `<div class="pload">No hay recorridos en las últimas 24 h. Aparecen cuando hay un traslado de más de 150 m.</div>`
+    : list.map((t, i) => `<button class="tcardx" data-trip="${i}">${tripSvg(t.pts, col)}<div class="ttx"><b data-tl="${i}">Recorrido</b><span>${hhmm(t.from)} – ${hhmm(t.to)} · ${durTxt(t.to - t.from)} · ${mTxt(t.m)}</span></div></button>`).join("");
+  return `<div class="ovl" data-act="close-trips"><div class="psheet" style="max-height:86%">
+    <div class="ptit" style="font-size:16px">Recorridos · últimas 24 h</div>
+    <div class="seg"><button class="${T.who === "me" ? "on" : ""}" data-trips-who="me">Vos</button><button class="${T.who === "pt" ? "on" : ""}" data-trips-who="pt">${esc(ptName)}</button></div>
+    <div class="tlist">${body}</div>
+    <button class="cancel" data-act="close-trips">Cerrar</button>
+  </div></div>`;
+}
+async function paintTrips() {
+  const T = S.trips; if (!T || !T.data) return;
+  if (T.sel !== null) {
+    const t = T.data[T.who][T.sel]; if (!t) return;
+    const col = T.who === "me" ? "#3E7BC2" : "#E35A38";
+    const map = new maplibregl.Map({ container: "tmap", style: "https://tiles.openfreemap.org/styles/liberty", center: [t.pts[0][2], t.pts[0][1]], zoom: 14, attributionControl: { compact: true } as any });
+    S.tripMap = map;
+    map.on("load", () => {
+      const coords = t.pts.map((p) => [p[2], p[1]]);
+      map.addSource("trip", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } } } as any);
+      map.addLayer({ id: "trip-w", type: "line", source: "trip", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": 8 } });
+      map.addLayer({ id: "trip", type: "line", source: "trip", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": col, "line-width": 4.5 } });
+      const dot = (c: string) => { const d = document.createElement("div"); d.style.cssText = `width:16px;height:16px;border-radius:50%;background:${c};border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)`; return d; };
+      new maplibregl.Marker({ element: dot("#4FA85B") }).setLngLat(coords[0] as any).addTo(map);
+      new maplibregl.Marker({ element: dot("#E0553F") }).setLngLat(coords[coords.length - 1] as any).addTo(map);
+      const b = new maplibregl.LngLatBounds(coords[0] as any, coords[0] as any); coords.forEach((c) => b.extend(c as any));
+      map.fitBounds(b, { padding: { top: 90, bottom: 190, left: 50, right: 50 }, maxZoom: 17, animate: false });
+    });
+    const [a, z] = [await pointLabel(t.pts[0]), await pointLabel(t.pts[t.pts.length - 1])];
+    const el = $("tTitle"); if (el && S.trips === T && T.sel !== null) el.textContent = `${a} → ${z}`;
+    return;
+  }
+  const list = T.data[T.who];
+  for (let i = 0; i < list.length; i++) {
+    const t = list[i];
+    const a = await pointLabel(t.pts[0]), z = await pointLabel(t.pts[t.pts.length - 1]);
+    if (S.trips !== T || T.sel !== null) return;
+    const el = document.querySelector(`[data-tl="${i}"]`); if (el) el.textContent = `${a} → ${z}`;
+  }
+}
+async function openTrips(who: "me" | "pt") {
+  const T = { who, sel: null as number | null, data: null as null | { me: Trip[]; pt: Trip[] } };
+  S.trips = T; renderTab();
+  const r = await call<any>("GET", "/api/trail");
+  if (S.trips !== T) return;
+  const me: number[][] = r.status === 200 ? r.data?.me ?? [] : [], pt: number[][] = r.status === 200 ? r.data?.partner ?? [] : [];
+  T.data = { me: tripsOf(me), pt: tripsOf(pt) };
+  renderTab();
+}
+function closeTripMap() { if (S.tripMap) { try { S.tripMap.remove(); } catch { } S.tripMap = null; } }
 function miniHtml() {
   const ptName = S.partner?.name ?? "La otra persona";
   const p = S.partnerLoc;
@@ -588,7 +683,7 @@ function mapaScreen() {
   return `<div class="screen">
     <div id="map"></div>
     <div class="distchip" id="distchip" style="display:none"></div>
-    <button class="trailbtn${S.trailOn ? " on" : ""}" data-act="toggle-trail" id="trailbtn">${SVG.route} Recorrido de hoy</button>
+    <button class="trailbtn" data-act="open-trips" id="trailbtn">${SVG.route} Recorridos</button>
     <div class="trailinfo" id="trailinfo" style="display:none"></div>
     <div class="notechip" id="notechip" style="display:none">Ubicaciones reales por GPS</div>
     <div class="sheet"><div class="grab"></div><div class="mini">${miniHtml()}</div></div>
@@ -1176,7 +1271,7 @@ async function delOuting(id: string) {
 
 // ---------- eventos ----------
 document.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo],[data-geo]") as HTMLElement | null;
+  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo],[data-geo],[data-trips-who],[data-trip]") as HTMLElement | null;
   if (!t) return;
   // El fondo del overlay cierra solo si se toca el fondo mismo, no un campo o botón de adentro.
   if (t.classList.contains("ovl") && e.target !== t) return;
@@ -1188,6 +1283,8 @@ document.addEventListener("click", (e) => {
   const dp = t.getAttribute("data-del-place"); if (dp) { const pl = (S.places ?? []).find((x) => x.id === dp); S.confirmDel = { kind: "place", id: dp, name: pl?.name ?? "este lugar" }; renderTab(); return; }
   const dou = t.getAttribute("data-del-outing"); if (dou) { const o = (S.outings ?? []).find((x) => x.id === dou) ?? S.detailOuting; S.confirmDel = { kind: "outing", id: dou, name: o?.title ?? "esta salida" }; renderTab(); return; }
   const epl = t.getAttribute("data-edit-place"); if (epl) { const pl = (S.places ?? []).find((x) => x.id === epl); if (pl) { S.editPlace = pl; S.addPlace = false; S.newIcon = pl.icon; S.newPlacePos = { lat: pl.lat, lng: pl.lng }; renderTab(); } return; }
+  const tw = t.getAttribute("data-trips-who"); if (tw && S.trips) { S.trips.who = tw as any; renderTab(); return; }
+  const tr = t.getAttribute("data-trip"); if (tr !== null && S.trips) { S.trips.sel = Number(tr); renderTab(); return; }
   const geo = t.getAttribute("data-geo");
   if (geo) { const [la, lo] = geo.split(",").map(Number); if (S.outMap) S.outMap.jumpTo({ center: [lo, la], zoom: 17 }); const box = $("addrRes"); if (box) box.innerHTML = ""; const q = $("addrQ") as HTMLInputElement | null; if (q) q.value = t.textContent ?? ""; return; }
   const vp = t.getAttribute("data-view-photo");
@@ -1218,7 +1315,10 @@ document.addEventListener("click", (e) => {
   else if (act === "person-pt") openPerson("pt");
   else if (act === "person-me") openPerson("me");
   else if (act === "close-person") { S.person = null; renderTab(); }
-  else if (act === "person-trail") { S.person = null; renderTab(); if (!S.trailOn) toggleTrail(); }
+  else if (act === "person-trail") { const w = S.person!.who; S.person = null; openTrips(w); }
+  else if (act === "open-trips") openTrips("pt");
+  else if (act === "close-trips") { closeTripMap(); S.trips = null; renderTab(); }
+  else if (act === "trip-back") { if (S.trips) { closeTripMap(); S.trips.sel = null; renderTab(); } }
   else if (act === "person-route") { const l = personLoc("pt"); if (l) window.open(`https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}&travelmode=walking`, "_blank"); }
   else if (act === "viewer-close") { S.viewer = null; renderTab(); }
   else if (act === "viewer-next" && S.viewer) { S.viewer.i = (S.viewer.i + 1) % S.viewer.ids.length; S.viewer.confirm = false; renderTab(); }
