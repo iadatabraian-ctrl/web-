@@ -1,5 +1,8 @@
 {
   "appId": "app.pareja.nido",
   "appName": "Near",
-  "webDir": "dist"
+  "webDir": "dist",
+  "android": {
+    "useLegacyBridge": true
+  }
 }

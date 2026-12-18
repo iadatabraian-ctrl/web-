@@ -1,6 +1,6 @@
-import { registerPlugin } from "@capacitor/core";
+import { registerPlugin, CapacitorHttp } from "@capacitor/core";
 import type { BackgroundGeolocationPlugin } from "@capacitor-community/background-geolocation";
-import { call } from "./api";
+import { call, API, getToken } from "./api";
 
 const BG = registerPlugin<BackgroundGeolocationPlugin>("BackgroundGeolocation");
 let watcherId: string | null = null;
@@ -27,8 +27,15 @@ export async function startSharing(onError: (m: string) => void, onPoint?: (p: {
       if (err) return onError(err.code === "NOT_AUTHORIZED" ? "Falta el permiso de ubicación (elegí 'Permitir siempre')." : err.message);
       if (!loc) return;
       onPoint?.({ lat: loc.latitude, lng: loc.longitude, accuracy: loc.accuracy });
-      const r = await call("POST", "/api/location", { lat: loc.latitude, lng: loc.longitude, accuracy: loc.accuracy, battery: await battery() });
-      if (r.status === 403) await stopSharing();
+      const body = { lat: loc.latitude, lng: loc.longitude, accuracy: loc.accuracy, battery: await battery() };
+      // HTTP nativo: el WebView en segundo plano se throttlea tras ~5 min; la petición nativa no.
+      let status = 0;
+      try {
+        const t = getToken();
+        const r = await CapacitorHttp.post({ url: API + "/api/location", headers: { "content-type": "application/json", ...(t ? { authorization: `Bearer ${t}` } : {}) }, data: body });
+        status = r.status;
+      } catch { status = (await call("POST", "/api/location", body)).status; }
+      if (status === 403) await stopSharing();
     },
   );
 }
