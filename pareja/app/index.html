@@ -326,10 +326,9 @@ textarea.field{resize:none;min-height:70px;font-family:inherit}
 .psheet .outmap{flex:none;min-height:190px}
 .tcard .tmsg{white-space:pre-line}
 .vtour{padding:0;gap:0;overflow:hidden;background:linear-gradient(#F6ECD6,#F3E6D1);justify-content:flex-end}
-.vtour video{position:absolute;left:-14%;bottom:0;width:114%;height:auto;pointer-events:none}
-.vtour .tleon{position:absolute;right:1%;bottom:19%;width:38%;opacity:0;transform:translateX(130%) rotate(8deg);pointer-events:none;filter:drop-shadow(0 10px 12px rgba(74,63,46,.18))}
-.vtour .tleon.in{animation:leonin .9s cubic-bezier(.2,.9,.3,1.25) forwards}
-@keyframes leonin{0%{opacity:1;transform:translateX(130%) rotate(8deg)}70%{opacity:1;transform:translateX(-4%) rotate(-3deg)}100%{opacity:1;transform:translateX(0) rotate(0)}}
+.vtour video{position:absolute;left:-7%;bottom:0;width:114%;height:auto;pointer-events:none}
+.vtxt{position:absolute;left:0;right:0;top:calc(64px + env(safe-area-inset-top));text-align:center;font-size:27px;font-weight:800;letter-spacing:-.4px;color:#4A3F2E;opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;z-index:2;padding:0 24px}
+.vtxt.on{opacity:1;transform:none}
 .vtour .tfoot{position:relative;z-index:2;padding:0 24px calc(26px + env(safe-area-inset-bottom))}.tour{overflow-y:auto}.tcard{padding:28px 24px;flex:none}.tcard .tmsg{font-size:15px;line-height:1.45}
 .heroChev{border:0;background:none;color:inherit;padding:0}button.seg{border:0;font-family:inherit;cursor:pointer}
 .hlist{display:flex;flex-direction:column;overflow-y:auto;max-height:62vh}.hday{font-size:12px;font-weight:800;color:#8A8065;text-transform:capitalize;margin:10px 0 2px}

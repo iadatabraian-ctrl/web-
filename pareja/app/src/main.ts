@@ -215,24 +215,30 @@ function tourView(who: string) {
   if (who !== "mari") slides.push(
     { ic: `<div class="tpair"><img src="icons/leon.png" alt=""><img src="icons/terrier.png" alt=""></div>`, t: "Nosotros dos", m: avatarMsg },
   );
-  else slides.push({ ic: "", t: "", m: "", vid: true } as any);
+  else slides.push(
+    { ic: "", t: "", m: "", vid: { f: "bienvenida-terrier", bg: "#F6ECD6,#F3E6D1", t1: "Adivina qué eres tú", t2: "Esta eres tú", at: 4300 } } as any,
+    { ic: "", t: "", m: "", vid: { f: "bienvenida-leon", bg: "#F0E5CF,#F1E8D3", t1: "", t2: "Y yo soy este", at: 3600 } } as any,
+  );
   let i = 0;
   const render = () => {
     const s = slides[i];
     const last = i === slides.length - 1;
     const dots = slides.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("");
-    if ((s as any).vid) {
-      root.innerHTML = `<div class="tour vtour">
-        <video id="tvid" muted playsinline autoplay preload="auto" aria-hidden="true"><source src="bienvenida-terrier.webm" type="video/webm"><source src="bienvenida-terrier.mp4" type="video/mp4"></video>
-        <img id="tleon" class="tleon" src="icons/leon.png" alt="">
-        <div class="tfoot"><div class="dots">${dots}</div><button class="pbtn" id="tnext">Empezar</button></div>
+    const vd = (s as any).vid as { f: string; bg: string; t1: string; t2: string; at: number } | undefined;
+    if (vd) {
+      const [c1, c2] = vd.bg.split(",");
+      root.innerHTML = `<div class="tour vtour" style="background:linear-gradient(${c1},${c2})">
+        <div class="vtxt" id="vtxt">${esc(vd.t1)}</div>
+        <video id="tvid" muted playsinline autoplay preload="auto" aria-hidden="true"><source src="${vd.f}.webm" type="video/webm"><source src="${vd.f}.mp4" type="video/mp4"></video>
+        <div class="tfoot"><div class="dots">${dots}</div><button class="pbtn" id="tnext">${last ? "Empezar" : "Siguiente"}</button></div>
       </div>`;
-      const v = $("tvid") as HTMLVideoElement, lg = $("tleon")!;
-      const show = () => lg.classList.add("in");
-      let t = window.setTimeout(show, 6500);
-      v.addEventListener("playing", () => { clearTimeout(t); t = window.setTimeout(show, Math.max(0, 4800 - v.currentTime * 1000)); }, { once: true });
+      const v = $("tvid") as HTMLVideoElement, tx = $("vtxt")!;
+      if (vd.t1) tx.classList.add("on");
+      const swap = () => { tx.classList.remove("on"); window.setTimeout(() => { tx.textContent = vd.t2; tx.classList.add("on"); }, 260); };
+      let t = window.setTimeout(swap, vd.at + 1500);
+      v.addEventListener("playing", () => { clearTimeout(t); t = window.setTimeout(swap, Math.max(0, vd.at - v.currentTime * 1000)); }, { once: true });
       v.play().catch(() => {});
-      $("tnext")!.onclick = () => { clearTimeout(t); finishTour(); };
+      $("tnext")!.onclick = () => { clearTimeout(t); if (last) finishTour(); else { i++; render(); } };
       return;
     }
     root.innerHTML = `<div class="tour">
