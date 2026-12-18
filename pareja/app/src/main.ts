@@ -50,7 +50,7 @@ const MARI_MSG = "Esto lo hice con mucho amor y con mucho cariño.\n\nEspero que
 
 type Me = { id: string; name: string; email: string; couple_id: string | null };
 type Partner = { id: string; name: string } | null;
-type PLoc = { sharing: boolean; lat?: number; lng?: number; battery?: number | null; ts?: number; name?: string; paused_until?: number | null } | null;
+type PLoc = { mood?: string | null; sharing: boolean; lat?: number; lng?: number; battery?: number | null; ts?: number; name?: string; paused_until?: number | null } | null;
 type Place = { id: string; name: string; icon: string; lat: number; lng: number; radius: number };
 type Together = { total_seconds: number; week_seconds: number; month_seconds: number; weeks: number[]; together_now: boolean };
 type Outing = { id: string; title: string; note: string | null; taken_at: number; cover: string | null; photo_count: number; lat?: number | null; lng?: number | null };
@@ -63,6 +63,8 @@ const S = {
   partner: null as Partner,
   sharing: false,
   pausedUntil: null as number | null,
+  myMood: null as string | null,
+  partnerMood: null as string | null,
   settings: false,
   sheetPause: false,
   addPlace: false,
@@ -72,7 +74,7 @@ const S = {
   imp: null as null | { groups: { title: string; takenAt: number; lat: number | null; lng: number | null; files: File[] }[]; busy: boolean; msg: string },
   editPlace: null as Place | null,
   editOuting: null as Outing | null,
-  salidasView: "lista" as "lista" | "mapa",
+  salidasView: "mapa" as "lista" | "mapa",
   camPhoto: null as File | null,
   weeksN: 6 as 6 | 12,
   hist: null as null | { open: boolean; data: any },
@@ -416,6 +418,7 @@ async function loadSharing() {
   const mine = r.data?.mine;
   S.sharing = !!mine?.enabled && !(mine?.paused_until && mine.paused_until > Date.now());
   S.pausedUntil = mine?.paused_until && mine.paused_until > Date.now() ? mine.paused_until : null;
+  S.myMood = mine?.mood ?? null;
   if (S.sharing) startSharing((m) => toast(m), onOwnPoint).catch(() => {});
 }
 function logout() {
@@ -431,7 +434,7 @@ function chipHtml() {
   const bg = live ? "#E8F5E6" : "#F2F0EC";
   const col = live ? "#2E6B37" : "#8A8065";
   const dot = live ? "#4FA85B" : "#B8B29A";
-  return `<button class="chip" id="chip" style="background:${bg};color:${col}" data-act="open-settings"><span class="dot"><i style="background:${dot}"></i></span>${live ? "En vivo" : "En pausa"}</button>`;
+  return `<button class="chip" id="chip" style="background:${bg};color:${col}" data-act="open-settings"><span class="dot"><i style="background:${dot}"></i></span>${live ? "En vivo" : "Sin compartir"}</button>`;
 }
 function paintOffline() {
   const b = $("offbar"); if (b) b.style.display = net.off || !navigator.onLine ? "block" : "none";
@@ -600,6 +603,7 @@ function personOverlay() {
   const dist = !isMe && loc && S.myPos ? `<div class="pst"><b>${mTxt(haversine(S.myPos, loc))}</b><span>De distancia</span></div>` : "";
   const place = pl ? `<div class="pst"><b>${esc(pl.name)}</b><span>Lugar guardado</span></div>` : "";
   const route = !isMe && loc ? `<button class="cancel" data-act="person-route">Cómo llegar</button>` : "";
+  const moods = isMe ? `<div class="ptit">Mi estado de ánimo</div><div class="moods">${([["", "Normal"], ["hug", "Cariñoso"], ["peek", "Curioso"], ["sleep", "Con sueño"]] as const).map(([k, l]) => `<button class="mood${(S.myMood ?? "") === k ? " on" : ""}" data-mood="${k}"><img src="icons/${myAnimal()}${k ? "_" + k : ""}.png" alt=""><span>${l}</span></button>`).join("")}</div>` : "";
   const hug = !isMe ? `<button class="opt hugbtn" data-act="send-hug"><img src="icons/${myAnimal()}_hug.png" alt="">Mandarle un abrazo</button>` : "";
   return `<div class="ovl" data-act="close-person"><div class="psheet">
     <div class="phead"><div class="av" style="background:${isMe ? MEGRAD : PTGRAD}"><img class="an" src="icons/${isMe ? myAnimal() : ptAnimal()}${rk ? "_moto" : ""}.png" alt=""><span class="s" style="background:${dot}"></span></div><div><div class="pnm">${esc(name)}</div><div class="psub">${esc(status)}</div></div></div>
@@ -607,6 +611,7 @@ function personOverlay() {
     ${bat || dist || place ? `<div class="pstats">${place}${bat}${dist}</div>` : ""}
     <div class="ptit">Recorrido de hoy</div>
     <div class="ptl" id="pTl"></div>
+    ${moods}
     ${hug}
     <button class="opt" data-act="person-trail">Ver recorridos</button>
     ${route}
@@ -767,7 +772,7 @@ function miniHtml() {
   const meDot = S.sharing ? "#4FA85B" : "#B8B29A";
   const meSub = S.sharing ? (rideKmh("me") ? `En movimiento · ${rideKmh("me")} km/h` : "Estás compartiendo en vivo") : (S.pausedUntil ? "Estás en pausa" : "No estás compartiendo");
   return `<div class="mcard pt" data-act="person-pt">
-      <div class="av" style="background:${PTGRAD}"><img class="an" src="icons/${ptAnimal()}${sharing && rideKmh("pt") ? "_moto" : ""}.png" alt=""><span class="s" style="background:${ptDot}"></span></div>
+      <div class="av" style="background:${PTGRAD}"><img class="an" src="icons/${ptAnimal()}${sharing && rideKmh("pt") ? "_moto" : sharing && p?.mood ? "_" + p.mood : ""}.png" alt=""><span class="s" style="background:${ptDot}"></span></div>
       <div class="big"><div class="n">${esc(ptName)}</div><div class="where">${whereIcon}${esc(where)}</div>${sharing ? `<div class="addr" id="ptAddr">${esc(S.ptAddr)}</div>` : ""}${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
       ${ptBat}
     </div>
@@ -803,15 +808,18 @@ function isMoving(key: string, lat: number, lng: number, ts: number): boolean {
 }
 // Velocidad suavizada (km/h) si va "en movimiento" (≥10 km/h sostenido); 0 si no.
 function rideKmh(key: string): number { const h = moveHist[key]; return h?.ride ? Math.round(h.kmh) : 0; }
-function petState(moving: boolean, battery?: number | null, ride = 0): "" | "walk" | "sleep" | "tired" | "ride" {
+type PetSt = "" | "walk" | "sleep" | "tired" | "ride" | "hug" | "peek";
+// Prioridad: moto y batería baja mandan; luego el ánimo elegido; luego caminando / de noche.
+function petState(moving: boolean, battery?: number | null, ride = 0, mood?: string | null): PetSt {
   if (ride > 0) return "ride";
   if (battery != null && battery <= 15) return "tired";
+  if (mood === "hug" || mood === "peek" || mood === "sleep") return mood;
   if (moving) return "walk";
   const hr = new Date().getHours();
   return hr >= 23 || hr < 6 ? "sleep" : "";
 }
-function markerEl(animal: string, grad: string, badge: string, ring: boolean, st: "" | "walk" | "sleep" | "tired" | "ride" = "", kmh = 0) {
-  if (st === "sleep" || st === "tired") { animal = animal + "_" + st; badge = st === "sleep" ? "💤" : "🪫"; }
+function markerEl(animal: string, grad: string, badge: string, ring: boolean, st: PetSt = "", kmh = 0) {
+  if (st === "sleep" || st === "tired" || st === "hug" || st === "peek") { animal = animal + "_" + st; badge = st === "sleep" ? "💤" : st === "tired" ? "🪫" : st === "hug" ? "💗" : "👀"; }
   if (st === "ride") { animal = animal + "_moto"; badge = ""; }
   const d = document.createElement("div"); d.className = "mk" + (st === "walk" ? " walk" : st === "ride" ? " ride" : "");
   d.innerHTML = `<div class="face" style="background:${grad}">${ring ? '<span class="ring"></span>' : ""}<img class="an" src="icons/${animal}.png" alt="">${st === "ride" ? "" : `<div class="badge">${badge}</div>`}</div><div class="tail"></div>${st === "ride" ? `<div class="spd">${kmh} km/h</div>` : ""}`;
@@ -857,7 +865,18 @@ function cleanTrail(pts: number[][]): number[][] {
     }
     out.push(p);
   }
-  return out;
+  // Quieto con ruido de GPS: los puntos que quedan a ≤60 m del primero se colapsan en un solo punto fijo (sin zigzags).
+  const res: number[][] = []; const n = out.length; let i = 0;
+  const dd = (a: number[], b: number[]) => haversine({ lat: a[1], lng: a[2] }, { lat: b[1], lng: b[2] });
+  while (i < n) {
+    let j = i; while (j + 1 < n && dd(out[i], out[j + 1]) <= 60) j++;
+    if (j > i && (j - i >= 2 || out[j][0] - out[i][0] >= 240_000)) {
+      let la = 0, lo = 0; for (let k = i; k <= j; k++) { la += out[k][1]; lo += out[k][2]; }
+      la /= j - i + 1; lo /= j - i + 1;
+      res.push([out[i][0], la, lo], [out[j][0], la, lo]); i = j + 1;
+    } else { res.push(out[i]); i++; }
+  }
+  return res;
 }
 function trailSegs(pts0: number[][]): number[][][] {
   const pts = cleanTrail(pts0);
@@ -927,13 +946,13 @@ function refreshMarkers(fit = true) {
     const grad = S.sharing ? MEGRAD : MEGRAD_OFF;
     const badge = S.sharing ? SVG.locArrow : SVG.pause;
     if (S.mkMe) { try { S.mkMe.remove(); } catch { } }
-    const meEl = markerEl(myAnimal(), grad, badge, false, S.sharing ? petState(isMoving("me", S.myPos.lat, S.myPos.lng, Date.now()), null, rideKmh("me")) : "", rideKmh("me")); meEl.style.cursor = "pointer"; meEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("me"); });
+    const meEl = markerEl(myAnimal(), grad, badge, false, S.sharing ? petState(isMoving("me", S.myPos.lat, S.myPos.lng, Date.now()), null, rideKmh("me"), S.myMood) : "", rideKmh("me")); meEl.style.cursor = "pointer"; meEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("me"); });
     S.mkMe = new maplibregl.Marker({ element: meEl, anchor: "bottom" }).setLngLat([S.myPos.lng, S.myPos.lat]).addTo(S.map);
   }
   const p = S.partnerLoc;
   if (p?.sharing && p.lat != null) {
     if (S.mkPt) { try { S.mkPt.remove(); } catch { } }
-    const ptEl = markerEl(ptAnimal(), PTGRAD, SVG.check, true, petState(isMoving("pt", p.lat!, p.lng!, p.ts ?? Date.now()), p.battery, rideKmh("pt")), rideKmh("pt")); ptEl.style.cursor = "pointer"; ptEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("pt"); });
+    const ptEl = markerEl(ptAnimal(), PTGRAD, SVG.check, true, petState(isMoving("pt", p.lat!, p.lng!, p.ts ?? Date.now()), p.battery, rideKmh("pt"), p.mood), rideKmh("pt")); ptEl.style.cursor = "pointer"; ptEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("pt"); });
     S.mkPt = new maplibregl.Marker({ element: ptEl, anchor: "bottom" }).setLngLat([p.lng!, p.lat!]).addTo(S.map);
   } else if (S.mkPt) { try { S.mkPt.remove(); } catch { } S.mkPt = null; }
   const src = S.map.getSource && S.map.getSource("link"); if (src) (src as any).setData(lineData());
@@ -969,7 +988,7 @@ async function tick() {
   const r = await call<any>("GET", "/api/partner/location");
   if (r.status !== 200) return;
   const d = r.data;
-  S.partnerLoc = d?.sharing ? { sharing: true, lat: d.lat, lng: d.lng, battery: d.battery, ts: d.ts, name: d.name } : { sharing: false, name: d?.name, paused_until: d?.paused_until ?? null };
+  S.partnerLoc = d?.sharing ? { sharing: true, lat: d.lat, lng: d.lng, battery: d.battery, ts: d.ts, name: d.name, mood: d.mood ?? null } : { sharing: false, name: d?.name, paused_until: d?.paused_until ?? null };
   cacheSet("ploc", S.partnerLoc);
   if (S.tab === "mapa" && S.map) refreshMarkers();
 }
@@ -980,8 +999,9 @@ function connectWs() {
     const sock = new WebSocket(API.replace(/^http/, "ws") + "/ws", ["pareja", t]); S.sock = sock;
     sock.onmessage = (e) => {
       const m = JSON.parse(String(e.data));
-      if (m.type === "loc") { S.partnerLoc = { sharing: true, lat: m.lat, lng: m.lng, battery: m.battery, ts: m.ts, name: S.partner?.name }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); }
-      else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); toast(`${S.partner?.name ?? "La otra persona"} pausó su ubicación`, ptAnimal() + "_sleep"); }
+      if (m.type === "mood") { S.partnerMood = m.mood ?? null; if (S.partnerLoc) S.partnerLoc = { ...S.partnerLoc, mood: S.partnerMood }; if (S.tab === "mapa") { if (S.map) refreshMarkers(false); renderTab(); } }
+      else if (m.type === "loc") { S.partnerLoc = { sharing: true, lat: m.lat, lng: m.lng, battery: m.battery, ts: m.ts, name: S.partner?.name, mood: S.partnerLoc?.mood ?? S.partnerMood }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); }
+      else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); toast(`${S.partner?.name ?? "La otra persona"} dejó de compartir su ubicación`, ptAnimal() + "_sleep"); }
       else if (m.type === "arrival") toast(`${S.partner?.name ?? "La otra persona"} llegó a ${m.place}`, ptAnimal() + "_peek");
       else if (m.type === "nudge") celebrate(`${m.from ?? S.partner?.name ?? "Alguien"} te mandó un abrazo`, undefined, ptAnimal() + "_hug");
       else if (m.type === "departure") toast(`${S.partner?.name ?? "La otra persona"} salió de ${m.place}`, ptAnimal());
@@ -1113,13 +1133,14 @@ function salidasScreen() {
   const title = scrHead("Salidas", "Guarden los momentos juntos y vean dónde fueron.");
   if (S.outings === null) return `<div class="screen scroll">${title}${add}${skCards(2)}</div>`;
   const gal = S.photosEnabled ? `<input type="file" id="impFiles" accept="image/*" multiple style="display:none"><button class="cancel" data-act="import-photos" style="min-height:38px;font-size:13px">Importar fotos de la galería</button>` : "";
-  const head = `${title}${add}${gal}${segHtml()}${noPhotos}`;
+  const head = `${title}${add}${gal}${noPhotos}`;
   const fab = S.photosEnabled ? `<input type="file" id="camFile" accept="image/*" capture="environment" style="display:none"><button class="fab" data-act="camera" aria-label="Sacar una foto">${SVG.plus}</button>` : "";
   if (S.salidasView === "mapa") {
     const withLoc = (S.outings ?? []).filter((o) => o.lat != null && o.lng != null).length;
+    const noLoc = (S.outings ?? []).filter((o) => o.lat == null || o.lng == null);
     const hint = !S.outings.length
       ? `<div class="emptybox" style="margin-top:12px">Todavía no hay recuerdos en el mapa. Agrega una salida y elige dónde fue.</div>`
-      : withLoc === 0 ? `<div class="emptybox" style="margin-top:12px">Ninguna salida tiene ubicación todavía.</div>` : "";
+      : noLoc.length ? `<button class="cancel" data-edit-outing="${noLoc[0].id}" style="min-height:40px;font-size:13px;margin:10px 0 84px">${noLoc.length === 1 ? "1 salida sin ubicación" : noLoc.length + " salidas sin ubicación"} · toca para ubicarla</button>` : "";
     return `<div class="screen scroll">${head}<div class="memmap" id="memMap"></div>${hint}</div>${fab}`;
   }
   if (!S.outings.length) return `<div class="screen scroll">${head}${emptyState("cam", "Todavía no hay salidas", "Guarden su primera salida juntos. Cuando actives las fotos, suma imágenes.")}</div>${fab}`;
@@ -1335,12 +1356,10 @@ function settingsOverlay() {
   const on = S.sharing;
   return `<div class="ovl" data-act="close-settings"><div class="psheet">
     <div style="font-size:19px;font-weight:800">Ajustes y privacidad</div>
-    <div class="setrow" data-act="toggle"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Compartir mi ubicación</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${on ? (S.partner?.name ?? "La otra persona") + " te ve en vivo" : "En pausa · nadie te ve ahora"}</div></div><div class="sw${on ? " on" : ""}"><i></i></div></div>
-    <button class="opt" data-act="open-pause">Pausar por un rato</button>
+    <div class="setrow" data-act="toggle"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Compartir mi ubicación</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${on ? (S.partner?.name ?? "La otra persona") + " te ve en vivo" : "Sin compartir · nadie te ve ahora"}</div></div><div class="sw${on ? " on" : ""}"><i></i></div></div>
     <div style="font-size:13px;font-weight:800;color:#8A8065;margin:6px 2px 0">Cómo funciona</div>
     <div class="priv"><div class="pic" style="background:linear-gradient(150deg,#E4F6DD,#C9ECBD)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3E8A4B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div><div class="tx">Los dos se ven igual. Nadie activa la ubicación del otro.</div></div>
-    <div class="priv"><div class="pic" style="background:linear-gradient(150deg,#FFF0CE,#FFDF9E)">${SVG.bell}</div><div class="tx">Si pausas, a ${esc(S.partner?.name ?? "la otra persona")} le aparece que estás en pausa. Nada a escondidas.</div></div>
-    <button class="cancel" data-act="logout" style="color:#9C3A27">Cambiar de persona</button>
+    <div class="priv"><div class="pic" style="background:linear-gradient(150deg,#FFF0CE,#FFDF9E)">${SVG.bell}</div><div class="tx">Si dejas de compartir, a ${esc(S.partner?.name ?? "la otra persona")} le aparece que no compartes. Nada a escondidas.</div></div>
     <button class="cancel" data-act="close-settings">Cerrar</button>
   </div></div>`;
 }
@@ -1441,12 +1460,13 @@ async function delOuting(id: string) {
 
 // ---------- eventos ----------
 document.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo],[data-geo],[data-trips-who],[data-trip]") as HTMLElement | null;
+  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-mood],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo],[data-geo],[data-trips-who],[data-trip]") as HTMLElement | null;
   if (!t) return;
   // El fondo del overlay cierra solo si se toca el fondo mismo, no un campo o botón de adentro.
   if (t.classList.contains("ovl") && e.target !== t) return;
   const tab = t.getAttribute("data-tab");
   if (tab) { S.tab = tab as any; renderTab(); if (tab === "nosotros") loadTogether(); if (tab === "salidas") loadOutings(); if (tab === "lugares") loadPlaces(); return; }
+  const mood = t.getAttribute("data-mood"); if (mood !== null) { S.myMood = mood || null; call("PUT", "/api/mood", { mood: mood || null }).catch(() => {}); if (S.map) refreshMarkers(false); renderTab(); toast(mood ? "Estado cambiado" : "Estado normal", myAnimal() + (mood ? "_" + mood : "")); return; }
   const view = t.getAttribute("data-view"); if (view) { S.salidasView = view as any; renderTab(); return; }
   const oo = t.getAttribute("data-open-outing"); if (oo) { openOuting(oo); return; }
   const pause = t.getAttribute("data-pause"); if (pause) { S.sheetPause = false; setSharing(true, parseInt(pause, 10)); return; }

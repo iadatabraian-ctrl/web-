@@ -201,17 +201,27 @@ app.put("/api/sharing", async (c) => {
     await closeTogether(c, id); // si deja de compartir, corta el tramo "juntos"
     c.executionCtx.waitUntil(notifyPartner(c, id, { type: "stopped" }));
     c.executionCtx.waitUntil(
-      nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${animalOf(id)} ${n} pausó su ubicación`)),
+      nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${animalOf(id)} ${n} dejó de compartir su ubicación`)),
     );
   }
   return c.json({ enabled: !!enabled, paused_until: pausedUntil });
 });
 
+// Estado de ánimo del avatar (pose que ve la otra persona).
+app.put("/api/mood", async (c) => {
+  const id = c.get("userId");
+  const b = await c.req.json<{ mood?: string | null }>().catch(() => ({} as { mood?: string | null }));
+  const mood = b.mood && ["hug", "peek", "sleep"].includes(b.mood) ? b.mood : null;
+  await c.env.DB.prepare("UPDATE sharing SET mood = ? WHERE user_id = ?").bind(mood, id).run();
+  c.executionCtx.waitUntil(notifyPartner(c, id, { type: "mood", mood }));
+  return c.json({ ok: true, mood });
+});
+
 app.get("/api/sharing", async (c) => {
   const id = c.get("userId");
-  const mine = await c.env.DB.prepare("SELECT enabled,paused_until FROM sharing WHERE user_id = ?").bind(id).first();
+  const mine = await c.env.DB.prepare("SELECT enabled,paused_until,mood FROM sharing WHERE user_id = ?").bind(id).first();
   const partner = await c.env.DB.prepare(
-    "SELECT s.enabled, s.paused_until FROM sharing s JOIN users u ON u.id = s.user_id WHERE u.couple_id = (SELECT couple_id FROM users WHERE id = ?) AND u.id != ?",
+    "SELECT s.enabled, s.paused_until, s.mood FROM sharing s JOIN users u ON u.id = s.user_id WHERE u.couple_id = (SELECT couple_id FROM users WHERE id = ?) AND u.id != ?",
   ).bind(id, id).first();
   return c.json({ mine, partner });
 });
@@ -386,14 +396,14 @@ app.get("/api/trail", async (c) => {
 app.get("/api/partner/location", async (c) => {
   const id = c.get("userId");
   const row = await c.env.DB.prepare(
-    `SELECT u.name, s.enabled, s.paused_until, l.lat, l.lng, l.accuracy, l.battery, l.ts
+    `SELECT u.name, s.enabled, s.paused_until, s.mood, l.lat, l.lng, l.accuracy, l.battery, l.ts
      FROM users u JOIN sharing s ON s.user_id = u.id LEFT JOIN last_location l ON l.user_id = u.id
      WHERE u.couple_id = (SELECT couple_id FROM users WHERE id = ?) AND u.id != ?`,
   ).bind(id, id).first<any>();
   if (!row) return c.json({ partner: false });
   const paused = !!row.paused_until && row.paused_until > now();
   if (!row.enabled || paused || row.lat == null) return c.json({ partner: true, name: row.name, sharing: false, paused_until: paused ? row.paused_until : null });
-  return c.json({ partner: true, name: row.name, sharing: true, lat: row.lat, lng: row.lng, accuracy: row.accuracy, battery: row.battery, ts: row.ts });
+  return c.json({ partner: true, name: row.name, sharing: true, lat: row.lat, lng: row.lng, accuracy: row.accuracy, battery: row.battery, ts: row.ts, mood: row.mood ?? null });
 });
 
 // ---------- lógica de lugares + "juntos" ----------
