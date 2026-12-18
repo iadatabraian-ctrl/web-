@@ -588,7 +588,7 @@ function segHtml() {
 }
 function salidasScreen() {
   const add = `<button class="addbtn" data-act="add-outing">${SVG.plus} Agregar una salida</button>`;
-  const noPhotos = !S.photosEnabled ? `<div style="font-size:12.5px;color:#B07A2E;background:linear-gradient(150deg,#FFF3DF,#FFE6BE);padding:10px 13px;border-radius:14px;line-height:1.4">Las fotos se activan cuando prendas R2 en Cloudflare (gratis). Por ahora podés guardar salidas con título y nota.</div>` : "";
+  const noPhotos = !S.photosEnabled ? `<div style="font-size:12.5px;color:#B07A2E;background:#FFF4E5;padding:10px 13px;border-radius:14px;line-height:1.4">Las fotos se activan cuando prendas R2 en Cloudflare (gratis). Por ahora podés guardar salidas con título y nota.</div>` : "";
   const title = scrHead("Salidas", "Guarden los momentos juntos y vean dónde fueron.");
   if (S.outings === null) return `<div class="screen scroll">${title}${add}${skCards(2)}</div>`;
   const head = `${title}${add}${segHtml()}${noPhotos}`;
@@ -602,7 +602,7 @@ function salidasScreen() {
   }
   if (!S.outings.length) return `<div class="screen scroll">${head}${emptyState("cam", "Todavía no hay salidas", "Guarden su primera salida juntos. Cuando actives las fotos, sumales imágenes.")}</div>${fab}`;
   const cards = S.outings.map((o) => {
-    const cover = o.cover ? `<div class="ph ph-real" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>` : `<div class="ph" style="background:linear-gradient(135deg,#FFD77A,#F0A93C)"><div class="g"></div><span>${o.photo_count ? o.photo_count + (o.photo_count === 1 ? " foto" : " fotos") : "Sin foto"}</span></div>`;
+    const cover = o.cover ? `<div class="ph ph-real" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>` : `<div class="ph" style="background:#FFEBD0"><div class="g"></div><span>${o.photo_count ? o.photo_count + (o.photo_count === 1 ? " foto" : " fotos") : "Sin foto"}</span></div>`;
     const loc = o.lat != null ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#8A8065">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="13" height="13"')} en el mapa</span>` : "";
     return `<div class="card salida"><div data-open-outing="${o.id}">${cover}</div><div class="bd" data-open-outing="${o.id}"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:16px;font-weight:800">${esc(o.title)}</div><div style="font-size:12px;color:#8A8065;white-space:nowrap">${fmtDate(o.taken_at)}</div></div>${o.note ? `<div style="font-size:14px;line-height:1.45">${esc(o.note)}</div>` : ""}<div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px"><div style="display:inline-flex;align-items:center;gap:10px"><div style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#8A8065">${SVG.cam.replace("currentColor", "#F0A93C").replace('width="22" height="22"', 'width="15" height="15"')} ${o.photo_count} ${o.photo_count === 1 ? "foto" : "fotos"}</div>${loc}</div><button class="del" data-del-outing="${o.id}">${SVG.trash}</button></div></div></div>`;
   }).join("");
