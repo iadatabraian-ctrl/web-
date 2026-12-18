@@ -46,7 +46,7 @@ const PINKGRAD = "linear-gradient(135deg,#FFBBD8,#F074A8)";
 const PLACE_ICONS = ["casa", "iglesia", "trabajo", "cafe", "restaurante", "parque", "gym", "compras", "playa", "cine", "estudio", "helado", "corazon", "pin"];
 const PAIR_KEY = (import.meta as any).env?.VITE_PAIR_KEY ?? "";
 // Mensaje que ve Mari la primera vez. Borrador — se puede cambiar antes de entregar.
-const MARI_MSG = "Mari, esto lo armé para vos. Es una app para estar un poco más cerca, estemos donde estemos. Espero que te sirva y te guste.";
+const MARI_MSG = "Esto lo hice con mucho amor y mucho cariño, pensando en todas las cosas que te gustan. Ojalá nos ayude a construir un lindo recuerdo de acá a muchos años. Quiero que compartamos mucho tiempo juntos, que esta app siempre funcione y que jamás dejemos de usarla.\n\nTe amo.\nBraian";
 
 type Me = { id: string; name: string; email: string; couple_id: string | null };
 type Partner = { id: string; name: string } | null;
