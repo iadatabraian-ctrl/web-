@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(NearSetupPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Canal de la notificación fija de ubicación, en importancia mínima: silenciosa,

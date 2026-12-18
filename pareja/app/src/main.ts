@@ -2,7 +2,7 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { API, call, getToken, setToken } from "./api";
 import { readExif } from "./exif";
-import { startSharing, stopSharing } from "./tracking";
+import { startSharing, stopSharing, setupStatus, openAppSettings, requestBattery, openAutostart, requestLocationPerm } from "./tracking";
 import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
 
@@ -207,13 +207,10 @@ function tourView(who: string) {
     ? [{ ic: ICON("corazon"), t: "Para vos, Mari", m: MARI_MSG }]
     : [{ ic: ICON("pin"), t: "Bienvenido a Near", m: `Vos y ${partner}, un poco más cerca, estén donde estén.` }];
   const avatarMsg = who === "mari"
-    ? `Vos sos el bull terrier 🐶 y Braian el león marino 🦭. Cada uno aparece así en la app.`
-    : `Vos sos el león marino 🦭 y Mari el bull terrier 🐶. Cada uno aparece así en la app.`;
+    ? `Vos, Mari, sos el bull terrier 🐶 y yo soy el león marino 🦭.`
+    : `Vos sos el león marino 🦭 y Mari es el bull terrier 🐶.`;
   slides.push(
-    { ic: `<div class="tpair"><img src="icons/leon.png" alt=""><img src="icons/terrier.png" alt=""></div>`, t: "Ustedes dos", m: avatarMsg },
-    { ic: ICON("pin"), t: "El mapa", m: `Se ven los dos en tiempo real, con la distancia que hay entre ustedes.` },
-    { ic: ICON("casa"), t: "Lugares", m: `Marcá tu casa, la iglesia o el trabajo y te avisa cuando ${partner} llega.` },
-    { ic: ICON("helado"), t: "Nosotros y Salidas", m: `El tiempo que pasan cerca se suma solo, y guardan los momentos que quieran.` },
+    { ic: `<div class="tpair"><img src="icons/leon.png" alt=""><img src="icons/terrier.png" alt=""></div>`, t: "Nosotros dos", m: avatarMsg },
   );
   let i = 0;
   const render = () => {
@@ -242,12 +239,53 @@ async function finishTour() {
   await home();
 }
 
+// ---------- PERMISOS OBLIGATORIOS ----------
+async function setupState() {
+  let loc = false, bat = false, notif = false;
+  try { const st = await setupStatus(); loc = st.location; bat = st.battery; } catch {}
+  try { notif = (await PushNotifications.checkPermissions()).receive === "granted"; } catch {}
+  const auto = !!localStorage.getItem("near_autostart");
+  return { loc, bat, notif, auto, ok: loc && bat && notif && auto };
+}
+function setupView() {
+  teardown(); S.view = "auth";
+  const draw = async () => {
+    if (S.view !== "auth") return;
+    const st = await setupState();
+    const row = (done: boolean, act: string, t: string, m: string, btn: string) => `<div class="srow${done ? " ok" : ""}">
+      <div class="sck">${done ? "✓" : ""}</div>
+      <div class="stx"><b>${t}</b><span>${m}</span></div>
+      ${done ? "" : `<button class="sbtn" data-s="${act}">${btn}</button>`}</div>`;
+    root.innerHTML = `<div class="tour"><div class="tcard setup">
+      <div class="ttl">Antes de empezar</div>
+      <div class="tmsg" style="margin-bottom:14px">Para que Near comparta bien tu ubicación con la app cerrada, hacen falta estos 4 permisos.</div>
+      ${row(st.loc, "loc", "Ubicación: Permitir siempre", "Si no, se corta al minimizar la app.", "Activar")}
+      ${row(st.notif, "notif", "Notificaciones", "Avisos de llegadas y salidas.", "Activar")}
+      ${row(st.bat, "bat", "Batería sin restricciones", "Evita que Android cierre la app.", "Activar")}
+      ${row(st.auto, "auto", "Inicio automático y candado", "Activá Inicio automático y, en recientes, bloqueá Near con el candado.", "Abrir ajustes")}
+      </div><div class="tfoot"><button class="pbtn" id="sgo" ${st.ok ? "" : "disabled"}>Continuar</button></div></div>`;
+    $("sgo")!.onclick = () => { if (st.ok) home(); };
+    root.querySelectorAll<HTMLButtonElement>("[data-s]").forEach((b) => (b.onclick = async () => {
+      const k = b.dataset.s;
+      if (k === "loc") { await requestLocationPerm(); const n = await setupStatus(); if (!n.location) await openAppSettings(); toast("Elegí Permisos → Ubicación → Permitir siempre"); }
+      else if (k === "notif") { const r = await PushNotifications.requestPermissions(); if (r.receive !== "granted") await openAppSettings(); }
+      else if (k === "bat") await requestBattery();
+      else if (k === "auto") { await openAutostart(); localStorage.setItem("near_autostart", "1"); }
+      draw();
+    }));
+  };
+  const onVis = () => { if (document.visibilityState === "visible") draw(); };
+  document.addEventListener("visibilitychange", onVis);
+  draw();
+}
+
 async function home() {
   const r = await call<any>("GET", "/api/me");
   if (r.status === 401) { setToken(null); return whoView(); }
   if (r.status === 0) return whoView("Sin conexión. Probá de nuevo.");
   S.me = r.data.me; S.partner = r.data.partner ?? null;
   S.who = r.data.me?.id === "near-mari" ? "mari" : "braian";
+  if (Capacitor.isNativePlatform() && !(await setupState()).ok) return setupView();
   await loadSharing();
   appView();
   initPush();

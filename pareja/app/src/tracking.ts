@@ -45,3 +45,23 @@ export async function stopSharing() {
   await BG.removeWatcher({ id: watcherId });
   watcherId = null;
 }
+
+export type SetupStatus = { location: boolean; battery: boolean };
+const NS = registerPlugin<{
+  status(): Promise<SetupStatus>;
+  openAppSettings(): Promise<void>;
+  requestBattery(): Promise<void>;
+  openAutostart(): Promise<void>;
+}>("NearSetup");
+export const setupStatus = () => NS.status();
+export const openAppSettings = () => NS.openAppSettings();
+export const requestBattery = () => NS.requestBattery();
+export const openAutostart = () => NS.openAutostart();
+
+/** Dispara el diálogo de permiso de ubicación (arrancando y parando un watcher descartable). */
+export async function requestLocationPerm() {
+  try {
+    const id = await BG.addWatcher({ requestPermissions: true, stale: false, distanceFilter: 1000 }, () => {});
+    await BG.removeWatcher({ id });
+  } catch { /* se re-chequea el estado después */ }
+}
