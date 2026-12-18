@@ -469,7 +469,7 @@ app.get("/api/places", async (c) => {
 app.post("/api/places", async (c) => {
   const id = c.get("userId");
   const cid = await coupleOf(c, id);
-  if (!cid) return c.json({ error: "necesitás vincular a la otra persona" }, 409);
+  if (!cid) return c.json({ error: "necesitas vincular a la otra persona" }, 409);
   const b = await c.req.json<{ name?: string; icon?: string; lat?: number; lng?: number; radius?: number }>();
   if (!b.name || !b.icon || typeof b.lat !== "number" || typeof b.lng !== "number") return c.json({ error: "datos inválidos" }, 400);
   if (!OK_ICONS.includes(b.icon)) return c.json({ error: "ícono inválido" }, 400);

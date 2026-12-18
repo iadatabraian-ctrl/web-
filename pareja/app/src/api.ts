@@ -37,6 +37,6 @@ export async function call<T = any>(method: string, path: string, body?: unknown
     }
     setOff(true);
     // Sin internet o el servidor no responde: devolvemos un error visible en vez de fallar en silencio.
-    return { status: 0, data: { error: "No se pudo conectar. Revisá tu internet e intentá de nuevo." } as T };
+    return { status: 0, data: { error: "No se pudo conectar. Revisa tu internet e inténtalo de nuevo." } as T };
   }
 }

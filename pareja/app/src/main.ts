@@ -134,7 +134,7 @@ function haversine(a: { lat: number; lng: number }, b: { lat: number; lng: numbe
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 function fmtDist(m: number) {
-  if (m < 1000) { const cu = Math.round(m / 100); return cu <= 0 ? "Están juntos" : `A ${Math.round(m / 10) * 10} m · ~${cu === 1 ? "1 cuadra" : cu + " cuadras"}`; }
+  if (m < 1000) { const cu = Math.round(m / 100); return cu <= 0 ? "Están juntos" : `A ${Math.round(m / 10) * 10} m`; }
   return `A ${(m / 1000).toFixed(1).replace(".", ",")} km`;
 }
 function agoTxt(ts?: number) {
@@ -212,7 +212,7 @@ async function claim(who: string) {
     if (!localStorage.getItem("near_tour_done")) { await fadeOut(); tourView(who); }
     else await home();
   } else {
-    if (box) box.textContent = r.status === 0 ? "Sin conexión. Probá de nuevo." : (r.data?.error ?? "No se pudo entrar.");
+    if (box) box.textContent = r.status === 0 ? "Sin conexión. Prueba de nuevo." : (r.data?.error ?? "No se pudo entrar.");
     root.querySelectorAll<HTMLButtonElement>(".who").forEach((b) => (b.disabled = false));
   }
 }
@@ -232,8 +232,9 @@ function tourView(who: string) {
     { ic: "", t: "", m: "", ask: true } as any,
     { ic: "", t: "", m: "", vid: { f: "bienvenida-terrier", bg: "#F6ECD6,#F3E6D1", t1: "", t2: "Esta eres tú", at: 3300 } } as any,
     { ic: "", t: "", m: "", vid: { f: "bienvenida-leon", bg: "#F0E5CF,#F1E8D3", t1: "", t2: "Y yo soy este", at: 2800 } } as any,
+    { ic: "", t: "", m: "", vid: { f: "bienvenida-abrazo", bg: "#F3E8D2,#F3E8D2", t1: "", t2: "Y juntos", at: 3300 } } as any,
   );
-  if (who === "mari") preloadVideos(["bienvenida-terrier", "bienvenida-leon"]);
+  if (who === "mari") preloadVideos(["bienvenida-terrier", "bienvenida-leon", "bienvenida-abrazo"]);
   let i = 0;
   const render = () => {
     const s = slides[i];
@@ -312,12 +313,12 @@ function setupView() {
       ${row(st.loc, "loc", "Ubicación: Permitir siempre", "Si no, se corta al minimizar la app.", "Activar")}
       ${row(st.notif, "notif", "Notificaciones", "Avisos de llegadas y salidas.", "Activar")}
       ${row(st.bat, "bat", "Batería sin restricciones", "Evita que Android cierre la app.", "Activar")}
-      ${row(st.auto, "auto", "Inicio automático y candado", "Activá Inicio automático y, en recientes, bloqueá Near con el candado.", "Abrir ajustes")}
+      ${row(st.auto, "auto", "Inicio automático y candado", "Activa Inicio automático y, en recientes, bloquea Near con el candado.", "Abrir ajustes")}
       </div><div class="tfoot"><button class="pbtn" id="sgo" ${st.ok ? "" : "disabled"}>Continuar</button></div></div>`;
     $("sgo")!.onclick = () => { if (st.ok) home(); };
     root.querySelectorAll<HTMLButtonElement>("[data-s]").forEach((b) => (b.onclick = async () => {
       const k = b.dataset.s;
-      if (k === "loc") { await requestLocationPerm(); const n = await setupStatus(); if (!n.location) await openAppSettings(); toast("Elegí Permisos → Ubicación → Permitir siempre"); }
+      if (k === "loc") { await requestLocationPerm(); const n = await setupStatus(); if (!n.location) await openAppSettings(); toast("Elige Permisos → Ubicación → Permitir siempre"); }
       else if (k === "notif") { const r = await PushNotifications.requestPermissions(); if (r.receive !== "granted") await openAppSettings(); }
       else if (k === "bat") await requestBattery();
       else if (k === "auto") { await openAutostart(); localStorage.setItem("near_autostart", "1"); }
@@ -332,7 +333,7 @@ function setupView() {
 async function home() {
   const r = await call<any>("GET", "/api/me");
   if (r.status === 401) { setToken(null); return whoView(); }
-  if (r.status === 0) return whoView("Sin conexión. Probá de nuevo.");
+  if (r.status === 0) return whoView("Sin conexión. Prueba de nuevo.");
   S.me = r.data.me; S.partner = r.data.partner ?? null;
   S.who = r.data.me?.id === "near-mari" ? "mari" : "braian";
   if (Capacitor.isNativePlatform() && !(await setupState()).ok) return setupView();
@@ -471,13 +472,13 @@ function placeAt(lat: number, lng: number): Place | null {
   }
   return null;
 }
-// Distancia de la otra persona respecto de vos, en palabras.
+// Distancia de la otra persona respecto de ti, en palabras.
 function distTo(lat: number, lng: number): string {
   if (!S.myPos) return "Compartiendo ubicación";
   const m = haversine(S.myPos, { lat, lng });
-  if (m < 120) return "Muy cerca tuyo";
-  if (m < 1000) { const c = Math.round(m / 100); return `A ${c === 1 ? "1 cuadra" : c + " cuadras"} de vos`; }
-  return `A ${(m / 1000).toFixed(1).replace(".", ",")} km de vos`;
+  if (m < 120) return "Muy cerca de ti";
+  if (m < 1000) { return `A ${Math.round(m / 10) * 10} m de ti`; }
+  return `A ${(m / 1000).toFixed(1).replace(".", ",")} km de ti`;
 }
 // ---------- DIRECCIONES (vía nuestro Worker → OpenStreetMap; cada punto se consulta una sola vez) ----------
 type Addr = { short: string; name: string };
@@ -563,7 +564,7 @@ function personLoc(who: "me" | "pt"): { lat: number; lng: number } | null {
 }
 function personOverlay() {
   const pp = S.person!; const isMe = pp.who === "me";
-  const name = isMe ? "Vos" : (S.partner?.name ?? "La otra persona");
+  const name = isMe ? "Tú" : (S.partner?.name ?? "La otra persona");
   const loc = personLoc(pp.who); const pl = loc ? placeAt(loc.lat, loc.lng) : null;
   const p = S.partnerLoc;
   const status = isMe ? (S.sharing ? "En vivo" : S.pausedUntil ? "En pausa" : "Sin compartir") : (p?.sharing ? "En vivo · " + agoTxt(p.ts) : (p?.paused_until && p.paused_until > Date.now() ? "En pausa" : "No comparte ahora"));
@@ -648,7 +649,7 @@ function tripsOverlay() {
     : list.map((t, i) => `<button class="tcardx" data-trip="${i}"><div class="tmini" data-mi="${i}"></div><div class="ttx"><b data-tl="${i}">Recorrido</b><span>${hhmm(t.from)} – ${hhmm(t.to)} · ${durTxt(t.to - t.from)} · ${mTxt(t.m)}</span></div></button>`).join("");
   return `<div class="ovl" data-act="close-trips"><div class="psheet" style="max-height:92%">
     <div class="ptit" style="font-size:16px">Recorridos · últimas 24 h</div>
-    <div class="segx"><button class="${T.who === "me" ? "on" : ""}" data-trips-who="me">Vos</button><button class="${T.who === "pt" ? "on" : ""}" data-trips-who="pt">${esc(ptName)}</button></div>
+    <div class="segx"><button class="${T.who === "me" ? "on" : ""}" data-trips-who="me">Tú</button><button class="${T.who === "pt" ? "on" : ""}" data-trips-who="pt">${esc(ptName)}</button></div>
     <div class="tlist">${body}</div>
     <button class="cancel" data-act="close-trips">Cerrar</button>
   </div></div>`;
@@ -742,7 +743,7 @@ function miniHtml() {
       <div class="big"><div class="n">${esc(ptName)}</div><div class="where">${whereIcon}${esc(where)}</div>${sharing ? `<div class="addr" id="ptAddr">${esc(S.ptAddr)}</div>` : ""}${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
       ${ptBat}
     </div>
-    <div class="meline" data-act="person-me"><span class="medot" style="background:${meDot}"></span><span>Vos · ${esc(meSub)}<span id="meAddr">${S.meAddr ? " · " + esc(S.meAddr) : ""}</span></span></div>`;
+    <div class="meline" data-act="person-me"><span class="medot" style="background:${meDot}"></span><span>Tú · ${esc(meSub)}<span id="meAddr">${S.meAddr ? " · " + esc(S.meAddr) : ""}</span></span></div>`;
 }
 function mapaScreen() {
   return `<div class="screen">
@@ -754,7 +755,7 @@ function mapaScreen() {
     <div class="sheet"><div class="grab"></div><div class="mini">${miniHtml()}</div></div>
   </div>`;
 }
-// Quién es qué animal: vos y la otra persona, según con qué perfil entraste.
+// Quién es qué animal: tú y la otra persona, según con qué perfil entraste.
 function myAnimal() { return S.who === "mari" ? "terrier" : "leon"; }
 function ptAnimal() { return S.who === "mari" ? "leon" : "terrier"; }
 // Estado del animalito según lo que hace: caminando, durmiendo (de noche y quieto) o cansado (batería baja).
@@ -848,7 +849,7 @@ function paintTrail(fit: boolean) {
   const mine = trailKm(S.trail.me), theirs = trailKm(S.trail.partner);
   const km = (m: number) => m < 1000 ? Math.round(m) + " m" : (m / 1000).toFixed(1).replace(".", ",") + " km";
   const none = !S.trail.me.length && !S.trail.partner.length;
-  info.innerHTML = none ? "Todavía no hay recorrido en las últimas 24 h." : `<span class="td" style="background:#3E7BC2"></span>Vos ${km(mine)}<span class="td" style="background:#E35A38;margin-left:10px"></span>${esc(S.partnerLoc?.name ?? "Mari")} ${km(theirs)}`;
+  info.innerHTML = none ? "Todavía no hay recorrido en las últimas 24 h." : `<span class="td" style="background:#3E7BC2"></span>Tú ${km(mine)}<span class="td" style="background:#E35A38;margin-left:10px"></span>${esc(S.partnerLoc?.name ?? "Mari")} ${km(theirs)}`;
   info.style.display = "block";
   if (fit && S.map) {
     const all = [...S.trail.me, ...S.trail.partner];
@@ -875,7 +876,7 @@ function lineData(): any {
   if (S.myPos && S.partnerLoc?.sharing && S.partnerLoc.lat != null) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: [[S.myPos.lng, S.myPos.lat], [S.partnerLoc.lng, S.partnerLoc.lat]] } });
   return { type: "FeatureCollection", features: feats };
 }
-// Barra de distancia: las dos mascotas se acercan a medida que se acercan ustedes; a menos de 100 m se juntan.
+// Barra de distancia: las dos mascotas se acercan a medida que se acercan; a menos de 100 m se juntan.
 function distBar(d: number) {
   const p = Math.min(1, Math.max(0, Math.log(Math.max(d, 100) / 100) / Math.log(50)));
   const together = d < 100;
@@ -972,10 +973,10 @@ function scrHead(title: string, sub: string) {
   return `<div class="scrh"><div class="scrh-t">${esc(title)}</div><div class="scrh-s">${esc(sub)}</div></div>`;
 }
 function lugaresScreen() {
-  const head = scrHead("Lugares", `Marcá lugares y avisá cuando ${esc(S.partner?.name ?? "la otra persona")} llegue.`);
+  const head = scrHead("Lugares", `Marca lugares y avisa cuando ${esc(S.partner?.name ?? "la otra persona")} llegue.`);
   const add = `<button class="addbtn" data-act="add-place">${SVG.plus} Agregar un lugar</button>`;
   if (S.places === null) return `<div class="screen scroll">${head}${add}${skRows(3)}</div>`;
-  if (!S.places.length) return `<div class="screen scroll">${head}${add}${emptyState("pin", "Todavía no marcaron lugares", "Sumá tu casa, la iglesia o un lugar favorito y te avisamos cuando lleguen.")}</div>`;
+  if (!S.places.length) return `<div class="screen scroll">${head}${add}${emptyState("pin", "Todavía no marcaron lugares", "Suma tu casa, la iglesia o un lugar favorito y te avisamos cuando lleguen.")}</div>`;
   const rows = S.places.map((p) => `<div class="card lugar"><div class="ic">${ICON(p.icon)}</div><div class="big"><div class="n">${esc(p.name)}</div><div class="m" data-paddr="${p.id}">Avisa al llegar · ${p.radius} m</div></div><button class="edit" data-edit-place="${p.id}">${SVG.pencil}</button><button class="del" data-del-place="${p.id}">${SVG.trash}</button></div>`).join("");
   return `<div class="screen scroll">${head}${add}${rows}</div>`;
 }
@@ -986,11 +987,11 @@ function addPlaceOverlay() {
   const closeAct = ed ? "close-edit-place" : "close-add-place";
   return `<div class="ovl" data-act="${closeAct}"><div class="psheet">
     <div style="font-size:19px;font-weight:800">${ed ? "Editar lugar" : "Nuevo lugar"}</div>
-    <div style="font-size:13.5px;color:#8A8065;line-height:1.4">${ed ? "Cambiá el nombre, el ícono o movê el punto en el mapa." : "Poné un nombre, elegí un ícono y ajustá el punto en el mapa (podés marcar un lugar donde no estás)."}</div>
+    <div style="font-size:13.5px;color:#8A8065;line-height:1.4">${ed ? "Cambia el nombre, el ícono o mueve el punto en el mapa." : "Pon un nombre, elige un ícono y ajusta el punto en el mapa (puedes marcar un lugar donde no estás)."}</div>
     <input class="field" id="placeName" placeholder="Nombre (Casa, Iglesia, Trabajo…)" maxlength="40" value="${ed ? esc(ed.name) : ""}">
     <div class="iconpick">${grid}</div>
     ${addrSearchHtml()}
-    <div style="font-size:13px;color:#8A8065;margin-top:2px">¿Dónde queda? Arrastrá el mapa para ajustar el punto.</div>
+    <div style="font-size:13px;color:#8A8065;margin-top:2px">¿Dónde queda? Arrastra el mapa para ajustar el punto.</div>
     <div class="outmap" id="placeMap"></div>
     <div class="pickaddr" id="pickAddr"></div>
     <div class="amsg" id="placeMsg" style="text-align:left;color:#C0442A"></div>
@@ -1053,7 +1054,7 @@ function nosotrosScreen() {
   const pend = net.off || !S.partnerLoc?.ts || Date.now() - S.partnerLoc.ts > 6 * 60_000;
   const pendTx = pend ? `<div class="heroSub" style="margin-top:6px;color:#B7791F">Pendiente de sincronizar: si alguno no tiene conexión, las horas se suman cuando vuelva.</div>` : "";
   return `<div class="screen scroll">
-    <div class="hero"><div class="heroIc"><div class="duo${t.together_now ? " tgn" : ""}"><img src="icons/${t.together_now ? "leon_hug" : "leon"}.png" alt=""><img src="icons/${t.together_now ? "terrier_hug" : "terrier"}.png" alt=""></div></div><div class="heroTx"><div class="heroLbl">Vos y ${esc(ptName)}, juntos</div><div class="heroBig">${total}</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 10 minutos o más.</div>${pendTx}</div><button class="heroChev" data-act="open-hist" aria-label="Historial juntos">${SVG.chev}</button></div>
+    <div class="hero"><div class="heroIc"><div class="duo${t.together_now ? " tgn" : ""}"><img src="icons/${t.together_now ? "leon_hug" : "leon"}.png" alt=""><img src="icons/${t.together_now ? "terrier_hug" : "terrier"}.png" alt=""></div></div><div class="heroTx"><div class="heroLbl">Tú y ${esc(ptName)}, juntos</div><div class="heroBig">${total}</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 10 minutos o más.</div>${pendTx}</div><button class="heroChev" data-act="open-hist" aria-label="Historial juntos">${SVG.chev}</button></div>
     <div class="card" style="padding:14px"><div class="rowhead"><div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;min-width:0">${SVG.clockm}<span style="white-space:nowrap">Horas juntos por semana</span></div><button class="seg" data-act="toggle-weeks">Últimas ${S.weeksN} ${SVG.caret}</button></div><div class="bars">${bars}</div></div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px"><div class="card statc sa" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Esta semana</div><div class="statn">${week}</div></div><div class="card statc sb" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Este mes</div><div class="statn">${month}</div></div></div>
     ${!t || t.total_seconds === 0 ? emptyState("juntos", "Todavía sin tiempo juntos", "Se empieza a contar cuando los dos comparten ubicación y están cerca, a menos de 100 m.") : ""}
@@ -1070,7 +1071,7 @@ function segHtml() {
 }
 function salidasScreen() {
   const add = `<button class="addbtn" data-act="add-outing">${SVG.plus} Agregar una salida</button>`;
-  const noPhotos = !S.photosEnabled ? `<div style="font-size:12.5px;color:#B07A2E;background:#FFF4E5;padding:10px 13px;border-radius:14px;line-height:1.4">Las fotos se activan cuando prendas R2 en Cloudflare (gratis). Por ahora podés guardar salidas con título y nota.</div>` : "";
+  const noPhotos = !S.photosEnabled ? `<div style="font-size:12.5px;color:#B07A2E;background:#FFF4E5;padding:10px 13px;border-radius:14px;line-height:1.4">Las fotos se activan cuando prendas R2 en Cloudflare (gratis). Por ahora puedes guardar salidas con título y nota.</div>` : "";
   const title = scrHead("Salidas", "Guarden los momentos juntos y vean dónde fueron.");
   if (S.outings === null) return `<div class="screen scroll">${title}${add}${skCards(2)}</div>`;
   const gal = S.photosEnabled ? `<input type="file" id="impFiles" accept="image/*" multiple style="display:none"><button class="cancel" data-act="import-photos" style="min-height:38px;font-size:13px">Importar fotos de la galería</button>` : "";
@@ -1079,11 +1080,11 @@ function salidasScreen() {
   if (S.salidasView === "mapa") {
     const withLoc = (S.outings ?? []).filter((o) => o.lat != null && o.lng != null).length;
     const hint = !S.outings.length
-      ? `<div class="emptybox" style="margin-top:12px">Todavía no hay recuerdos en el mapa. Agregá una salida y elegí dónde fue.</div>`
+      ? `<div class="emptybox" style="margin-top:12px">Todavía no hay recuerdos en el mapa. Agrega una salida y elige dónde fue.</div>`
       : withLoc === 0 ? `<div class="emptybox" style="margin-top:12px">Ninguna salida tiene ubicación todavía.</div>` : "";
     return `<div class="screen scroll">${head}<div class="memmap" id="memMap"></div>${hint}</div>${fab}`;
   }
-  if (!S.outings.length) return `<div class="screen scroll">${head}${emptyState("cam", "Todavía no hay salidas", "Guarden su primera salida juntos. Cuando actives las fotos, sumales imágenes.")}</div>${fab}`;
+  if (!S.outings.length) return `<div class="screen scroll">${head}${emptyState("cam", "Todavía no hay salidas", "Guarden su primera salida juntos. Cuando actives las fotos, suma imágenes.")}</div>${fab}`;
   const cards = S.outings.map((o) => {
     const cover = o.cover ? `<div class="ph ph-real" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>` : `<div class="ph" style="background:#FFEBD0"><div class="g"></div><span>${o.photo_count ? o.photo_count + (o.photo_count === 1 ? " foto" : " fotos") : "Sin foto"}</span></div>`;
     const loc = o.lat != null ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#8A8065">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="13" height="13"')} <span data-oaddr="${o.lat},${o.lng}">en el mapa</span></span>` : "";
@@ -1187,10 +1188,10 @@ async function onImportFiles(files: File[]) {
 }
 function importOverlay() {
   const im = S.imp!;
-  const rows = im.groups.map((g, i) => `<div class="improw"><input class="field" data-imp-title="${i}" maxlength="80" value="${esc(g.title)}"><div class="impmeta">${g.files.length} ${g.files.length === 1 ? "foto" : "fotos"} · ${fmtDay(g.takenAt)} · ${g.lat != null ? "lugar detectado" : "sin lugar (lo ponés después)"}</div></div>`).join("");
+  const rows = im.groups.map((g, i) => `<div class="improw"><input class="field" data-imp-title="${i}" maxlength="80" value="${esc(g.title)}"><div class="impmeta">${g.files.length} ${g.files.length === 1 ? "foto" : "fotos"} · ${fmtDay(g.takenAt)} · ${g.lat != null ? "lugar detectado" : "sin lugar (lo pones después)"}</div></div>`).join("");
   return `<div class="ovl" data-act="close-import"><div class="psheet">
     <div style="font-size:17px;font-weight:800">Subir fotos</div>
-    <div style="font-size:12.5px;color:#8A8065">Agrupé por día. Podés editar los títulos.</div>
+    <div style="font-size:12.5px;color:#8A8065">Agrupé por día. Puedes editar los títulos.</div>
     <div class="implist">${rows || ""}</div>
     <div class="amsg" style="text-align:left">${esc(im.msg)}</div>
     <button class="opt" data-act="confirm-import" ${im.busy ? "disabled" : ""}>${im.busy ? "Un momento…" : "Crear " + im.groups.length + (im.groups.length === 1 ? " salida" : " salidas")}</button>
@@ -1226,7 +1227,7 @@ function addOutingOverlay() {
     ${!ed && S.camPhoto ? `<img class="campv" id="camPv" alt="">` : ""}
     ${photoRow}
     ${addrSearchHtml()}
-    <div style="font-size:13px;color:#8A8065;margin-top:2px">¿Dónde fue? Arrastrá el mapa para ajustar el punto.</div>
+    <div style="font-size:13px;color:#8A8065;margin-top:2px">¿Dónde fue? Arrastra el mapa para ajustar el punto.</div>
     <div class="outmap" id="outMap"></div>
     <div class="pickaddr" id="pickAddr"></div>
     <div class="amsg" id="outMsg" style="text-align:left;color:#C0442A"></div>
@@ -1285,7 +1286,7 @@ function confirmDelOverlay() {
 function pauseOverlay() {
   return `<div class="ovl" data-act="close-pause"><div class="psheet">
     <div style="font-size:19px;font-weight:800">Pausar mi ubicación</div>
-    <div style="font-size:14px;color:#8A8065;line-height:1.45">${esc(S.partner?.name ?? "La otra persona")} va a ver que estás en pausa. Volvés a compartir cuando quieras.</div>
+    <div style="font-size:14px;color:#8A8065;line-height:1.45">${esc(S.partner?.name ?? "La otra persona")} va a ver que estás en pausa. Vuelves a compartir cuando quieras.</div>
     <button class="opt" data-pause="30">30 minutos</button>
     <button class="opt" data-pause="120">2 horas</button>
     <button class="opt" data-pause="720">Hasta más tarde</button>
@@ -1300,7 +1301,7 @@ function settingsOverlay() {
     <button class="opt" data-act="open-pause">Pausar por un rato</button>
     <div style="font-size:13px;font-weight:800;color:#8A8065;margin:6px 2px 0">Cómo funciona</div>
     <div class="priv"><div class="pic" style="background:linear-gradient(150deg,#E4F6DD,#C9ECBD)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3E8A4B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div><div class="tx">Los dos se ven igual. Nadie activa la ubicación del otro.</div></div>
-    <div class="priv"><div class="pic" style="background:linear-gradient(150deg,#FFF0CE,#FFDF9E)">${SVG.bell}</div><div class="tx">Si pausás, a ${esc(S.partner?.name ?? "la otra persona")} le aparece que estás en pausa. Nada a escondidas.</div></div>
+    <div class="priv"><div class="pic" style="background:linear-gradient(150deg,#FFF0CE,#FFDF9E)">${SVG.bell}</div><div class="tx">Si pausas, a ${esc(S.partner?.name ?? "la otra persona")} le aparece que estás en pausa. Nada a escondidas.</div></div>
     <button class="cancel" data-act="logout" style="color:#9C3A27">Cambiar de persona</button>
     <button class="cancel" data-act="close-settings">Cerrar</button>
   </div></div>`;
@@ -1318,9 +1319,9 @@ async function setSharing(enabled: boolean, pauseMin = 0) {
 async function savePlace() {
   const name = (($("placeName") as HTMLInputElement)?.value || "").trim();
   const msg = $("placeMsg");
-  if (!name) { if (msg) msg.textContent = "Poné un nombre."; return; }
+  if (!name) { if (msg) msg.textContent = "Pon un nombre."; return; }
   const pos = S.newPlacePos ?? S.myPos;
-  if (!pos) { if (msg) msg.textContent = "Movê el mapa al lugar que querés guardar."; return; }
+  if (!pos) { if (msg) msg.textContent = "Mueve el mapa al lugar que quieres guardar."; return; }
   if (msg) msg.textContent = "Guardando…";
   const r = await call<any>("POST", "/api/places", { name, icon: S.newIcon, lat: pos.lat, lng: pos.lng });
   if (r.status === 200) { S.addPlace = false; S.newPlacePos = null; await loadPlaces(); renderTab(); celebrate("Lugar guardado"); }
@@ -1330,7 +1331,7 @@ async function updatePlace() {
   const ed = S.editPlace; if (!ed) return;
   const name = (($("placeName") as HTMLInputElement)?.value || "").trim();
   const msg = $("placeMsg");
-  if (!name) { if (msg) msg.textContent = "Poné un nombre."; return; }
+  if (!name) { if (msg) msg.textContent = "Pon un nombre."; return; }
   const pos = S.newPlacePos ?? { lat: ed.lat, lng: ed.lng };
   if (msg) msg.textContent = "Guardando…";
   const r = await call<any>("PUT", "/api/places/" + ed.id, { name, icon: S.newIcon, lat: pos.lat, lng: pos.lng, radius: ed.radius });
@@ -1367,7 +1368,7 @@ async function saveOuting() {
   const title = (($("outTitle") as HTMLInputElement)?.value || "").trim();
   const note = (($("outNote") as HTMLTextAreaElement)?.value || "").trim();
   const msg = $("outMsg");
-  if (!title) { if (msg) msg.textContent = "Poné un título."; return; }
+  if (!title) { if (msg) msg.textContent = "Pon un título."; return; }
   if (S.busy) return; S.busy = true;
   if (msg) msg.textContent = "Guardando…";
   const pos = S.newOutingPos ?? S.myPos;
@@ -1386,7 +1387,7 @@ async function updateOuting() {
   const title = (($("outTitle") as HTMLInputElement)?.value || "").trim();
   const note = (($("outNote") as HTMLTextAreaElement)?.value || "").trim();
   const msg = $("outMsg");
-  if (!title) { if (msg) msg.textContent = "Poné un título."; return; }
+  if (!title) { if (msg) msg.textContent = "Pon un título."; return; }
   if (S.busy) return; S.busy = true;
   if (msg) msg.textContent = "Guardando…";
   const pos = S.newOutingPos ?? (ed.lat != null ? { lat: ed.lat, lng: ed.lng! } : S.myPos);
@@ -1450,7 +1451,7 @@ document.addEventListener("click", (e) => {
   else if (act === "open-trips") openTrips("pt");
   else if (act === "open-hist") openHist();
   else if (act === "send-hug") {
-    if (Date.now() - hugAt < 20_000) { toast("Esperá unos segundos para mandar otro abrazo"); return; }
+    if (Date.now() - hugAt < 20_000) { toast("Espera unos segundos para mandar otro abrazo"); return; }
     hugAt = Date.now(); S.person = null; renderTab();
     call("POST", "/api/nudge", { kind: "hug" }).then((r) => toast(r.status === 200 ? `Abrazo enviado a ${S.partner?.name ?? "la otra persona"}` : "No se pudo enviar", myAnimal() + "_hug"));
   }
