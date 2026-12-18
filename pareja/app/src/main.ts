@@ -66,6 +66,7 @@ const S = {
   sheetPause: false,
   addPlace: false,
   addOuting: false,
+  detailPhotos: [] as string[],
   imp: null as null | { groups: { title: string; takenAt: number; lat: number | null; lng: number | null; files: File[] }[]; busy: boolean; msg: string },
   editPlace: null as Place | null,
   editOuting: null as Outing | null,
@@ -634,18 +635,23 @@ function initMemMap() {
   });
   new ResizeObserver(() => S.memMap && S.memMap.resize()).observe(el);
 }
+async function loadDetailPhotos(id: string) {
+  const r = await call<any>("GET", `/api/outings/${id}/photos`);
+  if (S.detailOuting?.id === id && r.status === 200) { S.detailPhotos = (r.data?.photos ?? []).map((p: any) => p.id); renderTab(); }
+}
 function openOuting(id: string) {
   const o = (S.outings ?? []).find((x) => x.id === id); if (!o) return;
-  S.detailOuting = o; renderTab();
+  S.detailOuting = o; S.detailPhotos = []; renderTab(); if (o.photo_count > 0) loadDetailPhotos(id);
 }
 function outingDetailOverlay() {
   const o = S.detailOuting!;
   const photo = o.cover
     ? `<div class="detph" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>`
     : `<div class="detph noimg">${ICON("corazon")}</div>`;
-  const extra = o.photo_count > 1 ? `<div style="font-size:12.5px;color:#8A8065">+${o.photo_count - 1} ${o.photo_count - 1 === 1 ? "foto más" : "fotos más"}</div>` : "";
+  const gal = S.detailPhotos.length > 1 ? `<div class="gal">${S.detailPhotos.map((id) => `<div class="gph" style="background-image:url('${API}/photo/${id}?t=${getToken()}')"></div>`).join("")}</div>` : "";
+  const extra = (S.photosEnabled ? `<input type="file" id="addPhotos" accept="image/*" multiple style="display:none"><button class="cancel" data-act="add-photos" id="addPhotosBtn">${SVG.plus.replace('stroke="#4A3F2E"', 'stroke="currentColor"').replace('width="18" height="18"', 'width="15" height="15"')} Agregar fotos</button><div class="amsg" id="addPhotosMsg" style="text-align:left;color:#8A8065"></div>` : "");
   return `<div class="ovl" data-act="close-detail"><div class="psheet">
-    ${photo}
+    ${photo}${gal}
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:20px;font-weight:800">${esc(o.title)}</div><div style="font-size:13px;color:#8A8065;white-space:nowrap">${fmtDate(o.taken_at)}</div></div>
     ${o.note ? `<div style="font-size:15px;line-height:1.5;color:#5A5040">${esc(o.note)}</div>` : ""}
     ${extra}
@@ -706,7 +712,7 @@ function addOutingOverlay() {
   const ed = S.editOuting;
   // En edición no mostramos el selector de foto (las fotos se gestionan aparte).
   const photoRow = !ed && S.photosEnabled
-    ? `<input type="file" id="outPhoto" accept="image/*" style="display:none"><button class="cancel" data-act="pick-photo" id="pickBtn">Elegir foto (opcional)</button><div id="photoName" style="font-size:12.5px;color:#8A8065;text-align:center"></div>`
+    ? `<input type="file" id="outPhoto" accept="image/*" multiple style="display:none"><button class="cancel" data-act="pick-photo" id="pickBtn">Elegir fotos (opcional)</button><div id="photoName" style="font-size:12.5px;color:#8A8065;text-align:center"></div>`
     : "";
   const closeAct = ed ? "close-edit-outing" : "close-add-outing";
   return `<div class="ovl" data-act="${closeAct}"><div class="psheet">
@@ -842,6 +848,14 @@ function resizeImage(file: File): Promise<Blob> {
     img.src = URL.createObjectURL(file);
   });
 }
+async function uploadPhotos(outingId: string, files: File[], onProgress?: (i: number) => void): Promise<number> {
+  let bad = 0, i = 0;
+  for (const f of files) {
+    onProgress?.(++i);
+    try { const blob = await resizeImage(f); const x = await fetch(`${API}/api/outings/${outingId}/photo`, { method: "POST", headers: { "Content-Type": "image/jpeg", authorization: `Bearer ${getToken()}` }, body: blob }); if (!x.ok) bad++; } catch { bad++; }
+  }
+  return bad;
+}
 async function saveOuting() {
   const title = (($("outTitle") as HTMLInputElement)?.value || "").trim();
   const note = (($("outNote") as HTMLTextAreaElement)?.value || "").trim();
@@ -852,13 +866,10 @@ async function saveOuting() {
   const pos = S.newOutingPos ?? S.myPos;
   const r = await call<any>("POST", "/api/outings", { title, note, taken_at: Date.now(), lat: pos?.lat, lng: pos?.lng });
   if (r.status !== 200) { S.busy = false; if (msg) msg.textContent = r.data?.error ?? "No se pudo."; return; }
-  const file = (($("outPhoto") as HTMLInputElement)?.files || [])[0];
-  if (file && S.photosEnabled) {
-    try {
-      if (msg) msg.textContent = "Subiendo foto…";
-      const blob = await resizeImage(file);
-      await fetch(`${API}/api/outings/${r.data.id}/photo`, { method: "POST", headers: { "Content-Type": "image/jpeg", authorization: `Bearer ${getToken()}` }, body: blob });
-    } catch { if (msg) msg.textContent = "Salida guardada, pero la foto falló."; }
+  const files = Array.from(($("outPhoto") as HTMLInputElement)?.files ?? []).slice(0, 30);
+  if (files.length && S.photosEnabled) {
+    const bad = await uploadPhotos(r.data.id, files, (i) => { if (msg) msg.textContent = `Subiendo foto ${i} de ${files.length}…`; });
+    if (bad && msg) msg.textContent = `Salida guardada, pero ${bad} ${bad === 1 ? "foto falló" : "fotos fallaron"}.`;
   }
   S.busy = false; S.addOuting = false; S.newOutingPos = null; await loadOutings(); renderTab(); celebrate("Recuerdo guardado");
 }
@@ -917,6 +928,7 @@ document.addEventListener("click", (e) => {
   else if (act === "close-detail") { S.detailOuting = null; renderTab(); }
   else if (act === "confirm-yes") { const c = S.confirmDel; S.confirmDel = null; if (c?.kind === "place") delPlace(c.id); else if (c) { S.detailOuting = null; delOuting(c.id); } }
   else if (act === "confirm-no") { S.confirmDel = null; renderTab(); }
+  else if (act === "add-photos") $("addPhotos")?.click();
   else if (act === "import-photos") $("impFiles")?.click();
   else if (act === "close-import") { S.imp = null; renderTab(); }
   else if (act === "confirm-import") confirmImport();
@@ -930,11 +942,21 @@ document.addEventListener("focusin", (e) => {
   window.setTimeout(() => { try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch { } }, 280);
 });
 document.addEventListener("input", (e) => { const el = e.target as HTMLInputElement; const i = el.getAttribute?.("data-imp-title"); if (i != null && S.imp) S.imp.groups[+i].title = el.value; });
-document.addEventListener("change", (e) => {
+document.addEventListener("change", async (e) => {
+  if ((e.target as HTMLElement).id === "addPhotos") {
+    const inp = e.target as HTMLInputElement; const fs = Array.from(inp.files ?? []).slice(0, 30); inp.value = "";
+    const o = S.detailOuting; if (!o || !fs.length) return;
+    const m = $("addPhotosMsg");
+    const bad = await uploadPhotos(o.id, fs, (i) => { if (m) m.textContent = `Subiendo foto ${i} de ${fs.length}…`; });
+    await loadOutings(); const fresh = (S.outings ?? []).find((x) => x.id === o.id); if (fresh) S.detailOuting = fresh;
+    S.detailPhotos = []; renderTab(); await loadDetailPhotos(o.id);
+    if (bad) { const m2 = $("addPhotosMsg"); if (m2) m2.textContent = `${bad} ${bad === 1 ? "foto falló" : "fotos fallaron"}.`; }
+    return;
+  }
   if ((e.target as HTMLElement).id === "impFiles") { const inp = e.target as HTMLInputElement; const fs = Array.from(inp.files ?? []); inp.value = ""; onImportFiles(fs); return; }
   if ((e.target as HTMLElement).id === "outPhoto") {
-    const f = (($("outPhoto") as HTMLInputElement).files || [])[0];
-    const n = $("photoName"); if (n) n.textContent = f ? "Foto lista: " + f.name : "";
+    const cnt = (($("outPhoto") as HTMLInputElement).files || []).length;
+    const n = $("photoName"); if (n) n.textContent = cnt ? (cnt === 1 ? "1 foto lista" : cnt + " fotos listas") : "";
   }
 });
 
