@@ -170,8 +170,9 @@ function agoTxt(ts?: number) {
   if (!ts) return "";
   const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
   if (m >= 60) { const h = Math.floor(m / 60), r = m % 60; return h >= 24 ? "hace más de 1 día" : `hace ${h} h${r ? " " + r + " min" : ""}`; }
-  return m <= 0 ? "recién" : m === 1 ? "hace 1 min" : `hace ${m} min`;
+  return m <= 0 ? "hace instantes" : m === 1 ? "hace 1 minuto" : `hace ${m} minutos`;
 }
+const updTxt = (ts?: number) => ts ? `Última actualización ${agoTxt(ts)}` : "";
 function segToHM(s: number) {
   const tot = Math.round(s / 60); const h = Math.floor(tot / 60); const m = tot % 60;
   if (h <= 0) return `${m} min`;
@@ -655,7 +656,7 @@ function personOverlay() {
   const name = isMe ? "Tú" : (S.partner?.name ?? "La otra persona");
   const loc = personLoc(pp.who); const pl = loc ? placeAt(loc.lat, loc.lng) : null;
   const p = S.partnerLoc;
-  const status0 = isMe ? (S.sharing ? "En vivo" : S.pausedUntil ? "En pausa" : "Sin compartir") : (p?.sharing ? "En vivo · " + agoTxt(p.ts) : (p?.paused_until && p.paused_until > Date.now() ? "En pausa" : "No comparte ahora"));
+  const status0 = isMe ? (S.sharing ? "En vivo" : S.pausedUntil ? "En pausa" : "Sin compartir") : (p?.sharing ? updTxt(p.ts) : (p?.paused_until && p.paused_until > Date.now() ? "En pausa" : "No comparte ahora"));
   const rk = rideKmh(isMe ? "me" : "pt");
   const status = rk ? `En movimiento · ${rk} km/h` : status0;
   const dot = (isMe ? S.sharing : !!p?.sharing) ? "#4FA85B" : "#B8B29A";
@@ -830,7 +831,7 @@ function miniHtml() {
   }
   const stay = sharing ? stayTxt("pt") : "";
   const stale = sharing && !!p!.ts && Date.now() - p!.ts > STALE_MS;
-  const sub = sharing ? (stale ? `Última vez ${agoTxt(p!.ts)}` : `En vivo · ${agoTxt(p!.ts)}`) : "";
+  const sub = sharing ? updTxt(p!.ts) : "";
   const ptBat = sharing && p!.battery != null ? `<div class="bat" style="color:${p!.battery <= 15 ? "#C0442A" : "#4FA85B"}">${SVG.bat}${p!.battery}%</div>` : "";
   // Tu propio estado, en una línea discreta.
   const meDot = S.sharing ? "#4FA85B" : "#B8B29A";
