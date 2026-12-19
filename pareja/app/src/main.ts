@@ -112,6 +112,7 @@ const S = {
   outMap: null as any,
   memMap: null as any,
   newIcon: "casa",
+  notif: null as null | { master: boolean; hug: boolean; msg: boolean; near: boolean; places: boolean; stop: boolean; dates: boolean },
   myPos: null as { lat: number; lng: number; accuracy: number } | null,
   partnerLoc: null as PLoc,
   places: null as Place[] | null,
@@ -667,6 +668,8 @@ function personOverlay() {
   const route = !isMe && loc ? `<button class="cancel" data-act="person-route">Cómo llegar</button>` : "";
   const moods = isMe ? `<div class="ptit">Mi estado de ánimo</div><div class="moods">${([["", "Normal"], ["hug", "Cariñoso"], ["peek", "Curioso"], ["sleep", "Con sueño"]] as const).map(([k, l]) => `<button class="mood${(S.myMood ?? "") === k ? " on" : ""}" data-mood="${k}"><img src="icons/${myAnimal()}${k ? "_" + k : ""}.png" alt=""><span>${l}</span></button>`).join("")}</div>` : "";
   const hug = !isMe ? `<button class="opt hugbtn" data-act="send-hug"><img src="icons/${myAnimal()}_hug.png" alt="">Mandarle un abrazo</button>` : "";
+  const g = S.who === "mari" ? "lista" : "listo";
+  const quick = !isMe ? `<div class="ptit">Mandarle un aviso</div><div class="qchips">${[`Ya estoy ${g}`, "Estoy afuera", "Ya voy", "Llámame"].map((x) => `<button type="button" class="rchip" data-qm="${esc(x)}">${esc(x)}</button>`).join("")}</div><div class="qrow"><input id="qmsg" class="qin" maxlength="80" placeholder="Escribe un aviso…" autocomplete="off"><button type="button" class="qsend" data-act="send-msg">Enviar</button></div>` : "";
   return `<div class="ovl" data-act="close-person"><div class="psheet">
     <div class="phead"><div class="av" style="background:${isMe ? MEGRAD : PTGRAD}"><img class="an" src="icons/${isMe ? myAnimal() : ptAnimal()}${rk ? "_moto" : ""}.png" alt=""><span class="s" style="background:${dot}"></span></div><div><div class="pnm">${esc(name)}</div><div class="psub">${esc(status)}</div></div></div>
     <div class="pnow"><div class="pn1">${loc ? "Ahora está en" : "Sin ubicación"}</div><div class="pn2" id="pAddr">Buscando dirección…</div><div class="pn3" id="pSince"></div></div>
@@ -675,6 +678,7 @@ function personOverlay() {
     <div class="ptl" id="pTl"></div>
     ${moods}
     ${hug}
+    ${quick}
     <button class="opt" data-act="person-trail">Ver recorridos</button>
     ${route}
     <button class="cancel" data-act="close-person">Cerrar</button>
@@ -1126,6 +1130,7 @@ function connectWs() {
       else if (m.type === "loc") { S.partnerLoc = { sharing: true, lat: m.lat, lng: m.lng, battery: m.battery, ts: m.ts, name: S.partner?.name, mood: S.partnerLoc?.mood ?? S.partnerMood }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); }
       else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); toast(`${S.partner?.name ?? "La otra persona"} dejó de compartir su ubicación`, ptAnimal() + "_sleep"); }
       else if (m.type === "arrival") toast(`${S.partner?.name ?? "La otra persona"} llegó a ${m.place}`, ptAnimal() + "_peek");
+      else if (m.type === "msg") celebrate(`${m.from ?? S.partner?.name ?? "Alguien"}: ${m.text}`, undefined, ptAnimal());
       else if (m.type === "nudge") celebrate(`${m.from ?? S.partner?.name ?? "Alguien"} te mandó un abrazo`, undefined, ptAnimal() + "_hug");
       else if (m.type === "departure") toast(`${S.partner?.name ?? "La otra persona"} salió de ${m.place}`, ptAnimal());
     };
@@ -1661,6 +1666,8 @@ function settingsOverlay() {
     <div style="font-size:19px;font-weight:800">Ajustes y privacidad</div>
     <div class="setrow" data-act="toggle"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Compartir mi ubicación</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${on ? (S.partner?.name ?? "La otra persona") + " te ve en vivo" : "Sin compartir · nadie te ve ahora"}</div></div><div class="sw${on ? " on" : ""}"><i></i></div></div>
     <div class="setrow" data-act="open-places"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Mis lugares</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${(S.places ?? []).length ? (S.places ?? []).length + " guardados" : "Casa, trabajo, favoritos"} · editar o eliminar</div></div><span style="font-size:20px;color:#B8B29A">›</span></div>
+    <div style="font-size:13px;font-weight:800;color:#8A8065;margin:6px 2px 0">Avisos (notificaciones)</div>
+    ${(() => { const n = S.notif ?? { master: true, hug: true, msg: true, near: true, places: true, stop: true, dates: true }; const row = (k: string, t: string, sub: string, dis = false) => `<div class="setrow${dis ? " dis" : ""}" data-nk="${k}"><div style="min-width:0"><div style="font-weight:800;font-size:15px">${t}</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${sub}</div></div><div class="sw${(n as any)[k] ? " on" : ""}"><i></i></div></div>`; const d = !n.master; return row("master", "Todos los avisos", n.master ? "Prendidos" : "Apagados · no te llega ninguno") + row("hug", "Abrazos", "Cuando te mandan un abrazo", d) + row("msg", "Avisos escritos", "“Ya estoy lista”, “Estoy afuera”…", d) + row("near", "Estamos cerca", "Cuando están a menos de 150 m", d) + row("places", "Llegadas y salidas", "Cuando llega o sale de un lugar guardado", d) + row("stop", "Dejó de compartir", "Cuando apaga su ubicación", d) + row("dates", "Fechas", "Recordatorios del calendario", d); })()}
     <div style="font-size:13px;font-weight:800;color:#8A8065;margin:6px 2px 0">Cómo funciona</div>
     <div class="priv"><div class="pic" style="background:linear-gradient(150deg,#E4F6DD,#C9ECBD)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3E8A4B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div><div class="tx">Los dos se ven igual. Nadie activa la ubicación del otro.</div></div>
     <div class="priv"><div class="pic" style="background:linear-gradient(150deg,#FFF0CE,#FFDF9E)">${SVG.bell}</div><div class="tx">Si dejas de compartir, a ${esc(S.partner?.name ?? "la otra persona")} le aparece que no compartes. Nada a escondidas.</div></div>
@@ -1669,6 +1676,13 @@ function settingsOverlay() {
 }
 
 // ---------- acciones ----------
+async function sendQuick(text: string) {
+  text = text.trim(); if (!text) { toast("Escribe un mensaje"); return; }
+  if (Date.now() - hugAt < 5_000) { toast("Espera unos segundos"); return; }
+  hugAt = Date.now(); S.person = null; renderTab();
+  const r = await call("POST", "/api/msg", { text });
+  toast(r.status === 200 ? `Aviso enviado a ${S.partner?.name ?? "la otra persona"}` : "No se pudo enviar", myAnimal());
+}
 async function setSharing(enabled: boolean, pauseMin = 0) {
   S.sharing = enabled && !pauseMin;
   S.pausedUntil = pauseMin ? Date.now() + pauseMin * 60000 : null;
@@ -1764,7 +1778,7 @@ async function delOuting(id: string) {
 
 // ---------- eventos ----------
 document.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-mood],[data-pm],[data-cal],[data-edit-date],[data-df-icon],[data-df-remind],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo],[data-geo],[data-trips-who],[data-trip]") as HTMLElement | null;
+  const t = (e.target as HTMLElement).closest("[data-act],[data-nk],[data-qm],[data-tab],[data-pause],[data-mood],[data-pm],[data-cal],[data-edit-date],[data-df-icon],[data-df-remind],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo],[data-geo],[data-trips-who],[data-trip]") as HTMLElement | null;
   if (!t) return;
   // El fondo del overlay cierra solo si se toca el fondo mismo, no un campo o botón de adentro.
   if (t.classList.contains("ovl") && e.target !== t) return;
@@ -1790,8 +1804,13 @@ document.addEventListener("click", (e) => {
   if (vp != null) { const ids = S.detailPhotos.length ? S.detailPhotos.slice() : (S.detailOuting?.cover ? [S.detailOuting.cover] : []); if (ids.length) { S.viewer = { ids, i: Math.min(+vp, ids.length - 1), confirm: false, busy: false }; renderTab(); } return; }
   const eou = t.getAttribute("data-edit-outing"); if (eou) { const o = (S.outings ?? []).find((x) => x.id === eou) ?? S.detailOuting; if (o) { S.editOuting = o; S.addOuting = false; S.detailOuting = null; S.newOutingPos = o.lat != null ? { lat: o.lat, lng: o.lng! } : null; renderTab(); } return; }
   const pi = t.getAttribute("data-pick-icon"); if (pi) { S.newIcon = pi; document.querySelectorAll(".iconopt").forEach((b) => b.classList.remove("sel")); t.classList.add("sel"); return; }
+  const nk = t.getAttribute("data-nk");
+  if (nk) { const cur = S.notif ?? { master: true, hug: true, msg: true, near: true, places: true, stop: true, dates: true }; const nv = { ...cur, [nk]: !(cur as any)[nk] }; S.notif = nv; renderTab(); call("PUT", "/api/notif", { [nk]: (nv as any)[nk] }).then((r) => { if (r.status === 200) S.notif = r.data; else { S.notif = cur; renderTab(); toast("No se pudo guardar"); } }); return; }
+  const qm = t.getAttribute("data-qm");
+  if (qm) { sendQuick(qm); return; }
   const act = t.getAttribute("data-act");
-  if (act === "open-settings") { S.settings = true; renderTab(); }
+  if (act === "send-msg") { const i = $("qmsg") as HTMLInputElement | null; if (i) sendQuick(i.value); return; }
+  if (act === "open-settings") { S.settings = true; renderTab(); call<any>("GET", "/api/notif").then((r) => { if (r.status === 200) { S.notif = r.data; if (S.settings) renderTab(); } }); }
   else if (act === "close-settings") { S.settings = false; renderTab(); }
   else if (act === "open-pause") { S.settings = false; S.sheetPause = true; renderTab(); }
   else if (act === "close-pause") { S.sheetPause = false; renderTab(); }

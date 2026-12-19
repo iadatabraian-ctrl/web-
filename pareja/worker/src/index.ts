@@ -41,10 +41,24 @@ async function nameOf(c: { env: Env }, userId: string) {
   return u?.name ?? "Tu persona";
 }
 // Push a la otra persona (si hay credencial FCM y tokens registrados). No bloquea nada crítico.
-async function pushToPartner(c: { env: Env }, fromUserId: string, title: string, body: string) {
+type NKind = "hug" | "msg" | "near" | "places" | "stop" | "dates";
+// Preferencias de avisos de quien los recibe: un interruptor general + uno por tipo (por defecto todo prendido).
+async function notifOn(env: Env, userId: string, kind: NKind): Promise<boolean> {
+  const r = await env.DB.prepare("SELECT master,hug,msg,near,places,stop,dates FROM notif_prefs WHERE user_id = ?").bind(userId).first<Record<string, number>>();
+  return !r || (r.master === 1 && r[kind] === 1);
+}
+async function pushToUser(env: Env, userId: string, kind: NKind, title: string, body: string) {
+  if (!env.FCM_SA || !(await notifOn(env, userId, kind))) return;
+  const toks = await env.DB.prepare("SELECT token FROM device_tokens WHERE user_id = ?").bind(userId).all<{ token: string }>();
+  const list = (toks.results ?? []).map((t) => t.token); if (!list.length) return;
+  const dead = await sendPush(env.FCM_SA, list, title, body);
+  for (const d of dead) await env.DB.prepare("DELETE FROM device_tokens WHERE token = ?").bind(d).run();
+}
+async function pushToPartner(c: { env: Env }, fromUserId: string, kind: NKind, title: string, body: string) {
   if (!c.env.FCM_SA) return;
   const cid = await coupleOf(c, fromUserId); if (!cid) return;
   const pid = await partnerId(c, fromUserId, cid); if (!pid) return;
+  if (!(await notifOn(c.env, pid, kind))) return;
   const toks = await c.env.DB.prepare("SELECT token FROM device_tokens WHERE user_id = ?").bind(pid).all<{ token: string }>();
   const list = (toks.results ?? []).map((t) => t.token);
   if (!list.length) return;
@@ -201,7 +215,7 @@ app.put("/api/sharing", async (c) => {
     await closeTogether(c, id); // si deja de compartir, corta el tramo "juntos"
     c.executionCtx.waitUntil(notifyPartner(c, id, { type: "stopped" }));
     c.executionCtx.waitUntil(
-      nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${animalOf(id)} ${n} dejó de compartir su ubicación`)),
+      nameOf(c, id).then((n) => pushToPartner(c, id, "stop", "Near", `${animalOf(id)} ${n} dejó de compartir su ubicación`)),
     );
   }
   return c.json({ enabled: !!enabled, paused_until: pausedUntil });
@@ -224,6 +238,20 @@ app.get("/api/sharing", async (c) => {
     "SELECT s.enabled, s.paused_until, s.mood FROM sharing s JOIN users u ON u.id = s.user_id WHERE u.couple_id = (SELECT couple_id FROM users WHERE id = ?) AND u.id != ?",
   ).bind(id, id).first();
   return c.json({ mine, partner });
+});
+
+app.get("/api/notif", async (c) => {
+  const r = await c.env.DB.prepare("SELECT master,hug,msg,near,places,stop,dates FROM notif_prefs WHERE user_id = ?").bind(c.get("userId")).first<Record<string, number>>();
+  const v = r ?? { master: 1, hug: 1, msg: 1, near: 1, places: 1, stop: 1, dates: 1 };
+  return c.json({ master: !!v.master, hug: !!v.hug, msg: !!v.msg, near: !!v.near, places: !!v.places, stop: !!v.stop, dates: !!v.dates });
+});
+app.put("/api/notif", async (c) => {
+  const id = c.get("userId");
+  const b = await c.req.json<Record<string, unknown>>().catch(() => ({} as Record<string, unknown>));
+  const cur = await c.env.DB.prepare("SELECT master,hug,msg,near,places,stop,dates FROM notif_prefs WHERE user_id = ?").bind(id).first<Record<string, number>>() ?? { master: 1, hug: 1, msg: 1, near: 1, places: 1, stop: 1, dates: 1 };
+  for (const k of ["master", "hug", "msg", "near", "places", "stop", "dates"]) if (typeof b[k] === "boolean") cur[k] = b[k] ? 1 : 0;
+  await c.env.DB.prepare("INSERT INTO notif_prefs (user_id,master,hug,msg,near,places,stop,dates) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET master=excluded.master,hug=excluded.hug,msg=excluded.msg,near=excluded.near,places=excluded.places,stop=excluded.stop,dates=excluded.dates").bind(id, cur.master, cur.hug, cur.msg, cur.near, cur.places, cur.stop, cur.dates).run();
+  return c.json({ master: !!cur.master, hug: !!cur.hug, msg: !!cur.msg, near: !!cur.near, places: !!cur.places, stop: !!cur.stop, dates: !!cur.dates });
 });
 
 app.post("/api/location", async (c) => {
@@ -313,7 +341,19 @@ app.post("/api/nudge", async (c) => {
   const kind = b.kind === "hug" ? "hug" : "hug";
   const n = await nameOf(c, id);
   c.executionCtx.waitUntil(notifyPartner(c, id, { type: "nudge", kind, from: n }));
-  c.executionCtx.waitUntil(pushToPartner(c, id, "Near", `${animalOf(id)} ${n} te mandó un abrazo`));
+  c.executionCtx.waitUntil(pushToPartner(c, id, "hug", "Near", `${animalOf(id)} ${n} te mandó un abrazo`));
+  return c.json({ ok: true });
+});
+
+// Aviso rápido con texto escrito ("ya estoy lista", "estoy afuera"…): llega como notificación a la otra persona.
+app.post("/api/msg", async (c) => {
+  const id = c.get("userId");
+  const b = await c.req.json<{ text?: string }>().catch(() => ({} as { text?: string }));
+  const text = typeof b.text === "string" ? b.text.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+  if (!text) return c.json({ error: "escribe un mensaje" }, 400);
+  const n = await nameOf(c, id);
+  c.executionCtx.waitUntil(notifyPartner(c, id, { type: "msg", text, from: n }));
+  c.executionCtx.waitUntil(pushToPartner(c, id, "msg", `${animalOf(id)} ${n}`, text));
   return c.json({ ok: true });
 });
 
@@ -483,14 +523,14 @@ async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promi
     if (inPlace) {
       c.executionCtx.waitUntil(notifyPartner(c, id, { type: "arrival", place: inPlace.name }));
       c.executionCtx.waitUntil(
-        nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${animalOf(id)} ${n} llegó a ${inPlace.name}`)),
+        nameOf(c, id).then((n) => pushToPartner(c, id, "places", "Near", `${animalOf(id)} ${n} llegó a ${inPlace.name}`)),
       );
     } else if (prevId) {
       const left = (places.results ?? []).find((x) => x.id === prevId);
       if (left) {
         c.executionCtx.waitUntil(notifyPartner(c, id, { type: "departure", place: left.name }));
         c.executionCtx.waitUntil(
-          nameOf(c, id).then((n) => pushToPartner(c, id, "Near", `${animalOf(id)} ${n} salió de ${left.name}`)),
+          nameOf(c, id).then((n) => pushToPartner(c, id, "places", "Near", `${animalOf(id)} ${n} salió de ${left.name}`)),
         );
       }
     }
@@ -501,6 +541,18 @@ async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promi
   const pl = await c.env.DB.prepare("SELECT l.lat,l.lng,l.ts,s.enabled,s.paused_until FROM last_location l JOIN sharing s ON s.user_id=l.user_id WHERE l.user_id = ?").bind(pid).first<any>();
   const partnerFresh = pl && pl.enabled && !(pl.paused_until && pl.paused_until > now()) && pl.ts && now() - pl.ts < FRESH_MS;
   const near = partnerFresh && distM(lat, lng, pl.lat, pl.lng) <= NEAR_M;
+  // Aviso de cercanía: una sola vez al quedar a ≤150 m; se vuelve a armar al alejarse más de 400 m (o si el otro deja de compartir).
+  {
+    const dd = partnerFresh ? distM(lat, lng, pl.lat, pl.lng) : null;
+    const al = await c.env.DB.prepare("SELECT armed FROM near_alert WHERE couple_id = ?").bind(cid).first<{ armed: number }>();
+    const armed = al ? al.armed === 1 : true;
+    if (dd != null && dd <= 150 && armed) {
+      await c.env.DB.prepare("INSERT INTO near_alert (couple_id,armed) VALUES (?,0) ON CONFLICT(couple_id) DO UPDATE SET armed=0").bind(cid).run();
+      c.executionCtx.waitUntil(Promise.all([pid, id].map((u) => pushToUser(c.env, u, "near", "Near", `📍 Están a menos de 150 m`))));
+    } else if (dd != null && dd > 400 && al && al.armed === 0) {
+      await c.env.DB.prepare("UPDATE near_alert SET armed=1 WHERE couple_id = ?").bind(cid).run();
+    }
+  }
   const st = await c.env.DB.prepare("SELECT together,since FROM together_state WHERE couple_id = ?").bind(cid).first<{ together: number; since: number | null }>();
   if (near && !(st?.together)) {
     await c.env.DB.prepare("INSERT INTO together_state (couple_id,together,since,lat,lng) VALUES (?,1,?,?,?) ON CONFLICT(couple_id) DO UPDATE SET together=1,since=excluded.since,lat=excluded.lat,lng=excluded.lng").bind(cid, now(), lat, lng).run();
@@ -750,7 +802,7 @@ async function fireDateReminders(env: Env) {
     if (!occ) continue;
     await env.DB.prepare("UPDATE dates SET last_fired = ? WHERE id = ?").bind(occ, d.id).run();
     const when = d.remind_min === 0 ? (d.time ? "Es ahora" : "Es hoy") : d.remind_min === 1440 ? "Es mañana" : d.remind_min === 15 ? "En 15 minutos" : d.remind_min === 60 ? "En 1 hora" : "En 3 horas";
-    const toks = await env.DB.prepare("SELECT token FROM device_tokens WHERE user_id IN (SELECT id FROM users WHERE couple_id = ?)").bind(d.couple_id).all<{ token: string }>();
+    const toks = await env.DB.prepare("SELECT token FROM device_tokens WHERE user_id IN (SELECT u.id FROM users u LEFT JOIN notif_prefs n ON n.user_id = u.id WHERE u.couple_id = ? AND COALESCE(n.master,1) = 1 AND COALESCE(n.dates,1) = 1)").bind(d.couple_id).all<{ token: string }>();
     const list = (toks.results ?? []).map((x) => x.token); if (!list.length) continue;
     const dead = await sendPush(env.FCM_SA, list, `${d.icon} ${d.title}`, when + (d.time ? ` · ${d.time}` : ""));
     for (const x of dead) await env.DB.prepare("DELETE FROM device_tokens WHERE token = ?").bind(x).run();
