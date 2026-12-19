@@ -549,7 +549,7 @@ async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promi
     if (dd != null && dd <= NEAR_M && armed) {
       await c.env.DB.prepare("INSERT INTO near_alert (couple_id,armed) VALUES (?,0) ON CONFLICT(couple_id) DO UPDATE SET armed=0").bind(cid).run();
       c.executionCtx.waitUntil(Promise.all([pid, id].map((u) => pushToUser(c.env, u, "near", "Near", `📍 Están a menos de 100 m`))));
-    } else if (dd != null && dd > 300 && al && al.armed === 0) {
+    } else if (dd != null && dd > 1000 && al && al.armed === 0) {
       await c.env.DB.prepare("UPDATE near_alert SET armed=1 WHERE couple_id = ?").bind(cid).run();
     }
   }
