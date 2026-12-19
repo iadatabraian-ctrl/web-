@@ -154,6 +154,7 @@ function fmtDist(m: number) {
 function agoTxt(ts?: number) {
   if (!ts) return "";
   const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (m >= 60) { const h = Math.floor(m / 60), r = m % 60; return h >= 24 ? "hace más de 1 día" : `hace ${h} h${r ? " " + r + " min" : ""}`; }
   return m <= 0 ? "recién" : m === 1 ? "hace 1 min" : `hace ${m} min`;
 }
 function segToHM(s: number) {
@@ -795,6 +796,8 @@ const miniMaps = new Map<number, any>(); let miniIO: IntersectionObserver | null
 function closeTripMap() {
   if (miniIO) { miniIO.disconnect(); miniIO = null; }
   miniMaps.forEach((m) => { try { m.remove(); } catch { } }); miniMaps.clear(); if (S.tripMap) { try { S.tripMap.remove(); } catch { } S.tripMap = null; } }
+// Ubicación "vieja": desde 3 min sin datos se muestra atenuada y como "Última vez hace…" para no hacerla pasar por actual.
+const STALE_MS = 3 * 60_000;
 function miniHtml() {
   const ptName = S.partner?.name ?? "La otra persona";
   const p = S.partnerLoc;
@@ -811,12 +814,13 @@ function miniHtml() {
     where = p?.paused_until && p.paused_until > Date.now() ? "Está en pausa" : "No comparte ahora";
   }
   const stay = sharing ? stayTxt("pt") : "";
-  const sub = sharing ? `En vivo · ${agoTxt(p!.ts)}` : "";
+  const stale = sharing && !!p!.ts && Date.now() - p!.ts > STALE_MS;
+  const sub = sharing ? (stale ? `Última vez ${agoTxt(p!.ts)}` : `En vivo · ${agoTxt(p!.ts)}`) : "";
   const ptBat = sharing && p!.battery != null ? `<div class="bat" style="color:${p!.battery <= 15 ? "#C0442A" : "#4FA85B"}">${SVG.bat}${p!.battery}%</div>` : "";
   // Tu propio estado, en una línea discreta.
   const meDot = S.sharing ? "#4FA85B" : "#B8B29A";
   const meSub = S.sharing ? (rideKmh("me") ? `En movimiento · ${rideKmh("me")} km/h` : "Estás compartiendo en vivo") : (S.pausedUntil ? "Estás en pausa" : "No estás compartiendo");
-  return `<div class="mcard pt" data-act="person-pt">
+  return `<div class="mcard pt${stale ? " stale" : ""}" data-act="person-pt">
       <div class="av" style="background:${PTGRAD}"><img class="an" src="icons/${ptAnimal()}${sharing && rideKmh("pt") ? "_moto" : sharing && p?.mood ? "_" + p.mood : ""}.png" alt=""><span class="s" style="background:${ptDot}"></span></div>
       <div class="big"><div class="n">${esc(ptName)}</div><div class="where">${whereIcon}${esc(where)}</div>${sharing ? `<div class="addr" id="ptAddr">${esc(S.ptAddr)}</div>` : ""}${stay ? `<div class="stay">${esc(stay)}</div>` : ""}${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
       ${ptBat}
@@ -1012,6 +1016,7 @@ function refreshMarkers(fit = true) {
   if (p?.sharing && p.lat != null) {
     if (S.mkPt) { try { S.mkPt.remove(); } catch { } }
     const ptEl = markerEl(ptAnimal(), PTGRAD, SVG.check, true, petState(isMoving("pt", p.lat!, p.lng!, p.ts ?? Date.now()), p.battery, rideKmh("pt"), p.mood), rideKmh("pt")); ptEl.style.cursor = "pointer"; ptEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("pt"); });
+    if (p.ts && Date.now() - p.ts > STALE_MS) ptEl.classList.add("stale");
     S.mkPt = new maplibregl.Marker({ element: ptEl, anchor: "bottom" }).setLngLat([p.lng!, p.lat!]).addTo(S.map);
   } else if (S.mkPt) { try { S.mkPt.remove(); } catch { } S.mkPt = null; }
   const src = S.map.getSource && S.map.getSource("link"); if (src) (src as any).setData(lineData());
