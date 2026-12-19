@@ -38,7 +38,7 @@ public class TrackerService extends Service implements LocationListener {
     static final String CH = "near_tracking";
     private LocationManager lm;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
-    private long lastSent = 0, lastGps = 0;
+    private long lastSent = 0, lastGps = 0, lastFixAt = 0;
     private int rejects = 0;
     private Location lastLoc = null;
     // Latido: con el teléfono quieto Android no avisa (filtro de 15 m) y el servidor lo da por desconectado a los ~6 min,
@@ -47,11 +47,24 @@ public class TrackerService extends Service implements LocationListener {
     private final Runnable beat = new Runnable() {
         @Override public void run() {
             long now = System.currentTimeMillis();
-            if (lastLoc != null && now - lastSent >= 55000) { lastSent = now; final Location f = lastLoc; io.execute(() -> send(f)); }
+            // Si el último punto aceptado es reciente se reenvía (teléfono quieto). Si es viejo, NO se reenvía como si fuera de ahora:
+            // se pide una ubicación nueva y, mientras no llegue, el otro ve "pendiente de sincronizar" en vez de un lugar equivocado.
+            boolean fresh = lastLoc != null && now - lastFixAt < 8 * 60000;
+            if (fresh && now - lastSent >= 55000) { lastSent = now; final Location f = lastLoc; io.execute(() -> send(f)); }
+            else if (!fresh) requestFix();
             hb.postDelayed(this, 60000);
         }
     };
     private boolean beating = false;
+
+    @SuppressWarnings("deprecation")
+    private void requestFix() {
+        if (lm == null) return;
+        try {
+            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) lm.requestSingleUpdate(LocationManager.GPS_PROVIDER, this, Looper.getMainLooper());
+            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) lm.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, this, Looper.getMainLooper());
+        } catch (SecurityException | IllegalArgumentException ignored) {}
+    }
     private long lastQueuedTs = 0;
     private double lastQLat = 0, lastQLng = 0;
     static final long QUEUE_MAX_AGE = 24L * 3600_000L;
@@ -92,6 +105,7 @@ public class TrackerService extends Service implements LocationListener {
                 if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 15000, 15, this);
             } catch (SecurityException e) { stopSelf(); }
         }
+        requestFix();
         if (!beating) { beating = true; hb.postDelayed(beat, 60000); }
         return START_STICKY;
     }
@@ -102,8 +116,12 @@ public class TrackerService extends Service implements LocationListener {
         boolean gps = LocationManager.GPS_PROVIDER.equals(l.getProvider());
         long now = System.currentTimeMillis();
         if (gps) lastGps = now;
-        else if (l.getAccuracy() > 60 || now - lastGps < 60000) return;
-        if (l.getAccuracy() > 100) return;
+        // Sin un punto aceptado hace 2 min (adentro de un edificio, sin Wi-Fi), se aceptan también fixes de red menos precisos:
+        // es mejor mostrar la zona aproximada y actualizada que quedarse clavado en el lugar anterior.
+        boolean starved = now - lastFixAt > 120000;
+        double maxAcc = starved ? 300 : 100;
+        if (!gps && (l.getAccuracy() > (starved ? 300 : 60) || now - lastGps < 60000)) return;
+        if (l.getAccuracy() > maxAcc) return;
         // Salto imposible respecto del último punto (>50 m/s): se descarta, salvo que se repita 3 veces (movimiento real).
         if (lastLoc != null) {
             float dt = Math.max(1f, (now - lastSent) / 1000f);
@@ -112,7 +130,7 @@ public class TrackerService extends Service implements LocationListener {
         rejects = 0;
         // Evita ráfagas: mínimo 8 s entre envíos, salvo que se haya movido bastante.
         if (now - lastSent < 8000 && (lastLoc == null || l.distanceTo(lastLoc) < 40)) return;
-        lastSent = now; lastLoc = l;
+        lastSent = now; lastLoc = l; lastFixAt = now;
         NearSetupPlugin.emit(l.getLatitude(), l.getLongitude(), l.getAccuracy());
         final Location f = l;
         io.execute(() -> send(f));
