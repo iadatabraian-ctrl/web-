@@ -828,11 +828,11 @@ function isMoving(key: string, lat: number, lng: number, ts: number): boolean {
 // Velocidad suavizada (km/h) si va "en movimiento" (≥10 km/h sostenido); 0 si no.
 function rideKmh(key: string): number { const h = moveHist[key]; return h?.ride ? Math.round(h.kmh) : 0; }
 type PetSt = "" | "walk" | "sleep" | "tired" | "ride" | "hug" | "peek";
-// Prioridad: moto y batería baja mandan; luego el ánimo elegido; luego caminando / de noche.
+// Prioridad: moto; luego el ánimo elegido; luego batería baja; luego caminando / de noche.
 function petState(moving: boolean, battery?: number | null, ride = 0, mood?: string | null): PetSt {
   if (ride > 0) return "ride";
+  if (mood === "hug" || mood === "peek" || mood === "sleep") return mood; // lo que elegiste manda sobre la batería baja
   if (battery != null && battery <= 15) return "tired";
-  if (mood === "hug" || mood === "peek" || mood === "sleep") return mood;
   if (moving) return "walk";
   const hr = new Date().getHours();
   return hr >= 23 || hr < 6 ? "sleep" : "";
