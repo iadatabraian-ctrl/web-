@@ -38,6 +38,7 @@ const NAV = {
   mapa: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 4.8 6.1 12 6.4 12.3a.8.8 0 0 0 1.2 0C13 21 19 13.8 19 9a7 7 0 0 0-7-7Zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2Z"/></svg>',
   lugares: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M11.3 2.8 3.5 9.4A1.6 1.6 0 0 0 3 10.6V20a1.5 1.5 0 0 0 1.5 1.5H9V15h6v6.5h4.5A1.5 1.5 0 0 0 21 20v-9.4a1.6 1.6 0 0 0-.5-1.2l-7.8-6.6a1.1 1.1 0 0 0-1.4 0Z"/></svg>',
   salidas: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"><path d="M9 3.5 7.3 5.6H4.3A2.3 2.3 0 0 0 2 7.9v10.2a2.3 2.3 0 0 0 2.3 2.3h15.4a2.3 2.3 0 0 0 2.3-2.3V7.9a2.3 2.3 0 0 0-2.3-2.3h-3L15 3.5H9Zm3 4.4a4.6 4.6 0 1 0 0 9.2 4.6 4.6 0 0 0 0-9.2Zm0 2.1a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5Z"/></svg>',
+  fechas: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h1V3a1 1 0 0 1 1-1Zm13 8H4v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9Z"/></svg>',
   nosotros: '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
 };
 const ICON = (k: string) => `<img src="icons/${k}.png" alt="">`;
@@ -55,12 +56,18 @@ type Partner = { id: string; name: string } | null;
 type PLoc = { mood?: string | null; sharing: boolean; lat?: number; lng?: number; battery?: number | null; ts?: number; name?: string; paused_until?: number | null } | null;
 type Place = { id: string; name: string; icon: string; lat: number; lng: number; radius: number };
 type Together = { total_seconds: number; week_seconds: number; month_seconds: number; weeks: number[]; together_now: boolean };
+type DateItem = { id: string; title: string; icon: string; date: string; time: string | null; repeat: number; remind_min: number | null };
 type Outing = { id: string; title: string; note: string | null; taken_at: number; cover: string | null; photo_count: number; lat?: number | null; lng?: number | null };
 
 const S = {
   view: "auth" as "auth" | "app",
   who: "" as string,
-  tab: "mapa" as "mapa" | "salidas" | "nosotros",
+  tab: "mapa" as "mapa" | "salidas" | "fechas" | "nosotros",
+  dates: null as DateItem[] | null,
+  calY: new Date().getFullYear(),
+  calM: new Date().getMonth(),
+  calSel: null as string | null,
+  dateForm: null as null | { id?: string; title: string; icon: string; date: string; withTime: boolean; time: string; repeat: boolean; remind: number | null; msg?: string },
   placeSheet: null as string | null,
   placesList: false,
   pmenu: null as string | null,
@@ -467,6 +474,7 @@ function appView() {
     <nav id="nav">
       <button data-tab="mapa">${NAV.mapa}<span>Mapa</span></button>
       <button data-tab="salidas">${NAV.salidas}<span>Salidas</span></button>
+      <button data-tab="fechas">${NAV.fechas}<span>Fechas</span></button>
       <button data-tab="nosotros">${NAV.nosotros}<span>Nosotros</span></button>
     </nav>`;
   hydrateCache();
@@ -476,7 +484,7 @@ function appView() {
   if (S.partner) { tick(); connectWs(); S.poll = window.setInterval(tick, 60000); }
 }
 
-const TABS = ["mapa", "salidas", "nosotros"];
+const TABS = ["mapa", "salidas", "fechas", "nosotros"];
 function killMap(k: "map" | "outMap" | "memMap") { if (S[k]) { try { S[k].remove(); } catch { } S[k] = null; } }
 function renderTab() {
   const stage = $("stage"); if (!stage) return;
@@ -485,8 +493,9 @@ function renderTab() {
   stage.classList.toggle("still", S.lastTab === S.tab); S.lastTab = S.tab;
   if (S.tab === "mapa") stage.innerHTML = mapaScreen();
   else if (S.tab === "salidas") stage.innerHTML = salidasScreen();
+  else if (S.tab === "fechas") stage.innerHTML = fechasScreen();
   else stage.innerHTML = nosotrosScreen();
-  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.placesList ? placesListOverlay() : "") + (S.placeSheet ? placeSheetOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.hist ? histOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
+  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.placesList ? placesListOverlay() : "") + (S.placeSheet ? placeSheetOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.dateForm ? dateFormOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.hist ? histOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
   const idx = TABS.indexOf(S.tab);
   $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
   $("nav")!.style.display = S.viewer ? "none" : "";
@@ -1046,6 +1055,111 @@ function emptyState(kind: "pin" | "cam" | "juntos", title: string, sub: string) 
 function scrHead(title: string, sub: string) {
   return `<div class="scrh"><div class="scrh-t">${esc(title)}</div><div class="scrh-s">${esc(sub)}</div></div>`;
 }
+
+// ---------- FECHAS (calendario) ----------
+const DATE_ICONS = ["🎂", "💗", "✈️", "🎓", "🎄", "⭐", "🎆", "🍽️", "🎁", "🏠"];
+const REMINDS: [number | null, string][] = [[null, "Sin aviso"], [0, "A la hora"], [15, "15 min antes"], [60, "1 hora antes"], [180, "3 horas antes"], [1440, "1 día antes"]];
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const parseIso = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+async function loadDates() {
+  const r = await call<any>("GET", "/api/dates");
+  if (r.status === 200) { const nv = r.data.dates ?? []; const same = JSON.stringify(nv) === JSON.stringify(S.dates); S.dates = nv; if (!same && S.tab === "fechas" && !S.dateForm) renderTab(); }
+}
+// ¿Cae la fecha en ese día (considerando repetición anual)?
+function dateHits(d: DateItem, iso: string) {
+  if (d.date === iso) return true;
+  return !!d.repeat && d.date.slice(5) === iso.slice(5) && iso > d.date;
+}
+// Próxima ocurrencia (día local) desde hoy.
+function nextOccur(d: DateItem): Date | null {
+  const today = parseIso(isoOf(new Date())); const base = parseIso(d.date);
+  if (!d.repeat) return base >= today ? base : null;
+  let o = new Date(today.getFullYear(), base.getMonth(), base.getDate());
+  if (o < today) o = new Date(today.getFullYear() + 1, base.getMonth(), base.getDate());
+  return o;
+}
+const daysTo = (o: Date) => Math.round((o.getTime() - parseIso(isoOf(new Date())).getTime()) / 86400000);
+const daysTxt = (n: number) => (n === 0 ? "Hoy" : n === 1 ? "Mañana" : n + " días");
+const fmtDayF = (o: Date) => `${DIAS[o.getDay()].slice(0, 3).replace(/^./, (c) => c.toUpperCase())} ${o.getDate()} ${MESES[o.getMonth()].slice(0, 3).toLowerCase()}`;
+function fechasScreen() {
+  const head = scrHead("Fechas", "Lo que no se quieren perder.");
+  const all = S.dates ?? [];
+  const ups = all.map((d) => ({ d, o: nextOccur(d) })).filter((x) => x.o).sort((a, b) => a.o!.getTime() - b.o!.getTime()) as { d: DateItem; o: Date }[];
+  const nx = ups[0];
+  const nextCard = nx ? `<div class="dnext"><div class="dbig">${daysTo(nx.o) === 0 ? "♥" : daysTo(nx.o)}<small>${daysTo(nx.o) === 0 ? "hoy" : daysTo(nx.o) === 1 ? "día" : "días"}</small></div><div><div class="dt">${esc(nx.d.title)}</div><small>${fmtDayF(nx.o)}${nx.d.time ? " · " + nx.d.time : ""}</small></div></div>` : "";
+  // Calendario del mes (semana desde lunes)
+  const first = new Date(S.calY, S.calM, 1); const lead = (first.getDay() + 6) % 7; const nd = new Date(S.calY, S.calM + 1, 0).getDate();
+  const todayIso = isoOf(new Date());
+  let cells = '<i></i>'.repeat(lead);
+  for (let day = 1; day <= nd; day++) {
+    const iso = `${S.calY}-${String(S.calM + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const ev = all.filter((d) => dateHits(d, iso));
+    cells += `<button class="dc${iso === todayIso ? " today" : ""}${iso === S.calSel ? " sel" : ""}${ev.length ? " has" : ""}" data-cal="${iso}"><span>${day}</span>${ev.length ? `<b>${ev[0].icon}</b>` : ""}</button>`;
+  }
+  const cal = `<div class="calcard"><div class="calh"><button class="calnav" data-act="cal-prev">‹</button><b>${MESES[S.calM]} ${S.calY}</b><button class="calnav" data-act="cal-next">›</button></div>
+    <div class="calwd"><i>L</i><i>M</i><i>X</i><i>J</i><i>V</i><i>S</i><i>D</i></div><div class="calg">${cells}</div></div>`;
+  const row = (d: DateItem, o: Date | null, sub: string) => `<button class="card drow" data-edit-date="${d.id}"><div class="dic">${d.icon}</div><div class="big"><div class="n">${esc(d.title)}</div><div class="m">${sub}</div></div>${o ? `<span class="dcnt">${daysTxt(daysTo(o))}</span>` : ""}</button>`;
+  let list = "";
+  if (S.calSel) {
+    const dt = parseIso(S.calSel); const ev = all.filter((d) => dateHits(d, S.calSel!));
+    const outs = (S.outings ?? []).filter((o) => isoOf(new Date(o.taken_at)) === S.calSel);
+    list = `<div class="dlt">${DIAS[dt.getDay()]} ${dt.getDate()} de ${MESES[dt.getMonth()].toLowerCase()}</div>` +
+      ev.map((d) => row(d, nextOccur(d), `${d.time ?? "Todo el día"}${d.repeat ? " · cada año" : ""}${d.remind_min != null ? " · aviso " + (REMINDS.find((r) => r[0] === d.remind_min)?.[1] ?? "").toLowerCase() : ""}`)).join("") +
+      outs.map((o) => `<div class="card drow" style="background:#FFF4EA"><div class="dic">📸</div><div class="big"><div class="n">${esc(o.title)}</div><div class="m">Salida de ese día · ${o.photo_count} fotos</div></div></div>`).join("") +
+      (!ev.length && !outs.length ? `<div class="dempty">No hay nada este día.</div>` : "") +
+      `<button class="addbtn" data-act="add-date">${SVG.plus} Agregar fecha este día</button>`;
+  } else if (ups.length) {
+    list = `<div class="dlt">PRÓXIMAS</div>` + ups.slice(0, 5).map(({ d, o }) => row(d, o, `${fmtDayF(o)}${d.time ? " · " + d.time : ""}${d.repeat ? " · cada año" : ""}`)).join("");
+  } else if (S.dates !== null) {
+    list = `<div class="dempty">Todavía no hay fechas. Toca “+” para agregar un cumpleaños, un viaje o lo que quieran recordar.</div>`;
+  }
+  return `<div class="screen scroll">${head}${nextCard}${cal}<div class="dlist">${list}</div><div style="height:90px"></div><button class="dfab" data-act="add-date" aria-label="Nueva fecha">+</button></div>`;
+}
+function syncDateForm() {
+  const f = S.dateForm; if (!f) return;
+  const g = (id: string) => ($(id) as HTMLInputElement | null)?.value;
+  const t = g("dfName"); if (t !== undefined) f.title = t;
+  const d = g("dfDate"); if (d) f.date = d;
+  const tm = g("dfTime"); if (tm) f.time = tm;
+}
+function dateFormOverlay() {
+  const f = S.dateForm!;
+  const icons = DATE_ICONS.map((k) => `<button class="demo${k === f.icon ? " s" : ""}" data-df-icon="${k}">${k}</button>`).join("");
+  const rem = REMINDS.map(([v, l]) => `<button class="rchip${f.remind === v ? " s" : ""}" data-df-remind="${v ?? ""}">${v === 0 && !f.withTime ? "Ese día 9:00" : v === 1440 && !f.withTime ? "Día antes 9:00" : l}</button>`).join("");
+  return `<div class="ovl" data-act="close-date-form"><div class="psheet" style="max-height:92vh;overflow:auto">
+    <div style="font-size:19px;font-weight:800">${f.id ? "Editar fecha" : "Nueva fecha"}</div>
+    <input class="field" id="dfName" placeholder="Nombre (Cumpleaños, Viaje, Cena…)" maxlength="40" value="${esc(f.title)}">
+    <div class="demos">${icons}</div>
+    <div class="dfrow"><span>Fecha</span><input class="field" id="dfDate" type="date" value="${f.date}"></div>
+    <div class="setrow" data-act="df-time"><div style="font-weight:800;font-size:15px">Poner hora <span style="font-weight:600;font-size:12.5px;color:#8A8065">(opcional)</span></div><div class="sw${f.withTime ? " on" : ""}"><i></i></div></div>
+    ${f.withTime ? `<div class="dfrow"><span>Hora</span><input class="field" id="dfTime" type="time" value="${f.time}"></div>` : ""}
+    <div class="setrow" data-act="df-repeat"><div style="font-weight:800;font-size:15px">Se repite cada año</div><div class="sw${f.repeat ? " on" : ""}"><i></i></div></div>
+    <div style="font-size:13px;font-weight:800;color:#8A8065;margin:2px 2px -4px">Avisarnos</div>
+    <div class="rchips">${rem}</div>
+    <div class="amsg" style="text-align:left;color:#C0442A">${f.msg ?? ""}</div>
+    <button class="opt" data-act="save-date">${f.id ? "Guardar cambios" : "Guardar fecha"}</button>
+    ${f.id ? `<button class="cancel" data-act="del-date" style="color:#C0442A">Eliminar fecha</button>` : ""}
+    <button class="cancel" data-act="close-date-form">Cancelar</button>
+  </div></div>`;
+}
+async function saveDate() {
+  syncDateForm(); const f = S.dateForm; if (!f) return;
+  if (!f.title.trim()) { f.msg = "Pon un nombre."; renderTab(); return; }
+  if (!f.date) { f.msg = "Elige la fecha."; renderTab(); return; }
+  const body = { title: f.title.trim(), icon: f.icon, date: f.date, time: f.withTime ? f.time : null, repeat: f.repeat, remind_min: f.remind, tz: new Date().getTimezoneOffset() };
+  f.msg = "Guardando…"; renderTab();
+  const r = f.id ? await call<any>("PUT", "/api/dates/" + f.id, body) : await call<any>("POST", "/api/dates", body);
+  if (r.status === 200) { const d = parseIso(f.date); S.calY = d.getFullYear(); S.calM = d.getMonth(); S.calSel = f.date; S.dateForm = null; await loadDates(); renderTab(); celebrate("Fecha guardada"); }
+  else { f.msg = r.data?.error ?? "No se pudo guardar."; renderTab(); }
+}
+async function delDate() {
+  const f = S.dateForm; if (!f?.id) return;
+  const r = await call<any>("DELETE", "/api/dates/" + f.id);
+  if (r.status === 200) { S.dateForm = null; await loadDates(); renderTab(); } else { f.msg = "No se pudo eliminar."; renderTab(); }
+}
+
 function pmenuHtml(id: string, inline = false) {
   return `<button class="pmore" data-act="pmenu" data-pm="${id}" aria-label="Más opciones">${SVG.dots}</button>` +
     (S.pmenu === id && !inline ? `<div class="pmenu"><button data-edit-place="${id}">Editar</button><button class="red" data-del-place="${id}">Eliminar</button></div>` : "");
@@ -1521,17 +1635,21 @@ async function delOuting(id: string) {
 
 // ---------- eventos ----------
 document.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-mood],[data-pm],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo],[data-geo],[data-trips-who],[data-trip]") as HTMLElement | null;
+  const t = (e.target as HTMLElement).closest("[data-act],[data-tab],[data-pause],[data-mood],[data-pm],[data-cal],[data-edit-date],[data-df-icon],[data-df-remind],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo],[data-geo],[data-trips-who],[data-trip]") as HTMLElement | null;
   if (!t) return;
   // El fondo del overlay cierra solo si se toca el fondo mismo, no un campo o botón de adentro.
   if (t.classList.contains("ovl") && e.target !== t) return;
   const tab = t.getAttribute("data-tab");
-  if (tab) { if (tab !== S.tab) { tabHist.push(S.tab); if (tabHist.length > 12) tabHist.shift(); } S.tab = tab as any; renderTab(); if (tab === "nosotros") loadTogether(); if (tab === "salidas") loadOutings(); if (tab === "lugares") loadPlaces(); return; }
+  if (tab) { if (tab !== S.tab) { tabHist.push(S.tab); if (tabHist.length > 12) tabHist.shift(); } S.tab = tab as any; renderTab(); if (tab === "fechas") loadDates(); if (tab === "nosotros") loadTogether(); if (tab === "salidas") loadOutings(); if (tab === "lugares") loadPlaces(); return; }
   const mood = t.getAttribute("data-mood"); if (mood !== null) { S.myMood = mood || null; call("PUT", "/api/mood", { mood: mood || null }).catch(() => {}); if (S.map) refreshMarkers(false); renderTab(); toast(mood ? "Estado cambiado" : "Estado normal", myAnimal() + (mood ? "_" + mood : "")); return; }
   const view = t.getAttribute("data-view"); if (view) { S.salidasView = view as any; renderTab(); return; }
   const oo = t.getAttribute("data-open-outing"); if (oo) { openOuting(oo); return; }
   const pause = t.getAttribute("data-pause"); if (pause) { S.sheetPause = false; setSharing(true, parseInt(pause, 10)); return; }
   const pm = t.getAttribute("data-pm"); if (pm) { S.pmenu = S.pmenu === pm ? null : pm; renderTab(); return; }
+  const cd = t.getAttribute("data-cal"); if (cd) { S.calSel = S.calSel === cd ? null : cd; renderTab(); return; }
+  const ed = t.getAttribute("data-edit-date"); if (ed) { const d = (S.dates ?? []).find((x) => x.id === ed); if (d) { S.dateForm = { id: d.id, title: d.title, icon: d.icon, date: d.date, withTime: !!d.time, time: d.time ?? "20:00", repeat: !!d.repeat, remind: d.remind_min }; renderTab(); } return; }
+  const dfi = t.getAttribute("data-df-icon"); if (dfi && S.dateForm) { syncDateForm(); S.dateForm.icon = dfi; renderTab(); return; }
+  const dfr = t.getAttribute("data-df-remind"); if (dfr !== null && S.dateForm) { syncDateForm(); S.dateForm.remind = dfr === "" ? null : Number(dfr); renderTab(); return; }
   const dp = t.getAttribute("data-del-place"); if (dp) { S.pmenu = null; S.placeSheet = null; const pl = (S.places ?? []).find((x) => x.id === dp); S.confirmDel = { kind: "place", id: dp, name: pl?.name ?? "este lugar" }; renderTab(); return; }
   const dou = t.getAttribute("data-del-outing"); if (dou) { const o = (S.outings ?? []).find((x) => x.id === dou) ?? S.detailOuting; S.confirmDel = { kind: "outing", id: dou, name: o?.title ?? "esta salida" }; renderTab(); return; }
   const epl = t.getAttribute("data-edit-place"); if (epl) { const pl = (S.places ?? []).find((x) => x.id === epl); if (pl) { S.pmenu = null; S.placeSheet = null; S.placesList = false; S.editPlace = pl; S.addPlace = false; S.newIcon = pl.icon; S.newPlacePos = { lat: pl.lat, lng: pl.lng }; renderTab(); } return; }
@@ -1550,6 +1668,13 @@ document.addEventListener("click", (e) => {
   else if (act === "close-pause") { S.sheetPause = false; renderTab(); }
   else if (act === "toggle") { S.settings = false; setSharing(!S.sharing); }
   else if (act === "logout") logout();
+  else if (act === "cal-prev" || act === "cal-next") { S.calM += act === "cal-next" ? 1 : -1; if (S.calM > 11) { S.calM = 0; S.calY++; } if (S.calM < 0) { S.calM = 11; S.calY--; } renderTab(); }
+  else if (act === "add-date") { const d = S.calSel ?? isoOf(new Date()); S.dateForm = { title: "", icon: "🎂", date: d, withTime: false, time: "20:00", repeat: false, remind: 1440 }; renderTab(); }
+  else if (act === "close-date-form") { S.dateForm = null; renderTab(); }
+  else if (act === "df-time") { syncDateForm(); if (S.dateForm) S.dateForm.withTime = !S.dateForm.withTime; renderTab(); }
+  else if (act === "df-repeat") { syncDateForm(); if (S.dateForm) S.dateForm.repeat = !S.dateForm.repeat; renderTab(); }
+  else if (act === "save-date") saveDate();
+  else if (act === "del-date") delDate();
   else if (act === "open-places") { S.settings = false; S.placesList = true; S.pmenu = null; renderTab(); }
   else if (act === "close-places") { S.placesList = false; S.pmenu = null; renderTab(); }
   else if (act === "close-place-sheet") { S.placeSheet = null; S.pmenu = null; renderTab(); }
@@ -1617,7 +1742,7 @@ function handleBack() {
     if (S.tab !== "mapa" || tabHist.length) {
       const prev = tabHist.pop() ?? "mapa";
       S.tab = (prev === S.tab ? "mapa" : prev) as any; renderTab();
-      if (S.tab === "nosotros") loadTogether(); if (S.tab === "salidas") loadOutings();
+      if (S.tab === "fechas") loadDates(); if (S.tab === "nosotros") loadTogether(); if (S.tab === "salidas") loadOutings();
       return;
     }
   }

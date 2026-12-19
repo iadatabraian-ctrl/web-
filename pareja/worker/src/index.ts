@@ -633,4 +633,72 @@ app.delete("/api/outings/:id", async (c) => {
   return c.json({ ok: true });
 });
 
-export default app;
+// ---------- FECHAS IMPORTANTES ----------
+const DATE_ICONS = ["🎂", "💗", "✈️", "🎓", "🎄", "⭐", "🎆", "🍽️", "🎁", "🏠"];
+const REMINDS = [0, 15, 60, 180, 1440];
+type DateRow = { id: string; title: string; icon: string; date: string; time: string | null; repeat: number; remind_min: number | null; tz: number; last_fired: number };
+type DateBody = { title?: string; icon?: string; date?: string; time?: string | null; repeat?: boolean; remind_min?: number | null; tz?: number };
+function dateBodyOk(b: DateBody) {
+  if (!b.title?.trim() || !b.icon || !DATE_ICONS.includes(b.icon)) return false;
+  if (!b.date || !/^\d{4}-\d{2}-\d{2}$/.test(b.date) || isNaN(Date.parse(b.date))) return false;
+  if (b.time != null && b.time !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time)) return false;
+  if (b.remind_min != null && !REMINDS.includes(b.remind_min)) return false;
+  return true;
+}
+// Instante (ms UTC) de la fecha en la hora local de quien la creó; sin hora, 09:00.
+function occMs(date: string, time: string | null, year: number | null, tz: number) {
+  const [y, m, d] = date.split("-").map(Number);
+  const [hh, mm] = (time ?? "09:00").split(":").map(Number);
+  return Date.UTC(year ?? y, m - 1, d, hh, mm) + tz * 60000;
+}
+app.get("/api/dates", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ dates: [] });
+  const r = await c.env.DB.prepare("SELECT id,title,icon,date,time,repeat,remind_min FROM dates WHERE couple_id = ? ORDER BY date").bind(cid).all();
+  return c.json({ dates: r.results ?? [] });
+});
+app.post("/api/dates", async (c) => {
+  const uid = c.get("userId"); const cid = await coupleOf(c, uid);
+  if (!cid) return c.json({ error: "necesitas vincular a la otra persona" }, 409);
+  const b = await c.req.json<DateBody>();
+  if (!dateBodyOk(b)) return c.json({ error: "datos inválidos" }, 400);
+  const id = randomToken(10);
+  await c.env.DB.prepare("INSERT INTO dates (id,couple_id,title,icon,date,time,repeat,remind_min,tz,last_fired,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,0,?,?)")
+    .bind(id, cid, b.title!.trim().slice(0, 40), b.icon, b.date, b.time || null, b.repeat ? 1 : 0, b.remind_min ?? null, Math.round(b.tz ?? 180), uid, now()).run();
+  return c.json({ id });
+});
+app.put("/api/dates/:id", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
+  const b = await c.req.json<DateBody>();
+  if (!dateBodyOk(b)) return c.json({ error: "datos inválidos" }, 400);
+  const r = await c.env.DB.prepare("UPDATE dates SET title=?, icon=?, date=?, time=?, repeat=?, remind_min=?, tz=?, last_fired=0 WHERE id=? AND couple_id=?")
+    .bind(b.title!.trim().slice(0, 40), b.icon, b.date, b.time || null, b.repeat ? 1 : 0, b.remind_min ?? null, Math.round(b.tz ?? 180), c.req.param("id"), cid).run();
+  if (!r.meta.changes) return c.json({ error: "no encontrado" }, 404);
+  return c.json({ ok: true });
+});
+app.delete("/api/dates/:id", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
+  await c.env.DB.prepare("DELETE FROM dates WHERE id = ? AND couple_id = ?").bind(c.req.param("id"), cid).run();
+  return c.json({ ok: true });
+});
+// Cron (cada 5 min): avisa a las dos personas cuando llega el momento de un aviso.
+async function fireDateReminders(env: Env) {
+  if (!env.FCM_SA) return;
+  const t = now(); const y = new Date(t).getUTCFullYear();
+  const rows = await env.DB.prepare("SELECT id,couple_id,title,icon,date,time,repeat,remind_min,tz,last_fired FROM dates WHERE remind_min IS NOT NULL").all<DateRow & { couple_id: string }>();
+  for (const d of rows.results ?? []) {
+    const cands = d.repeat ? [y - 1, y, y + 1].map((yy) => occMs(d.date, d.time, yy, d.tz)).filter((o) => o >= occMs(d.date, d.time, null, d.tz)) : [occMs(d.date, d.time, null, d.tz)];
+    const occ = cands.find((o) => o > d.last_fired && t >= o - d.remind_min! * 60000 && t < o + 3 * 3600000);
+    if (!occ) continue;
+    await env.DB.prepare("UPDATE dates SET last_fired = ? WHERE id = ?").bind(occ, d.id).run();
+    const when = d.remind_min === 0 ? (d.time ? "Es ahora" : "Es hoy") : d.remind_min === 1440 ? "Es mañana" : d.remind_min === 15 ? "En 15 minutos" : d.remind_min === 60 ? "En 1 hora" : "En 3 horas";
+    const toks = await env.DB.prepare("SELECT token FROM device_tokens WHERE user_id IN (SELECT id FROM users WHERE couple_id = ?)").bind(d.couple_id).all<{ token: string }>();
+    const list = (toks.results ?? []).map((x) => x.token); if (!list.length) continue;
+    const dead = await sendPush(env.FCM_SA, list, `${d.icon} ${d.title}`, when + (d.time ? ` · ${d.time}` : ""));
+    for (const x of dead) await env.DB.prepare("DELETE FROM device_tokens WHERE token = ?").bind(x).run();
+  }
+}
+
+export default { fetch: app.fetch, scheduled: (_e: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) => { ctx.waitUntil(fireDateReminders(env)); } };
