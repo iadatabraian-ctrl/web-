@@ -15,6 +15,8 @@ import android.location.LocationManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.IBinder;
 import java.io.File;
 import java.io.FileWriter;
@@ -39,6 +41,17 @@ public class TrackerService extends Service implements LocationListener {
     private long lastSent = 0, lastGps = 0;
     private int rejects = 0;
     private Location lastLoc = null;
+    // Latido: con el teléfono quieto Android no avisa (filtro de 15 m) y el servidor lo da por desconectado a los ~6 min,
+    // cortando el tiempo "juntos". Cada 60 s se reenvía el último punto para que siga contando.
+    private final Handler hb = new Handler(Looper.getMainLooper());
+    private final Runnable beat = new Runnable() {
+        @Override public void run() {
+            long now = System.currentTimeMillis();
+            if (lastLoc != null && now - lastSent >= 55000) { lastSent = now; final Location f = lastLoc; io.execute(() -> send(f)); }
+            hb.postDelayed(this, 60000);
+        }
+    };
+    private boolean beating = false;
     private long lastQueuedTs = 0;
     private double lastQLat = 0, lastQLng = 0;
     static final long QUEUE_MAX_AGE = 24L * 3600_000L;
@@ -79,6 +92,7 @@ public class TrackerService extends Service implements LocationListener {
                 if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 15000, 15, this);
             } catch (SecurityException e) { stopSelf(); }
         }
+        if (!beating) { beating = true; hb.postDelayed(beat, 60000); }
         return START_STICKY;
     }
 
@@ -220,6 +234,7 @@ public class TrackerService extends Service implements LocationListener {
 
     @Override
     public void onDestroy() {
+        hb.removeCallbacks(beat); beating = false;
         if (lm != null) try { lm.removeUpdates(this); } catch (Exception ignored) {}
         io.shutdown();
         super.onDestroy();
