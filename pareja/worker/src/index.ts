@@ -541,15 +541,15 @@ async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promi
   const pl = await c.env.DB.prepare("SELECT l.lat,l.lng,l.ts,s.enabled,s.paused_until FROM last_location l JOIN sharing s ON s.user_id=l.user_id WHERE l.user_id = ?").bind(pid).first<any>();
   const partnerFresh = pl && pl.enabled && !(pl.paused_until && pl.paused_until > now()) && pl.ts && now() - pl.ts < FRESH_MS;
   const near = partnerFresh && distM(lat, lng, pl.lat, pl.lng) <= NEAR_M;
-  // Aviso de cercanía: una sola vez al quedar a ≤150 m; se vuelve a armar al alejarse más de 400 m (o si el otro deja de compartir).
+  // Aviso de cercanía: una sola vez al quedar a ≤100 m; se vuelve a armar al alejarse más de 300 m .
   {
     const dd = partnerFresh ? distM(lat, lng, pl.lat, pl.lng) : null;
     const al = await c.env.DB.prepare("SELECT armed FROM near_alert WHERE couple_id = ?").bind(cid).first<{ armed: number }>();
     const armed = al ? al.armed === 1 : true;
-    if (dd != null && dd <= 150 && armed) {
+    if (dd != null && dd <= NEAR_M && armed) {
       await c.env.DB.prepare("INSERT INTO near_alert (couple_id,armed) VALUES (?,0) ON CONFLICT(couple_id) DO UPDATE SET armed=0").bind(cid).run();
-      c.executionCtx.waitUntil(Promise.all([pid, id].map((u) => pushToUser(c.env, u, "near", "Near", `📍 Están a menos de 150 m`))));
-    } else if (dd != null && dd > 400 && al && al.armed === 0) {
+      c.executionCtx.waitUntil(Promise.all([pid, id].map((u) => pushToUser(c.env, u, "near", "Near", `📍 Están a menos de 100 m`))));
+    } else if (dd != null && dd > 300 && al && al.armed === 0) {
       await c.env.DB.prepare("UPDATE near_alert SET armed=1 WHERE couple_id = ?").bind(cid).run();
     }
   }
