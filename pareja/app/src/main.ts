@@ -837,15 +837,22 @@ function petState(moving: boolean, battery?: number | null, ride = 0, mood?: str
   const hr = new Date().getHours();
   return hr >= 23 || hr < 6 ? "sleep" : "";
 }
+// Color del círculo en su parte baja (donde se pega la colita): interpola el degradado de 135° al 75 %.
+function gradBottom(grad: string): string {
+  const c = grad.match(/#[0-9a-fA-F]{6}/g); if (!c || c.length < 2) return "#E35A38";
+  const h = (x: string) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
+  const a = h(c[0]), b = h(c[c.length - 1]);
+  return "#" + a.map((v, i) => Math.round(v * 0.25 + b[i] * 0.75).toString(16).padStart(2, "0")).join("");
+}
 function markerEl(animal: string, grad: string, badge: string, ring: boolean, st: PetSt = "", kmh = 0) {
   if (st === "sleep" || st === "tired" || st === "hug" || st === "peek") { animal = animal + "_" + st; badge = st === "sleep" ? "💤" : st === "tired" ? "🪫" : st === "hug" ? "💗" : "👀"; }
   if (st === "ride") { animal = animal + "_moto"; badge = ""; }
-  const d = document.createElement("div"); d.className = "mk" + (st === "walk" ? " walk" : st === "ride" ? " ride" : "");
+  const d = document.createElement("div"); d.className = "mk" + (st === "walk" ? " walk" : st === "ride" ? " ride" : ""); d.style.setProperty("--pc", gradBottom(grad));
   d.innerHTML = `<div class="face" style="background:${grad}">${ring ? '<span class="ring"></span>' : ""}<img class="an" src="icons/${animal}.png" alt="">${st === "ride" ? "" : `<div class="badge">${badge}</div>`}</div><div class="tail"></div>${st === "ride" ? `<div class="spd">${kmh} km/h</div>` : ""}`;
   return d;
 }
 function placeEl(icon: string, name: string, id = "") {
-  const d = document.createElement("div"); d.className = "placemk";
+  const d = document.createElement("div"); d.className = "placemk"; d.style.setProperty("--pc", "#FFF4E3");
   if (id) d.addEventListener("click", (e) => { e.stopPropagation(); S.placeSheet = id; S.pmenu = null; renderTab(); });
   d.innerHTML = `<div class="plabel">${esc(name)}</div><div class="face"><img src="icons/${icon}.png" alt=""></div><div class="tail"></div>`;
   return d;
