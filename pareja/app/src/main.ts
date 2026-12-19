@@ -455,6 +455,7 @@ async function loadSharing() {
   S.pausedUntil = mine?.paused_until && mine.paused_until > Date.now() ? mine.paused_until : null;
   S.myMood = mine?.mood ?? null;
   if (S.sharing) startSharing((m) => toast(m), onOwnPoint).catch(() => {});
+  startOwnWatch();
 }
 function logout() {
   teardown(); stopSharing().catch(() => {});
@@ -849,6 +850,7 @@ function mapaScreen() {
     <div class="distchip" id="distchip" style="display:none"></div>
     <button class="trailbtn" data-act="open-trips" id="trailbtn">${SVG.route} Recorridos</button>
     <button class="trailbtn addpl" data-act="add-place">${SVG.plus} Lugar</button>
+    <button class="trailbtn rfr" data-act="refresh-live" id="rfrbtn">↻ Actualizar</button>
     <div class="trailinfo" id="trailinfo" style="display:none"></div>
     <div class="notechip" id="notechip" style="display:none">Ubicaciones reales por GPS</div>
     <div class="sheet"><div class="grab"></div><div class="mini">${miniHtml()}</div></div>
@@ -1059,8 +1061,41 @@ function locateOnce() {
     () => { }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
   );
 }
+// Ubicación propia en vivo: GPS directo mientras la app está abierta + refresco completo al volver o al tocar "Actualizar".
+let ownWatch: number | null = null; let ownAt = 0;
+function startOwnWatch() {
+  if (ownWatch != null || !("geolocation" in navigator)) return;
+  ownWatch = navigator.geolocation.watchPosition((pos) => {
+    if (pos.coords.accuracy > 80 && S.myPos && Date.now() - ownAt < 60_000) return;
+    ownAt = Date.now();
+    onOwnPoint({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy });
+  }, () => { }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+}
+function stopOwnWatch() { if (ownWatch != null) { navigator.geolocation.clearWatch(ownWatch); ownWatch = null; } }
+let refreshing = false;
+async function refreshLive(manual = false) {
+  if (!S.me || refreshing) return; refreshing = true;
+  const btn = $("rfrbtn"); if (btn) { btn.textContent = "Actualizando…"; btn.setAttribute("disabled", ""); }
+  try {
+    net.off = false;
+    stopOwnWatch(); startOwnWatch();
+    if (S.sharing) startSharing((m) => toast(m), onOwnPoint).catch(() => { });
+    if (!S.sock) connectWs();
+    await Promise.race([
+      new Promise<void>((ok) => navigator.geolocation?.getCurrentPosition((p) => { ownAt = Date.now(); onOwnPoint({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }); if (S.map && S.myPos) S.map.easeTo({ center: [p.coords.longitude, p.coords.latitude], duration: 400 }); ok(); }, () => ok(), { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }) ?? ok()),
+      new Promise<void>((ok) => setTimeout(ok, 9000)),
+    ]);
+    trailAt = 0; await tick();
+    if (manual) toast("Ubicación actualizada");
+  } finally { refreshing = false; const b = $("rfrbtn"); if (b) { b.textContent = "↻ Actualizar"; b.removeAttribute("disabled"); } }
+}
+if (Capacitor.isNativePlatform()) CapApp.addListener("appStateChange", (st) => { if (st.isActive) refreshLive(false); else stopOwnWatch(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshLive(false); });
+let ownDrawAt = 0; let ownDrawPos: { lat: number; lng: number } | null = null;
 function onOwnPoint(p: { lat: number; lng: number; accuracy: number }) {
-  S.myPos = p;
+  const prev = ownDrawPos; S.myPos = p;
+  if (prev && Date.now() - ownDrawAt < 4000 && haversine(prev, p) < 4) return;
+  ownDrawAt = Date.now(); ownDrawPos = { lat: p.lat, lng: p.lng };
   if (S.tab === "mapa" && S.map) refreshMarkers();
 }
 
@@ -1098,6 +1133,7 @@ function connectWs() {
   } catch { }
 }
 function teardown() {
+  stopOwnWatch();
   clearInterval(S.poll); clearTimeout(S.retry);
   if (S.sock) { S.sock.onclose = null; try { S.sock.close(); } catch { } S.sock = null; }
 }
@@ -1772,6 +1808,7 @@ document.addEventListener("click", (e) => {
   else if (act === "close-places") { S.placesList = false; S.pmenu = null; renderTab(); }
   else if (act === "close-place-sheet") { S.placeSheet = null; S.pmenu = null; renderTab(); }
   else if (act === "pmenu") { /* manejado arriba */ }
+  else if (act === "refresh-live") { refreshLive(true); }
   else if (act === "add-place") { S.placesList = false; S.addPlace = true; S.editPlace = null; S.newPlacePos = null; renderTab(); }
   else if (act === "close-add-place") { S.addPlace = false; S.newPlacePos = null; renderTab(); }
   else if (act === "save-place") savePlace();
