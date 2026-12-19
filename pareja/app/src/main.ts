@@ -110,7 +110,7 @@ const S = {
   lastTab: "",
   ptAddr: "", ptAddrAt: null as null | { lat: number; lng: number },
   meAddr: "", meAddrAt: null as null | { lat: number; lng: number },
-  person: null as null | { who: "me" | "pt"; addr: string; since: number; tl: (Stop | Move)[] | null; saddr: Record<number, string> },
+  person: null as null | { who: "me" | "pt"; addr: string; since: number; over?: boolean; tl: (Stop | Move)[] | null; saddr: Record<number, string> },
   trailOn: false,
   trail: null as null | { me: number[][]; partner: number[][] },
   tripMap: null as any,
@@ -604,6 +604,32 @@ function buildTimeline(pts0: number[][]): (Stop | Move)[] {
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit", hour12: false });
 function durTxt(ms: number) { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + " min" : ""}`.trim(); }
 const mTxt = (m: number) => m < 1000 ? Math.round(m) + " m" : (m / 1000).toFixed(1).replace(".", ",") + " km";
+// ---------- Hace cuánto está en un lugar ----------
+// Camina hacia atrás por el recorrido mientras los puntos sigan dentro del radio (el del lugar guardado, o 100 m).
+// Tolera hasta 2 puntos sueltos fuera (error de GPS/antenas) si duran menos de 8 min, para que un salto no reinicie el contador.
+function stayInfo(who: "me" | "pt"): { since: number; over: boolean; place: Place | null } | null {
+  const loc = personLoc(who); if (!loc || !S.trail) return null;
+  if (who === "pt" && S.partnerLoc?.ts && Date.now() - S.partnerLoc.ts > 6 * 60000) return null; // ubicación vieja: no se afirma nada
+  const pts = who === "me" ? S.trail.me : S.trail.partner; if (!pts.length) return null;
+  const pl = placeAt(loc.lat, loc.lng);
+  const radius = pl ? Math.max(pl.radius, 75) : 100;
+  let k = -1, out = 0, reachedStart = true;
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const inside = haversine(loc, { lat: pts[i][1], lng: pts[i][2] }) <= radius;
+    if (inside) { k = i; out = 0; }
+    else if (k === -1) { if (++out > 2) return null; } // el último punto ya está lejos: todavía no hay historial en este lugar
+    else if (++out > 2 || pts[k][0] - pts[i][0] > 8 * 60000) { reachedStart = false; break; }
+  }
+  if (k < 0) return null;
+  const over = reachedStart && k === 0 && Date.now() - pts[0][0] > 23 * 3600_000;
+  return { since: pts[k][0], over, place: pl };
+}
+function stayTxt(who: "me" | "pt"): string {
+  const st = stayInfo(who); if (!st) return "";
+  const ms = Date.now() - st.since;
+  if (ms < 5 * 60000) return "";
+  return st.over ? "Ahí hace más de 24 h" : `Ahí hace ${durTxt(ms)}`;
+}
 function personLoc(who: "me" | "pt"): { lat: number; lng: number } | null {
   if (who === "me") return S.myPos ? { lat: S.myPos.lat, lng: S.myPos.lng } : null;
   const p = S.partnerLoc; return p?.sharing && p.lat != null ? { lat: p.lat, lng: p.lng! } : null;
@@ -639,7 +665,7 @@ function personOverlay() {
 function paintPerson() {
   const pp = S.person; if (!pp) return;
   const a = $("pAddr"); if (a) a.textContent = pp.addr || "Buscando dirección…";
-  const s = $("pSince"); if (s) s.textContent = pp.since ? `Ahí desde las ${hhmm(pp.since)}` : "";
+  const s = $("pSince"); if (s) s.textContent = pp.since ? (pp.over ? "Ahí hace más de 24 h" : `Ahí hace ${durTxt(Date.now() - pp.since)} · desde las ${hhmm(pp.since)}`) : "";
   const tl = $("pTl"); if (!tl) return;
   if (pp.tl === null) { tl.innerHTML = `<div class="pload">Cargando recorrido…</div>`; return; }
   if (!pp.tl.length) { tl.innerHTML = `<div class="pload">Todavía no hay paradas ni tramos en las últimas 24 h.</div>`; return; }
@@ -648,7 +674,7 @@ function paintPerson() {
     : `<div class="tli mv"><div class="tld"></div><div class="tlb"><b>En movimiento</b><span>${hhmm(it.from)} – ${hhmm(it.to)} · ${durTxt(it.to - it.from)} · ${mTxt(it.m)}</span></div></div>`).join("");
 }
 async function openPerson(who: "me" | "pt") {
-  const pp = { who, addr: "", since: 0, tl: null as (Stop | Move)[] | null, saddr: {} as Record<number, string> };
+  const pp = { who, addr: "", since: 0, over: false, tl: null as (Stop | Move)[] | null, saddr: {} as Record<number, string> };
   S.person = pp; renderTab();
   const loc = personLoc(who);
   if (loc) addrOf(loc.lat, loc.lng).then((a) => { if (S.person !== pp) return; pp.addr = addrLabel(a) || "Dirección no disponible"; paintPerson(); });
@@ -658,7 +684,7 @@ async function openPerson(who: "me" | "pt") {
   if (r.status === 200) S.trail = { me: r.data?.me ?? [], partner: r.data?.partner ?? [] };
   const pts: number[][] = r.status === 200 ? ((who === "me" ? r.data?.me : r.data?.partner) ?? []) : [];
   pp.tl = buildTimeline(pts);
-  if (loc && pts.length) { let k = pts.length - 1; while (k > 0 && haversine(loc, { lat: pts[k - 1][1], lng: pts[k - 1][2] }) <= 75) k--; if (pts[pts.length - 1][0] - pts[k][0] >= 3 * 60_000) pp.since = pts[k][0]; }
+  { const st = stayInfo(who); if (st && Date.now() - st.since >= 5 * 60_000) { pp.since = st.since; pp.over = st.over; } }
   paintPerson();
   for (const st of pp.tl.filter((x): x is Stop => x.kind === "stop").slice(-8).reverse()) {
     if (S.person !== pp) return;
@@ -784,6 +810,7 @@ function miniHtml() {
   } else {
     where = p?.paused_until && p.paused_until > Date.now() ? "Está en pausa" : "No comparte ahora";
   }
+  const stay = sharing ? stayTxt("pt") : "";
   const sub = sharing ? `En vivo · ${agoTxt(p!.ts)}` : "";
   const ptBat = sharing && p!.battery != null ? `<div class="bat" style="color:${p!.battery <= 15 ? "#C0442A" : "#4FA85B"}">${SVG.bat}${p!.battery}%</div>` : "";
   // Tu propio estado, en una línea discreta.
@@ -791,10 +818,10 @@ function miniHtml() {
   const meSub = S.sharing ? (rideKmh("me") ? `En movimiento · ${rideKmh("me")} km/h` : "Estás compartiendo en vivo") : (S.pausedUntil ? "Estás en pausa" : "No estás compartiendo");
   return `<div class="mcard pt" data-act="person-pt">
       <div class="av" style="background:${PTGRAD}"><img class="an" src="icons/${ptAnimal()}${sharing && rideKmh("pt") ? "_moto" : sharing && p?.mood ? "_" + p.mood : ""}.png" alt=""><span class="s" style="background:${ptDot}"></span></div>
-      <div class="big"><div class="n">${esc(ptName)}</div><div class="where">${whereIcon}${esc(where)}</div>${sharing ? `<div class="addr" id="ptAddr">${esc(S.ptAddr)}</div>` : ""}${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
+      <div class="big"><div class="n">${esc(ptName)}</div><div class="where">${whereIcon}${esc(where)}</div>${sharing ? `<div class="addr" id="ptAddr">${esc(S.ptAddr)}</div>` : ""}${stay ? `<div class="stay">${esc(stay)}</div>` : ""}${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
       ${ptBat}
     </div>
-    <div class="meline" data-act="person-me"><span class="medot" style="background:${meDot}"></span><span>Tú · ${esc(meSub)}<span id="meAddr">${S.meAddr ? " · " + esc(S.meAddr) : ""}</span></span></div>`;
+    <div class="meline" data-act="person-me"><span class="medot" style="background:${meDot}"></span><span>Tú · ${esc(meSub)}${S.sharing && stayTxt("me") ? " · " + esc(stayTxt("me")) : ""}<span id="meAddr">${S.meAddr ? " · " + esc(S.meAddr) : ""}</span></span></div>`;
 }
 function mapaScreen() {
   return `<div class="screen">
@@ -1023,7 +1050,14 @@ async function tick() {
   S.partnerLoc = d?.sharing ? { sharing: true, lat: d.lat, lng: d.lng, battery: d.battery, ts: d.ts, name: d.name, mood: d.mood ?? null } : { sharing: false, name: d?.name, paused_until: d?.paused_until ?? null };
   cacheSet("ploc", S.partnerLoc);
   if (S.tab === "mapa" && S.map) refreshMarkers();
+  // El recorrido (24 h) se refresca cada ~4 min para calcular "hace cuánto está ahí".
+  if (Date.now() - trailAt > 240_000) {
+    trailAt = Date.now();
+    const t = await call<any>("GET", "/api/trail");
+    if (t.status === 200) { S.trail = { me: t.data?.me ?? [], partner: t.data?.partner ?? [] }; const mini = document.querySelector(".mini"); if (mini && S.tab === "mapa") mini.innerHTML = miniHtml(); }
+  }
 }
+let trailAt = 0;
 let hugAt = 0;
 function connectWs() {
   const t = getToken(); if (!t) return;
@@ -1224,7 +1258,7 @@ function histOverlay() {
   if (d === null) body = `<div class="pload">Cargando…</div>`;
   else {
     const items: any[] = [...(d.now ? [{ live: true, start: d.now.start, end: Date.now(), seconds: Math.round((Date.now() - d.now.start) / 1000), lat: d.now.lat, lng: d.now.lng }] : []), ...d.sessions];
-    if (!items.length) body = emptyPet("Todavía no hay momentos juntos. Se registran cuando están a menos de 100 m por 10 minutos o más.");
+    if (!items.length) body = emptyPet("Todavía no hay momentos juntos. Se registran cuando están a menos de 100 m por 5 minutos o más.");
     let last = "";
     items.forEach((it, i) => {
       const day = dayTxt(it.start);
@@ -1264,7 +1298,7 @@ function nosotrosScreen() {
   const pend = net.off || !S.partnerLoc?.ts || Date.now() - S.partnerLoc.ts > 6 * 60_000;
   const pendTx = pend ? `<div class="heroSub" style="margin-top:6px;color:#B7791F">Pendiente de sincronizar: si alguno no tiene conexión, las horas se suman cuando vuelva.</div>` : "";
   return `<div class="screen scroll">
-    <div class="hero"><div class="heroIc"><div class="duo${t.together_now ? " tgn" : ""}"><img src="icons/${t.together_now ? "leon_hug" : "leon"}.png" alt=""><img src="icons/${t.together_now ? "terrier_hug" : "terrier"}.png" alt=""></div></div><div class="heroTx"><div class="heroLbl">Tú y ${esc(ptName)}, juntos</div><div class="heroBig">${total}</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 10 minutos o más.</div>${pendTx}</div><button class="heroChev" data-act="open-hist" aria-label="Historial juntos">${SVG.chev}</button></div>
+    <div class="hero"><div class="heroIc"><div class="duo${t.together_now ? " tgn" : ""}"><img src="icons/${t.together_now ? "leon_hug" : "leon"}.png" alt=""><img src="icons/${t.together_now ? "terrier_hug" : "terrier"}.png" alt=""></div></div><div class="heroTx"><div class="heroLbl">Tú y ${esc(ptName)}, juntos</div><div class="heroBig">${total}</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 5 minutos o más.</div>${pendTx}</div><button class="heroChev" data-act="open-hist" aria-label="Historial juntos">${SVG.chev}</button></div>
     <div class="card" style="padding:14px"><div class="rowhead"><div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;min-width:0">${SVG.clockm}<span style="white-space:nowrap">Horas juntos por semana</span></div><button class="seg" data-act="toggle-weeks">Últimas ${S.weeksN} ${SVG.caret}</button></div><div class="bars">${bars}</div></div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px"><div class="card statc sa" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Esta semana</div><div class="statn">${week}</div></div><div class="card statc sb" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Este mes</div><div class="statn">${month}</div></div></div>
     ${!t || t.total_seconds === 0 ? emptyState("juntos", "Todavía sin tiempo juntos", "Se empieza a contar cuando los dos comparten ubicación y están cerca, a menos de 100 m.") : ""}

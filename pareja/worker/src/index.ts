@@ -11,7 +11,7 @@ type Vars = { userId: string };
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 const now = () => Date.now();
 const NEAR_M = 100;        // cercanía para contar "juntos"
-const MIN_TOGETHER = 600_000; // 10 min en ms
+const MIN_TOGETHER = 300_000; // 5 min en ms
 const FRESH_MS = 6 * 60_000;  // ubicación del otro válida si es de los últimos 6 min
 
 function distM(aLat: number, aLng: number, bLat: number, bLng: number) {
@@ -239,7 +239,7 @@ app.post("/api/location", async (c) => {
   ).bind(id, b.lat, b.lng, b.accuracy ?? null, battery, now()).run();
   c.executionCtx.waitUntil(notifyPartner(c, id, { type: "loc", lat: b.lat, lng: b.lng, accuracy: b.accuracy ?? null, battery, ts: now() }));
   c.executionCtx.waitUntil(processLocation(c, id, b.lat, b.lng));
-  if (!(typeof b.accuracy === "number" && b.accuracy > 80)) c.executionCtx.waitUntil(recordTrail(c, id, b.lat, b.lng));
+  if (!(typeof b.accuracy === "number" && b.accuracy > 45)) c.executionCtx.waitUntil(recordTrail(c, id, b.lat, b.lng));
   return c.json({ ok: true });
 });
 
@@ -268,7 +268,7 @@ app.post("/api/location/batch", async (c) => {
   return c.json({ ok: true, saved: stmts.length, sessions });
 });
 
-// Cruza los recorridos de ambos en [from,to] y agrega tramos juntos (≥10 min a <100 m) que no existan ya.
+// Cruza los recorridos de ambos en [from,to] y agrega tramos juntos (≥5 min a <100 m) que no existan ya.
 async function rebuildTogether(c: { env: Env }, cid: string, id: string, from: number, to: number): Promise<number> {
   const pid = await partnerId(c, id, cid);
   if (!pid) return 0;
@@ -411,6 +411,33 @@ async function recordTrail(c: { env: Env }, id: string, lat: number, lng: number
   await c.env.DB.prepare("INSERT INTO trail_points (user_id,ts,lat,lng) VALUES (?,?,?,?)").bind(id, t, lat, lng).run();
   await c.env.DB.prepare("DELETE FROM trail_points WHERE user_id = ? AND ts < ?").bind(id, t - TRAIL_TTL_MS).run();
 }
+// Quita del recorrido los puntos "fantasma": saltos de ida y vuelta (GPS vs. antenas) que dibujan líneas paralelas o dientes de sierra.
+function despike(pts: number[][]): number[][] {
+  let cur = pts;
+  for (let pass = 0; pass < 3; pass++) {
+    if (cur.length < 3) return cur;
+    const out: number[][] = [cur[0]]; let removed = 0;
+    for (let i = 1; i < cur.length - 1; i++) {
+      const a = out[out.length - 1], b = cur[i], n = cur[i + 1];
+      const ab = distM(a[1], a[2], b[1], b[2]), bn = distM(b[1], b[2], n[1], n[2]), an = distM(a[1], a[2], n[1], n[2]);
+      if (ab > 35 && bn > 35 && an < 0.6 * Math.min(ab, bn)) { removed++; continue; } // ida y vuelta: b es un error
+      out.push(b);
+    }
+    out.push(cur[cur.length - 1]); cur = out;
+    if (!removed) break;
+  }
+  // Valores atípicos respecto de la mediana de sus vecinos (ventana de 5): puntos sueltos a >45 m de un grupo compacto.
+  const res: number[][] = [];
+  for (let i = 0; i < cur.length; i++) {
+    const w = cur.slice(Math.max(0, i - 2), Math.min(cur.length, i + 3));
+    if (w.length < 5) { res.push(cur[i]); continue; }
+    const med = (k: 1 | 2) => { const v = w.map((q) => q[k]).sort((x, y) => x - y); return v[2]; };
+    const mla = med(1), mlo = med(2);
+    if (distM(cur[i][1], cur[i][2], mla, mlo) > 45 && w.filter((q) => distM(q[1], q[2], mla, mlo) < 30).length >= 3) continue;
+    res.push(cur[i]);
+  }
+  return res;
+}
 app.get("/api/trail", async (c) => {
   const id = c.get("userId");
   const cid = await coupleOf(c, id);
@@ -419,7 +446,7 @@ app.get("/api/trail", async (c) => {
     ? ((await c.env.DB.prepare("SELECT ts,lat,lng FROM trail_points WHERE user_id = ? AND ts >= ? ORDER BY ts LIMIT 2000").bind(uid, since).all<{ ts: number; lat: number; lng: number }>()).results ?? []).map((r) => [r.ts, r.lat, r.lng])
     : [];
   const pid = cid ? await partnerId(c, id, cid) : null;
-  return c.json({ me: await rows(id), partner: await rows(pid) });
+  return c.json({ me: despike(await rows(id)), partner: despike(await rows(pid)) });
 });
 
 app.get("/api/partner/location", async (c) => {

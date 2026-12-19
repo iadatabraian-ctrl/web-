@@ -120,7 +120,8 @@ public class TrackerService extends Service implements LocationListener {
         // es mejor mostrar la zona aproximada y actualizada que quedarse clavado en el lugar anterior.
         boolean starved = now - lastFixAt > 120000;
         double maxAcc = starved ? 300 : 100;
-        if (!gps && (l.getAccuracy() > (starved ? 300 : 60) || now - lastGps < 60000)) return;
+        // Con GPS reciente (2 min) las antenas se ignoran por completo: sus puntos corridos dibujan "recorridos paralelos".
+        if (!gps && (l.getAccuracy() > (starved ? 300 : 40) || now - lastGps < 120000)) return;
         if (l.getAccuracy() > maxAcc) return;
         // Salto imposible respecto del último punto (>50 m/s): se descarta, salvo que se repita 3 veces (movimiento real).
         if (lastLoc != null) {
