@@ -1,6 +1,7 @@
 import { App as CapApp } from "@capacitor/app";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { Protocol as PmProtocol } from "pmtiles";
 import { API, call, getToken, setToken, net } from "./api";
 import { readExif } from "./exif";
 import { startSharing, stopSharing, setupStatus, openAppSettings, requestBattery, openAutostart, requestLocationPerm } from "./tracking";
@@ -10,6 +11,20 @@ import { PushNotifications } from "@capacitor/push-notifications";
 const root = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const $ = (id: string) => document.getElementById(id);
+
+// Huellas de edificios (Overture Maps, PMTiles): casas que OpenStreetMap no tiene en Uruguay. Solo cuadritos grises.
+maplibregl.addProtocol("pmtiles", new PmProtocol().tile);
+const BLD_URL = "pmtiles://https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/2026-12-16.0/buildings.pmtiles";
+function addBuildings(map: any) {
+  try {
+    if (map.getSource("bld")) return;
+    map.addSource("bld", { type: "vector", url: BLD_URL, attribution: "Overture Maps" } as any);
+    const first = (map.getStyle().layers as any[]).find((l) => l.type === "symbol");
+    const before = first ? first.id : undefined;
+    map.addLayer({ id: "bld-fill", type: "fill", source: "bld", "source-layer": "building", minzoom: 14.5, paint: { "fill-color": "#D6D6D0", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.5, 1] } } as any, before);
+    map.addLayer({ id: "bld-line", type: "line", source: "bld", "source-layer": "building", minzoom: 15.5, paint: { "line-color": "#B4B4AD", "line-width": 0.8 } } as any, before);
+  } catch { }
+}
 
 const SVG = {
   dots: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
@@ -901,6 +916,7 @@ function initMap() {
     for (const ev of ["touchend", "touchmove", "touchcancel", "dragstart", "zoomstart"]) map.on(ev as any, clr);
   }
   map.on("load", () => {
+    addBuildings(map);
     for (const [k, col] of [["me", "#3E7BC2"], ["pt", "#E35A38"]] as const) {
       map.addSource("trail-" + k, { type: "geojson", data: trailGeo(k) } as any);
       map.addLayer({ id: "trail-" + k + "-w", type: "line", source: "trail-" + k, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#FFFFFF", "line-width": 7, "line-opacity": 0.9 } });
@@ -1554,6 +1570,7 @@ function initOutMap() {
   map.on("moveend", sync);
   addMapTools(map, el, { follow: !!S.camPhoto && !S.editOuting, move: (la, lo) => { S.newOutingPos = { lat: la, lng: lo }; pickAddrUpdate(la, lo); } });
   map.on("load", () => {
+    addBuildings(map);
     if (!S.editOuting && !S.myPos && "geolocation" in navigator) navigator.geolocation.getCurrentPosition((p) => { map.easeTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 15, duration: 0 }); sync(); }, () => { }, { enableHighAccuracy: true, timeout: 12000 });
   });
   new ResizeObserver(() => S.outMap && S.outMap.resize()).observe(el);
@@ -1571,6 +1588,7 @@ function initPlaceMap() {
   map.on("moveend", sync);
   addMapTools(map, el, { follow: false, move: (la, lo) => { S.newPlacePos = { lat: la, lng: lo }; pickAddrUpdate(la, lo); } });
   map.on("load", () => {
+    addBuildings(map);
     if (!S.editPlace && !S.myPos && "geolocation" in navigator) navigator.geolocation.getCurrentPosition((p) => { map.easeTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 15, duration: 0 }); sync(); }, () => { }, { enableHighAccuracy: true, timeout: 12000 });
   });
   new ResizeObserver(() => S.outMap && S.outMap.resize()).observe(el);
