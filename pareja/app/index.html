@@ -425,7 +425,20 @@ textarea.field{resize:none;min-height:70px;font-family:inherit}
 .rchips{display:flex;flex-wrap:wrap;gap:8px}
 .rchip{border:none;border-radius:999px;background:#F7F6F3;color:#3D3A2E;font:inherit;font-size:13.5px;font-weight:700;padding:9px 13px}
 .rchip.s{background:#F7634A;color:#fff}
+
+.boot{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px}
+.boot .authlogo{animation:bootfloat 1.8s ease-in-out infinite}
+.boot .bdots{display:flex;gap:8px;margin-top:6px}
+.boot .bdots i{width:9px;height:9px;border-radius:50%;background:#F7634A;opacity:.25;animation:bootdot 1.2s ease-in-out infinite}
+.boot .bdots i:nth-child(2){animation-delay:.2s}.boot .bdots i:nth-child(3){animation-delay:.4s}
+.boot .bmsg{font-size:13.5px;color:#8A8065;text-align:center;line-height:1.4;min-height:38px;max-width:260px;transition:opacity .3s}
+@keyframes bootfloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-8px) scale(1.04)}}
+@keyframes bootdot{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
 </style>
 </head>
-<body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>
+<body><div id="app"><div class="boot" id="boot"><div class="authlogo"><img src="icons/pin.png" alt=""></div><h1 class="authttl">Near</h1><div class="bdots"><i></i><i></i><i></i></div><div class="bmsg" id="bmsg">Cargando…</div></div></div><script>
+(function(){var m=function(t){var e=document.getElementById("bmsg");if(e)e.textContent=t};
+setTimeout(function(){m("Sigue cargando, no se trabó.")},4000);
+setTimeout(function(){m("Con poca señal puede tardar un poco más. Ya casi.")},9000);})();
+</script><script type="module" src="/src/main.ts"></script></body>
 </html>
