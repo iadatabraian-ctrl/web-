@@ -21,8 +21,8 @@ function addBuildings(map: any) {
     map.addSource("bld", { type: "vector", url: BLD_URL, attribution: "Overture Maps" } as any);
     const first = (map.getStyle().layers as any[]).find((l) => l.type === "symbol");
     const before = first ? first.id : undefined;
-    map.addLayer({ id: "bld-fill", type: "fill", source: "bld", "source-layer": "building", minzoom: 14.5, paint: { "fill-color": "#D6D6D0", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.5, 1] } } as any, before);
-    map.addLayer({ id: "bld-line", type: "line", source: "bld", "source-layer": "building", minzoom: 15.5, paint: { "line-color": "#B4B4AD", "line-width": 0.8 } } as any, before);
+    map.addLayer({ id: "bld-fill", type: "fill", source: "bld", "source-layer": "building", minzoom: 14.5, paint: { "fill-color": "#E3E3E8", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.5, 1] } } as any, before);
+    map.addLayer({ id: "bld-line", type: "line", source: "bld", "source-layer": "building", minzoom: 15.5, paint: { "line-color": "#D3D3DA", "line-width": 0.6 } } as any, before);
   } catch { }
 }
 
