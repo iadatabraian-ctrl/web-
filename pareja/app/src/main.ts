@@ -498,7 +498,7 @@ function renderTab() {
   stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.placesList ? placesListOverlay() : "") + (S.placeSheet ? placeSheetOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.dateForm ? dateFormOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.hist ? histOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
   const idx = TABS.indexOf(S.tab);
   $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
-  $("nav")!.style.display = S.viewer ? "none" : "";
+  $("nav")!.style.display = S.viewer || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm ? "none" : "";
   const chip = $("chip");
   if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); const nc = h.firstElementChild as HTMLElement; if (nc.outerHTML !== chip.outerHTML) chip.replaceWith(nc); }
   if (S.person) paintPerson();
@@ -1128,7 +1128,7 @@ function dateFormOverlay() {
   const f = S.dateForm!;
   const icons = DATE_ICONS.map((k) => `<button class="demo${k === f.icon ? " s" : ""}" data-df-icon="${k}">${k}</button>`).join("");
   const rem = REMINDS.map(([v, l]) => `<button class="rchip${f.remind === v ? " s" : ""}" data-df-remind="${v ?? ""}">${v === 0 && !f.withTime ? "Ese día 9:00" : v === 1440 && !f.withTime ? "Día antes 9:00" : l}</button>`).join("");
-  return `<div class="ovl" data-act="close-date-form"><div class="psheet" style="max-height:92vh;overflow:auto">
+  return `<div class="ovl" data-act="close-date-form"><div class="psheet fixfoot"><div class="psbody">
     <div style="font-size:19px;font-weight:800">${f.id ? "Editar fecha" : "Nueva fecha"}</div>
     <input class="field" id="dfName" placeholder="Nombre (Cumpleaños, Viaje, Cena…)" maxlength="40" value="${esc(f.title)}">
     <div class="demos">${icons}</div>
@@ -1139,9 +1139,8 @@ function dateFormOverlay() {
     <div style="font-size:13px;font-weight:800;color:#8A8065;margin:2px 2px -4px">Avisarnos</div>
     <div class="rchips">${rem}</div>
     <div class="amsg" style="text-align:left;color:#C0442A">${f.msg ?? ""}</div>
-    <button class="opt" data-act="save-date">${f.id ? "Guardar cambios" : "Guardar fecha"}</button>
     ${f.id ? `<button class="cancel" data-act="del-date" style="color:#C0442A">Eliminar fecha</button>` : ""}
-    <button class="cancel" data-act="close-date-form">Cancelar</button>
+    </div><div class="psfoot"><button class="cancel" data-act="close-date-form">Cancelar</button><button class="opt" data-act="save-date">${f.id ? "Guardar cambios" : "Guardar fecha"}</button></div>
   </div></div>`;
 }
 async function saveDate() {
@@ -1190,7 +1189,7 @@ function addPlaceOverlay() {
   const sel = ed ? ed.icon : S.newIcon;
   const grid = PLACE_ICONS.map((k) => `<button class="iconopt${k === sel ? " sel" : ""}" data-pick-icon="${k}"><img src="icons/${k}.png" alt=""></button>`).join("");
   const closeAct = ed ? "close-edit-place" : "close-add-place";
-  return `<div class="ovl" data-act="${closeAct}"><div class="psheet">
+  return `<div class="ovl" data-act="${closeAct}"><div class="psheet fixfoot"><div class="psbody">
     <div style="font-size:19px;font-weight:800">${ed ? "Editar lugar" : "Nuevo lugar"}</div>
     <div style="font-size:13.5px;color:#8A8065;line-height:1.4">${ed ? "Cambia el nombre, el ícono o mueve el punto en el mapa." : "Pon un nombre, elige un ícono y ajusta el punto en el mapa (puedes marcar un lugar donde no estás)."}</div>
     <input class="field" id="placeName" placeholder="Nombre (Casa, Iglesia, Trabajo…)" maxlength="40" value="${ed ? esc(ed.name) : ""}">
@@ -1200,8 +1199,7 @@ function addPlaceOverlay() {
     <div class="outmap" id="placeMap"></div>
     <div class="pickaddr" id="pickAddr"></div>
     <div class="amsg" id="placeMsg" style="text-align:left;color:#C0442A"></div>
-    <button class="opt" data-act="${ed ? "update-place" : "save-place"}">${ed ? "Guardar cambios" : "Guardar lugar"}</button>
-    <button class="cancel" data-act="${closeAct}">Cancelar</button>
+    </div><div class="psfoot"><button class="cancel" data-act="${closeAct}">Cancelar</button><button class="opt" data-act="${ed ? "update-place" : "save-place"}">${ed ? "Guardar cambios" : "Guardar lugar"}</button></div>
   </div></div>`;
 }
 
@@ -1452,7 +1450,7 @@ function addOutingOverlay() {
     ? `<input type="file" id="outPhoto" accept="image/*" multiple style="display:none"><button class="cancel" data-act="pick-photo" id="pickBtn">${S.camPhoto ? "Agregar más fotos (opcional)" : "Elegir fotos (opcional)"}</button><div id="photoName" style="font-size:12.5px;color:#8A8065;text-align:center"></div>`
     : "";
   const closeAct = ed ? "close-edit-outing" : "close-add-outing";
-  return `<div class="ovl" data-act="${closeAct}"><div class="psheet">
+  return `<div class="ovl" data-act="${closeAct}"><div class="psheet fixfoot"><div class="psbody">
     <div style="font-size:19px;font-weight:800">${ed ? "Editar salida" : "Nueva salida"}</div>
     <input class="field" id="outTitle" placeholder="Título (Tarde de café, Cena…)" maxlength="80" value="${ed ? esc(ed.title) : ""}">
     <textarea class="field" id="outNote" placeholder="Una nota (opcional)" maxlength="300">${ed && ed.note ? esc(ed.note) : ""}</textarea>
@@ -1464,22 +1462,51 @@ function addOutingOverlay() {
     <div class="outmap" id="outMap"></div>
     <div class="pickaddr" id="pickAddr"></div>
     <div class="amsg" id="outMsg" style="text-align:left;color:#C0442A"></div>
-    <button class="opt" data-act="${ed ? "update-outing" : "save-outing"}">${ed ? "Guardar cambios" : "Guardar"}</button>
-    <button class="cancel" data-act="${closeAct}">Cancelar</button>
+    </div><div class="psfoot"><button class="cancel" data-act="${closeAct}">Cancelar</button><button class="opt" data-act="${ed ? "update-outing" : "save-outing"}">${ed ? "Guardar cambios" : "Guardar"}</button></div>
   </div></div>`;
 }
 // Mini-mapa del formulario: un pin fijo al centro; arrastrar el mapa mueve el punto.
+
+// Herramientas de los mapas de formulario: vista satélite, "estoy aquí" y punto azul en vivo.
+function addMapTools(map: any, el: HTMLElement, opts: { follow: boolean; move: (lat: number, lng: number) => void }) {
+  const bar = document.createElement("div"); bar.className = "maptools";
+  bar.innerHTML = `<button type="button" class="mt sat" aria-label="Vista satélite">🛰️</button><button type="button" class="mt here" aria-label="Estoy aquí">◎</button>`;
+  el.appendChild(bar);
+  const dot = document.createElement("div"); dot.className = "livedot";
+  let live: { lat: number; lng: number } | null = S.myPos ? { lat: S.myPos.lat, lng: S.myPos.lng } : null;
+  let mk: any = null; let follow = opts.follow; let satOn = false;
+  const paint = () => { if (!live) return; if (!mk) mk = new maplibregl.Marker({ element: dot }).setLngLat([live.lng, live.lat]).addTo(map); else mk.setLngLat([live.lng, live.lat]); };
+  const ensureSat = () => {
+    if (!map.getSource("sat")) {
+      map.addSource("sat", { type: "raster", tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize: 256, maxzoom: 19, attribution: "Esri" } as any);
+      map.addLayer({ id: "sat", type: "raster", source: "sat", layout: { visibility: "none" } });
+    }
+  };
+  const doSat = () => { ensureSat(); satOn = !satOn; map.setLayoutProperty("sat", "visibility", satOn ? "visible" : "none"); bar.querySelector(".sat")!.classList.toggle("on", satOn); if (satOn && map.getZoom() < 18) map.easeTo({ zoom: 18, duration: 400 }); };
+  bar.querySelector(".sat")!.addEventListener("click", () => { if (map.isStyleLoaded()) doSat(); else map.once("load", doSat); });
+  const go = (lat: number, lng: number) => { map.easeTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 17), duration: 500 }); opts.move(lat, lng); };
+  bar.querySelector(".here")!.addEventListener("click", () => { follow = true; if (live) go(live.lat, live.lng); else navigator.geolocation?.getCurrentPosition((p) => go(p.coords.latitude, p.coords.longitude)); });
+  map.on("dragstart", () => { follow = false; });
+  if (map.loaded()) paint(); else map.on("load", paint);
+  let wid: number | null = null;
+  if ("geolocation" in navigator) wid = navigator.geolocation.watchPosition((p) => {
+    if (S.outMap !== map) { if (wid != null) navigator.geolocation.clearWatch(wid); return; }
+    live = { lat: p.coords.latitude, lng: p.coords.longitude }; paint();
+    if (follow) { map.easeTo({ center: [live.lng, live.lat], duration: 600 }); opts.move(live.lat, live.lng); }
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 5000 });
+}
 function initOutMap() {
   const el = $("outMap"); if (!el) return;
   killMap("outMap");
   // Al editar arrancamos en el punto ya guardado; al crear, en tu ubicación.
   const start: [number, number] = S.newOutingPos ? [S.newOutingPos.lng, S.newOutingPos.lat] : (S.myPos ? [S.myPos.lng, S.myPos.lat] : [-56.1881, -34.9078]);
   S.newOutingPos = { lat: start[1], lng: start[0] };
-  const map = new maplibregl.Map({ container: "outMap", style: "https://tiles.openfreemap.org/styles/liberty", center: start, zoom: 15, attributionControl: false as any });
+  const map = new maplibregl.Map({ container: "outMap", style: "https://tiles.openfreemap.org/styles/liberty", center: start, zoom: 15, maxZoom: 20, attributionControl: false as any });
   S.outMap = map;
   const pin = document.createElement("div"); pin.className = "outpin"; pin.innerHTML = `<div class="p">${SVG.pin.replace("currentColor", "#fff")}</div><div class="s"></div>`; el.appendChild(pin);
   const sync = () => { const c = map.getCenter(); S.newOutingPos = { lat: c.lat, lng: c.lng }; pickAddrUpdate(c.lat, c.lng); };
   map.on("moveend", sync);
+  addMapTools(map, el, { follow: !!S.camPhoto && !S.editOuting, move: (la, lo) => { S.newOutingPos = { lat: la, lng: lo }; pickAddrUpdate(la, lo); } });
   map.on("load", () => {
     if (!S.editOuting && !S.myPos && "geolocation" in navigator) navigator.geolocation.getCurrentPosition((p) => { map.easeTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 15, duration: 0 }); sync(); }, () => { }, { enableHighAccuracy: true, timeout: 12000 });
   });
@@ -1491,11 +1518,12 @@ function initPlaceMap() {
   killMap("outMap");
   const start: [number, number] = S.newPlacePos ? [S.newPlacePos.lng, S.newPlacePos.lat] : (S.myPos ? [S.myPos.lng, S.myPos.lat] : [-56.1881, -34.9078]);
   S.newPlacePos = { lat: start[1], lng: start[0] };
-  const map = new maplibregl.Map({ container: "placeMap", style: "https://tiles.openfreemap.org/styles/liberty", center: start, zoom: 15, attributionControl: false as any });
+  const map = new maplibregl.Map({ container: "placeMap", style: "https://tiles.openfreemap.org/styles/liberty", center: start, zoom: 15, maxZoom: 20, attributionControl: false as any });
   S.outMap = map;
   const pin = document.createElement("div"); pin.className = "outpin"; pin.innerHTML = `<div class="p">${SVG.pin.replace("currentColor", "#fff")}</div><div class="s"></div>`; el.appendChild(pin);
   const sync = () => { const c = map.getCenter(); S.newPlacePos = { lat: c.lat, lng: c.lng }; pickAddrUpdate(c.lat, c.lng); };
   map.on("moveend", sync);
+  addMapTools(map, el, { follow: false, move: (la, lo) => { S.newPlacePos = { lat: la, lng: lo }; pickAddrUpdate(la, lo); } });
   map.on("load", () => {
     if (!S.editPlace && !S.myPos && "geolocation" in navigator) navigator.geolocation.getCurrentPosition((p) => { map.easeTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 15, duration: 0 }); sync(); }, () => { }, { enableHighAccuracy: true, timeout: 12000 });
   });
@@ -1797,6 +1825,39 @@ document.addEventListener("change", async (e) => {
     const n = $("photoName"); if (n) n.textContent = cnt ? (cnt === 1 ? "1 foto lista" : cnt + " fotos listas") : "";
   }
 });
+
+
+// ---------- Arrastrar hacia abajo para actualizar (pestañas con scroll) ----------
+let ptrBusy = false;
+async function refreshCurrent() {
+  if (ptrBusy) return; ptrBusy = true;
+  try {
+    await Promise.all([loadSharing(), S.tab === "salidas" ? loadOutings() : S.tab === "fechas" ? loadDates() : S.tab === "nosotros" ? loadTogether() : loadPlaces(), tick()]);
+  } catch { /* sin red: se queda lo guardado */ }
+  ptrBusy = false;
+}
+(() => {
+  let y0 = 0, el: HTMLElement | null = null, pulling = false, dy = 0;
+  const ind = document.createElement("div"); ind.className = "ptr"; ind.innerHTML = "↻"; document.body.appendChild(ind);
+  const reset = (go: boolean) => {
+    ind.style.transition = "transform .25s, opacity .25s";
+    if (go) { ind.classList.add("spin"); ind.style.transform = "translateY(70px)"; refreshCurrent().finally(() => setTimeout(() => { ind.classList.remove("spin"); ind.style.transform = "translateY(0)"; ind.style.opacity = "0"; }, 500)); }
+    else { ind.style.transform = "translateY(0)"; ind.style.opacity = "0"; }
+  };
+  document.addEventListener("touchstart", (e) => {
+    pulling = false; el = null; dy = 0;
+    if (S.view !== "app" || S.viewer || S.settings || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm || S.placesList || S.placeSheet || S.person || S.detailOuting || S.trips) return;
+    const sc = (e.target as HTMLElement).closest<HTMLElement>(".screen.scroll");
+    if (sc && sc.scrollTop <= 0) { el = sc; y0 = e.touches[0].clientY; }
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!el) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy > 12 && el.scrollTop <= 0) { pulling = true; ind.style.transition = "none"; ind.style.opacity = String(Math.min(1, dy / 80)); ind.style.transform = `translateY(${Math.min(dy, 110) * 0.6}px) rotate(${dy * 3}deg)`; }
+    else if (dy < 0) { pulling = false; }
+  }, { passive: true });
+  document.addEventListener("touchend", () => { if (pulling) reset(dy > 80); el = null; pulling = false; });
+})();
 
 async function boot() { if (getToken()) await home(); else whoView(); }
 boot();

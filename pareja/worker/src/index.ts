@@ -360,13 +360,42 @@ app.get("/api/geocode/search", async (c) => {
   const q = (c.req.query("q") ?? "").trim().slice(0, 120);
   if (q.length < 3) return c.json({ results: [] });
   const lat = Number(c.req.query("lat")), lng = Number(c.req.query("lng"));
-  const bias = isFinite(lat) && isFinite(lng) && c.req.query("lat") ? `&viewbox=${lng - 0.4},${lat + 0.4},${lng + 0.4},${lat - 0.4}` : "";
-  try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&countrycodes=uy&accept-language=es${bias}&q=${encodeURIComponent(q)}`, { headers: { "User-Agent": GEO_UA } });
-    if (!r.ok) return c.json({ results: [] });
-    const arr = (await r.json()) as any[];
-    return c.json({ results: arr.map((x) => { const a = shortAddr(x); return { label: a.name ? `${a.name}${a.short ? " · " + a.short : ""}` : (a.short || x.display_name), lat: Number(x.lat), lng: Number(x.lon) }; }) });
-  } catch { return c.json({ results: [] }); }
+  const hasPos = isFinite(lat) && isFinite(lng) && !!c.req.query("lat");
+  const bias = hasPos ? `&viewbox=${lng - 0.4},${lat + 0.4},${lng + 0.4},${lat - 0.4}` : "";
+  const H = { headers: { "User-Agent": GEO_UA } };
+  type R = { label: string; lat: number; lng: number };
+  const nomi = async (qs: string): Promise<R[]> => {
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&countrycodes=uy&accept-language=es${bias}&${qs}`, H);
+      if (!r.ok) return [];
+      return ((await r.json()) as any[]).map((x) => { const a = shortAddr(x); return { label: a.name ? `${a.name}${a.short ? " · " + a.short : ""}` : (a.short || x.display_name), lat: Number(x.lat), lng: Number(x.lon) }; });
+    } catch { return []; }
+  };
+  // Casas: "Calle 1234" también se busca como dirección estructurada (número + calle).
+  const hm = q.match(/^(.+?)[\s,]+(\d{1,5})(?:\s*,.*)?$/);
+  const structured = hm ? nomi(`street=${encodeURIComponent(hm[2] + " " + hm[1])}`) : Promise.resolve([] as R[]);
+  const photon = (async (): Promise<R[]> => {
+    try {
+      const r = await fetch(`https://photon.komoot.io/api/?limit=8&q=${encodeURIComponent(q)}${hasPos ? `&lat=${lat}&lon=${lng}` : ""}`, H);
+      if (!r.ok) return [];
+      const j = (await r.json()) as any;
+      return (j.features ?? []).filter((f: any) => f.properties?.countrycode === "UY").map((f: any) => {
+        const p = f.properties; const street = p.street ? `${p.street}${p.housenumber ? " " + p.housenumber : ""}` : "";
+        const place = [street, p.district || p.locality || p.city].filter(Boolean).join(", ");
+        return { label: p.name && p.name !== p.street ? `${p.name}${place ? " · " + place : ""}` : (place || p.name || ""), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] };
+      }).filter((x: R) => x.label);
+    } catch { return []; }
+  })();
+  const [a, st, ph, nf] = await Promise.all([nomi(`q=${encodeURIComponent(q)}`), structured, photon, Promise.resolve([] as R[])]);
+  const out: R[] = [];
+  for (const x of [...st, ...a, ...ph, ...nf]) {
+    if (!isFinite(x.lat) || !isFinite(x.lng)) continue;
+    if (out.some((o) => distM(o.lat, o.lng, x.lat, x.lng) < 25 || o.label === x.label)) continue;
+    out.push(x);
+  }
+  // Si pidió un número y el resultado no lo trae, se avisa: el punto es la calle y se ajusta a mano.
+  const num = hm?.[2];
+  return c.json({ results: out.slice(0, 8).map((x) => (num && !x.label.includes(num) ? { ...x, label: x.label + " (sin número exacto)" } : x)) });
 });
 
 // ---------- historial de recorrido (24 h) ----------
