@@ -501,11 +501,12 @@ function appView() {
     <div id="offbar" style="display:none">Sin conexión · mostrando lo último guardado</div>
     <div id="stage"></div>
     <nav id="nav">
-      <button data-tab="mapa"><img class="nic" src="icons/leon_pin.png" alt=""><span>Mapa</span></button>
-      <button data-tab="salidas"><img class="nic" src="icons/terrier_cam.png" alt=""><span>Momentos</span></button>
+      <button data-tab="mapa"><img class="nic" id="nicMap" src="icons/leon_pin.png" alt=""><span>Mapa</span></button>
+      <button data-tab="salidas"><img class="nic" id="nicMom" src="icons/terrier_cam.png" alt=""><span>Momentos</span></button>
       <button data-tab="fechas"><img class="nic" src="icons/calendario.png" alt=""><span>Fechas</span></button>
       <button data-tab="nosotros"><span class="nface"><img src="icons/leon.png" alt=""><img src="icons/terrier.png" alt=""></span><span>Nosotros</span></button>
     </nav>`;
+  { const a = S.who === "mari" ? "terrier" : "leon"; $("nicMap")!.setAttribute("src", `icons/${a}_pin.png`); $("nicMom")!.setAttribute("src", `icons/${a}_cam.png`); } // cada uno ve su propio personaje
   hydrateCache();
   paintOffline();
   renderTab();
