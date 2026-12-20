@@ -771,6 +771,15 @@ app.put("/api/outings/:id", async (c) => {
     .bind(b.title.trim().slice(0, 80), (b.note ?? "").trim().slice(0, 300), lat, lng, oid, cid).run();
   return c.json({ ok: true });
 });
+app.post("/api/photos/:id/cover", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
+  const ph = await c.env.DB.prepare("SELECT outing_id FROM photos WHERE id = ? AND couple_id = ?").bind(c.req.param("id"), cid).first<{ outing_id: string }>();
+  if (!ph) return c.json({ error: "no encontrada" }, 404);
+  const m = await c.env.DB.prepare("SELECT MIN(created_at) AS m FROM photos WHERE outing_id = ? AND couple_id = ?").bind(ph.outing_id, cid).first<{ m: number }>();
+  await c.env.DB.prepare("UPDATE photos SET created_at = ? WHERE id = ? AND couple_id = ?").bind((m?.m ?? Date.now()) - 1, c.req.param("id"), cid).run();
+  return c.json({ ok: true });
+});
 app.delete("/api/photos/:id", async (c) => {
   const cid = await coupleOf(c, c.get("userId"));
   if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);

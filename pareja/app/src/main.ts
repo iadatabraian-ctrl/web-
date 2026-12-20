@@ -1536,15 +1536,15 @@ function outingDetailOverlay() {
   const photo = o.cover
     ? `<div class="mphoto" data-view-photo="0" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>`
     : `<div class="mphoto noimg"><div class="mh">${ICON("corazon")}</div></div>`;
-  const gal = S.detailPhotos.length > 1 ? `<div class="gal">${S.detailPhotos.map((id, i) => `<div class="gph" data-view-photo="${i}" style="background-image:url('${API}/photo/${id}?t=${getToken()}')"></div>`).join("")}</div>` : "";
+  const gal = S.detailPhotos.length > 1 ? `<div class="gal">${S.detailPhotos.map((id, i) => `<div class="gph${i === 0 ? " cov" : ""}" data-pid="${id}" data-view-photo="${i}" style="background-image:url('${API}/photo/${id}?t=${getToken()}')"></div>`).join("")}</div>` : "";
   const addp = S.photosEnabled ? `<input type="file" id="addPhotos" accept="image/*" multiple style="display:none"><button class="maddp" data-act="add-photos" id="addPhotosBtn">+ Fotos</button>` : "";
   return `<div class="ovl mdetovl" data-act="close-detail"><div class="mcard2">${photo}
     <button class="mclose" data-act="close-detail" aria-label="Cerrar">‹</button>${addp}
     <div class="mdet2">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:19px;font-weight:800">${esc(o.title)}</div><div style="font-size:13px;color:#8A8065;white-space:nowrap">${fmtDate(o.taken_at)}</div></div>
-    ${o.note ? `<div style="font-size:14.5px;line-height:1.4;color:#5A5040">${esc(o.note)}</div>` : ""}
+    ${o.note ? `<div class="note2" style="font-size:14px;line-height:1.35;color:#5A5040">${esc(o.note)}</div>` : ""}
     ${o.lat != null ? `<div style="font-size:12.5px;color:#8A8065;display:inline-flex;align-items:center;gap:5px">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="14" height="14"')} <span data-oaddr="${o.lat},${o.lng}">Guardada en el mapa de recuerdos</span></div>` : ""}
-    ${gal}<div class="amsg" id="addPhotosMsg" style="text-align:left;color:#8A8065"></div>
+    ${gal}${S.detailPhotos.length > 1 ? `<div class="ghint">Mantén presionada una foto y arrástrala al inicio: será la portada</div>` : ""}<div class="amsg" id="addPhotosMsg" style="text-align:left;color:#8A8065"></div>
     <div class="mact">${o.lat != null ? `<button class="opt" data-act="detail-map">Ver en mapa</button>` : ""}<button class="sec2" data-edit-outing="${o.id}">Editar</button><button class="sec2 rmv" data-del-outing="${o.id}">Eliminar</button></div>
   </div></div></div>`;
 }
@@ -1938,6 +1938,41 @@ async function delOuting(id: string) {
   await loadOutings(); renderTab();
 }
 
+// Arrastrar una foto al inicio de la galería = portada. Se activa con pulsación larga.
+let dragEnd = 0;
+{
+  let el: HTMLElement | null = null, timer = 0, drag = false, sx = 0;
+  const reset = () => { clearTimeout(timer); if (el) { el.style.transform = ""; el.style.zIndex = ""; el.classList.remove("lift"); } el = null; drag = false; };
+  document.addEventListener("pointerdown", (e) => {
+    const g = (e.target as HTMLElement).closest(".gph") as HTMLElement | null;
+    if (!g || !g.dataset.pid || g.classList.contains("cov")) return;
+    el = g; sx = e.clientX; drag = false;
+    timer = window.setTimeout(() => { drag = true; el?.classList.add("lift"); navigator.vibrate?.(12); }, 380);
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!el) return;
+    if (!drag) { if (Math.abs(e.clientX - sx) > 10) clearTimeout(timer); return; }
+    el.style.transform = `translateX(${e.clientX - sx}px) scale(1.12)`; el.style.zIndex = "5";
+  });
+  document.addEventListener("touchmove", (e) => { if (drag) e.preventDefault(); }, { passive: false });
+  const up = async (e: PointerEvent) => {
+    if (!el) return; const wasDrag = drag; const pid = el.dataset.pid!;
+    const first = el.parentElement?.querySelector<HTMLElement>(".gph.cov");
+    const toStart = wasDrag && first && e.clientX < first.getBoundingClientRect().right;
+    reset();
+    if (wasDrag) dragEnd = Date.now();
+    if (toStart && S.detailOuting) {
+      const o = S.detailOuting;
+      S.detailPhotos = [pid, ...S.detailPhotos.filter((x) => x !== pid)]; o.cover = pid;
+      const lo = (S.outings ?? []).find((x) => x.id === o.id); if (lo) lo.cover = pid;
+      renderTab();
+      const r = await call<any>("POST", `/api/photos/${pid}/cover`, {});
+      if (r.status !== 200) toast("No se pudo cambiar la portada");
+    }
+  };
+  document.addEventListener("pointerup", up); document.addEventListener("pointercancel", () => reset());
+}
+
 // ---------- eventos ----------
 document.addEventListener("click", (e) => {
   const t = (e.target as HTMLElement).closest("[data-act],[data-nk],[data-qm],[data-tab],[data-pause],[data-mood],[data-pm],[data-cal],[data-edit-date],[data-df-icon],[data-df-remind],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo],[data-geo],[data-trips-who],[data-trip]") as HTMLElement | null;
@@ -1963,6 +1998,7 @@ document.addEventListener("click", (e) => {
   const geo = t.getAttribute("data-geo");
   if (geo) { const [la, lo] = geo.split(",").map(Number); if (S.outMap) S.outMap.jumpTo({ center: [lo, la], zoom: 17 }); const box = $("addrRes"); if (box) box.innerHTML = ""; const q = $("addrQ") as HTMLInputElement | null; if (q) q.value = t.textContent ?? ""; return; }
   const vp = t.getAttribute("data-view-photo");
+  if (vp != null && Date.now() - dragEnd < 400) return;
   if (vp != null) { const ids = S.detailPhotos.length ? S.detailPhotos.slice() : (S.detailOuting?.cover ? [S.detailOuting.cover] : []); if (ids.length) { S.viewer = { ids, i: Math.min(+vp, ids.length - 1), confirm: false, busy: false }; renderTab(); } return; }
   const eou = t.getAttribute("data-edit-outing"); if (eou) { const o = (S.outings ?? []).find((x) => x.id === eou) ?? S.detailOuting; if (o) { S.editOuting = o; S.addOuting = false; S.detailOuting = null; S.newOutingPos = o.lat != null ? { lat: o.lat, lng: o.lng! } : null; renderTab(); } return; }
   const pi = t.getAttribute("data-pick-icon"); if (pi) { S.newIcon = pi; document.querySelectorAll(".iconopt").forEach((b) => b.classList.remove("sel")); t.classList.add("sel"); return; }
