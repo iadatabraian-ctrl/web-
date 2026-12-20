@@ -563,7 +563,7 @@ nav button{gap:3px;min-height:46px}nav button::after{display:none}
 
 
 /* Detalle de momento: tarjeta flotante (70% de la pantalla). Arriba queda visible la pantalla anterior; la foto no llega al borde y la información va abajo. */
-.mdetovl{align-items:flex-end;justify-content:center;padding:0 12px calc(86px + env(safe-area-inset-bottom));box-sizing:border-box}
+.mdetovl{top:0;height:100%;align-items:flex-end;justify-content:center;padding:0 12px 12px;box-sizing:border-box}
 .mcard2{position:relative;width:100%;height:70%;border-radius:28px;overflow:hidden;background:#FFEBD0;box-shadow:0 14px 40px rgba(0,0,0,.25);animation:screenIn .18s ease-out}
 .mphoto{position:absolute;inset:0;background-size:cover;background-position:center}
 .mphoto.noimg{display:flex;align-items:flex-start;justify-content:center;padding-top:16%}.mphoto .mh img,.mphoto .mh svg{width:64px;height:64px}
