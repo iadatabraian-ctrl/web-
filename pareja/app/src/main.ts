@@ -856,13 +856,10 @@ function miniHtml() {
 function mapaScreen() {
   return `<div class="screen">
     <div id="map"></div>
-    <div class="distchip" id="distchip" style="display:none"></div>
-    <button class="trailbtn" data-act="open-trips" id="trailbtn">${SVG.route} Recorridos</button>
-    <button class="trailbtn addpl" data-act="add-place">${SVG.plus} Lugar</button>
-    <button class="trailbtn rfr" data-act="refresh-live" id="rfrbtn">↻ Actualizar</button>
-    <button class="trailbtn srch" data-act="open-search">🔍 Buscar</button>
+    <button class="srchbarbtn" data-act="open-search">🔍 <span>Buscar una dirección o lugar</span></button>
+    <button class="rbtn rfr" data-act="refresh-live" id="rfrbtn" aria-label="Actualizar ubicación">↻</button>
+    <button class="rbtn addpl" data-act="add-place" aria-label="Agregar un lugar">${SVG.plus}</button>
     <div class="trailinfo" id="trailinfo" style="display:none"></div>
-    <div class="notechip" id="notechip" style="display:none">Ubicaciones reales por GPS</div>
     <div class="sheet"><div class="grab"></div><div class="mini">${miniHtml()}</div></div>
   </div>`;
 }
@@ -1097,7 +1094,7 @@ function stopOwnWatch() { if (ownWatch != null) { navigator.geolocation.clearWat
 let refreshing = false;
 async function refreshLive(manual = false) {
   if (!S.me || refreshing) return; refreshing = true;
-  const btn = $("rfrbtn"); if (btn) { btn.textContent = "Actualizando…"; btn.setAttribute("disabled", ""); }
+  const btn = $("rfrbtn"); if (btn) { btn.textContent = "…"; btn.setAttribute("disabled", ""); }
   try {
     net.off = false;
     stopOwnWatch(); startOwnWatch();
@@ -1110,7 +1107,7 @@ async function refreshLive(manual = false) {
     if (manual) { S.userMoved = false; fitView(); }
     trailAt = 0; await tick();
     if (manual) toast("Ubicación actualizada");
-  } finally { refreshing = false; const b = $("rfrbtn"); if (b) { b.textContent = "↻ Actualizar"; b.removeAttribute("disabled"); } }
+  } finally { refreshing = false; const b = $("rfrbtn"); if (b) { b.textContent = "↻"; b.removeAttribute("disabled"); } }
 }
 if (Capacitor.isNativePlatform()) CapApp.addListener("appStateChange", (st) => { if (st.isActive) refreshLive(false); else stopOwnWatch(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshLive(false); });
