@@ -95,6 +95,7 @@ const S = {
   myMood: null as string | null,
   partnerMood: null as string | null,
   settings: false,
+  notifOpen: false,
   inbox: false,
   ovSig: "",
   inboxItems: null as null | { id: number; kind: string; title: string; body: string; ts: number; read: number }[],
@@ -536,7 +537,7 @@ function renderTab() {
     const html = `<span class="nface${tg ? " tg" : ""}"><img src="icons/leon${tg ? "_hug" : ""}.png" alt=""><img src="icons/terrier${tg ? "_hug" : ""}.png" alt=""></span><span>Nosotros</span>`;
     if (nb && nb.dataset.f !== String(tg)) { nb.innerHTML = html; nb.dataset.f = String(tg); }
   }
-  $("nav")!.style.display = S.viewer || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm ? "none" : "";
+  $("nav")!.style.display = S.settings || S.viewer || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm ? "none" : "";
   const chip = $("chip");
   if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); const nc = h.firstElementChild as HTMLElement; if (nc.outerHTML !== chip.outerHTML) chip.replaceWith(nc); }
   if (S.person) paintPerson();
@@ -1441,6 +1442,7 @@ function salidasScreen() {
     const hint = !S.outings.length
       ? `<div class="emptybox" style="margin-top:12px">Todavía no hay recuerdos en el mapa. Agrega una salida y elige dónde fue.</div>`
       : noLoc.length ? `<button class="cancel" data-edit-outing="${noLoc[0].id}" style="min-height:40px;font-size:13px;margin:10px 0 84px">${noLoc.length === 1 ? "1 salida sin ubicación" : noLoc.length + " salidas sin ubicación"} · toca para ubicarla</button>` : "";
+    if (S.outings.length) return `<div class="screen mapfill">${head}<div class="memmap" id="memMap"></div></div>${fab}`;
     return `<div class="screen scroll">${head}<div class="memmap" id="memMap"></div>${hint}</div>${fab}`;
   }
   if (!S.outings.length) return `<div class="screen scroll">${head}${emptyState("cam", "Todavía no hay salidas", "Guarden su primera salida juntos. Cuando actives las fotos, suma imágenes.")}</div>${fab}`;
@@ -1745,19 +1747,19 @@ async function otaCheck(manual = false) {
   try {
     const info = await CapApp.getInfo();
     const cur = await CapacitorUpdater.current();
-    otaLog("Buscando…");
+    otaLog("Buscando actualizaciones…");
     const r = await call<{ version?: string; url?: string; minNative?: number }>("GET", "/api/ota/latest");
-    if (r.status !== 200 || !r.data) { otaLog("Sin respuesta del servidor (" + r.status + ")"); return; }
+    if (r.status !== 200 || !r.data) { otaLog("No se pudo consultar si hay actualización (servidor: " + r.status + "). Se reintenta al abrir la app."); return; }
     const m = r.data;
-    if (!m.version || !m.url) { otaLog("No hay actualización publicada"); return; }
-    if (m.version === cur.bundle.version) { otaLog("Al día · " + m.version); return; }
-    if ((m.minNative ?? 0) > Number(info.build)) { otaLog("Requiere una APK más nueva"); return; }
-    otaLog("Descargando " + m.version + "…");
+    if (!m.version || !m.url) { otaLog("No hay actualizaciones nuevas"); return; }
+    if (m.version === cur.bundle.version) { otaLog("Todo al día · versión " + m.version); return; }
+    if ((m.minNative ?? 0) > Number(info.build)) { otaLog("Esta actualización necesita instalar la app nueva (APK)"); return; }
+    otaLog("Descargando actualización " + m.version + "…");
     const b = await CapacitorUpdater.download({ url: m.url, version: m.version });
     await CapacitorUpdater.next({ id: b.id });
-    otaLog("Lista " + m.version + " · se aplica al cerrar y volver a abrir la app");
+    otaLog("Actualización " + m.version + " descargada · se aplica al cerrar y volver a abrir la app");
     if (manual) await CapacitorUpdater.set({ id: b.id }).catch(() => { });
-  } catch (e: any) { otaLog("Error: " + String(e?.message ?? e).slice(0, 120)); }
+  } catch (e: any) { otaLog("Falló la actualización. Detalle: " + String(e?.message ?? e).slice(0, 260)); }
 }
 async function loadVersions() {
   let mine = "web";
@@ -1772,12 +1774,12 @@ async function loadVersions() {
 }
 function settingsOverlay() {
   const on = S.sharing;
-  return `<div class="ovl" data-act="close-settings"><div class="psheet full">
-    <div style="font-size:19px;font-weight:800">Ajustes y privacidad</div>
+  return `<div class="ovl" data-act="close-settings"><div class="psheet full sfull">
+    <div class="shead"><button class="sback" data-act="close-settings" aria-label="Volver">‹</button><div style="font-size:19px;font-weight:800">Ajustes y privacidad</div></div>
     <div class="setrow" data-act="toggle"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Compartir mi ubicación</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${on ? (S.partner?.name ?? "La otra persona") + " te ve en vivo" : "Sin compartir · nadie te ve ahora"}</div></div><div class="sw${on ? " on" : ""}"><i></i></div></div>
     <div class="setrow" data-act="open-places"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Mis lugares</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${(S.places ?? []).length ? (S.places ?? []).length + " guardados" : "Casa, trabajo, favoritos"} · editar o eliminar</div></div><span style="font-size:20px;color:#B8B29A">›</span></div>
     <div style="font-size:13px;font-weight:800;color:#8A8065;margin:6px 2px 0">Avisos (notificaciones)</div>
-    ${(() => { const n = S.notif ?? { master: true, hug: true, msg: true, near: true, places: true, stop: true, dates: true }; const row = (k: string, t: string, sub: string, dis = false) => `<div class="setrow${dis ? " dis" : ""}" data-nk="${k}"><div style="min-width:0"><div style="font-weight:800;font-size:15px">${t}</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${sub}</div></div><div class="sw${(n as any)[k] ? " on" : ""}"><i></i></div></div>`; const d = !n.master; return row("master", "Todos los avisos", n.master ? "Prendidos" : "Apagados · no te llega ninguno") + row("hug", "Abrazos", "Cuando te mandan un abrazo", d) + row("msg", "Avisos escritos", "“Ya estoy lista”, “Estoy afuera”…", d) + row("near", "Estamos cerca", "Cuando están a menos de 100 m", d) + row("places", "Llegadas y salidas", "Cuando llega o sale de un lugar guardado", d) + row("stop", "Dejó de compartir", "Cuando apaga su ubicación", d) + row("dates", "Fechas", "Recordatorios del calendario", d); })()}
+    ${(() => { const n = S.notif ?? { master: true, hug: true, msg: true, near: true, places: true, stop: true, dates: true }; const row = (k: string, t: string, sub: string, dis = false) => `<div class="setrow${dis ? " dis" : ""}" data-nk="${k}"><div style="min-width:0"><div style="font-weight:800;font-size:15px">${t}</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${sub}</div></div><div class="sw${(n as any)[k] ? " on" : ""}"><i></i></div></div>`; const d = !n.master; const keys = ["hug", "msg", "near", "places", "stop", "dates"]; const onN = keys.filter((k) => (n as any)[k]).length; const list = row("hug", "Abrazos", "Cuando te mandan un abrazo", d) + row("msg", "Avisos escritos", "“Ya estoy lista”, “Estoy afuera”…", d) + row("near", "Estamos cerca", "Cuando están a menos de 100 m", d) + row("places", "Llegadas y salidas", "Cuando llega o sale de un lugar guardado", d) + row("stop", "Dejó de compartir", "Cuando apaga su ubicación", d) + row("dates", "Fechas", "Recordatorios del calendario", d); return row("master", "Todos los avisos", n.master ? "Prendidos" : "Apagados · no te llega ninguno") + `<div class="setrow${d ? " dis" : ""}" data-act="toggle-notif-list"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Elegir qué avisos recibir</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${onN} de ${keys.length} prendidos</div></div><span class="chev${S.notifOpen ? " open" : ""}">›</span></div>` + (S.notifOpen ? `<div class="sublist">${list}</div>` : ""); })()}
     <div style="font-size:13px;font-weight:800;color:#8A8065;margin:6px 2px 0">Versión de la app</div>
     <div class="setrow" style="cursor:default"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Mi versión: ${esc(S.ver?.mine ?? "…")}</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${esc(S.partner?.name ?? "La otra persona")}: ${esc(S.ver ? (S.ver.partner ?? "aún no reportó") : "…")}</div></div></div>
     <div class="setrow" data-act="ota-now"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Buscar actualización</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${esc(localStorage.getItem("near_ota") ?? "Toca para buscar ahora")}</div></div></div>
@@ -2013,6 +2015,7 @@ document.addEventListener("click", (e) => {
   if (act === "close-inbox") { S.inbox = false; renderTab(); loadInbox(false); return; }
   if (act === "open-settings") { S.settings = true; renderTab(); loadVersions(); call<any>("GET", "/api/notif").then((r) => { if (r.status === 200) { S.notif = r.data; if (S.settings) renderTab(); } }); }
   else if (act === "close-settings") { S.settings = false; renderTab(); }
+  else if (act === "toggle-notif-list") { S.notifOpen = !S.notifOpen; renderTab(); }
   else if (act === "open-pause") { S.settings = false; S.sheetPause = true; renderTab(); }
   else if (act === "close-pause") { S.sheetPause = false; renderTab(); }
   else if (act === "toggle") { S.settings = false; setSharing(!S.sharing); }
