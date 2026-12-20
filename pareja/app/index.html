@@ -584,6 +584,20 @@ nav button .nic{width:30px;height:30px;object-fit:contain;flex:none;transition:t
 nav button.on .nic{transform:scale(1.12)}
 nav button .nface{height:30px}
 nav button{min-height:54px}
+
+/* Barra con burbuja: la pestaña activa sube en un círculo con aro, el resto queda en la barra. */
+nav{position:relative;overflow:visible;margin-top:30px;padding:8px 8px 8px;border-radius:24px}
+nav button{position:relative;overflow:visible;min-height:50px;justify-content:flex-end}
+nav button span:not(.nface){color:#8A8680;font-weight:600}
+nav button.on span:not(.nface){color:#2B2822;font-weight:800}
+nav button .nic,nav button .nface{transition:transform .28s cubic-bezier(.34,1.56,.64,1),box-shadow .2s,background .2s}
+nav button.on .nic,nav button.on .nface{transform:translateY(-36px);width:52px;height:52px;box-sizing:border-box;border-radius:50%;background:#fff;border:3px solid #F26552;box-shadow:0 0 0 6px #FFFDF9,0 8px 16px rgba(242,101,82,.28);margin-bottom:-24px}
+nav button.on .nic{padding:7px}
+nav button.on .nface{display:flex;align-items:center;justify-content:center}
+nav button.on .nface img{width:22px;height:22px;transform:none}
+nav button.on .nface img+img{margin-left:-6px}
+nav button.on .nface.tg::after{margin-top:-30px}
+nav button:not(.on) .nic{width:28px;height:28px;margin-bottom:1px}
 </style>
 </head>
 <body><div id="app"><div class="boot" id="boot"><div class="authlogo"><img src="icons/pin.png" alt=""></div><h1 class="authttl">Near</h1><div class="bdots"><i></i><i></i><i></i></div><div class="bmsg" id="bmsg">Cargando…</div></div></div><script type="module" src="/src/main.ts"></script></body>
