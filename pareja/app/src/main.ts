@@ -107,7 +107,7 @@ const S = {
   imp: null as null | { groups: { title: string; takenAt: number; lat: number | null; lng: number | null; files: File[] }[]; busy: boolean; msg: string },
   editPlace: null as Place | null,
   editOuting: null as Outing | null,
-  salidasView: "lista" as "lista" | "mapa",
+  salidasView: "mapa" as "lista" | "mapa",
   camPhoto: null as File | null,
   weeksN: 6 as 6 | 12,
   hist: null as null | { open: boolean; data: any },
