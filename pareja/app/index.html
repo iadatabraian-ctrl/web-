@@ -575,6 +575,15 @@ textarea.field{resize:none;min-height:70px;font-family:inherit}
 
 nav button span{display:block;font-size:11px;font-weight:700;line-height:1}
 nav button{gap:3px;min-height:46px}nav button::after{display:none}
+
+/* Detalle de momento: capa propia a pantalla completa (tapa el encabezado y la pantalla de atrás), solo deja visible la barra de abajo */
+.mdetovl{position:fixed!important;left:0;right:0;top:0;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:#FFFDF9}
+.mdetovl .mphoto{top:0}
+.psheet.mdet2{padding-bottom:22px}
+nav{position:relative;z-index:70}
+.psheet.mdet2{flex:none;max-height:none;overflow:visible}
+.mdetovl{inset:0 0 calc(76px + env(safe-area-inset-bottom)) 0!important}
+.mdetovl{height:auto!important}
 </style>
 </head>
 <body><div id="app"><div class="boot" id="boot"><div class="authlogo"><img src="icons/pin.png" alt=""></div><h1 class="authttl">Near</h1><div class="bdots"><i></i><i></i><i></i></div><div class="bmsg" id="bmsg">Cargando…</div></div></div><script type="module" src="/src/main.ts"></script></body>
