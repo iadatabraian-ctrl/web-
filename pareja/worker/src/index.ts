@@ -47,7 +47,14 @@ async function notifOn(env: Env, userId: string, kind: NKind): Promise<boolean> 
   const r = await env.DB.prepare("SELECT master,hug,msg,near,places,stop,dates FROM notif_prefs WHERE user_id = ?").bind(userId).first<Record<string, number>>();
   return !r || (r.master === 1 && r[kind] === 1);
 }
+// Bandeja de mensajes: se guarda siempre (aunque el aviso push esté apagado) y se limpia lo de más de 60 días.
+async function saveInbox(env: Env, userId: string, kind: NKind, title: string, body: string) {
+  const t = Date.now();
+  await env.DB.prepare("INSERT INTO inbox (user_id,kind,title,body,ts,read) VALUES (?,?,?,?,?,0)").bind(userId, kind, title, body, t).run();
+  if (Math.random() < 0.05) await env.DB.prepare("DELETE FROM inbox WHERE ts < ?").bind(t - 60 * 86400_000).run();
+}
 async function pushToUser(env: Env, userId: string, kind: NKind, title: string, body: string) {
+  await saveInbox(env, userId, kind, title, body).catch(() => {});
   if (!env.FCM_SA || !(await notifOn(env, userId, kind))) return;
   const toks = await env.DB.prepare("SELECT token FROM device_tokens WHERE user_id = ?").bind(userId).all<{ token: string }>();
   const list = (toks.results ?? []).map((t) => t.token); if (!list.length) return;
@@ -55,9 +62,10 @@ async function pushToUser(env: Env, userId: string, kind: NKind, title: string, 
   for (const d of dead) await env.DB.prepare("DELETE FROM device_tokens WHERE token = ?").bind(d).run();
 }
 async function pushToPartner(c: { env: Env }, fromUserId: string, kind: NKind, title: string, body: string) {
-  if (!c.env.FCM_SA) return;
   const cid = await coupleOf(c, fromUserId); if (!cid) return;
   const pid = await partnerId(c, fromUserId, cid); if (!pid) return;
+  await saveInbox(c.env, pid, kind, title, body).catch(() => {});
+  if (!c.env.FCM_SA) return;
   if (!(await notifOn(c.env, pid, kind))) return;
   const toks = await c.env.DB.prepare("SELECT token FROM device_tokens WHERE user_id = ?").bind(pid).all<{ token: string }>();
   const list = (toks.results ?? []).map((t) => t.token);
@@ -241,6 +249,16 @@ app.get("/api/sharing", async (c) => {
 });
 
 // Versión de la app que usa cada uno (se muestra en Ajustes).
+app.get("/api/inbox", async (c) => {
+  const id = c.get("userId");
+  const r = await c.env.DB.prepare("SELECT id,kind,title,body,ts,read FROM inbox WHERE user_id = ? ORDER BY ts DESC LIMIT 100").bind(id).all();
+  const un = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM inbox WHERE user_id = ? AND read = 0").bind(id).first<{ n: number }>();
+  return c.json({ items: r.results ?? [], unread: un?.n ?? 0 });
+});
+app.post("/api/inbox/read", async (c) => {
+  await c.env.DB.prepare("UPDATE inbox SET read = 1 WHERE user_id = ? AND read = 0").bind(c.get("userId")).run();
+  return c.json({ ok: true });
+});
 app.put("/api/app-version", async (c) => {
   const b = await c.req.json<{ version?: string }>().catch(() => ({} as { version?: string }));
   const v = typeof b.version === "string" ? b.version.trim().slice(0, 24) : "";
