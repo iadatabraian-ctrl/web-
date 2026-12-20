@@ -574,11 +574,16 @@ nav button{gap:3px;min-height:46px}nav button::after{display:none}
 #stage.noanim .ovl,#stage.noanim .psheet,#stage.noanim .mcard2,#stage.noanim .tripfull{animation:none!important;transition:none!important}
 
 nav button .nface{display:flex;align-items:center;justify-content:center;height:24px;width:auto}
-nav button .nface img{width:26px;height:26px;object-fit:contain;filter:grayscale(.35) opacity(.85);transition:filter .2s,transform .3s}
+nav button .nface img{width:28px;height:28px;object-fit:contain;transition:transform .3s}
 nav button .nface img+img{margin-left:-9px}
-nav button.on .nface img{filter:none;transform:scale(1.08)}
+nav button.on .nface img{transform:scale(1.1)}
 nav button .nface.tg::after{content:"❤";position:absolute;font-size:9px;margin-top:-22px;color:#F7634A}
 nav button .nface{position:relative}
+
+nav button .nic{width:30px;height:30px;object-fit:contain;flex:none;transition:transform .3s}
+nav button.on .nic{transform:scale(1.12)}
+nav button .nface{height:30px}
+nav button{min-height:54px}
 </style>
 </head>
 <body><div id="app"><div class="boot" id="boot"><div class="authlogo"><img src="icons/pin.png" alt=""></div><h1 class="authttl">Near</h1><div class="bdots"><i></i><i></i><i></i></div><div class="bmsg" id="bmsg">Cargando…</div></div></div><script type="module" src="/src/main.ts"></script></body>

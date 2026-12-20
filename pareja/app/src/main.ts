@@ -501,10 +501,10 @@ function appView() {
     <div id="offbar" style="display:none">Sin conexión · mostrando lo último guardado</div>
     <div id="stage"></div>
     <nav id="nav">
-      <button data-tab="mapa">${NAV.mapa}<span>Mapa</span></button>
-      <button data-tab="salidas">${NAV.salidas}<span>Momentos</span></button>
-      <button data-tab="fechas">${NAV.fechas}<span>Fechas</span></button>
-      <button data-tab="nosotros">${NAV.nosotros}<span>Nosotros</span></button>
+      <button data-tab="mapa"><img class="nic" src="icons/leon_pin.png" alt=""><span>Mapa</span></button>
+      <button data-tab="salidas"><img class="nic" src="icons/terrier_cam.png" alt=""><span>Momentos</span></button>
+      <button data-tab="fechas"><img class="nic" src="icons/calendario.png" alt=""><span>Fechas</span></button>
+      <button data-tab="nosotros"><span class="nface"><img src="icons/leon.png" alt=""><img src="icons/terrier.png" alt=""></span><span>Nosotros</span></button>
     </nav>`;
   hydrateCache();
   paintOffline();
