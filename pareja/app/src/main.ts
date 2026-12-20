@@ -1524,20 +1524,18 @@ async function viewerDelete() {
 function outingDetailOverlay() {
   const o = S.detailOuting!;
   const photo = o.cover
-    ? `<div class="detph" data-view-photo="0" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>`
-    : `<div class="detph noimg">${ICON("corazon")}</div>`;
+    ? `<div class="mphoto" data-view-photo="0" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>`
+    : `<div class="mphoto noimg"><div class="mh">${ICON("corazon")}</div></div>`;
   const gal = S.detailPhotos.length > 1 ? `<div class="gal">${S.detailPhotos.map((id, i) => `<div class="gph" data-view-photo="${i}" style="background-image:url('${API}/photo/${id}?t=${getToken()}')"></div>`).join("")}</div>` : "";
   const extra = (S.photosEnabled ? `<input type="file" id="addPhotos" accept="image/*" multiple style="display:none"><button class="cancel" data-act="add-photos" id="addPhotosBtn">${SVG.plus.replace('stroke="#4A3F2E"', 'stroke="currentColor"').replace('width="18" height="18"', 'width="15" height="15"')} Agregar fotos</button><div class="amsg" id="addPhotosMsg" style="text-align:left;color:#8A8065"></div>` : "");
-  return `<div class="ovl" data-act="close-detail"><div class="psheet mdet">
+  return `<div class="ovl mdetovl" data-act="close-detail">${photo}
     <button class="mclose" data-act="close-detail" aria-label="Cerrar">‹</button>
-    ${photo}${gal}
-    <div class="minfo">
+    <div class="psheet mdet2">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:20px;font-weight:800">${esc(o.title)}</div><div style="font-size:13px;color:#8A8065;white-space:nowrap">${fmtDate(o.taken_at)}</div></div>
     ${o.note ? `<div style="font-size:15px;line-height:1.5;color:#5A5040">${esc(o.note)}</div>` : ""}
-    ${extra}
     ${o.lat != null ? `<div style="font-size:12.5px;color:#8A8065;display:inline-flex;align-items:center;gap:5px">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="14" height="14"')} <span data-oaddr="${o.lat},${o.lng}">Guardada en el mapa de recuerdos</span></div>` : ""}
+    ${gal}${extra}
     <div class="mact">${o.lat != null ? `<button class="opt" data-act="detail-map">Ver en mapa</button>` : ""}<button class="sec2" data-edit-outing="${o.id}">Editar</button><button class="sec2 rmv" data-del-outing="${o.id}">Eliminar</button></div>
-    </div>
   </div></div>`;
 }
 
