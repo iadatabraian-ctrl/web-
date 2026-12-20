@@ -113,6 +113,7 @@ const S = {
   memMap: null as any,
   newIcon: "casa",
   notif: null as null | { master: boolean; hug: boolean; msg: boolean; near: boolean; places: boolean; stop: boolean; dates: boolean },
+  userMoved: false,
   myPos: null as { lat: number; lng: number; accuracy: number } | null,
   partnerLoc: null as PLoc,
   places: null as Place[] | null,
@@ -916,7 +917,9 @@ function initMap() {
     el.replaceWith(S.map.getContainer()); S.map.resize(); drawPlaceMarkers(); refreshMarkers(false); paintTrail(false); return;
   }
   const map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/liberty", center: [-56.1881, -34.9078], zoom: 13, attributionControl: { compact: true } as any });
-  S.map = map;
+  S.map = map; S.userMoved = false;
+  // Si movés o hacés zoom vos, el mapa deja de reencuadrarse solo hasta que toques "Actualizar".
+  for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) map.on(ev as any, (e: any) => { if (e?.originalEvent) S.userMoved = true; });
   { // Mantener apretado un punto del mapa: nuevo lugar ahí.
     let lp: number | undefined; const clr = () => { if (lp) { clearTimeout(lp); lp = undefined; } };
     map.on("touchstart", (e: any) => { clr(); if (e.points && e.points.length > 1) return; lp = window.setTimeout(() => { lp = undefined; S.newPlacePos = { lat: e.lngLat.lat, lng: e.lngLat.lng }; S.addPlace = true; S.editPlace = null; try { navigator.vibrate?.(25); } catch { } renderTab(); }, 650); });
@@ -1048,7 +1051,7 @@ function refreshMarkers(fit = true) {
   const nc = $("notechip"); if (nc) nc.style.display = S.myPos ? "block" : "none";
   const mini = document.querySelector(".mini"); if (mini) mini.innerHTML = miniHtml();
   refreshAddrs();
-  if (fit) fitView();
+  if (fit && !S.userMoved) fitView();
 }
 function fitView() {
   if (!S.map) return;
@@ -1089,6 +1092,7 @@ async function refreshLive(manual = false) {
       new Promise<void>((ok) => navigator.geolocation?.getCurrentPosition((p) => { ownAt = Date.now(); onOwnPoint({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }); if (S.map && S.myPos) S.map.easeTo({ center: [p.coords.longitude, p.coords.latitude], duration: 400 }); ok(); }, () => ok(), { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }) ?? ok()),
       new Promise<void>((ok) => setTimeout(ok, 9000)),
     ]);
+    if (manual) { S.userMoved = false; fitView(); }
     trailAt = 0; await tick();
     if (manual) toast("Ubicación actualizada");
   } finally { refreshing = false; const b = $("rfrbtn"); if (b) { b.textContent = "↻ Actualizar"; b.removeAttribute("disabled"); } }
