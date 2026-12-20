@@ -9,7 +9,8 @@
     "CapacitorUpdater": {
       "autoUpdate": false,
       "appReadyTimeout": 15000,
-      "resetWhenUpdate": true
+      "resetWhenUpdate": true,
+      "statsUrl": ""
     }
   }
 }
