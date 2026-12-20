@@ -240,6 +240,21 @@ app.get("/api/sharing", async (c) => {
   return c.json({ mine, partner });
 });
 
+// Versión de la app que usa cada uno (se muestra en Ajustes).
+app.put("/api/app-version", async (c) => {
+  const b = await c.req.json<{ version?: string }>().catch(() => ({} as { version?: string }));
+  const v = typeof b.version === "string" ? b.version.trim().slice(0, 24) : "";
+  if (!v) return c.json({ error: "versión inválida" }, 400);
+  await c.env.DB.prepare("INSERT INTO app_versions (user_id,version,updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET version=excluded.version,updated_at=excluded.updated_at").bind(c.get("userId"), v, now()).run();
+  return c.json({ ok: true });
+});
+app.get("/api/app-version", async (c) => {
+  const id = c.get("userId");
+  const mine = await c.env.DB.prepare("SELECT version,updated_at FROM app_versions WHERE user_id = ?").bind(id).first();
+  const cid = await coupleOf(c, id); const pid = cid ? await partnerId(c, id, cid) : null;
+  const partner = pid ? await c.env.DB.prepare("SELECT version,updated_at FROM app_versions WHERE user_id = ?").bind(pid).first() : null;
+  return c.json({ mine, partner });
+});
 app.get("/api/notif", async (c) => {
   const r = await c.env.DB.prepare("SELECT master,hug,msg,near,places,stop,dates FROM notif_prefs WHERE user_id = ?").bind(c.get("userId")).first<Record<string, number>>();
   const v = r ?? { master: 1, hug: 1, msg: 1, near: 1, places: 1, stop: 1, dates: 1 };

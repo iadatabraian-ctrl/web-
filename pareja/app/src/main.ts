@@ -113,6 +113,7 @@ const S = {
   outMap: null as any,
   memMap: null as any,
   newIcon: "casa",
+  ver: null as null | { mine: string; partner: string | null },
   notif: null as null | { master: boolean; hug: boolean; msg: boolean; near: boolean; places: boolean; stop: boolean; dates: boolean },
   userMoved: false,
   myPos: null as { lat: number; lng: number; accuracy: number } | null,
@@ -404,7 +405,7 @@ async function home() {
   if (Capacitor.isNativePlatform() && !(await setupState()).ok) return setupView();
   if (net.off) loadSharing(); else await loadSharing();
   appView();
-  initPush();
+  initPush(); loadVersions();
   initViewportVar();
 }
 
@@ -1678,6 +1679,17 @@ function pauseOverlay() {
     <button class="cancel" data-act="close-pause">Cancelar</button>
   </div></div>`;
 }
+async function loadVersions() {
+  let mine = "web";
+  try { if (Capacitor.isNativePlatform()) mine = (await CapApp.getInfo()).version; } catch { }
+  S.ver = { mine, partner: S.ver?.partner ?? null };
+  if (S.settings) renderTab();
+  try {
+    if (mine !== "web") await call("PUT", "/api/app-version", { version: mine });
+    const r = await call<any>("GET", "/api/app-version");
+    if (r.status === 200) { S.ver = { mine, partner: r.data?.partner?.version ?? null }; if (S.settings) renderTab(); }
+  } catch { }
+}
 function settingsOverlay() {
   const on = S.sharing;
   return `<div class="ovl" data-act="close-settings"><div class="psheet">
@@ -1686,6 +1698,8 @@ function settingsOverlay() {
     <div class="setrow" data-act="open-places"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Mis lugares</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${(S.places ?? []).length ? (S.places ?? []).length + " guardados" : "Casa, trabajo, favoritos"} · editar o eliminar</div></div><span style="font-size:20px;color:#B8B29A">›</span></div>
     <div style="font-size:13px;font-weight:800;color:#8A8065;margin:6px 2px 0">Avisos (notificaciones)</div>
     ${(() => { const n = S.notif ?? { master: true, hug: true, msg: true, near: true, places: true, stop: true, dates: true }; const row = (k: string, t: string, sub: string, dis = false) => `<div class="setrow${dis ? " dis" : ""}" data-nk="${k}"><div style="min-width:0"><div style="font-weight:800;font-size:15px">${t}</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${sub}</div></div><div class="sw${(n as any)[k] ? " on" : ""}"><i></i></div></div>`; const d = !n.master; return row("master", "Todos los avisos", n.master ? "Prendidos" : "Apagados · no te llega ninguno") + row("hug", "Abrazos", "Cuando te mandan un abrazo", d) + row("msg", "Avisos escritos", "“Ya estoy lista”, “Estoy afuera”…", d) + row("near", "Estamos cerca", "Cuando están a menos de 100 m", d) + row("places", "Llegadas y salidas", "Cuando llega o sale de un lugar guardado", d) + row("stop", "Dejó de compartir", "Cuando apaga su ubicación", d) + row("dates", "Fechas", "Recordatorios del calendario", d); })()}
+    <div style="font-size:13px;font-weight:800;color:#8A8065;margin:6px 2px 0">Versión de la app</div>
+    <div class="setrow" style="cursor:default"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Mi versión: ${esc(S.ver?.mine ?? "…")}</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${esc(S.partner?.name ?? "La otra persona")}: ${esc(S.ver ? (S.ver.partner ?? "aún no reportó") : "…")}</div></div></div>
     <div style="font-size:13px;font-weight:800;color:#8A8065;margin:6px 2px 0">Cómo funciona</div>
     <div class="priv"><div class="pic" style="background:linear-gradient(150deg,#E4F6DD,#C9ECBD)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3E8A4B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div><div class="tx">Los dos se ven igual. Nadie activa la ubicación del otro.</div></div>
     <div class="priv"><div class="pic" style="background:linear-gradient(150deg,#FFF0CE,#FFDF9E)">${SVG.bell}</div><div class="tx">Si dejas de compartir, a ${esc(S.partner?.name ?? "la otra persona")} le aparece que no compartes. Nada a escondidas.</div></div>
@@ -1877,7 +1891,7 @@ document.addEventListener("click", (e) => {
   if (qm) { sendQuick(qm); return; }
   const act = t.getAttribute("data-act");
   if (act === "send-msg") { const i = $("qmsg") as HTMLInputElement | null; if (i) sendQuick(i.value); return; }
-  if (act === "open-settings") { S.settings = true; renderTab(); call<any>("GET", "/api/notif").then((r) => { if (r.status === 200) { S.notif = r.data; if (S.settings) renderTab(); } }); }
+  if (act === "open-settings") { S.settings = true; renderTab(); loadVersions(); call<any>("GET", "/api/notif").then((r) => { if (r.status === 200) { S.notif = r.data; if (S.settings) renderTab(); } }); }
   else if (act === "close-settings") { S.settings = false; renderTab(); }
   else if (act === "open-pause") { S.settings = false; S.sheetPause = true; renderTab(); }
   else if (act === "close-pause") { S.sheetPause = false; renderTab(); }

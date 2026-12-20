@@ -101,3 +101,8 @@ CREATE TABLE IF NOT EXISTS near_alert (
   couple_id TEXT PRIMARY KEY,
   armed INTEGER NOT NULL DEFAULT 1
 );
+CREATE TABLE IF NOT EXISTS app_versions (
+  user_id TEXT PRIMARY KEY REFERENCES users(id),
+  version TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
