@@ -674,22 +674,21 @@ function personOverlay() {
   const bat = !isMe && p?.sharing && p.battery != null ? `<div class="pst"><b>${p.battery}%</b><span>Batería</span></div>` : "";
   const dist = !isMe && loc && S.myPos ? `<div class="pst"><b>${mTxt(haversine(S.myPos, loc))}</b><span>De distancia</span></div>` : "";
   const place = pl ? `<div class="pst"><b>${esc(pl.name)}</b><span>Lugar guardado</span></div>` : "";
-  const route = !isMe && loc ? `<button class="cancel" data-act="person-route">Cómo llegar</button>` : "";
+  const route = !isMe && loc ? `<button class="sec" data-act="person-route">Cómo llegar</button>` : "";
   const moods = isMe ? `<div class="ptit">Mi estado de ánimo</div><div class="moods">${([["", "Normal"], ["hug", "Cariñoso"], ["peek", "Curioso"], ["sleep", "Con sueño"]] as const).map(([k, l]) => `<button class="mood${(S.myMood ?? "") === k ? " on" : ""}" data-mood="${k}"><img src="icons/${myAnimal()}${k ? "_" + k : ""}.png" alt=""><span>${l}</span></button>`).join("")}</div>` : "";
   const hug = !isMe ? `<button class="opt hugbtn" data-act="send-hug"><img src="icons/${myAnimal()}_hug.png" alt="">Mandarle un abrazo</button>` : "";
   const g = S.who === "mari" ? "lista" : "listo";
   const quick = !isMe ? `<div class="ptit">Dejar un mensaje</div><div class="qrow"><input id="qmsg" class="qin" maxlength="80" placeholder="Escribe un mensaje…" autocomplete="off"><button type="button" class="qsend" data-act="send-msg">Enviar</button></div>` : "";
   return `<div class="ovl" data-act="close-person"><div class="psheet">
     <div class="phead"><div class="av" style="background:${isMe ? MEGRAD : PTGRAD}"><img class="an" src="icons/${isMe ? myAnimal() : ptAnimal()}${rk ? "_moto" : ""}.png" alt=""><span class="s" style="background:${dot}"></span></div><div><div class="pnm">${esc(name)}</div><div class="psub">${esc(status)}</div></div></div>
-    <div class="pnow"><div class="pn1">${loc ? "Ahora está en" : "Sin ubicación"}</div><div class="pn2" id="pAddr">Buscando dirección…</div><div class="pn3" id="pSince"></div></div>
-    ${bat || dist || place ? `<div class="pstats">${place}${bat}${dist}</div>` : ""}
+    <div class="pcard"><div class="pnow"><div class="pn1">${loc ? "Ahora está en" : "Sin ubicación"}</div><div class="pn2" id="pAddr">Buscando dirección…</div><div class="pn3" id="pSince"></div></div>
+    ${bat || dist || place ? `<div class="pstats">${place}${bat}${dist}</div>` : ""}</div>
     <div class="ptit">Recorrido de hoy</div>
     <div class="ptl" id="pTl"></div>
     ${moods}
     ${hug}
     ${quick}
-    <button class="opt" data-act="person-trail">Ver recorridos</button>
-    ${route}
+    <div class="prow2"><button class="sec" data-act="person-trail">Ver recorridos</button>${route}</div>
     <button class="cancel" data-act="close-person">Cerrar</button>
   </div></div>`;
 }
@@ -755,7 +754,8 @@ function tripsOverlay() {
     : !list.length ? `${emptyPet("No hay recorridos en las últimas 24 h. Aparecen cuando hay un traslado de más de 150 m.")}`
     : list.map((t, i) => `<button class="tcardx" data-trip="${i}"><div class="tmini" data-mi="${i}"></div><div class="ttx"><b data-tl="${i}">Recorrido</b><span>${hhmm(t.from)} – ${hhmm(t.to)} · ${durTxt(t.to - t.from)} · ${mTxt(t.m)}</span></div></button>`).join("");
   return `<div class="ovl" data-act="close-trips"><div class="psheet" style="max-height:92%">
-    <div class="ptit" style="font-size:16px">Recorridos · últimas 24 h</div>
+    <div class="ptit" style="font-size:20px">Recorridos</div>
+    ${list && list.length ? `<div class="tsum"><div><b>${mTxt(list.reduce((a, t) => a + t.m, 0))}</b><span>Recorridos hoy</span></div><div><b>${durTxt(list.reduce((a, t) => a + (t.to - t.from), 0))}</b><span>En movimiento</span></div><div><b>${list.length}</b><span>Traslados</span></div></div>` : ""}
     <div class="segx"><button class="${T.who === "me" ? "on" : ""}" data-trips-who="me">Tú</button><button class="${T.who === "pt" ? "on" : ""}" data-trips-who="pt">${esc(ptName)}</button></div>
     <div class="tlist">${body}</div>
     <button class="cancel" data-act="close-trips">Cerrar</button>
