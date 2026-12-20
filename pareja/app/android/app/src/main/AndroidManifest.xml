@@ -38,6 +38,9 @@
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_stat_near" />
         <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="near_ting_v1" />
+        <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
             android:resource="@color/near_accent" />
         <service android:name=".TrackerService" android:exported="false" android:foregroundServiceType="location" />

@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol as PmProtocol } from "pmtiles";
 import { API, call, getToken, setToken, net } from "./api";
 import { readExif } from "./exif";
+import { searchAddress, searchPoi, type Hit } from "./search";
 import { startSharing, stopSharing, setupStatus, openAppSettings, requestBattery, openAutostart, requestLocationPerm } from "./tracking";
 import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
@@ -858,6 +859,7 @@ function mapaScreen() {
     <button class="trailbtn" data-act="open-trips" id="trailbtn">${SVG.route} Recorridos</button>
     <button class="trailbtn addpl" data-act="add-place">${SVG.plus} Lugar</button>
     <button class="trailbtn rfr" data-act="refresh-live" id="rfrbtn">↻ Actualizar</button>
+    <button class="trailbtn srch" data-act="open-search">🔍 Buscar</button>
     <div class="trailinfo" id="trailinfo" style="display:none"></div>
     <div class="notechip" id="notechip" style="display:none">Ubicaciones reales por GPS</div>
     <div class="sheet"><div class="grab"></div><div class="mini">${miniHtml()}</div></div>
@@ -1684,6 +1686,55 @@ function settingsOverlay() {
   </div></div>`;
 }
 
+// ---------- buscador del mapa ----------
+let searchMk: any = null;
+function clearSearchPin() { if (searchMk) { try { searchMk.remove(); } catch { } searchMk = null; } document.getElementById("spcard")?.remove(); }
+function showSearchHit(h: Hit) {
+  if (!S.map) return; clearSearchPin(); S.userMoved = true;
+  const el = document.createElement("div"); el.className = "outpin spin"; el.innerHTML = `<div class="p">${SVG.pin.replace("currentColor", "#fff")}</div><div class="s"></div>`;
+  searchMk = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([h.lng, h.lat]).addTo(S.map);
+  S.map.flyTo({ center: [h.lng, h.lat], zoom: Math.max(S.map.getZoom(), 17.5), duration: 700 });
+  const card = document.createElement("div"); card.id = "spcard"; card.className = "spcard";
+  card.innerHTML = `<div class="spt">${esc(h.label)}</div>${h.sub ? `<div class="sps">${esc(h.sub)}</div>` : ""}<div class="spb"><button type="button" data-sp="save">Guardar como lugar</button><button type="button" data-sp="go">Cómo llegar</button><button type="button" data-sp="x" class="g">Cerrar</button></div>`;
+  $("stage")?.appendChild(card);
+  card.addEventListener("click", (e) => {
+    const k = (e.target as HTMLElement).getAttribute("data-sp"); if (!k) return;
+    if (k === "x") clearSearchPin();
+    else if (k === "go") window.open(`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}&travelmode=walking`, "_blank");
+    else if (k === "save") { clearSearchPin(); S.newPlacePos = { lat: h.lat, lng: h.lng }; S.addPlace = true; S.editPlace = null; renderTab(); }
+  });
+}
+function openSearch() {
+  if (document.getElementById("srchovl")) return;
+  const c = S.map?.getCenter?.(); const lat = c?.lat ?? S.myPos?.lat ?? -31.3833, lng = c?.lng ?? S.myPos?.lng ?? -57.9667;
+  const o = document.createElement("div"); o.id = "srchovl"; o.className = "srchovl";
+  o.innerHTML = `<div class="srchbar"><input id="sq" class="sqin" placeholder="Dirección, comercio o lugar…" autocomplete="off" enterkeyhint="search"><button type="button" class="sqx" id="sqx">Cancelar</button></div><div id="sres" class="sres"><div class="sempty">Prueba con “Elías Pascal 952”, “iglesia” o el nombre de un comercio.</div></div>`;
+  ($("stage") ?? document.body).appendChild(o);
+  const inp = $("sq") as HTMLInputElement, box = $("sres")!; setTimeout(() => inp.focus(), 50);
+  const close = () => o.remove();
+  $("sqx")!.onclick = close;
+  let tm: number | undefined, seq = 0;
+  const render = (hits: Hit[], loading: boolean, q: string) => {
+    if (!hits.length) { box.innerHTML = `<div class="sempty">${loading ? "Buscando…" : q.length < 3 ? "Escribe al menos 3 letras." : "Sin resultados. Prueba con la calle y el número, o solo el nombre."}</div>`; return; }
+    box.innerHTML = hits.map((h, i) => `<button type="button" class="sr" data-i="${i}"><span class="si">${h.kind === "place" ? "⭐" : h.kind === "poi" ? "🏪" : h.kind === "approx" ? "≈" : "📍"}</span><span class="st"><b>${esc(h.label)}</b>${h.sub ? `<i>${esc(h.sub)}</i>` : ""}</span></button>`).join("") + (loading ? `<div class="sempty">Buscando más…</div>` : "");
+    box.querySelectorAll<HTMLButtonElement>(".sr").forEach((b) => (b.onclick = () => { const h = hits[+b.dataset.i!]; close(); showSearchHit(h); }));
+  };
+  inp.oninput = () => {
+    clearTimeout(tm); const q = inp.value.trim(); const my = ++seq;
+    if (q.length < 3) { render([], false, q); return; }
+    tm = window.setTimeout(async () => {
+      const acc: Hit[] = []; const push = (hs: Hit[], done: boolean) => { if (my !== seq) return; for (const h of hs) if (!acc.some((a) => Math.hypot(a.lat - h.lat, a.lng - h.lng) < 0.0002 && a.kind !== "approx" && h.kind !== "approx" || (a.label === h.label && a.sub === h.sub))) acc.push(h); render(acc, !done, q); };
+      const nq = q.toLowerCase();
+      const mine: Hit[] = (S.places ?? []).filter((p) => p.name.toLowerCase().includes(nq)).slice(0, 3).map((p) => ({ label: p.name, sub: "Lugar guardado", lat: p.lat, lng: p.lng, kind: "place" as const }));
+      push(mine, false);
+      let pending = 3; const fin = () => { if (--pending === 0) push([], true); };
+      searchAddress(q, lat, lng).then((h) => push(h.filter((x) => x.kind === "addr"), false)).catch(() => { }).finally(fin);
+      searchPoi(q, lat, lng).then((h) => push(h, false)).catch(() => { }).finally(fin);
+      call<any>("GET", `/api/geocode/search?q=${encodeURIComponent(q)}&lat=${lat.toFixed(3)}&lng=${lng.toFixed(3)}`).then((r) => { if (r.status === 200) push((r.data?.results ?? []).map((x: any) => ({ label: String(x.label).replace(/ \(sin número exacto\)$/, ""), sub: /sin número exacto/.test(x.label) ? "Sin número exacto" : undefined, lat: x.lat, lng: x.lng, kind: "geo" as const })), false); }).catch(() => { }).finally(fin);
+    }, 350);
+  };
+}
+
 // ---------- acciones ----------
 async function sendQuick(text: string) {
   text = text.trim(); if (!text) { toast("Escribe un mensaje"); return; }
@@ -1837,6 +1888,7 @@ document.addEventListener("click", (e) => {
   else if (act === "close-place-sheet") { S.placeSheet = null; S.pmenu = null; renderTab(); }
   else if (act === "pmenu") { /* manejado arriba */ }
   else if (act === "refresh-live") { refreshLive(true); }
+  else if (act === "open-search") { openSearch(); }
   else if (act === "add-place") { S.placesList = false; S.addPlace = true; S.editPlace = null; S.newPlacePos = null; renderTab(); }
   else if (act === "close-add-place") { S.addPlace = false; S.newPlacePos = null; renderTab(); }
   else if (act === "save-place") savePlace();
