@@ -446,6 +446,8 @@ async function initPush() {
       call("POST", "/api/push/register", { token: t.value }).catch(() => {});
     });
     await PushNotifications.addListener("registrationError", () => {});
+    // Canal propio con el "ting" de Near (Android no permite cambiar el sonido de un canal ya creado: por eso el id lleva versión).
+    try { await PushNotifications.createChannel({ id: "near_ting_v1", name: "Avisos de Near", description: "Abrazos, avisos, llegadas y fechas", importance: 4, visibility: 1, sound: "near_ting.ogg", vibration: true }); } catch { }
     await PushNotifications.register();
   } catch { pushInited = false; }
 }

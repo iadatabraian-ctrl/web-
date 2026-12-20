@@ -65,7 +65,7 @@ export async function sendPush(saJson: string | undefined, tokens: string[], tit
             token: tk,
             notification: { title, body },
             data: data ?? {},
-            android: { priority: "high", notification: { sound: "default" } },
+            android: { priority: "high", notification: { channel_id: "near_ting_v1", sound: "near_ting" } },
           },
         }),
       });
