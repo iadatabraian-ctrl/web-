@@ -1531,11 +1531,13 @@ function outingDetailOverlay() {
   return `<div class="ovl" data-act="close-detail"><div class="psheet mdet">
     <button class="mclose" data-act="close-detail" aria-label="Cerrar">‹</button>
     ${photo}${gal}
+    <div class="minfo">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:20px;font-weight:800">${esc(o.title)}</div><div style="font-size:13px;color:#8A8065;white-space:nowrap">${fmtDate(o.taken_at)}</div></div>
     ${o.note ? `<div style="font-size:15px;line-height:1.5;color:#5A5040">${esc(o.note)}</div>` : ""}
     ${extra}
     ${o.lat != null ? `<div style="font-size:12.5px;color:#8A8065;display:inline-flex;align-items:center;gap:5px">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="14" height="14"')} <span data-oaddr="${o.lat},${o.lng}">Guardada en el mapa de recuerdos</span></div>` : ""}
     <div class="mact">${o.lat != null ? `<button class="opt" data-act="detail-map">Ver en mapa</button>` : ""}<button class="sec2" data-edit-outing="${o.id}">Editar</button><button class="sec2 rmv" data-del-outing="${o.id}">Eliminar</button></div>
+    </div>
   </div></div>`;
 }
 
