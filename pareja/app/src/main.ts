@@ -7,6 +7,7 @@ import { readExif } from "./exif";
 import { searchAddress, searchPoi, type Hit } from "./search";
 import { startSharing, stopSharing, setupStatus, openAppSettings, requestBattery, openAutostart, requestLocationPerm } from "./tracking";
 import { Capacitor } from "@capacitor/core";
+import { CapacitorUpdater } from "@capgo/capacitor-updater";
 import { PushNotifications } from "@capacitor/push-notifications";
 
 const root = document.getElementById("app")!;
@@ -94,6 +95,9 @@ const S = {
   myMood: null as string | null,
   partnerMood: null as string | null,
   settings: false,
+  inbox: false,
+  inboxItems: null as null | { id: number; kind: string; title: string; body: string; ts: number; read: number }[],
+  unread: 0,
   sheetPause: false,
   addPlace: false,
   addOuting: false,
@@ -405,7 +409,7 @@ async function home() {
   if (Capacitor.isNativePlatform() && !(await setupState()).ok) return setupView();
   if (net.off) loadSharing(); else await loadSharing();
   appView();
-  initPush(); loadVersions();
+  initPush(); loadVersions(); loadInbox(false); otaCheck();
   initViewportVar();
 }
 
@@ -491,7 +495,7 @@ function appView() {
   root.innerHTML = `
     <div class="hdr">
       <div class="brand"><div class="logo">${ICON("pin")}</div>Near</div>
-      <div class="hgroup">${chipHtml()}<button class="gear" data-act="open-settings">${SVG.gear}</button></div>
+      <div class="hgroup">${chipHtml()}<button class="gear bellb" data-act="open-inbox" aria-label="Mensajes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B372F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>${S.unread > 0 ? `<i class="ubadge">${S.unread > 9 ? "9+" : S.unread}</i>` : ""}</button><button class="gear" data-act="open-settings">${SVG.gear}</button></div>
     </div>
     <div id="offbar" style="display:none">Sin conexión · mostrando lo último guardado</div>
     <div id="stage"></div>
@@ -519,7 +523,7 @@ function renderTab() {
   else if (S.tab === "salidas") stage.innerHTML = salidasScreen();
   else if (S.tab === "fechas") stage.innerHTML = fechasScreen();
   else stage.innerHTML = nosotrosScreen();
-  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.placesList ? placesListOverlay() : "") + (S.placeSheet ? placeSheetOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.dateForm ? dateFormOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.hist ? histOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
+  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.inbox ? inboxOverlay() : "") + (S.placesList ? placesListOverlay() : "") + (S.placeSheet ? placeSheetOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.dateForm ? dateFormOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.hist ? histOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
   const idx = TABS.indexOf(S.tab);
   $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
   $("nav")!.style.display = S.viewer || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm ? "none" : "";
@@ -1042,16 +1046,20 @@ function refreshMarkers(fit = true) {
   if (S.myPos) {
     const grad = S.sharing ? MEGRAD : MEGRAD_OFF;
     const badge = S.sharing ? SVG.locArrow : SVG.pause;
+    const oldMe = S.mkMe ? S.mkMe.getLngLat() : null;
     if (S.mkMe) { try { S.mkMe.remove(); } catch { } }
     const meEl = markerEl(myAnimal(), grad, badge, false, S.sharing ? petState(isMoving("me", S.myPos.lat, S.myPos.lng, Date.now()), null, rideKmh("me"), S.myMood) : "", rideKmh("me")); meEl.style.cursor = "pointer"; meEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("me"); });
     S.mkMe = new maplibregl.Marker({ element: meEl, anchor: "bottom" }).setLngLat([S.myPos.lng, S.myPos.lat]).addTo(S.map);
+    glide(S.mkMe, oldMe, [S.myPos.lng, S.myPos.lat]);
   }
   const p = S.partnerLoc;
   if (p?.sharing && p.lat != null) {
+    const oldPt = S.mkPt ? S.mkPt.getLngLat() : null;
     if (S.mkPt) { try { S.mkPt.remove(); } catch { } }
     const ptEl = markerEl(ptAnimal(), PTGRAD, SVG.check, true, petState(isMoving("pt", p.lat!, p.lng!, p.ts ?? Date.now()), p.battery, rideKmh("pt"), p.mood), rideKmh("pt")); ptEl.style.cursor = "pointer"; ptEl.addEventListener("click", (ev) => { ev.stopPropagation(); openPerson("pt"); });
     if (p.ts && Date.now() - p.ts > STALE_MS) ptEl.classList.add("stale");
     S.mkPt = new maplibregl.Marker({ element: ptEl, anchor: "bottom" }).setLngLat([p.lng!, p.lat!]).addTo(S.map);
+    glide(S.mkPt, oldPt, [p.lng!, p.lat!]);
   } else if (S.mkPt) { try { S.mkPt.remove(); } catch { } S.mkPt = null; }
   const src = S.map.getSource && S.map.getSource("link"); if (src) (src as any).setData(lineData());
   const dc = $("distchip");
@@ -1060,6 +1068,19 @@ function refreshMarkers(fit = true) {
   const mini = document.querySelector(".mini"); if (mini) mini.innerHTML = miniHtml();
   refreshAddrs();
   if (fit && !S.userMoved) fitView();
+}
+// Movimiento suave: en vez de saltar, el marcador se desliza desde su posición anterior (entre 3 m y 2 km) en ~0,8 s.
+function glide(mk: any, from: { lng: number; lat: number } | null, to: [number, number]) {
+  if (!from) return;
+  const dx = (to[0] - from.lng) * 111320 * Math.cos(to[1] * Math.PI / 180), dy = (to[1] - from.lat) * 110540;
+  const d = Math.hypot(dx, dy); if (d < 3 || d > 2000) return;
+  const t0 = performance.now(), DUR = 800;
+  const step = (now: number) => {
+    const k = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - k, 3);
+    try { mk.setLngLat([from.lng + (to[0] - from.lng) * e, from.lat + (to[1] - from.lat) * e]); } catch { return; }
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 function fitView() {
   if (!S.map) return;
@@ -1108,7 +1129,7 @@ async function refreshLive(manual = false) {
     if (manual) toast("Ubicación actualizada");
   } finally { refreshing = false; const b = $("rfrbtn"); if (b) { b.textContent = "↻"; b.removeAttribute("disabled"); } }
 }
-if (Capacitor.isNativePlatform()) CapApp.addListener("appStateChange", (st) => { if (st.isActive) refreshLive(false); else stopOwnWatch(); });
+if (Capacitor.isNativePlatform()) CapApp.addListener("appStateChange", (st) => { if (st.isActive) { refreshLive(false); loadInbox(false); } else stopOwnWatch(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshLive(false); });
 let ownDrawAt = 0; let ownDrawPos: { lat: number; lng: number } | null = null;
 function onOwnPoint(p: { lat: number; lng: number; accuracy: number }) {
@@ -1145,8 +1166,8 @@ function connectWs() {
       else if (m.type === "loc") { S.partnerLoc = { sharing: true, lat: m.lat, lng: m.lng, battery: m.battery, ts: m.ts, name: S.partner?.name, mood: S.partnerLoc?.mood ?? S.partnerMood }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); }
       else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); toast(`${S.partner?.name ?? "La otra persona"} dejó de compartir su ubicación`, ptAnimal() + "_sleep"); }
       else if (m.type === "arrival") toast(`${S.partner?.name ?? "La otra persona"} llegó a ${m.place}`, ptAnimal() + "_peek");
-      else if (m.type === "msg") celebrate(`${m.from ?? S.partner?.name ?? "Alguien"}: ${m.text}`, undefined, ptAnimal());
-      else if (m.type === "nudge") celebrate(`${m.from ?? S.partner?.name ?? "Alguien"} te mandó un abrazo`, undefined, ptAnimal() + "_hug");
+      else if (m.type === "msg") { loadInbox(S.inbox); celebrate(`${m.from ?? S.partner?.name ?? "Alguien"}: ${m.text}`, undefined, ptAnimal()); }
+      else if (m.type === "nudge") { loadInbox(S.inbox); celebrate(`${m.from ?? S.partner?.name ?? "Alguien"} te mandó un abrazo`, undefined, ptAnimal() + "_hug"); }
       else if (m.type === "departure") toast(`${S.partner?.name ?? "La otra persona"} salió de ${m.place}`, ptAnimal());
     };
     sock.onclose = () => { S.sock = null; S.retry = window.setTimeout(connectWs, 5000); };
@@ -1675,9 +1696,53 @@ function pauseOverlay() {
     <button class="cancel" data-act="close-pause">Cancelar</button>
   </div></div>`;
 }
+const INBOX_ICON: Record<string, string> = { hug: "🤗", msg: "💬", near: "📍", places: "🏠", stop: "⏸️", dates: "📅" };
+function inboxWhen(ts: number) {
+  const d = new Date(ts), n = new Date();
+  const hm = d.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === n.toDateString()) return "Hoy " + hm;
+  const y = new Date(n.getTime() - 86400_000);
+  if (d.toDateString() === y.toDateString()) return "Ayer " + hm;
+  return d.toLocaleDateString("es", { day: "numeric", month: "short" }) + " " + hm;
+}
+function inboxOverlay() {
+  const it = S.inboxItems;
+  const list = it === null ? `<div class="sempty">Cargando…</div>` : it.length === 0 ? `<div class="sempty">Aún no hay mensajes. Aquí quedan los abrazos y mensajes que se manden.</div>` :
+    it.map((m) => `<div class="inbrow${m.read ? "" : " unr"}"><div class="inic">${INBOX_ICON[m.kind] ?? "🔔"}</div><div class="intx"><div class="int">${esc(m.kind === "msg" ? m.body : m.body)}</div><div class="ins">${m.kind === "msg" ? esc(m.title) + " · " : ""}${esc(inboxWhen(m.ts))}</div></div></div>`).join("");
+  return `<div class="ovl" data-act="close-inbox"><div class="psheet"><div style="font-size:19px;font-weight:800">Mensajes</div><div class="inlist">${list}</div><button class="cancel" data-act="close-inbox">Cerrar</button></div></div>`;
+}
+async function loadInbox(openIt: boolean) {
+  const r = await call<any>("GET", "/api/inbox");
+  if (r.status !== 200) return;
+  const nu = r.data.unread ?? 0; const changed = nu !== S.unread; S.unread = nu;
+  if (openIt) {
+    S.inboxItems = r.data.items ?? [];
+    if (S.inbox) renderTab();
+    if (S.unread > 0) call("POST", "/api/inbox/read", {}).then(() => { S.unread = 0; });
+  } else if (changed && S.view === "app" && !S.person && !S.settings && !S.addPlace && !S.editPlace && !S.dateForm) renderTab();
+}
+// ---------- actualización por aire (solo la parte web; lo nativo va por APK) ----------
+// Al abrir: confirma que esta versión arrancó bien (si no, el plugin vuelve solo a la anterior),
+// revisa si hay una versión nueva, la baja en segundo plano y la deja lista para el próximo arranque.
+// Se confirma al arrancar sin importar la pantalla: si esta versión rompiera el arranque, no se confirma y el plugin vuelve a la anterior.
+if (Capacitor.isNativePlatform()) setTimeout(() => { CapacitorUpdater.notifyAppReady().catch(() => { }); }, 3000);
+async function otaCheck() {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    const info = await CapApp.getInfo();
+    const cur = await CapacitorUpdater.current();
+    const r = await call<{ version?: string; url?: string; minNative?: number }>("GET", "/api/ota/latest");
+    if (r.status !== 200 || !r.data) return;
+    const m = r.data;
+    if (!m.version || !m.url || m.version === cur.bundle.version) return;
+    if ((m.minNative ?? 0) > Number(info.build)) return;
+    const b = await CapacitorUpdater.download({ url: m.url, version: m.version });
+    await CapacitorUpdater.next({ id: b.id });
+  } catch { }
+}
 async function loadVersions() {
   let mine = "web";
-  try { if (Capacitor.isNativePlatform()) mine = (await CapApp.getInfo()).version; } catch { }
+  try { if (Capacitor.isNativePlatform()) { mine = (await CapApp.getInfo()).version; const cb = (await CapacitorUpdater.current()).bundle.version; if (cb && cb !== "builtin") mine += " · " + cb; } } catch { }
   S.ver = { mine, partner: S.ver?.partner ?? null };
   if (S.settings) renderTab();
   try {
@@ -1887,6 +1952,8 @@ document.addEventListener("click", (e) => {
   if (qm) { sendQuick(qm); return; }
   const act = t.getAttribute("data-act");
   if (act === "send-msg") { const i = $("qmsg") as HTMLInputElement | null; if (i) sendQuick(i.value); return; }
+  if (act === "open-inbox") { S.inbox = true; S.inboxItems = null; renderTab(); loadInbox(true); return; }
+  if (act === "close-inbox") { S.inbox = false; renderTab(); loadInbox(false); return; }
   if (act === "open-settings") { S.settings = true; renderTab(); loadVersions(); call<any>("GET", "/api/notif").then((r) => { if (r.status === 200) { S.notif = r.data; if (S.settings) renderTab(); } }); }
   else if (act === "close-settings") { S.settings = false; renderTab(); }
   else if (act === "open-pause") { S.settings = false; S.sheetPause = true; renderTab(); }
@@ -2045,7 +2112,7 @@ async function refreshCurrent() {
   };
   document.addEventListener("touchstart", (e) => {
     pulling = false; el = null; dy = 0;
-    if (S.view !== "app" || S.viewer || S.settings || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm || S.placesList || S.placeSheet || S.person || S.detailOuting || S.trips) return;
+    if (S.view !== "app" || S.viewer || S.settings || S.inbox || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm || S.placesList || S.placeSheet || S.person || S.detailOuting || S.trips) return;
     const sc = (e.target as HTMLElement).closest<HTMLElement>(".screen.scroll");
     if (sc && sc.scrollTop <= 0) { el = sc; y0 = e.touches[0].clientY; }
   }, { passive: true });

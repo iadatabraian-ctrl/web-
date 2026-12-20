@@ -83,6 +83,12 @@ app.use("*", cors({
   maxAge: 86400,
 }));
 
+app.get("/ota/:file", async (c) => {
+  const f = c.req.param("file");
+  if (!/^[\w.-]+\.zip$/.test(f) || c.req.query("s") !== (await otaSig(c.env, f))) return c.text("no", 404);
+  const o = await c.env.PHOTOS?.get("ota/" + f); if (!o) return c.text("no", 404);
+  return new Response(o.body, { headers: { "Content-Type": "application/zip", "Cache-Control": "no-store" } });
+});
 app.get("/health", (c) => c.json({ ok: true }));
 
 app.post("/auth/register", async (c) => {
@@ -249,6 +255,19 @@ app.get("/api/sharing", async (c) => {
 });
 
 // Versión de la app que usa cada uno (se muestra en Ajustes).
+// Actualización por aire: la app (con sesión) pregunta qué versión web hay; el zip se baja con una firma
+// atada al nombre del archivo, así el paquete (que lleva la clave de emparejamiento) no es público.
+async function otaSig(env: Env, file: string) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.JWT_SECRET + ":ota"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(file));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+}
+app.get("/api/ota/latest", async (c) => {
+  const o = await c.env.PHOTOS?.get("ota/latest.json"); if (!o) return c.json({});
+  const m = await o.json<{ version: string; file: string; minNative?: number }>();
+  const url = new URL(c.req.url).origin + "/ota/" + m.file + "?s=" + (await otaSig(c.env, m.file));
+  return c.json({ version: m.version, url, minNative: m.minNative ?? 0 });
+});
 app.get("/api/inbox", async (c) => {
   const id = c.get("userId");
   const r = await c.env.DB.prepare("SELECT id,kind,title,body,ts,read FROM inbox WHERE user_id = ? ORDER BY ts DESC LIMIT 100").bind(id).all();

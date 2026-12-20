@@ -4,5 +4,12 @@
   "webDir": "dist",
   "android": {
     "useLegacyBridge": true
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "appReadyTimeout": 15000,
+      "resetWhenUpdate": true
+    }
   }
 }
