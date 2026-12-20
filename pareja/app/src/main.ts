@@ -1326,7 +1326,7 @@ function placesListOverlay() {
   const pl = S.places ?? [];
   const rows = pl.length ? pl.map((p) => `<div class="card lugar" data-edit-place="${p.id}" style="position:relative"><div class="ic">${ICON(p.icon)}</div><div class="big" style="flex:1;min-width:0"><div class="n">${esc(p.name)}</div><div class="m" data-paddr="${p.id}">Avisa al llegar · ${p.radius} m</div></div>${pmenuHtml(p.id)}</div>`).join("")
     : `<div style="font-size:13.5px;color:#8A8065;padding:8px 2px">Todavía no hay lugares. Usa “+ Lugar” en el mapa, o mantén apretado un punto del mapa.</div>`;
-  return `<div class="ovl" data-act="close-places"><div class="psheet" style="max-height:80vh;overflow:auto">
+  return `<div class="ovl" data-act="close-places"><div class="psheet full" style="max-height:80vh;overflow:auto">
     <div style="font-size:19px;font-weight:800">Mis lugares</div>
     <div style="font-size:13.5px;color:#8A8065;line-height:1.4">Avisamos cuando ${esc(S.partner?.name ?? "la otra persona")} llega o sale de estos lugares.</div>
     ${rows}
@@ -1432,7 +1432,7 @@ function salidasScreen() {
   const noPhotos = !S.photosEnabled ? `<div style="font-size:12.5px;color:#B07A2E;background:#FFF4E5;padding:10px 13px;border-radius:14px;line-height:1.4">Las fotos se activan cuando prendas R2 en Cloudflare (gratis). Por ahora puedes guardar salidas con título y nota.</div>` : "";
   const title = scrHead("Momentos", "Guarden los momentos juntos y vean dónde fueron.");
   if (S.outings === null) return `<div class="screen scroll">${title}${add}${skCards(2)}</div>`;
-  const gal = S.photosEnabled ? `<input type="file" id="impFiles" accept="image/*" multiple style="display:none"><button class="cancel" data-act="import-photos" style="min-height:38px;font-size:13px">Importar fotos de la galería</button>` : "";
+  const gal = S.photosEnabled ? `<input type="file" id="impFiles" accept="image/*" multiple style="display:none">` : "";
   const head = `${title}${add}${gal}${noPhotos}`;
   const fab = S.photosEnabled ? `<input type="file" id="camFile" accept="image/*" capture="environment" style="display:none"><button class="fab" data-act="camera" aria-label="Sacar una foto">${SVG.plus}</button>` : "";
   if (S.salidasView === "mapa") {
@@ -1722,7 +1722,7 @@ function inboxOverlay() {
   const it = S.inboxItems;
   const list = it === null ? `<div class="sempty">Cargando…</div>` : it.length === 0 ? `<div class="sempty">Aún no hay mensajes. Aquí quedan los abrazos y mensajes que se manden.</div>` :
     it.map((m) => `<div class="inbrow${m.read ? "" : " unr"}"><div class="inic">${INBOX_ICON[m.kind] ?? "🔔"}</div><div class="intx"><div class="int">${esc(m.kind === "msg" ? m.body : m.body)}</div><div class="ins">${m.kind === "msg" ? esc(m.title) + " · " : ""}${esc(inboxWhen(m.ts))}</div></div></div>`).join("");
-  return `<div class="ovl" data-act="close-inbox"><div class="psheet"><div style="font-size:19px;font-weight:800">Mensajes</div><div class="inlist">${list}</div><button class="cancel" data-act="close-inbox">Cerrar</button></div></div>`;
+  return `<div class="ovl" data-act="close-inbox"><div class="psheet full"><div style="font-size:19px;font-weight:800">Mensajes</div><div class="inlist">${list}</div><button class="cancel" data-act="close-inbox">Cerrar</button></div></div>`;
 }
 async function loadInbox(openIt: boolean) {
   const r = await call<any>("GET", "/api/inbox");
@@ -1772,7 +1772,7 @@ async function loadVersions() {
 }
 function settingsOverlay() {
   const on = S.sharing;
-  return `<div class="ovl" data-act="close-settings"><div class="psheet">
+  return `<div class="ovl" data-act="close-settings"><div class="psheet full">
     <div style="font-size:19px;font-weight:800">Ajustes y privacidad</div>
     <div class="setrow" data-act="toggle"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Compartir mi ubicación</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${on ? (S.partner?.name ?? "La otra persona") + " te ve en vivo" : "Sin compartir · nadie te ve ahora"}</div></div><div class="sw${on ? " on" : ""}"><i></i></div></div>
     <div class="setrow" data-act="open-places"><div style="min-width:0"><div style="font-weight:800;font-size:15px">Mis lugares</div><div style="font-size:12.5px;color:#8A8065;margin-top:1px">${(S.places ?? []).length ? (S.places ?? []).length + " guardados" : "Casa, trabajo, favoritos"} · editar o eliminar</div></div><span style="font-size:20px;color:#B8B29A">›</span></div>

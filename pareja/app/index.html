@@ -586,7 +586,7 @@ nav button .nface{height:30px}
 nav button{min-height:54px}
 
 /* Barra con burbuja: la pestaña activa sube en un círculo con aro, el resto queda en la barra. */
-nav{position:relative;overflow:visible;margin-top:30px;padding:8px 8px 8px;border-radius:24px}
+nav{position:relative;overflow:visible;margin-top:0;padding:8px 8px 8px;border-radius:24px}
 nav button{position:relative;overflow:visible;min-height:50px;justify-content:flex-end}
 nav button span:not(.nface){color:#8A8680;font-weight:600}
 nav button.on span:not(.nface){color:#2B2822;font-weight:800}
@@ -615,6 +615,7 @@ nav button:not(.on) .nic{width:28px;height:28px;margin-bottom:1px}
 .mcard2{display:flex;flex-direction:column;background:#fff}
 .mphoto{position:relative;inset:auto;flex:1 1 0;min-height:0;width:100%}
 .mdet2{position:relative;left:auto;right:auto;bottom:auto;flex:none;border-radius:0}
+.psheet.full{padding-top:calc(20px + env(safe-area-inset-top))}
 </style>
 </head>
 <body><div id="app"><div class="boot" id="boot"><div class="authlogo"><img src="icons/pin.png" alt=""></div><h1 class="authttl">Near</h1><div class="bdots"><i></i><i></i><i></i></div><div class="bmsg" id="bmsg">Cargando…</div></div></div><script type="module" src="/src/main.ts"></script></body>
