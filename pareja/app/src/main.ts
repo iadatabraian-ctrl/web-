@@ -873,14 +873,21 @@ const moveHist: Record<string, { lat: number; lng: number; ts: number; moveTs: n
 const RIDE_ON = 10, RIDE_OFF = 7; // km/h: desde 10 cuenta como "en movimiento" (vehículo/bici); baja de 7 para volver a normal
 function isMoving(key: string, lat: number, lng: number, ts: number): boolean {
   const h = moveHist[key];
-  if (!h) { moveHist[key] = { lat, lng, ts, moveTs: 0, speed: 0, kmh: 0, ride: false }; return false; }
+  if (!h) { moveHist[key] = { lat, lng, ts, moveTs: 0, speed: 0, kmh: 0, ride: false, hits: 0 } as any; return false; }
   const d = haversine({ lat: h.lat, lng: h.lng }, { lat, lng });
-  if (d > 20) {
-    const dt = Math.max(1, (ts - h.ts) / 1000); h.speed = d / dt; h.moveTs = ts; h.lat = lat; h.lng = lng; h.ts = ts;
-    const inst = h.speed * 3.6; if (inst < 250) h.kmh = h.kmh ? h.kmh * 0.5 + inst * 0.5 : inst; // suavizado: evita saltos por ruido del GPS
-    h.ride = h.ride ? h.kmh >= RIDE_OFF : h.kmh >= RIDE_ON;
+  const dt = (ts - h.ts) / 1000;
+  // Un salto entre dos fixes casi simultáneos (por ejemplo el último punto guardado y el primero del GPS al abrir la app) NO es velocidad:
+  // se necesitan ≥5 s entre muestras, y el vehículo exige 2 muestras seguidas rápidas.
+  if (d > 20 && dt >= 5) {
+    h.speed = d / dt; h.moveTs = ts; h.lat = lat; h.lng = lng; h.ts = ts;
+    const inst = h.speed * 3.6;
+    if (inst < 150) { h.kmh = h.kmh ? h.kmh * 0.5 + inst * 0.5 : inst; (h as any).hits = inst >= RIDE_ON ? ((h as any).hits ?? 0) + 1 : 0; }
+    h.ride = h.ride ? h.kmh >= RIDE_OFF : (h.kmh >= RIDE_ON && ((h as any).hits ?? 0) >= 2);
+  } else if (d > 20 && dt < 5) {
+    // Muestra demasiado pegada a la anterior: solo se actualiza la posición de referencia, sin calcular velocidad.
+    h.lat = lat; h.lng = lng; h.ts = ts;
   }
-  if (Date.now() - h.moveTs > 45_000) { h.ride = false; h.kmh = 0; }
+  if (Date.now() - h.moveTs > 45_000) { h.ride = false; h.kmh = 0; (h as any).hits = 0; }
   return h.speed > 0.6 && Date.now() - h.moveTs < 90_000;
 }
 // Velocidad suavizada (km/h) si va "en movimiento" (≥10 km/h sostenido); 0 si no.
