@@ -87,7 +87,7 @@ app.get("/ota/:file", async (c) => {
   const f = c.req.param("file");
   if (!/^[\w.-]+\.zip$/.test(f) || c.req.query("s") !== (await otaSig(c.env, f))) return c.text("no", 404);
   const o = await c.env.PHOTOS?.get("ota/" + f); if (!o) return c.text("no", 404);
-  return new Response(o.body, { headers: { "Content-Type": "application/zip", "Cache-Control": "no-store" } });
+  return new Response(o.body, { headers: { "Content-Type": "application/zip", "Content-Length": String(o.size), "Accept-Ranges": "none", "Cache-Control": "no-store" } });
 });
 app.get("/health", (c) => c.json({ ok: true }));
 
