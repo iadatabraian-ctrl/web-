@@ -106,7 +106,7 @@ const S = {
   imp: null as null | { groups: { title: string; takenAt: number; lat: number | null; lng: number | null; files: File[] }[]; busy: boolean; msg: string },
   editPlace: null as Place | null,
   editOuting: null as Outing | null,
-  salidasView: "mapa" as "lista" | "mapa",
+  salidasView: "lista" as "lista" | "mapa",
   camPhoto: null as File | null,
   weeksN: 6 as 6 | 12,
   hist: null as null | { open: boolean; data: any },
@@ -501,7 +501,7 @@ function appView() {
     <div id="stage"></div>
     <nav id="nav">
       <button data-tab="mapa">${NAV.mapa}<span>Mapa</span></button>
-      <button data-tab="salidas">${NAV.salidas}<span>Salidas</span></button>
+      <button data-tab="salidas">${NAV.salidas}<span>Momentos</span></button>
       <button data-tab="fechas">${NAV.fechas}<span>Fechas</span></button>
       <button data-tab="nosotros">${NAV.nosotros}<span>Nosotros</span></button>
     </nav>`;
@@ -1410,12 +1410,12 @@ async function loadOutings() {
   if (r.status === 200) { const nv = r.data.outings ?? []; const same = JSON.stringify(nv) === JSON.stringify(S.outings) && S.photosEnabled === !!r.data.photos_enabled; S.outings = nv; S.photosEnabled = !!r.data.photos_enabled; cacheSet("outings", { outings: S.outings, photos: S.photosEnabled }); if (!same && S.tab === "salidas") renderTab(); }
 }
 function segHtml() {
-  return `<div class="seg2"><button class="${S.salidasView === "lista" ? "on" : ""}" data-view="lista">Lista</button><button class="${S.salidasView === "mapa" ? "on" : ""}" data-view="mapa">Mapa</button></div>`;
+  return `<div class="seg2"><button class="${S.salidasView === "lista" ? "on" : ""}" data-view="lista">Todos</button><button class="${S.salidasView === "mapa" ? "on" : ""}" data-view="mapa">Lugares</button></div>`;
 }
 function salidasScreen() {
   const add = `<button class="addbtn" data-act="add-outing">${SVG.plus} Agregar una salida</button>`;
   const noPhotos = !S.photosEnabled ? `<div style="font-size:12.5px;color:#B07A2E;background:#FFF4E5;padding:10px 13px;border-radius:14px;line-height:1.4">Las fotos se activan cuando prendas R2 en Cloudflare (gratis). Por ahora puedes guardar salidas con título y nota.</div>` : "";
-  const title = scrHead("Salidas", "Guarden los momentos juntos y vean dónde fueron.");
+  const title = scrHead("Momentos", "Guarden los momentos juntos y vean dónde fueron.");
   if (S.outings === null) return `<div class="screen scroll">${title}${add}${skCards(2)}</div>`;
   const gal = S.photosEnabled ? `<input type="file" id="impFiles" accept="image/*" multiple style="display:none"><button class="cancel" data-act="import-photos" style="min-height:38px;font-size:13px">Importar fotos de la galería</button>` : "";
   const head = `${title}${add}${gal}${noPhotos}`;
@@ -1429,11 +1429,10 @@ function salidasScreen() {
     return `<div class="screen scroll">${head}<div class="memmap" id="memMap"></div>${hint}</div>${fab}`;
   }
   if (!S.outings.length) return `<div class="screen scroll">${head}${emptyState("cam", "Todavía no hay salidas", "Guarden su primera salida juntos. Cuando actives las fotos, suma imágenes.")}</div>${fab}`;
-  const cards = S.outings.map((o) => {
-    const cover = o.cover ? `<div class="ph ph-real" style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"></div>` : `<div class="ph" style="background:#FFEBD0"><div class="g"></div><span>${o.photo_count ? o.photo_count + (o.photo_count === 1 ? " foto" : " fotos") : "Sin foto"}</span></div>`;
-    const loc = o.lat != null ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#8A8065">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="13" height="13"')} <span data-oaddr="${o.lat},${o.lng}">en el mapa</span></span>` : "";
-    return `<div class="card salida"><div data-open-outing="${o.id}">${cover}</div><div class="bd" data-open-outing="${o.id}"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:16px;font-weight:800">${esc(o.title)}</div><div style="font-size:12px;color:#8A8065;white-space:nowrap">${fmtDate(o.taken_at)}</div></div>${o.note ? `<div style="font-size:14px;line-height:1.45">${esc(o.note)}</div>` : ""}<div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px"><div style="display:inline-flex;align-items:center;gap:10px"><div style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#8A8065">${SVG.cam.replace("currentColor", "#F0A93C").replace('width="22" height="22"', 'width="15" height="15"')} ${o.photo_count} ${o.photo_count === 1 ? "foto" : "fotos"}</div>${loc}</div><button class="del" data-del-outing="${o.id}">${SVG.trash}</button></div></div></div>`;
-  }).join("");
+  const cards = `<div class="mgrid">` + S.outings.map((o) => {
+    const bg = o.cover ? ` style="background-image:url('${API}/photo/${o.cover}?t=${getToken()}')"` : "";
+    return `<button class="msq${o.cover ? "" : " noimg"}" data-open-outing="${o.id}"${bg}>${o.cover ? "" : `<div class="mh">${ICON("corazon")}</div>`}<span class="mtt">${esc(o.title)}</span></button>`;
+  }).join("") + `</div>`;
   return `<div class="screen scroll">${head}${cards}</div>${fab}`;
 }
 // Mapa de recuerdos: un globito con foto por cada salida ubicada.
@@ -1524,15 +1523,14 @@ function outingDetailOverlay() {
     : `<div class="detph noimg">${ICON("corazon")}</div>`;
   const gal = S.detailPhotos.length > 1 ? `<div class="gal">${S.detailPhotos.map((id, i) => `<div class="gph" data-view-photo="${i}" style="background-image:url('${API}/photo/${id}?t=${getToken()}')"></div>`).join("")}</div>` : "";
   const extra = (S.photosEnabled ? `<input type="file" id="addPhotos" accept="image/*" multiple style="display:none"><button class="cancel" data-act="add-photos" id="addPhotosBtn">${SVG.plus.replace('stroke="#4A3F2E"', 'stroke="currentColor"').replace('width="18" height="18"', 'width="15" height="15"')} Agregar fotos</button><div class="amsg" id="addPhotosMsg" style="text-align:left;color:#8A8065"></div>` : "");
-  return `<div class="ovl" data-act="close-detail"><div class="psheet">
+  return `<div class="ovl" data-act="close-detail"><div class="psheet mdet">
+    <button class="mclose" data-act="close-detail" aria-label="Cerrar">‹</button>
     ${photo}${gal}
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div style="font-size:20px;font-weight:800">${esc(o.title)}</div><div style="font-size:13px;color:#8A8065;white-space:nowrap">${fmtDate(o.taken_at)}</div></div>
     ${o.note ? `<div style="font-size:15px;line-height:1.5;color:#5A5040">${esc(o.note)}</div>` : ""}
     ${extra}
     ${o.lat != null ? `<div style="font-size:12.5px;color:#8A8065;display:inline-flex;align-items:center;gap:5px">${SVG.pin.replace("currentColor", "#E0553F").replace('width="22" height="22"', 'width="14" height="14"')} <span data-oaddr="${o.lat},${o.lng}">Guardada en el mapa de recuerdos</span></div>` : ""}
-    <button class="opt" data-edit-outing="${o.id}">Editar salida</button>
-    <button class="cancel" data-del-outing="${o.id}" style="color:#9C3A27">Eliminar salida</button>
-    <button class="cancel" data-act="close-detail">Cerrar</button>
+    <div class="mact">${o.lat != null ? `<button class="opt" data-act="detail-map">Ver en mapa</button>` : ""}<button class="sec2" data-edit-outing="${o.id}">Editar</button><button class="sec2 rmv" data-del-outing="${o.id}">Eliminar</button></div>
   </div></div>`;
 }
 
@@ -1984,6 +1982,7 @@ document.addEventListener("click", (e) => {
   else if (act === "update-outing") updateOuting();
   else if (act === "close-edit-outing") { S.editOuting = null; S.newOutingPos = null; renderTab(); }
   else if (act === "close-detail") { S.detailOuting = null; renderTab(); }
+  else if (act === "detail-map") { S.detailOuting = null; S.salidasView = "mapa"; renderTab(); }
   else if (act === "confirm-yes") { const c = S.confirmDel; S.confirmDel = null; if (c?.kind === "place") delPlace(c.id); else if (c) { S.detailOuting = null; delOuting(c.id); } }
   else if (act === "confirm-no") { S.confirmDel = null; renderTab(); }
   else if (act === "toggle-trail") toggleTrail();

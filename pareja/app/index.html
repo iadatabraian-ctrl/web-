@@ -536,6 +536,19 @@ textarea.field{resize:none;min-height:70px;font-family:inherit}
 .heroBig{font-size:34px}
 #app{background:#FFFDF9}
 .screen>.cancel,.screen .cancel{border:none!important;border-radius:14px}
+
+/* ===== Momentos: cuadrícula y detalle con foto arriba ===== */
+.seg2{background:#F4E9E3;border-radius:999px;padding:3px}.seg2 button{border-radius:999px;font-weight:700}.seg2 button.on{background:#fff;color:#D6452C;box-shadow:0 2px 6px rgba(61,58,46,.08)}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:4px 0 90px}
+.msq{position:relative;aspect-ratio:1/1;border:none;border-radius:18px;background-size:cover;background-position:center;background-color:#FFEBD0;overflow:hidden;padding:0;display:flex;align-items:flex-end;text-align:left;font-family:inherit}
+.msq.noimg{display:flex;align-items:center;justify-content:center}.msq .mh img,.msq .mh svg{width:44px;height:44px}
+.msq .mtt{position:absolute;left:0;right:0;bottom:0;padding:22px 10px 9px;font-size:13px;font-weight:700;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.45));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msq.noimg .mtt{color:#6F6A5C;background:none}
+.psheet.mdet{position:absolute;inset:0;border-radius:0;max-height:none;padding:0 20px 24px;overflow-y:auto;gap:12px;animation:none}
+.psheet.mdet .detph{height:46vh;margin:0 -20px;border-radius:0}
+.psheet.mdet .gal{margin:0 -20px;padding:0 20px}
+.mclose{position:absolute;left:14px;top:calc(env(safe-area-inset-top) + 12px);z-index:3;width:40px;height:40px;border:none;border-radius:50%;background:rgba(255,255,255,.9);font-size:26px;line-height:1;color:#3B372F;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.mact{display:flex;gap:8px;align-items:center;margin-top:4px}.mact .opt{flex:1}.sec2{border:none;background:#F4F1EA;color:#3B372F;border-radius:16px;min-height:46px;padding:0 12px;white-space:nowrap;font-size:14px;font-weight:700;font-family:inherit}.sec2.rmv{color:#9C3A27}
 </style>
 </head>
 <body><div id="app"><div class="boot" id="boot"><div class="authlogo"><img src="icons/pin.png" alt=""></div><h1 class="authttl">Near</h1><div class="bdots"><i></i><i></i><i></i></div><div class="bmsg" id="bmsg">Cargando…</div></div></div><script type="module" src="/src/main.ts"></script></body>
