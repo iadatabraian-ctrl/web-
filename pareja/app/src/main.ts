@@ -856,7 +856,6 @@ function miniHtml() {
 function mapaScreen() {
   return `<div class="screen">
     <div id="map"></div>
-    <button class="srchbarbtn" data-act="open-search">🔍 <span>Buscar una dirección o lugar</span></button>
     <button class="rbtn rfr" data-act="refresh-live" id="rfrbtn" aria-label="Actualizar ubicación">↻</button>
     <button class="rbtn addpl" data-act="add-place" aria-label="Agregar un lugar">${SVG.plus}</button>
     <div class="trailinfo" id="trailinfo" style="display:none"></div>
