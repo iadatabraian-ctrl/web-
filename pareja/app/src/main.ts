@@ -674,7 +674,7 @@ function personOverlay() {
   const bat = !isMe && p?.sharing && p.battery != null ? `<div class="pst"><b>${p.battery}%</b><span>Batería</span></div>` : "";
   const dist = !isMe && loc && S.myPos ? `<div class="pst"><b>${mTxt(haversine(S.myPos, loc))}</b><span>De distancia</span></div>` : "";
   const place = pl ? `<div class="pst"><b>${esc(pl.name)}</b><span>Lugar guardado</span></div>` : "";
-  const route = !isMe && loc ? `<button class="sec" data-act="person-route">Cómo llegar</button>` : "";
+  const route = !isMe && loc ? `<button class="tlink" data-act="person-route">Cómo llegar</button>` : "";
   const moods = isMe ? `<div class="ptit">Mi estado de ánimo</div><div class="moods">${([["", "Normal"], ["hug", "Cariñoso"], ["peek", "Curioso"], ["sleep", "Con sueño"]] as const).map(([k, l]) => `<button class="mood${(S.myMood ?? "") === k ? " on" : ""}" data-mood="${k}"><img src="icons/${myAnimal()}${k ? "_" + k : ""}.png" alt=""><span>${l}</span></button>`).join("")}</div>` : "";
   const hug = !isMe ? `<button class="opt hugbtn" data-act="send-hug"><img src="icons/${myAnimal()}_hug.png" alt="">Mandarle un abrazo</button>` : "";
   const g = S.who === "mari" ? "lista" : "listo";
@@ -682,13 +682,13 @@ function personOverlay() {
   return `<div class="ovl" data-act="close-person"><div class="psheet">
     <div class="phead"><div class="av" style="background:${isMe ? MEGRAD : PTGRAD}"><img class="an" src="icons/${isMe ? myAnimal() : ptAnimal()}${rk ? "_moto" : ""}.png" alt=""><span class="s" style="background:${dot}"></span></div><div><div class="pnm">${esc(name)}</div><div class="psub">${esc(status)}</div></div></div>
     <div class="pcard"><div class="pnow"><div class="pn1">${loc ? "Ahora está en" : "Sin ubicación"}</div><div class="pn2" id="pAddr">Buscando dirección…</div><div class="pn3" id="pSince"></div></div>
-    ${bat || dist || place ? `<div class="pstats">${place}${bat}${dist}</div>` : ""}</div>
-    <div class="ptit">Recorrido de hoy</div>
-    <div class="ptl" id="pTl"></div>
+    ${bat || dist || place ? `<div class="pline">${[place ? esc(pl!.name) : "", p?.sharing && !isMe && p.battery != null ? p.battery + "% batería" : "", dist ? mTxt(haversine(S.myPos!, loc!)) : ""].filter(Boolean).join(" · ")}</div>` : ""}</div>
+    <button class="plink" data-act="person-trail"><span>Recorrido de hoy</span><i>›</i></button>
+    <div class="ptl" id="pTl" style="display:none"></div>
     ${moods}
     ${hug}
     ${quick}
-    <div class="prow2"><button class="sec" data-act="person-trail">Ver recorridos</button>${route}</div>
+    ${route}
     <button class="cancel" data-act="close-person">Cerrar</button>
   </div></div>`;
 }
