@@ -115,6 +115,9 @@ public class TrackerService extends Service implements LocationListener {
         // Antenas/Wi-Fi dan saltos de kilómetros: sólo se aceptan con buena precisión y, si hubo GPS reciente, se ignoran.
         boolean gps = LocationManager.GPS_PROVIDER.equals(l.getProvider());
         long now = System.currentTimeMillis();
+        // Fix "viejo" (Android entrega la última ubicación de red guardada como si fuera nueva): se descarta. Si no, el teléfono queda
+        // clavado en el lugar anterior —por ejemplo tu casa— mientras estás en otro (caso iglesia del 19/12: 47 min con la misma posición).
+        if (l.getTime() > 0 && now - l.getTime() > 30000) return;
         if (gps) lastGps = now;
         // Sin un punto aceptado hace 2 min (adentro de un edificio, sin Wi-Fi), se aceptan también fixes de red menos precisos:
         // es mejor mostrar la zona aproximada y actualizada que quedarse clavado en el lugar anterior.
