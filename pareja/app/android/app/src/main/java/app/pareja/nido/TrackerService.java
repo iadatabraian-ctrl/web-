@@ -50,7 +50,7 @@ public class TrackerService extends Service implements LocationListener {
             // Si el último punto aceptado es reciente se reenvía (teléfono quieto). Si es viejo, NO se reenvía como si fuera de ahora:
             // se pide una ubicación nueva y, mientras no llegue, el otro ve "pendiente de sincronizar" en vez de un lugar equivocado.
             boolean fresh = lastLoc != null && now - lastFixAt < 8 * 60000;
-            if (fresh && now - lastSent >= 55000) { lastSent = now; final Location f = lastLoc; io.execute(() -> send(f)); }
+            if (fresh && now - lastSent >= 55000) { lastSent = now; final Location f = lastLoc; final long hts = now; io.execute(() -> send(f, hts)); }
             else if (!fresh) requestFix();
             hb.postDelayed(this, 60000);
         }
@@ -134,10 +134,11 @@ public class TrackerService extends Service implements LocationListener {
         lastSent = now; lastLoc = l; lastFixAt = now;
         NearSetupPlugin.emit(l.getLatitude(), l.getLongitude(), l.getAccuracy());
         final Location f = l;
-        io.execute(() -> send(f));
+        io.execute(() -> send(f, 0));
     }
 
-    private void send(Location l) {
+    // tsOverride > 0: latido (se reenvía el último punto) → en la cola sin conexión cuenta con la hora actual, no la del GPS original.
+    private void send(Location l, long tsOverride) {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
         String token = p.getString("token", null), api = p.getString("api", null);
         if (token == null || api == null) return;
@@ -169,15 +170,15 @@ public class TrackerService extends Service implements LocationListener {
         } catch (Exception ignored) {
         } finally { if (c != null) c.disconnect(); }
         if (ok) flushQueue(token, api);
-        else enqueue(l, bat);
+        else enqueue(l, bat, tsOverride);
     }
 
     // ---- Cola sin conexión: guarda los puntos con la hora real del GPS y los sube cuando vuelve la red. ----
     private File qfile() { return new File(getFilesDir(), "offline_points.jsonl"); }
 
-    private synchronized void enqueue(Location l, int bat) {
+    private synchronized void enqueue(Location l, int bat, long tsOverride) {
         try {
-            long ts = l.getTime() > 0 ? l.getTime() : System.currentTimeMillis();
+            long ts = tsOverride > 0 ? tsOverride : (l.getTime() > 0 ? l.getTime() : System.currentTimeMillis());
             // Un punto cada 2 min o 50 m es suficiente para reconstruir los tramos juntos.
             float[] d = new float[1];
             if (lastQueuedTs != 0) {
