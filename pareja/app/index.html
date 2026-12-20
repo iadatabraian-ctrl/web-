@@ -572,6 +572,13 @@ nav button{gap:3px;min-height:46px}nav button::after{display:none}
 .maddp{position:absolute;right:12px;top:12px;z-index:3;border:none;border-radius:999px;background:rgba(255,255,255,.92);padding:9px 14px;font-size:13px;font-weight:800;color:#3B372F;font-family:inherit;box-shadow:0 4px 12px rgba(0,0,0,.18)}
 .mdet2 .opt{flex:1;min-height:46px;border:none;border-radius:16px;background:#F7634A;color:#fff;font-size:15px;font-weight:800;font-family:inherit;box-shadow:0 8px 16px rgba(247,99,74,.28)}
 #stage.noanim .ovl,#stage.noanim .psheet,#stage.noanim .mcard2,#stage.noanim .tripfull{animation:none!important;transition:none!important}
+
+nav button .nface{display:flex;align-items:center;justify-content:center;height:24px;width:auto}
+nav button .nface img{width:26px;height:26px;object-fit:contain;filter:grayscale(.35) opacity(.85);transition:filter .2s,transform .3s}
+nav button .nface img+img{margin-left:-9px}
+nav button.on .nface img{filter:none;transform:scale(1.08)}
+nav button .nface.tg::after{content:"❤";position:absolute;font-size:9px;margin-top:-22px;color:#F7634A}
+nav button .nface{position:relative}
 </style>
 </head>
 <body><div id="app"><div class="boot" id="boot"><div class="authlogo"><img src="icons/pin.png" alt=""></div><h1 class="authttl">Near</h1><div class="bdots"><i></i><i></i><i></i></div><div class="bmsg" id="bmsg">Cargando…</div></div></div><script type="module" src="/src/main.ts"></script></body>
