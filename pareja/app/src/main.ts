@@ -871,7 +871,7 @@ function isMoving(key: string, lat: number, lng: number, ts: number): boolean {
   const h = moveHist[key];
   if (!h) { moveHist[key] = { lat, lng, ts, moveTs: 0, speed: 0, kmh: 0, ride: false }; return false; }
   const d = haversine({ lat: h.lat, lng: h.lng }, { lat, lng });
-  if (d > 8) {
+  if (d > 20) {
     const dt = Math.max(1, (ts - h.ts) / 1000); h.speed = d / dt; h.moveTs = ts; h.lat = lat; h.lng = lng; h.ts = ts;
     const inst = h.speed * 3.6; if (inst < 250) h.kmh = h.kmh ? h.kmh * 0.5 + inst * 0.5 : inst; // suavizado: evita saltos por ruido del GPS
     h.ride = h.ride ? h.kmh >= RIDE_OFF : h.kmh >= RIDE_ON;
@@ -1073,9 +1073,12 @@ let ownWatch: number | null = null; let ownAt = 0;
 function startOwnWatch() {
   if (ownWatch != null || !("geolocation" in navigator)) return;
   ownWatch = navigator.geolocation.watchPosition((pos) => {
-    if (pos.coords.accuracy > 80 && S.myPos && Date.now() - ownAt < 60_000) return;
+    // Ruido del GPS (sobre todo bajo techo): se ignoran fixes imprecisos y movimientos más chicos que el propio error del fix.
+    const acc = pos.coords.accuracy, np = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: acc };
+    if (acc > 50 && S.myPos) return;
+    if (S.myPos && Date.now() - ownAt < 45_000 && haversine(S.myPos, np) < Math.max(15, acc * 0.9)) return;
     ownAt = Date.now();
-    onOwnPoint({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy });
+    onOwnPoint(np);
   }, () => { }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
 }
 function stopOwnWatch() { if (ownWatch != null) { navigator.geolocation.clearWatch(ownWatch); ownWatch = null; } }
