@@ -711,10 +711,20 @@ app.get("/api/together", async (c) => {
     const idx = NW - 1 - Math.floor((n - s.start) / WEEK);
     if (idx >= 0 && idx < NW) weeks[idx] += s.seconds;
   }
+  // Días juntos: un día (hora de Uruguay, UTC-3) cuenta si suman más de 15 minutos juntos.
+  const OFF = 3 * 3600_000, DAY_MIN_S = 900;
+  const dayOf = (t: number) => Math.floor((t - OFF) / DAY);
+  const perDay = new Map<number, number>();
+  const allSess = await c.env.DB.prepare("SELECT start,seconds FROM together_sessions WHERE couple_id = ?").bind(cid).all<{ start: number; seconds: number }>();
+  for (const s of allSess.results ?? []) perDay.set(dayOf(s.start), (perDay.get(dayOf(s.start)) ?? 0) + s.seconds);
   // suma el tramo en curso
   let liveExtra = 0;
   if (st?.together && st.since) { liveExtra = Math.round((n - st.since) / 1000); week += liveExtra; month += liveExtra; weeks[NW - 1] += liveExtra; }
+  if (liveExtra) perDay.set(dayOf(n), (perDay.get(dayOf(n)) ?? 0) + liveExtra);
+  const today = dayOf(n); let dTotal = 0, dWeek = 0, dMonth = 0;
+  for (const [d, sec] of perDay) { if (sec <= DAY_MIN_S) continue; dTotal++; if (today - d < 7) dWeek++; if (today - d < 30) dMonth++; }
   return c.json({
+    days_total: dTotal, days_week: dWeek, days_month: dMonth,
     total_seconds: (all?.s ?? 0) + liveExtra,
     week_seconds: week, month_seconds: month,
     weeks: weeks.map((s) => Math.round((s / 3600) * 10) / 10),

@@ -72,7 +72,7 @@ type Me = { id: string; name: string; email: string; couple_id: string | null };
 type Partner = { id: string; name: string } | null;
 type PLoc = { mood?: string | null; sharing: boolean; lat?: number; lng?: number; battery?: number | null; ts?: number; name?: string; paused_until?: number | null } | null;
 type Place = { id: string; name: string; icon: string; lat: number; lng: number; radius: number };
-type Together = { total_seconds: number; week_seconds: number; month_seconds: number; weeks: number[]; together_now: boolean };
+type Together = { days_total?: number; days_week?: number; days_month?: number; total_seconds: number; week_seconds: number; month_seconds: number; weeks: number[]; together_now: boolean };
 type DateItem = { id: string; title: string; icon: string; date: string; time: string | null; repeat: number; remind_min: number | null };
 type Outing = { id: string; title: string; note: string | null; taken_at: number; cover: string | null; photo_count: number; lat?: number | null; lng?: number | null };
 
@@ -1388,6 +1388,7 @@ async function openHist() {
     const a = addrLabel(await addrOf(la, lo)); if (el.isConnected) el.textContent = (el.textContent?.startsWith("Ahora") ? "Ahora juntos · " : "") + (a || "Juntos");
   }
 }
+const dayTxt = (n: number) => n === 1 ? "1 día" : `${n} días`;
 function nosotrosScreen() {
   const t = S.together;
   if (t === null) return `<div class="screen scroll">${skNosotros()}</div>`;
@@ -1405,9 +1406,9 @@ function nosotrosScreen() {
   const pend = net.off || !S.partnerLoc?.ts || Date.now() - S.partnerLoc.ts > 6 * 60_000;
   const pendTx = pend ? `<div class="heroSub" style="margin-top:6px;color:#B7791F">Pendiente de sincronizar: si alguno no tiene conexión, las horas se suman cuando vuelva.</div>` : "";
   return `<div class="screen scroll">
-    <div class="hero"><div class="heroIc"><div class="duo${t.together_now ? " tgn" : ""}"><img src="icons/${t.together_now ? "leon_hug" : "leon"}.png" alt=""><img src="icons/${t.together_now ? "terrier_hug" : "terrier"}.png" alt=""></div></div><div class="heroTx"><div class="heroLbl">Tú y ${esc(ptName)}, juntos</div><div class="heroBig">${total}</div><div class="heroSub">Se suman cuando están cerca, a menos de 100 m, por 5 minutos o más.</div>${pendTx}</div><button class="heroChev" data-act="open-hist" aria-label="Historial juntos">${SVG.chev}</button></div>
+    <div class="hero"><div class="heroIc"><div class="duo${t.together_now ? " tgn" : ""}"><img src="icons/${t.together_now ? "leon_hug" : "leon"}.png" alt=""><img src="icons/${t.together_now ? "terrier_hug" : "terrier"}.png" alt=""></div></div><div class="heroTx"><div class="heroLbl">Tú y ${esc(ptName)}, juntos</div><div class="heroBig">${t.days_total != null ? dayTxt(t.days_total) : total}</div><div class="heroSub">${t.days_total != null ? `${total} en total. Un día cuenta cuando pasan más de 15 minutos juntos.` : "Se suman cuando están cerca, a menos de 100 m, por 5 minutos o más."}</div>${pendTx}</div><button class="heroChev" data-act="open-hist" aria-label="Historial juntos">${SVG.chev}</button></div>
     <div class="card" style="padding:14px"><div class="rowhead"><div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;min-width:0">${SVG.clockm}<span style="white-space:nowrap">Horas juntos por semana</span></div><button class="seg" data-act="toggle-weeks">Últimas ${S.weeksN} ${SVG.caret}</button></div><div class="bars">${bars}</div></div>
-    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px"><div class="card statc sa" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Esta semana</div><div class="statn">${week}</div></div><div class="card statc sb" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Este mes</div><div class="statn">${month}</div></div></div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px"><div class="card statc sa" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Esta semana</div><div class="statn">${t?.days_week != null ? dayTxt(t.days_week) : week}</div>${t?.days_week != null ? `<div class="statsub">${week}</div>` : ""}</div><div class="card statc sb" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Este mes</div><div class="statn">${t?.days_month != null ? dayTxt(t.days_month) : month}</div>${t?.days_month != null ? `<div class="statsub">${month}</div>` : ""}</div></div>
     ${t && t.total_seconds > 0 ? (() => {
       const hs = weeks.map((w) => w), best = Math.max(...hs), avg = hs.reduce((a, b) => a + b, 0) / Math.max(1, hs.length), active = hs.filter((w) => w > 0).length;
       const hm = (h: number) => { const m = Math.round(h * 60); return m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "") : m + " min"; };
