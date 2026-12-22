@@ -97,6 +97,8 @@ const S = {
   settings: false,
   notifOpen: false,
   inbox: false,
+  avisos: false,
+  unreadAv: 0,
   ovSig: "",
   inboxItems: null as null | { id: number; kind: string; title: string; body: string; ts: number; read: number }[],
   unread: 0,
@@ -497,7 +499,7 @@ function appView() {
   root.innerHTML = `
     <div class="hdr">
       <div class="brand"><div class="logo">${ICON("pin")}</div>Near</div>
-      <div class="hgroup">${chipHtml()}<button class="gear bellb" data-act="open-inbox" aria-label="Mensajes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B372F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>${S.unread > 0 ? `<i class="ubadge">${S.unread > 9 ? "9+" : S.unread}</i>` : ""}</button><button class="gear" data-act="open-settings">${SVG.gear}</button></div>
+      <div class="hgroup">${chipHtml()}<button class="gear bellb" data-act="open-avisos" aria-label="Avisos"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B372F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>${S.unreadAv > 0 ? `<i class="ubadge av">${S.unreadAv > 9 ? "9+" : S.unreadAv}</i>` : ""}</button><button class="gear bellb" data-act="open-inbox" aria-label="Mensajes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B372F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>${S.unread > 0 ? `<i class="ubadge">${S.unread > 9 ? "9+" : S.unread}</i>` : ""}</button><button class="gear" data-act="open-settings">${SVG.gear}</button></div>
     </div>
     <div id="offbar" style="display:none">Sin conexión · mostrando lo último guardado</div>
     <div id="stage"></div>
@@ -523,14 +525,14 @@ function renderTab() {
   killMap("outMap"); killMap("memMap");
   stage.classList.toggle("still", S.lastTab === S.tab); S.lastTab = S.tab;
   // Si solo se vuelve a dibujar lo mismo (llegaron datos, cambió el contador…), las hojas no repiten su animación de entrada: evita el pestañeo doble.
-  const ovSig = [S.settings, S.inbox, S.placesList, S.placeSheet, S.sheetPause, S.addPlace, S.editPlace, S.dateForm, S.addOuting, S.editOuting, S.detailOuting?.id, S.imp, S.viewer, S.person?.who, S.trips ? "t" + (S.trips.sel ?? "") : "", S.hist, S.confirmDel].map((x) => (x ? String(typeof x === "object" ? "o" : x) : "")).join("|");
+  const ovSig = [S.settings, S.inbox, S.avisos, S.placesList, S.placeSheet, S.sheetPause, S.addPlace, S.editPlace, S.dateForm, S.addOuting, S.editOuting, S.detailOuting?.id, S.imp, S.viewer, S.person?.who, S.trips ? "t" + (S.trips.sel ?? "") : "", S.hist, S.confirmDel].map((x) => (x ? String(typeof x === "object" ? "o" : x) : "")).join("|");
   stage.classList.toggle("noanim", ovSig === S.ovSig && /[^|]/.test(ovSig)); S.ovSig = ovSig;
   if (S.tab === "mapa") stage.innerHTML = mapaScreen();
   else if (S.tab === "salidas") stage.innerHTML = salidasScreen();
   else if (S.tab === "fechas") stage.innerHTML = fechasScreen();
   else stage.innerHTML = nosotrosScreen();
-  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.inbox ? inboxOverlay() : "") + (S.placesList ? placesListOverlay() : "") + (S.placeSheet ? placeSheetOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.dateForm ? dateFormOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.hist ? histOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
-  if (S.inbox) { const l = document.querySelector<HTMLElement>(".inlist"); if (l) l.scrollTop = l.scrollHeight; }
+  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.inbox ? inboxOverlay() : "") + (S.avisos ? avisosOverlay() : "") + (S.placesList ? placesListOverlay() : "") + (S.placeSheet ? placeSheetOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.dateForm ? dateFormOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.hist ? histOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
+  if (S.inbox) { const l = document.querySelector<HTMLElement>(".inlist"); if (l) { const nd = l.querySelector<HTMLElement>(".newdiv"); l.scrollTop = nd ? Math.max(0, nd.offsetTop - 70) : l.scrollHeight; } }
   const idx = TABS.indexOf(S.tab);
   $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
   { // Nosotros: la cara de los dos; se abrazan cuando están cerca.
@@ -538,7 +540,7 @@ function renderTab() {
     const html = `<span class="nface${tg ? " tg" : ""}"><img src="icons/leon${tg ? "_hug" : ""}.png" alt=""><img src="icons/terrier${tg ? "_hug" : ""}.png" alt=""></span><span>Nosotros</span>`;
     if (nb && nb.dataset.f !== String(tg)) { nb.innerHTML = html; nb.dataset.f = String(tg); }
   }
-  $("nav")!.style.display = S.settings || S.inbox || S.viewer || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm ? "none" : "";
+  $("nav")!.style.display = S.settings || S.inbox || S.avisos || S.viewer || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm ? "none" : "";
   const chip = $("chip");
   if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); const nc = h.firstElementChild as HTMLElement; if (nc.outerHTML !== chip.outerHTML) chip.replaceWith(nc); }
   if (S.person) paintPerson();
@@ -1178,8 +1180,8 @@ function connectWs() {
       else if (m.type === "loc") { S.partnerLoc = { sharing: true, lat: m.lat, lng: m.lng, battery: m.battery, ts: m.ts, name: S.partner?.name, mood: S.partnerLoc?.mood ?? S.partnerMood }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); }
       else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); toast(`${S.partner?.name ?? "La otra persona"} dejó de compartir su ubicación`, ptAnimal() + "_sleep"); }
       else if (m.type === "arrival") toast(`${S.partner?.name ?? "La otra persona"} llegó a ${m.place}`, ptAnimal() + "_peek");
-      else if (m.type === "msg") { loadInbox(S.inbox); celebrate(`${m.from ?? S.partner?.name ?? "Alguien"}: ${m.text}`, undefined, ptAnimal()); }
-      else if (m.type === "nudge") { loadInbox(S.inbox); celebrate(`${m.from ?? S.partner?.name ?? "Alguien"} te mandó un abrazo`, undefined, ptAnimal() + "_hug"); }
+      else if (m.type === "msg") { loadInbox(S.inbox, "chat"); celebrate(`${m.from ?? S.partner?.name ?? "Alguien"}: ${m.text}`, undefined, ptAnimal()); }
+      else if (m.type === "nudge") { loadInbox(S.inbox, "chat"); celebrate(`${m.from ?? S.partner?.name ?? "Alguien"} te mandó un abrazo`, undefined, ptAnimal() + "_hug"); }
       else if (m.type === "departure") toast(`${S.partner?.name ?? "La otra persona"} salió de ${m.place}`, ptAnimal());
     };
     sock.onclose = () => { S.sock = null; S.retry = window.setTimeout(connectWs, 5000); };
@@ -1724,23 +1726,29 @@ function inboxWhen(ts: number) {
 const CHAT_KINDS = ["msg", "hug", "my_msg", "my_hug"];
 function inboxOverlay() {
   const it = S.inboxItems;
-  const bub = (m: any) => { const mine = m.kind.startsWith("my_"); const hug = m.kind.endsWith("hug"); return `<div class="bub ${mine ? "me" : "her"}${m.read ? "" : " unr"}"><span class="btx">${hug ? "🤗 Abrazo" : esc(m.body)}</span><span class="bts">${esc(inboxWhen(m.ts))}</span></div>`; };
-  const avi = (m: any) => `<div class="avi"><span>${INBOX_ICON[m.kind] ?? "🔔"}</span><span class="avt">${esc(m.body)}</span><span class="avw">${esc(inboxWhen(m.ts))}</span></div>`;
+  const bub = (m: any) => { const mine = m.kind.startsWith("my_"); const hug = m.kind.endsWith("hug"); return `<div class="bub ${mine ? "me" : "her"}"><span class="btx">${hug ? "🤗 Abrazo" : esc(m.body)}</span><span class="bts">${esc(inboxWhen(m.ts))}</span></div>`; };
   let list = "";
   if (it === null) list = `<div class="sempty">Cargando…</div>`;
-  else if (it.length === 0) list = `<div class="sempty">Aún no hay mensajes. Escribe algo abajo.</div>`;
   else {
-    // Chat: lo más viejo arriba. Avisos automáticos como líneas chicas; 3 o más seguidos se agrupan.
-    const a = it.slice().reverse();
-    for (let k = 0; k < a.length;) {
-      if (CHAT_KINDS.includes(a[k].kind)) { list += bub(a[k]); k++; continue; }
-      let e = k; while (e < a.length && !CHAT_KINDS.includes(a[e].kind)) e++;
-      const run = a.slice(k, e);
-      list += run.length >= 3 ? `<details class="avgrp"><summary>${run.length} avisos · ${esc(inboxWhen(run[run.length - 1].ts))}</summary>${run.map(avi).join("")}</details>` : run.map(avi).join("");
-      k = e;
-    }
+    const a = it.filter((m) => CHAT_KINDS.includes(m.kind)).reverse();
+    if (!a.length) list = `<div class="sempty">Aún no hay mensajes. Escribe algo abajo.</div>`;
+    let nd = false;
+    for (const m of a) { if (!nd && !m.read && !m.kind.startsWith("my_")) { nd = true; list += `<div class="newdiv"><span>Mensajes nuevos</span></div>`; } list += bub(m); }
   }
-  return `<div class="ovl" data-act="close-inbox"><div class="psheet full sfull"><div class="shead"><button class="sback" data-act="close-inbox" aria-label="Volver">‹</button><div style="font-size:19px;font-weight:800">${esc(S.partner?.name ?? "Mensajes")}</div></div><div class="inlist" style="max-height:none;flex:1">${list}</div><div class="chatbar"><input id="chatIn" maxlength="80" placeholder="Escribe un mensaje…" autocomplete="off"><button class="chsend" data-act="chat-send" aria-label="Enviar">➤</button></div></div></div>`;
+  return `<div class="ovl" data-act="close-inbox"><div class="psheet full sfull chatbg"><div class="shead"><button class="sback" data-act="close-inbox" aria-label="Volver">‹</button><div style="font-size:19px;font-weight:800">${esc(S.partner?.name ?? "Mensajes")}</div></div><div class="inlist" style="max-height:none;flex:1">${list}</div><div class="chatbar"><input id="chatIn" maxlength="80" placeholder="Escribe un mensaje…" autocomplete="off"><button class="chsend" data-act="chat-send" aria-label="Enviar">➤</button></div></div></div>`;
+}
+function avisosOverlay() {
+  const it = S.inboxItems;
+  const day = (ts: number) => { const d = new Date(ts), n = new Date(); if (d.toDateString() === n.toDateString()) return "Hoy"; if (d.toDateString() === new Date(n.getTime() - 86400_000).toDateString()) return "Ayer"; return d.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "short" }); };
+  let list = "";
+  if (it === null) list = `<div class="sempty">Cargando…</div>`;
+  else {
+    const a = it.filter((m) => !CHAT_KINDS.includes(m.kind));
+    if (!a.length) list = `<div class="sempty">Todavía no hay avisos. Aquí aparecen las llegadas, salidas y recordatorios.</div>`;
+    let last = "";
+    for (const m of a) { const dd = day(m.ts); if (dd !== last) { last = dd; list += `<div class="avday">${esc(dd)}</div>`; } list += `<div class="avrow${m.read ? "" : " unr"}"><div class="inic">${INBOX_ICON[m.kind] ?? "🔔"}</div><div class="intx"><div class="int">${esc(m.body)}</div></div><div class="avw">${esc(new Date(m.ts).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }))}</div></div>`; }
+  }
+  return `<div class="ovl" data-act="close-avisos"><div class="psheet full sfull"><div class="shead"><button class="sback" data-act="close-avisos" aria-label="Volver">‹</button><div style="font-size:19px;font-weight:800">Avisos</div></div><div class="inlist" style="max-height:none;flex:1;gap:4px">${list}</div></div></div>`;
 }
 async function sendChat() {
   const inp = $("chatIn") as HTMLInputElement | null; const text = (inp?.value ?? "").replace(/\s+/g, " ").trim(); if (!text) return;
@@ -1751,14 +1759,15 @@ async function sendChat() {
   const r = await call("POST", "/api/msg", { text });
   if (r.status !== 200) toast("No se pudo enviar");
 }
-async function loadInbox(openIt: boolean) {
+async function loadInbox(openIt: boolean, scope: "chat" | "avisos" = "chat") {
   const r = await call<any>("GET", "/api/inbox");
   if (r.status !== 200) return;
-  const nu = r.data.unread ?? 0; const changed = nu !== S.unread; S.unread = nu;
+  const nu = r.data.unread ?? 0, na = r.data.unread_av ?? 0; const changed = nu !== S.unread || na !== S.unreadAv; S.unread = nu; S.unreadAv = na;
   if (openIt) {
     S.inboxItems = r.data.items ?? [];
-    if (S.inbox) renderTab();
-    if (S.unread > 0) call("POST", "/api/inbox/read", {}).then(() => { S.unread = 0; });
+    if (S.inbox || S.avisos) renderTab();
+    const pend = scope === "chat" ? S.unread : S.unreadAv;
+    if (pend > 0) call("POST", "/api/inbox/read", { scope }).then(() => { if (scope === "chat") S.unread = 0; else S.unreadAv = 0; });
   } else if (changed && S.view === "app" && !S.person && !S.settings && !S.addPlace && !S.editPlace && !S.dateForm) renderTab();
 }
 // ---------- actualización por aire (solo la parte web; lo nativo va por APK) ----------
@@ -2037,8 +2046,10 @@ document.addEventListener("click", (e) => {
   const act = t.getAttribute("data-act");
   if (act === "send-msg") { const i = $("qmsg") as HTMLInputElement | null; if (i) sendQuick(i.value); return; }
   if (act === "ota-now") { otaCheck(true); return; }
-  if (act === "open-inbox") { S.inbox = true; S.inboxItems = null; renderTab(); loadInbox(true); return; }
+  if (act === "open-inbox") { S.inbox = true; S.inboxItems = null; renderTab(); loadInbox(true, "chat"); return; }
   if (act === "close-inbox") { S.inbox = false; renderTab(); loadInbox(false); return; }
+  if (act === "open-avisos") { S.avisos = true; S.inboxItems = null; renderTab(); loadInbox(true, "avisos"); return; }
+  if (act === "close-avisos") { S.avisos = false; renderTab(); loadInbox(false); return; }
   if (act === "open-settings") { S.settings = true; renderTab(); loadVersions(); call<any>("GET", "/api/notif").then((r) => { if (r.status === 200) { S.notif = r.data; if (S.settings) renderTab(); } }); }
   else if (act === "close-settings") { S.settings = false; renderTab(); }
   else if (act === "chat-send") { sendChat(); }
@@ -2200,7 +2211,7 @@ async function refreshCurrent() {
   };
   document.addEventListener("touchstart", (e) => {
     pulling = false; el = null; dy = 0;
-    if (S.view !== "app" || S.viewer || S.settings || S.inbox || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm || S.placesList || S.placeSheet || S.person || S.detailOuting || S.trips) return;
+    if (S.view !== "app" || S.viewer || S.settings || S.inbox || S.avisos || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm || S.placesList || S.placeSheet || S.person || S.detailOuting || S.trips) return;
     const sc = (e.target as HTMLElement).closest<HTMLElement>(".screen.scroll");
     if (sc && sc.scrollTop <= 0) { el = sc; y0 = e.touches[0].clientY; }
   }, { passive: true });

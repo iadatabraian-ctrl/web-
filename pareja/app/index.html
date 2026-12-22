@@ -623,7 +623,7 @@ nav button:not(.on) .nic{width:28px;height:28px;margin-bottom:1px}
 .shead{display:flex;align-items:center;gap:10px}.sback{width:38px;height:38px;border:none;border-radius:50%;background:#F4F1EA;font-size:24px;line-height:1;color:#3B372F;flex:none}
 .chev{font-size:22px;color:#B8B29A;transition:transform .2s}.chev.open{transform:rotate(90deg)}
 .sublist{display:flex;flex-direction:column;gap:8px;padding-left:10px;border-left:3px solid #F1EBDD}
-.inlist{gap:6px}.inlist>:first-child{margin-top:auto}
+.inlist{gap:6px}.chatbg .inlist>:first-child{margin-top:auto}
 .bub{max-width:78%;border-radius:16px;padding:6px 11px;display:flex;align-items:flex-end;gap:8px;width:fit-content}
 .bub.her{align-self:flex-start;background:#F4F1EA;border-bottom-left-radius:5px}
 .bub.me{align-self:flex-end;background:#FFE3D9;border-bottom-right-radius:5px}
@@ -634,6 +634,12 @@ nav button:not(.on) .nic{width:28px;height:28px;margin-bottom:1px}
 .chatbar{display:flex;gap:8px;align-items:center;padding-top:6px}
 .chatbar input{flex:1;min-height:44px;border:none;border-radius:22px;background:#F4F1EA;padding:0 16px;font-size:15px;font-family:inherit;color:#3B372F;outline:none}
 .chsend{width:44px;height:44px;border:none;border-radius:50%;background:#F7634A;color:#fff;font-size:17px;flex:none}
+.psheet.chatbg{background:#FFFDF9 url(icons/pat.png) 0 0/300px 300px}
+.newdiv{align-self:stretch;display:flex;align-items:center;gap:10px;margin:8px 0 4px;font-size:11.5px;font-weight:800;color:#E0553F}.newdiv::before,.newdiv::after{content:"";flex:1;height:1px;background:#F7634A55}
+.ubadge.av{background:#8A8065}
+.avday{font-size:12px;font-weight:800;color:#8A8065;margin:12px 2px 4px;text-transform:capitalize}
+.avrow{display:flex;gap:10px;align-items:center;background:#F7F6F3;border-radius:14px;padding:9px 12px}.avrow.unr{background:#FFF0E8}
+.avrow .avw{font-size:11.5px;color:#A59C86;white-space:nowrap}
 </style>
 </head>
 <body><div id="app"><div class="boot" id="boot"><div class="authlogo"><img src="icons/pin.png" alt=""></div><h1 class="authttl">Near</h1><div class="bdots"><i></i><i></i><i></i></div><div class="bmsg" id="bmsg">Cargando…</div></div></div><script type="module" src="/src/main.ts"></script></body>

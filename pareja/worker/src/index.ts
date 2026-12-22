@@ -274,10 +274,13 @@ app.get("/api/inbox", async (c) => {
   const id = c.get("userId");
   const r = await c.env.DB.prepare("SELECT id,kind,title,body,ts,read FROM inbox WHERE user_id = ? ORDER BY ts DESC LIMIT 100").bind(id).all();
   const un = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM inbox WHERE user_id = ? AND read = 0 AND kind IN ('msg','hug')").bind(id).first<{ n: number }>();
-  return c.json({ items: r.results ?? [], unread: un?.n ?? 0 });
+  const ua = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM inbox WHERE user_id = ? AND read = 0 AND kind NOT IN ('msg','hug')").bind(id).first<{ n: number }>();
+  return c.json({ items: r.results ?? [], unread: un?.n ?? 0, unread_av: ua?.n ?? 0 });
 });
 app.post("/api/inbox/read", async (c) => {
-  await c.env.DB.prepare("UPDATE inbox SET read = 1 WHERE user_id = ? AND read = 0").bind(c.get("userId")).run();
+  const b = await c.req.json<{ scope?: string }>().catch(() => ({} as { scope?: string }));
+  const cond = b.scope === "chat" ? " AND kind IN ('msg','hug')" : b.scope === "avisos" ? " AND kind NOT IN ('msg','hug')" : "";
+  await c.env.DB.prepare("UPDATE inbox SET read = 1 WHERE user_id = ? AND read = 0" + cond).bind(c.get("userId")).run();
   return c.json({ ok: true });
 });
 app.put("/api/app-version", async (c) => {
