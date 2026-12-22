@@ -116,3 +116,5 @@ CREATE TABLE IF NOT EXISTS inbox (
   read INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS inbox_user ON inbox(user_id, ts DESC);
+
+-- v13: llegada confirmada tras 40 s dentro del lugar

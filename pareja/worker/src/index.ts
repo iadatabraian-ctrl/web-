@@ -12,6 +12,8 @@ const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 const now = () => Date.now();
 const NEAR_M = 100;        // cercanía para contar "juntos"
 const MIN_TOGETHER = 300_000; // 5 min en ms
+const KEEP_TOGETHER_M = 250;  // ya estando juntos, siguen "juntos" hasta separarse más de esto (moto: los teléfonos reportan con segundos de diferencia)
+const DWELL_MS = 40_000;      // para avisar una llegada hay que estar dentro del lugar al menos 40 s
 const FRESH_MS = 6 * 60_000;  // ubicación del otro válida si es de los últimos 6 min
 
 function distM(aLat: number, aLng: number, bLat: number, bLng: number) {
@@ -560,7 +562,7 @@ async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promi
   if (!cid) return;
   // 1) presencia en lugares
   const places = await c.env.DB.prepare("SELECT id,name,lat,lng,radius FROM places WHERE couple_id = ?").bind(cid).all<{ id: string; name: string; lat: number; lng: number; radius: number }>();
-  const prev = await c.env.DB.prepare("SELECT place_id FROM presence WHERE user_id = ?").bind(id).first<{ place_id: string | null }>();
+  const prev = await c.env.DB.prepare("SELECT place_id,pending_place,pending_since FROM presence WHERE user_id = ?").bind(id).first<{ place_id: string | null; pending_place: string | null; pending_since: number | null }>();
   const prevId = prev?.place_id ?? null;
   // Histéresis: para considerar que salió hay que alejarse un 25 % más que el radio (evita avisos falsos por el ruido del GPS).
   let inPlace: { id: string; name: string } | null = null;
@@ -568,9 +570,23 @@ async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promi
     const limit = pl.id === prevId ? pl.radius * 1.25 : pl.radius;
     if (distM(lat, lng, pl.lat, pl.lng) <= limit) { inPlace = { id: pl.id, name: pl.name }; break; }
   }
+  // Llegada: hay que permanecer DWELL_MS dentro del lugar antes de confirmarla (si solo pasó cerca, no avisa).
+  if (inPlace && inPlace.id !== prevId) {
+    if (prev?.pending_place === inPlace.id && prev.pending_since && now() - prev.pending_since >= DWELL_MS) {
+      // confirmada: sigue el flujo normal de abajo
+    } else {
+      if (prev?.pending_place !== inPlace.id) {
+        await c.env.DB.prepare("INSERT INTO presence (user_id,place_id,since,pending_place,pending_since) VALUES (?,NULL,?,?,?) ON CONFLICT(user_id) DO UPDATE SET pending_place=excluded.pending_place,pending_since=excluded.pending_since")
+          .bind(id, now(), inPlace.id, now()).run();
+      }
+      inPlace = prevId ? (places.results ?? []).find((x) => x.id === prevId) ?? null : null; // mientras tanto, nada cambia
+    }
+  } else if (!inPlace && prev?.pending_place) {
+    await c.env.DB.prepare("UPDATE presence SET pending_place=NULL,pending_since=NULL WHERE user_id = ?").bind(id).run();
+  }
   const curId = inPlace?.id ?? null;
   if (curId !== prevId) {
-    await c.env.DB.prepare("INSERT INTO presence (user_id,place_id,since) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET place_id=excluded.place_id,since=excluded.since")
+    await c.env.DB.prepare("INSERT INTO presence (user_id,place_id,since) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET place_id=excluded.place_id,since=excluded.since,pending_place=NULL,pending_since=NULL")
       .bind(id, curId, now()).run();
     if (inPlace) {
       c.executionCtx.waitUntil(notifyPartner(c, id, { type: "arrival", place: inPlace.name }));
@@ -592,7 +608,8 @@ async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promi
   if (!pid) return;
   const pl = await c.env.DB.prepare("SELECT l.lat,l.lng,l.ts,s.enabled,s.paused_until FROM last_location l JOIN sharing s ON s.user_id=l.user_id WHERE l.user_id = ?").bind(pid).first<any>();
   const partnerFresh = pl && pl.enabled && !(pl.paused_until && pl.paused_until > now()) && pl.ts && now() - pl.ts < FRESH_MS;
-  const near = partnerFresh && distM(lat, lng, pl.lat, pl.lng) <= NEAR_M;
+  const stPrev = await c.env.DB.prepare("SELECT together FROM together_state WHERE couple_id = ?").bind(cid).first<{ together: number }>();
+  const near = partnerFresh && distM(lat, lng, pl.lat, pl.lng) <= (stPrev?.together ? KEEP_TOGETHER_M : NEAR_M);
   // Aviso de cercanía: una sola vez al quedar a ≤100 m; se vuelve a armar al alejarse más de 300 m .
   {
     const dd = partnerFresh ? distM(lat, lng, pl.lat, pl.lng) : null;
