@@ -40,6 +40,7 @@ public class TrackerService extends Service implements LocationListener {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private long lastSent = 0, lastGps = 0, lastFixAt = 0;
     private int rejects = 0;
+    private Location cand = null;
     private Location lastLoc = null;
     // Latido: con el teléfono quieto Android no avisa (filtro de 15 m) y el servidor lo da por desconectado a los ~6 min,
     // cortando el tiempo "juntos". Cada 60 s se reenvía el último punto para que siga contando.
@@ -126,6 +127,12 @@ public class TrackerService extends Service implements LocationListener {
         // Con GPS reciente (2 min) las antenas se ignoran por completo: sus puntos corridos dibujan "recorridos paralelos".
         if (!gps && (l.getAccuracy() > (starved ? 300 : 40) || now - lastGps < 120000)) return;
         if (l.getAccuracy() > maxAcc) return;
+        // Fix de red que salta >120 m del último punto (adentro de casa suele dar saltos de 300-900 m): se acepta solo si el siguiente
+        // fix de red lo confirma (a menos de 100 m). Un movimiento real se confirma en segundos; un salto suelto se descarta.
+        if (!gps && lastLoc != null && l.distanceTo(lastLoc) > 120) {
+            if (cand != null && l.distanceTo(cand) < 100 && now - cand.getTime() < 120000) { cand = null; }
+            else { cand = new Location(l); return; }
+        } else if (gps) { cand = null; }
         // Salto imposible respecto del último punto (>50 m/s): se descarta, salvo que se repita 3 veces (movimiento real).
         if (lastLoc != null) {
             float dt = Math.max(1f, (now - lastSent) / 1000f);
