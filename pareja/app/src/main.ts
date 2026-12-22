@@ -530,6 +530,7 @@ function renderTab() {
   else if (S.tab === "fechas") stage.innerHTML = fechasScreen();
   else stage.innerHTML = nosotrosScreen();
   stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.inbox ? inboxOverlay() : "") + (S.placesList ? placesListOverlay() : "") + (S.placeSheet ? placeSheetOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.dateForm ? dateFormOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.hist ? histOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
+  if (S.inbox) { const l = document.querySelector<HTMLElement>(".inlist"); if (l) l.scrollTop = l.scrollHeight; }
   const idx = TABS.indexOf(S.tab);
   $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
   { // Nosotros: la cara de los dos; se abrazan cuando están cerca.
@@ -1711,7 +1712,7 @@ function pauseOverlay() {
     <button class="cancel" data-act="close-pause">Cancelar</button>
   </div></div>`;
 }
-const INBOX_ICON: Record<string, string> = { hug: "🤗", msg: "💬", near: "📍", places: "🏠", stop: "⏸️", dates: "📅" };
+const INBOX_ICON: Record<string, string> = { my_hug: "🤗", my_msg: "💬", hug: "🤗", msg: "💬", near: "📍", places: "🏠", stop: "⏸️", dates: "📅" };
 function inboxWhen(ts: number) {
   const d = new Date(ts), n = new Date();
   const hm = d.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
@@ -1720,25 +1721,35 @@ function inboxWhen(ts: number) {
   if (d.toDateString() === y.toDateString()) return "Ayer " + hm;
   return d.toLocaleDateString("es", { day: "numeric", month: "short" }) + " " + hm;
 }
-const CHAT_KINDS = ["msg", "hug"];
+const CHAT_KINDS = ["msg", "hug", "my_msg", "my_hug"];
 function inboxOverlay() {
   const it = S.inboxItems;
-  const bub = (m: any) => `<div class="bub${m.read ? "" : " unr"}"><div class="bwho">${INBOX_ICON[m.kind] ?? "💬"} ${esc(m.title)}</div><div class="btx">${esc(m.body)}</div><div class="bts">${esc(inboxWhen(m.ts))}</div></div>`;
+  const bub = (m: any) => { const mine = m.kind.startsWith("my_"); const hug = m.kind.endsWith("hug"); return `<div class="bub ${mine ? "me" : "her"}${m.read ? "" : " unr"}"><span class="btx">${hug ? "🤗 Abrazo" : esc(m.body)}</span><span class="bts">${esc(inboxWhen(m.ts))}</span></div>`; };
   const avi = (m: any) => `<div class="avi"><span>${INBOX_ICON[m.kind] ?? "🔔"}</span><span class="avt">${esc(m.body)}</span><span class="avw">${esc(inboxWhen(m.ts))}</span></div>`;
   let list = "";
   if (it === null) list = `<div class="sempty">Cargando…</div>`;
-  else if (it.length === 0) list = `<div class="sempty">Aún no hay mensajes. Aquí quedan los abrazos y mensajes que se manden.</div>`;
+  else if (it.length === 0) list = `<div class="sempty">Aún no hay mensajes. Escribe algo abajo.</div>`;
   else {
-    // Mensajes y abrazos: burbujas. Avisos automáticos: líneas chicas; si hay 3 o más seguidos se agrupan y se despliegan.
-    for (let k = 0; k < it.length;) {
-      if (CHAT_KINDS.includes(it[k].kind)) { list += bub(it[k]); k++; continue; }
-      let e = k; while (e < it.length && !CHAT_KINDS.includes(it[e].kind)) e++;
-      const run = it.slice(k, e);
-      list += run.length >= 3 ? `<details class="avgrp"><summary>${run.length} avisos · ${esc(inboxWhen(run[0].ts))}</summary>${run.map(avi).join("")}</details>` : run.map(avi).join("");
+    // Chat: lo más viejo arriba. Avisos automáticos como líneas chicas; 3 o más seguidos se agrupan.
+    const a = it.slice().reverse();
+    for (let k = 0; k < a.length;) {
+      if (CHAT_KINDS.includes(a[k].kind)) { list += bub(a[k]); k++; continue; }
+      let e = k; while (e < a.length && !CHAT_KINDS.includes(a[e].kind)) e++;
+      const run = a.slice(k, e);
+      list += run.length >= 3 ? `<details class="avgrp"><summary>${run.length} avisos · ${esc(inboxWhen(run[run.length - 1].ts))}</summary>${run.map(avi).join("")}</details>` : run.map(avi).join("");
       k = e;
     }
   }
-  return `<div class="ovl" data-act="close-inbox"><div class="psheet full sfull"><div class="shead"><button class="sback" data-act="close-inbox" aria-label="Volver">‹</button><div style="font-size:19px;font-weight:800">Mensajes</div></div><div class="inlist" style="max-height:none;flex:1">${list}</div><button class="cancel" data-act="close-inbox">Cerrar</button></div></div>`;
+  return `<div class="ovl" data-act="close-inbox"><div class="psheet full sfull"><div class="shead"><button class="sback" data-act="close-inbox" aria-label="Volver">‹</button><div style="font-size:19px;font-weight:800">${esc(S.partner?.name ?? "Mensajes")}</div></div><div class="inlist" style="max-height:none;flex:1">${list}</div><div class="chatbar"><input id="chatIn" maxlength="80" placeholder="Escribe un mensaje…" autocomplete="off"><button class="chsend" data-act="chat-send" aria-label="Enviar">➤</button></div></div></div>`;
+}
+async function sendChat() {
+  const inp = $("chatIn") as HTMLInputElement | null; const text = (inp?.value ?? "").replace(/\s+/g, " ").trim(); if (!text) return;
+  if (Date.now() - hugAt < 2_000) { toast("Espera unos segundos"); return; }
+  hugAt = Date.now();
+  S.inboxItems = [{ id: -Date.now(), kind: "my_msg", title: "Tú", body: text, ts: Date.now(), read: 1 }, ...(S.inboxItems ?? [])];
+  renderTab();
+  const r = await call("POST", "/api/msg", { text });
+  if (r.status !== 200) toast("No se pudo enviar");
 }
 async function loadInbox(openIt: boolean) {
   const r = await call<any>("GET", "/api/inbox");
@@ -1989,6 +2000,7 @@ let dragEnd = 0;
   document.addEventListener("pointerup", up); document.addEventListener("pointercancel", () => reset());
 }
 
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.target as HTMLElement)?.id === "chatIn") { e.preventDefault(); sendChat(); } });
 // ---------- eventos ----------
 document.addEventListener("click", (e) => {
   const t = (e.target as HTMLElement).closest("[data-act],[data-nk],[data-qm],[data-tab],[data-pause],[data-mood],[data-pm],[data-cal],[data-edit-date],[data-df-icon],[data-df-remind],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo],[data-geo],[data-trips-who],[data-trip]") as HTMLElement | null;
@@ -2029,6 +2041,7 @@ document.addEventListener("click", (e) => {
   if (act === "close-inbox") { S.inbox = false; renderTab(); loadInbox(false); return; }
   if (act === "open-settings") { S.settings = true; renderTab(); loadVersions(); call<any>("GET", "/api/notif").then((r) => { if (r.status === 200) { S.notif = r.data; if (S.settings) renderTab(); } }); }
   else if (act === "close-settings") { S.settings = false; renderTab(); }
+  else if (act === "chat-send") { sendChat(); }
   else if (act === "toggle-notif-list") { S.notifOpen = !S.notifOpen; renderTab(); }
   else if (act === "open-pause") { S.settings = false; S.sheetPause = true; renderTab(); }
   else if (act === "close-pause") { S.sheetPause = false; renderTab(); }

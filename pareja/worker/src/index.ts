@@ -50,9 +50,9 @@ async function notifOn(env: Env, userId: string, kind: NKind): Promise<boolean> 
   return !r || (r.master === 1 && r[kind] === 1);
 }
 // Bandeja de mensajes: se guarda siempre (aunque el aviso push esté apagado) y se limpia lo de más de 60 días.
-async function saveInbox(env: Env, userId: string, kind: NKind, title: string, body: string) {
+async function saveInbox(env: Env, userId: string, kind: NKind | string, title: string, body: string, read = 0) {
   const t = Date.now();
-  await env.DB.prepare("INSERT INTO inbox (user_id,kind,title,body,ts,read) VALUES (?,?,?,?,?,0)").bind(userId, kind, title, body, t).run();
+  await env.DB.prepare("INSERT INTO inbox (user_id,kind,title,body,ts,read) VALUES (?,?,?,?,?,?)").bind(userId, kind, title, body, t, read).run();
   if (Math.random() < 0.05) await env.DB.prepare("DELETE FROM inbox WHERE ts < ?").bind(t - 60 * 86400_000).run();
 }
 async function pushToUser(env: Env, userId: string, kind: NKind, title: string, body: string) {
@@ -396,6 +396,7 @@ app.post("/api/nudge", async (c) => {
   const n = await nameOf(c, id);
   c.executionCtx.waitUntil(notifyPartner(c, id, { type: "nudge", kind, from: n }));
   c.executionCtx.waitUntil(pushToPartner(c, id, "hug", "Near", `${animalOf(id)} ${n} te mandó un abrazo`));
+  c.executionCtx.waitUntil(saveInbox(c.env, id, "my_hug", "Tú", "🤗 Abrazo", 1).catch(() => {}));
   return c.json({ ok: true });
 });
 
@@ -408,6 +409,7 @@ app.post("/api/msg", async (c) => {
   const n = await nameOf(c, id);
   c.executionCtx.waitUntil(notifyPartner(c, id, { type: "msg", text, from: n }));
   c.executionCtx.waitUntil(pushToPartner(c, id, "msg", `${animalOf(id)} ${n}`, text));
+  c.executionCtx.waitUntil(saveInbox(c.env, id, "my_msg", "Tú", text, 1).catch(() => {}));
   return c.json({ ok: true });
 });
 
