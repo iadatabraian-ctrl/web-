@@ -484,7 +484,8 @@ function chipHtml() {
   const bg = live ? "#E8F5E6" : "#F2F0EC";
   const col = live ? "#2E6B37" : "#8A8065";
   const dot = live ? "#4FA85B" : "#B8B29A";
-  return `<button class="chip" id="chip" style="background:${bg};color:${col}" data-act="open-settings"><span class="dot"><i style="background:${dot}"></i></span>${live ? "En vivo" : "Sin compartir"}</button>`;
+  if (live) return `<button class="chip cmini" id="chip" aria-label="Compartiendo en vivo" style="background:${bg};color:${col}" data-act="chip-info"><span class="dot"><i style="background:${dot}"></i></span></button>`;
+  return `<button class="chip" id="chip" style="background:${bg};color:${col}" data-act="open-settings"><span class="dot"><i style="background:${dot}"></i></span>Sin compartir</button>`;
 }
 function paintOffline() {
   const b = $("offbar"); if (b) b.style.display = net.off || !navigator.onLine ? "block" : "none";
@@ -2053,6 +2054,7 @@ document.addEventListener("click", (e) => {
   if (act === "open-settings") { S.settings = true; renderTab(); loadVersions(); call<any>("GET", "/api/notif").then((r) => { if (r.status === 200) { S.notif = r.data; if (S.settings) renderTab(); } }); }
   else if (act === "close-settings") { S.settings = false; renderTab(); }
   else if (act === "chat-send") { sendChat(); }
+  else if (act === "chip-info") { toast(`Compartiendo en vivo con ${S.partner?.name ?? "la otra persona"}`); }
   else if (act === "toggle-notif-list") { S.notifOpen = !S.notifOpen; renderTab(); }
   else if (act === "open-pause") { S.settings = false; S.sheetPause = true; renderTab(); }
   else if (act === "close-pause") { S.sheetPause = false; renderTab(); }
