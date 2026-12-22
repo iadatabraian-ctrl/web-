@@ -478,15 +478,8 @@ function logout() {
 }
 
 // ---------- APP SHELL ----------
-function chipHtml() {
-  if (net.off || !navigator.onLine) return `<button class="chip" id="chip" style="background:#3D3A2E;color:#fff" data-act="open-settings"><span class="dot"><i style="background:#F2B84B;animation:none"></i></span>Sin conexión</button>`;
-  const live = S.sharing;
-  const bg = live ? "#E8F5E6" : "#F2F0EC";
-  const col = live ? "#2E6B37" : "#8A8065";
-  const dot = live ? "#4FA85B" : "#B8B29A";
-  if (live) return `<button class="chip cmini" id="chip" aria-label="Compartiendo en vivo" style="background:${bg};color:${col}" data-act="chip-info"><span class="dot"><i style="background:${dot}"></i></span></button>`;
-  return `<button class="chip" id="chip" style="background:${bg};color:${col}" data-act="open-settings"><span class="dot"><i style="background:${dot}"></i></span>Sin compartir</button>`;
-}
+// El estado de conexión se avisa solo con la barra "Sin conexión" (offbar); ya no hay cartel en la cabecera.
+function chipHtml() { return ""; }
 function paintOffline() {
   const b = $("offbar"); if (b) b.style.display = net.off || !navigator.onLine ? "block" : "none";
   const chip = $("chip");
