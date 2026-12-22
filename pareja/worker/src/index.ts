@@ -273,7 +273,7 @@ app.get("/api/ota/latest", async (c) => {
 app.get("/api/inbox", async (c) => {
   const id = c.get("userId");
   const r = await c.env.DB.prepare("SELECT id,kind,title,body,ts,read FROM inbox WHERE user_id = ? ORDER BY ts DESC LIMIT 100").bind(id).all();
-  const un = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM inbox WHERE user_id = ? AND read = 0").bind(id).first<{ n: number }>();
+  const un = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM inbox WHERE user_id = ? AND read = 0 AND kind IN ('msg','hug')").bind(id).first<{ n: number }>();
   return c.json({ items: r.results ?? [], unread: un?.n ?? 0 });
 });
 app.post("/api/inbox/read", async (c) => {

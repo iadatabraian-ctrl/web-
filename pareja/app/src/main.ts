@@ -537,7 +537,7 @@ function renderTab() {
     const html = `<span class="nface${tg ? " tg" : ""}"><img src="icons/leon${tg ? "_hug" : ""}.png" alt=""><img src="icons/terrier${tg ? "_hug" : ""}.png" alt=""></span><span>Nosotros</span>`;
     if (nb && nb.dataset.f !== String(tg)) { nb.innerHTML = html; nb.dataset.f = String(tg); }
   }
-  $("nav")!.style.display = S.settings || S.viewer || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm ? "none" : "";
+  $("nav")!.style.display = S.settings || S.inbox || S.viewer || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm ? "none" : "";
   const chip = $("chip");
   if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); const nc = h.firstElementChild as HTMLElement; if (nc.outerHTML !== chip.outerHTML) chip.replaceWith(nc); }
   if (S.person) paintPerson();
@@ -1720,11 +1720,25 @@ function inboxWhen(ts: number) {
   if (d.toDateString() === y.toDateString()) return "Ayer " + hm;
   return d.toLocaleDateString("es", { day: "numeric", month: "short" }) + " " + hm;
 }
+const CHAT_KINDS = ["msg", "hug"];
 function inboxOverlay() {
   const it = S.inboxItems;
-  const list = it === null ? `<div class="sempty">Cargando…</div>` : it.length === 0 ? `<div class="sempty">Aún no hay mensajes. Aquí quedan los abrazos y mensajes que se manden.</div>` :
-    it.map((m) => `<div class="inbrow${m.read ? "" : " unr"}"><div class="inic">${INBOX_ICON[m.kind] ?? "🔔"}</div><div class="intx"><div class="int">${esc(m.kind === "msg" ? m.body : m.body)}</div><div class="ins">${m.kind === "msg" ? esc(m.title) + " · " : ""}${esc(inboxWhen(m.ts))}</div></div></div>`).join("");
-  return `<div class="ovl" data-act="close-inbox"><div class="psheet full"><div style="font-size:19px;font-weight:800">Mensajes</div><div class="inlist">${list}</div><button class="cancel" data-act="close-inbox">Cerrar</button></div></div>`;
+  const bub = (m: any) => `<div class="bub${m.read ? "" : " unr"}"><div class="bwho">${INBOX_ICON[m.kind] ?? "💬"} ${esc(m.title)}</div><div class="btx">${esc(m.body)}</div><div class="bts">${esc(inboxWhen(m.ts))}</div></div>`;
+  const avi = (m: any) => `<div class="avi"><span>${INBOX_ICON[m.kind] ?? "🔔"}</span><span class="avt">${esc(m.body)}</span><span class="avw">${esc(inboxWhen(m.ts))}</span></div>`;
+  let list = "";
+  if (it === null) list = `<div class="sempty">Cargando…</div>`;
+  else if (it.length === 0) list = `<div class="sempty">Aún no hay mensajes. Aquí quedan los abrazos y mensajes que se manden.</div>`;
+  else {
+    // Mensajes y abrazos: burbujas. Avisos automáticos: líneas chicas; si hay 3 o más seguidos se agrupan y se despliegan.
+    for (let k = 0; k < it.length;) {
+      if (CHAT_KINDS.includes(it[k].kind)) { list += bub(it[k]); k++; continue; }
+      let e = k; while (e < it.length && !CHAT_KINDS.includes(it[e].kind)) e++;
+      const run = it.slice(k, e);
+      list += run.length >= 3 ? `<details class="avgrp"><summary>${run.length} avisos · ${esc(inboxWhen(run[0].ts))}</summary>${run.map(avi).join("")}</details>` : run.map(avi).join("");
+      k = e;
+    }
+  }
+  return `<div class="ovl" data-act="close-inbox"><div class="psheet full sfull"><div class="shead"><button class="sback" data-act="close-inbox" aria-label="Volver">‹</button><div style="font-size:19px;font-weight:800">Mensajes</div></div><div class="inlist" style="max-height:none;flex:1">${list}</div><button class="cancel" data-act="close-inbox">Cerrar</button></div></div>`;
 }
 async function loadInbox(openIt: boolean) {
   const r = await call<any>("GET", "/api/inbox");
