@@ -693,6 +693,24 @@ app.delete("/api/places/:id", async (c) => {
 });
 
 // ---------- HORAS JUNTOS ----------
+// ---------- RECORRIDO PEGADO A LAS CALLES (map matching) ----------
+app.post("/api/match", async (c) => {
+  const b: { coords?: number[][]; mode?: string } = await c.req.json<{ coords?: number[][]; mode?: string }>().catch(() => ({}));
+  const pts = Array.isArray(b.coords) ? b.coords.slice(0, 100) : [];
+  if (pts.length < 2 || !pts.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))) return c.json({ error: "puntos inválidos" }, 400);
+  const prof = b.mode === "bike" || b.mode === "car" ? b.mode : "foot";
+  const path = pts.map((p) => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join(";");
+  const url = `https://routing.openstreetmap.de/routed-${prof}/match/v1/driving/${path}?overview=full&geometries=geojson&gaps=ignore&tidy=true&radiuses=${pts.map(() => 30).join(";")}`;
+  try {
+    const r = await fetch(url, { headers: { "user-agent": "near-app/1.0" } });
+    if (!r.ok) return c.json({ error: "sin match" }, 502);
+    const d = (await r.json()) as any;
+    if (d?.code !== "Ok" || !d.matchings?.length) return c.json({ error: "sin match" }, 404);
+    const out: number[][][] = d.matchings.map((m: any) => m.geometry.coordinates);
+    return c.json({ lines: out });
+  } catch { return c.json({ error: "servicio no disponible" }, 502); }
+});
+
 // ---------- RUTA (una sola, la más rápida) ----------
 app.get("/api/route", async (c) => {
   const q = (k: string) => Number(c.req.query(k));

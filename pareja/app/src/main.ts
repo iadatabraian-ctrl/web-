@@ -844,6 +844,7 @@ async function paintTrips() {
       const dot = (c: string) => { const d = document.createElement("div"); d.style.cssText = `width:16px;height:16px;border-radius:50%;background:${c};border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)`; return d; };
       new maplibregl.Marker({ element: dot("#4FA85B") }).setLngLat(coords[0] as any).addTo(map);
       new maplibregl.Marker({ element: dot("#E0553F") }).setLngLat(coords[coords.length - 1] as any).addTo(map);
+      void snapLine(coords, t.pts.map((p) => p[0])).then((ls) => { const src = map.getSource("trip") as any; if (ls && src) src.setData({ type: "FeatureCollection", features: ls.map((l) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: l } })) }); });
       const b = new maplibregl.LngLatBounds(coords[0] as any, coords[0] as any); coords.forEach((c) => b.extend(c as any));
       map.fitBounds(b, { padding: { top: 90, bottom: 190, left: 50, right: 50 }, maxZoom: 17, animate: false });
     });
@@ -864,6 +865,7 @@ async function paintTrips() {
           m.addSource("t", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } } } as any);
           m.addLayer({ id: "tw", type: "line", source: "t", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": 7 } });
           m.addLayer({ id: "tl", type: "line", source: "t", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": col, "line-width": 4 } });
+          void snapLine(coords, t.pts.map((p) => p[0])).then((ls) => { const src = m.getSource("t") as any; if (ls && src) src.setData({ type: "FeatureCollection", features: ls.map((l) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: l } })) }); });
           const mk = (c: string, p: number[]) => { const d = document.createElement("div"); d.style.cssText = `width:13px;height:13px;border-radius:50%;background:${c};border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)`; new maplibregl.Marker({ element: d }).setLngLat([p[2], p[1]]).addTo(m); };
           mk("#4FA85B", t.pts[0]); mk("#E0553F", t.pts[t.pts.length - 1]);
           const b = new maplibregl.LngLatBounds(coords[0] as any, coords[0] as any); coords.forEach((c) => b.extend(c as any));
@@ -1047,12 +1049,38 @@ function cleanTrail(pts: number[][]): number[][] {
   }
   return res;
 }
+
+// ---------- Recorridos pegados a las calles ----------
+const snapCache = new Map<string, number[][][]>();
+const snapPending = new Set<string>();
+function modeOfPts(pts: number[][]): "foot" | "bike" | "car" {
+  if (pts.length < 2) return "foot";
+  let m = 0; for (let i = 1; i < pts.length; i++) m += haversine({ lat: pts[i - 1][1], lng: pts[i - 1][0] }, { lat: pts[i][1], lng: pts[i][0] });
+  const dt = Math.max(1, (pts[pts.length - 1][2] - pts[0][2]) / 1000);
+  const kmh = (m / dt) * 3.6;
+  return kmh >= 22 ? "car" : kmh >= 12 ? "bike" : "foot";
+}
+/** Devuelve el trazo pegado a las calles (o null si el servicio no pudo). coords = [lng,lat]; ts = marcas de tiempo (ms) para elegir el medio. */
+async function snapLine(coords: number[][], ts: number[]): Promise<number[][][] | null> {
+  if (coords.length < 2) return null;
+  const key = `${coords.length}|${coords[0]}|${coords[coords.length - 1]}`;
+  const hit = snapCache.get(key); if (hit) return hit;
+  const mode = modeOfPts(coords.map((c, i) => [c[0], c[1], ts[i] ?? 0]));
+  const out: number[][][] = [];
+  for (let i = 0; i < coords.length - 1; i += 79) {
+    const chunk = coords.slice(i, Math.min(coords.length, i + 80));
+    if (chunk.length < 2) break;
+    const r = await call<any>("POST", "/api/match", { coords: chunk, mode });
+    if (r.status === 200 && r.data?.lines?.length) out.push(...r.data.lines); else out.push(chunk);
+  }
+  snapCache.set(key, out); return out;
+}
 function trailSegs(pts0: number[][]): number[][][] {
   const pts = cleanTrail(pts0);
   const segs: number[][][] = []; let cur: number[][] = []; let lastTs = 0;
   for (const [ts, lat, lng] of pts) {
     if (cur.length && ts - lastTs > TRAIL_GAP_MS) { if (cur.length > 1) segs.push(cur); cur = []; }
-    cur.push([lng, lat]); lastTs = ts;
+    cur.push([lng, lat]); (cur as any).ts = ((cur as any).ts ?? []).concat(ts); lastTs = ts;
   }
   if (cur.length > 1) segs.push(cur);
   return segs;
@@ -1060,7 +1088,14 @@ function trailSegs(pts0: number[][]): number[][][] {
 function trailGeo(k: "me" | "pt"): any {
   const pts = S.trailOn && S.trail ? (k === "me" ? S.trail.me : S.trail.partner) : [];
   const segs = trailSegs(pts);
-  return { type: "FeatureCollection", features: segs.map((c) => ({ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: {} })) };
+  const feats: any[] = [];
+  for (const c of segs) {
+    const key = `${c.length}|${c[0]}|${c[c.length - 1]}`;
+    const sn = snapCache.get(key);
+    if (sn) for (const l of sn) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: l }, properties: {} });
+    else { feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: {} }); if (c.length >= 4 && !snapPending.has(key)) { snapPending.add(key); void snapLine(c, (c as any).ts ?? []).then((r) => { snapPending.delete(key); if (r) paintTrail(false); }); } }
+  }
+  return { type: "FeatureCollection", features: feats };
 }
 function trailKm(pts: number[][]) {
   let m = 0; for (const s of trailSegs(pts)) for (let i = 1; i < s.length; i++) m += haversine({ lat: s[i - 1][1], lng: s[i - 1][0] }, { lat: s[i][1], lng: s[i][0] });
