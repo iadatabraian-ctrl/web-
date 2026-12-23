@@ -77,6 +77,7 @@ type DateItem = { id: string; title: string; icon: string; date: string; time: s
 type Outing = { id: string; title: string; note: string | null; taken_at: number; cover: string | null; photo_count: number; lat?: number | null; lng?: number | null };
 
 const S = {
+  statsOpen: false, weather: null as any, game: null as any,
   view: "auth" as "auth" | "app",
   who: "" as string,
   tab: "mapa" as "mapa" | "salidas" | "fechas" | "nosotros",
@@ -507,7 +508,7 @@ function appView() {
   hydrateCache();
   paintOffline();
   renderTab();
-  loadPlaces(); loadTogether(); loadOutings();
+  loadPlaces(); loadTogether(); loadOutings(); loadWeather(); loadGame();
   if (S.partner) { tick(); connectWs(); S.poll = window.setInterval(tick, 60000); }
 }
 
@@ -1485,6 +1486,45 @@ async function openHist() {
     const a = addrLabel(await addrOf(la, lo)); if (el.isConnected) el.textContent = (el.textContent?.startsWith("Ahora") ? "Ahora juntos · " : "") + (a || "Juntos");
   }
 }
+
+// ---------- Clima de los dos ----------
+const WX: Record<number, [string, string]> = { 0: ["☀️", "Despejado"], 1: ["🌤️", "Casi despejado"], 2: ["⛅", "Parcialmente nublado"], 3: ["☁️", "Nublado"], 45: ["🌫️", "Niebla"], 48: ["🌫️", "Niebla"], 51: ["🌦️", "Llovizna"], 53: ["🌦️", "Llovizna"], 55: ["🌧️", "Llovizna"], 61: ["🌧️", "Lluvia"], 63: ["🌧️", "Lluvia"], 65: ["🌧️", "Lluvia fuerte"], 80: ["🌦️", "Chubascos"], 81: ["🌧️", "Chubascos"], 82: ["⛈️", "Chubascos fuertes"], 95: ["⛈️", "Tormenta"], 96: ["⛈️", "Tormenta"], 99: ["⛈️", "Tormenta"] };
+async function wxOf(l: { lat: number; lng: number }) {
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${l.lat.toFixed(3)}&longitude=${l.lng.toFixed(3)}&current=temperature_2m,weather_code&hourly=precipitation_probability&forecast_days=1&timezone=auto`);
+  if (!r.ok) throw new Error("wx");
+  const d = await r.json(); const code = d.current?.weather_code ?? 0;
+  const hrs: string[] = d.hourly?.time ?? [], pr: number[] = d.hourly?.precipitation_probability ?? []; const nowH = new Date().getHours();
+  let rain = ""; for (let i = 0; i < hrs.length; i++) { const h = Number(hrs[i].slice(11, 13)); if (h > nowH && h <= nowH + 6 && pr[i] >= 50) { rain = `${String(h).padStart(2, "0")}:00`; break; } }
+  const [ic, tx] = WX[code] ?? WX[Math.floor(code / 10) * 10] ?? ["🌡️", ""];
+  return { temp: Math.round(d.current?.temperature_2m ?? 0), ic, tx, rain };
+}
+async function loadWeather() {
+  const me = personLoc("me") ?? (S.partnerLoc?.lat != null ? { lat: S.partnerLoc.lat, lng: S.partnerLoc.lng! } : null), pt = personLoc("pt");
+  if (!me && !pt) return;
+  try { const [a, b] = await Promise.all([me ? wxOf(me) : null, pt ? wxOf(pt) : null]); const nv = { me: a, pt: b, ts: Date.now() }; const same = JSON.stringify({ me: a, pt: b }) === JSON.stringify({ me: S.weather?.me, pt: S.weather?.pt }); S.weather = nv; if (!same && S.tab === "nosotros") renderTab(); } catch { /* sin clima */ }
+}
+function weatherCard() {
+  const w = S.weather; const pn = S.partner?.name ?? "La otra persona";
+  if (!w) return `<div class="nsec"><div class="nttl">El clima</div><div class="card wx"><div class="wcol sk" style="height:70px"></div></div></div>`;
+  const col = (who: string, x: any) => x ? `<div class="wcol"><div class="wic">${x.ic}</div><div class="wt"><b>${x.temp}°</b><span>${esc(x.tx)}</span></div><div class="wwho">${esc(who)}</div></div>` : `<div class="wcol"><div class="wwho">${esc(who)}</div><div class="wtx2">Sin ubicación</div></div>`;
+  const note = w.pt?.rain ? `${esc(pn)}: lluvia probable a las ${w.pt.rain}` : w.me?.rain ? `Lluvia probable a las ${w.me.rain}` : "";
+  return `<div class="nsec"><div class="nttl">El clima</div><div class="card wx"><div class="wrow">${col("Tú", w.me)}<div class="wdiv"></div>${col(pn, w.pt)}</div>${note ? `<div class="wnote">☔ ${note}</div>` : ""}</div></div>`;
+}
+
+// ---------- Tres en raya ----------
+async function loadGame() {
+  const r = await call<any>("GET", "/api/game");
+  if (r.status === 200) { const same = JSON.stringify(r.data) === JSON.stringify(S.game); S.game = r.data; if (!same && S.tab === "nosotros") renderTab(); }
+}
+function gameCard() {
+  const g = S.game; const pn = S.partner?.name ?? "la otra persona";
+  if (!g) return `<div class="nsec"><div class="nttl">Tres en raya</div><div class="card gm"><div class="wcol sk" style="height:160px"></div></div></div>`;
+  const over = !!g.winner;
+  const status = g.winner === "me" ? "¡Ganaste!" : g.winner === "pt" ? `Ganó ${esc(pn)}` : g.winner === "draw" ? "Empate" : g.turn === "me" ? "Te toca" : `Turno de ${esc(pn)}`;
+  const mk = (c: string) => c === "X" ? `<span class="mx">✕</span>` : c === "O" ? `<span class="mo">◯</span>` : "";
+  const cells = (g.board as string).split("").map((c, i) => `<button class="gc${c !== " " ? " f" : ""}" data-act="game-move" data-i="${i}"${c !== " " || over || g.turn !== "me" ? " disabled" : ""}>${mk(c)}</button>`).join("");
+  return `<div class="nsec"><div class="nttl">Tres en raya</div><div class="card gm"><div class="gb">${cells}</div><div class="gside"><div class="gst${g.turn === "me" && !over ? " my" : ""}">${status}</div><div class="gsc">Tú <b>${g.score.me}</b> · ${esc(pn)} <b>${g.score.pt}</b></div>${over ? `<button class="gnew" data-act="game-new">Nueva partida</button>` : `<div class="ghint2">Se juega por turnos. Te avisamos cuando te toque.</div>`}</div></div></div>`;
+}
 const dayTxt = (n: number) => n === 1 ? "1 día" : `${n} días`;
 function nosotrosScreen() {
   const t = S.together;
@@ -1502,16 +1542,20 @@ function nosotrosScreen() {
   const month = t ? segToHM(t.month_seconds) : "—";
   const pend = net.off || !S.partnerLoc?.ts || Date.now() - S.partnerLoc.ts > 6 * 60_000;
   const pendTx = pend ? `<div class="heroSub" style="margin-top:6px;color:#B7791F">Pendiente de sincronizar: si alguno no tiene conexión, las horas se suman cuando vuelva.</div>` : "";
-  return `<div class="screen scroll">
-    <div class="hero"><div class="heroIc"><div class="duo${t.together_now ? " tgn" : ""}"><img src="icons/${t.together_now ? "leon_hug" : "leon"}.png" alt=""><img src="icons/${t.together_now ? "terrier_hug" : "terrier"}.png" alt=""></div></div><div class="heroTx"><div class="heroLbl">Tú y ${esc(ptName)}, juntos</div><div class="heroBig">${t.days_total != null ? dayTxt(t.days_total) : total}</div><div class="heroSub">${t.days_total != null ? `${total} en total. Un día cuenta cuando pasan más de 15 minutos juntos.` : "Se suman cuando están cerca, a menos de 100 m, por 5 minutos o más."}</div>${pendTx}</div><button class="heroChev" data-act="open-hist" aria-label="Historial juntos">${SVG.chev}</button></div>
-    <div class="card" style="padding:14px"><div class="rowhead"><div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;min-width:0">${SVG.clockm}<span style="white-space:nowrap">Horas juntos por semana</span></div><button class="seg" data-act="toggle-weeks">Últimas ${S.weeksN} ${SVG.caret}</button></div><div class="bars">${bars}</div></div>
+  const stats = `    <div class="card" style="padding:14px"><div class="rowhead"><div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;min-width:0">${SVG.clockm}<span style="white-space:nowrap">Horas juntos por semana</span></div><button class="seg" data-act="toggle-weeks">Últimas ${S.weeksN} ${SVG.caret}</button></div><div class="bars">${bars}</div></div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px"><div class="card statc sa" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Esta semana</div><div class="statn">${t?.days_week != null ? dayTxt(t.days_week) : week}</div>${t?.days_week != null ? `<div class="statsub">${week}</div>` : ""}</div><div class="card statc sb" style="padding:12px 13px 13px"><div class="statlbl">${SVG.cal} Este mes</div><div class="statn">${t?.days_month != null ? dayTxt(t.days_month) : month}</div>${t?.days_month != null ? `<div class="statsub">${month}</div>` : ""}</div></div>
     ${t && t.total_seconds > 0 ? (() => {
       const hs = weeks.map((w) => w), best = Math.max(...hs), avg = hs.reduce((a, b) => a + b, 0) / Math.max(1, hs.length), active = hs.filter((w) => w > 0).length;
       const hm = (h: number) => { const m = Math.round(h * 60); return m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "") : m + " min"; };
       return `<div class="nrows"><div class="nrow"><span>Mejor semana</span><b>${hm(best)}</b></div><div class="nrow"><span>Promedio por semana</span><b>${hm(avg)}</b></div><div class="nrow"><span>Semanas con encuentros</span><b>${active} de ${weeks.length}</b></div></div>`;
     })() : ""}
-    ${!t || t.total_seconds === 0 ? emptyState("juntos", "Todavía sin tiempo juntos", "Se empieza a contar cuando los dos comparten ubicación y están cerca, a menos de 100 m.") : ""}
+    ${!t || t.total_seconds === 0 ? emptyState("juntos", "Todavía sin tiempo juntos", "Se empieza a contar cuando los dos comparten ubicación y están cerca, a menos de 100 m.") : ""}`;
+  return `<div class="screen scroll">
+    <div class="hero"><div class="heroIc"><div class="duo${t.together_now ? " tgn" : ""}"><img src="icons/${t.together_now ? "leon_hug" : "leon"}.png" alt=""><img src="icons/${t.together_now ? "terrier_hug" : "terrier"}.png" alt=""></div></div><div class="heroTx"><div class="heroLbl">Tú y ${esc(ptName)}, juntos</div><div class="heroBig">${t.days_total != null ? dayTxt(t.days_total) : total}</div><div class="heroSub">${t.days_total != null ? `${total} en total` : "Se suman cuando están cerca, a menos de 100 m, por 5 minutos o más."}</div>${pendTx}</div><button class="heroChev" data-act="open-hist" aria-label="Historial juntos">${SVG.chev}</button></div>
+    ${weatherCard()}
+    ${gameCard()}
+    <button class="statsbtn" data-act="toggle-stats"><span>Estadísticas de tiempo juntos</span><span class="chv${S.statsOpen ? " open" : ""}">${SVG.chev}</span></button>
+    ${S.statsOpen ? `<div class="statsbox">${stats}</div>` : ""}
   </div>`;
 }
 
@@ -2191,6 +2235,9 @@ document.addEventListener("click", (e) => {
     call("POST", "/api/nudge", { kind: "hug" }).then((r) => toast(r.status === 200 ? `Abrazo enviado a ${S.partner?.name ?? "la otra persona"}` : "No se pudo enviar", myAnimal() + "_hug"));
   }
   else if (act === "close-hist") { S.hist = null; renderTab(); }
+  else if (act === "toggle-stats") { S.statsOpen = !S.statsOpen; renderTab(); }
+  else if (act === "game-move") { const i = Number((t as HTMLElement).dataset.i); const g = S.game; if (g && g.turn === "me" && !g.winner && g.board[i] === " ") { g.board = g.board.slice(0, i) + g.mark + g.board.slice(i + 1); g.turn = "pt"; renderTab(); call<any>("POST", "/api/game/move", { i }).then(() => loadGame()); } }
+  else if (act === "game-new") { call<any>("POST", "/api/game/new", {}).then(() => loadGame()); }
   else if (act === "toggle-weeks") { S.weeksN = S.weeksN === 6 ? 12 : 6; renderTab(); loadTogether(); }
   else if (act === "close-trips") { closeTripMap(); S.trips = null; renderTab(); }
   else if (act === "trip-back") { if (S.trips) { closeTripMap(); S.trips.sel = null; renderTab(); } }
