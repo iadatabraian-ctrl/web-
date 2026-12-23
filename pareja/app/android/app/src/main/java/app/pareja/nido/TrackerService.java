@@ -18,6 +18,14 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.IBinder;
+import com.google.android.gms.common.ConnectionResult;
+import com.google.android.gms.common.GoogleApiAvailability;
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationCallback;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationResult;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.OutputStream;
@@ -37,6 +45,11 @@ public class TrackerService extends Service implements LocationListener {
     static final String PREFS = "near_tracker";
     static final String CH = "near_tracking";
     private LocationManager lm;
+    private FusedLocationProviderClient fused;
+    private boolean useFused = false;
+    private final LocationCallback fusedCb = new LocationCallback() {
+        @Override public void onLocationResult(LocationResult r) { for (Location l : r.getLocations()) onLocationChanged(l); }
+    };
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private long lastSent = 0, lastGps = 0, lastFixAt = 0;
     private int rejects = 0;
@@ -58,8 +71,12 @@ public class TrackerService extends Service implements LocationListener {
     };
     private boolean beating = false;
 
-    @SuppressWarnings("deprecation")
+    @SuppressWarnings({"deprecation", "MissingPermission"})
     private void requestFix() {
+        if (useFused && fused != null) {
+            try { fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null).addOnSuccessListener(l -> { if (l != null) onLocationChanged(l); }); } catch (SecurityException ignored) {}
+            return;
+        }
         if (lm == null) return;
         try {
             if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) lm.requestSingleUpdate(LocationManager.GPS_PROVIDER, this, Looper.getMainLooper());
@@ -101,9 +118,18 @@ public class TrackerService extends Service implements LocationListener {
         } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
         if (lm == null) {
             lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+            useFused = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this) == ConnectionResult.SUCCESS;
             try {
-                if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 10000, 15, this);
-                if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 15000, 15, this);
+                if (useFused) {
+                    // Motor de Google Maps: mezcla GPS, Wi-Fi, antenas y sensores de movimiento, y descarta los saltos.
+                    fused = LocationServices.getFusedLocationProviderClient(this);
+                    LocationRequest rq = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 4000)
+                        .setMinUpdateIntervalMillis(2000).setMinUpdateDistanceMeters(5).setWaitForAccurateLocation(false).build();
+                    fused.requestLocationUpdates(rq, fusedCb, Looper.getMainLooper());
+                } else {
+                    if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 10000, 15, this);
+                    if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 15000, 15, this);
+                }
             } catch (SecurityException e) { stopSelf(); }
         }
         requestFix();
@@ -114,7 +140,8 @@ public class TrackerService extends Service implements LocationListener {
     @Override
     public void onLocationChanged(Location l) {
         // Antenas/Wi-Fi dan saltos de kilómetros: sólo se aceptan con buena precisión y, si hubo GPS reciente, se ignoran.
-        boolean gps = LocationManager.GPS_PROVIDER.equals(l.getProvider());
+        boolean fz = "fused".equals(l.getProvider()) && l.getAccuracy() <= 50;
+        boolean gps = LocationManager.GPS_PROVIDER.equals(l.getProvider()) || fz;
         long now = System.currentTimeMillis();
         // Fix "viejo" (Android entrega la última ubicación de red guardada como si fuera nueva): se descarta. Si no, el teléfono queda
         // clavado en el lugar anterior —por ejemplo tu casa— mientras estás en otro (caso iglesia del 19/12: 47 min con la misma posición).
@@ -266,6 +293,7 @@ public class TrackerService extends Service implements LocationListener {
     public void onDestroy() {
         hb.removeCallbacks(beat); beating = false;
         if (lm != null) try { lm.removeUpdates(this); } catch (Exception ignored) {}
+        if (fused != null) try { fused.removeLocationUpdates(fusedCb); } catch (Exception ignored) {}
         io.shutdown();
         super.onDestroy();
     }

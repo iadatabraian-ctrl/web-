@@ -666,6 +666,66 @@ function stayTxt(who: "me" | "pt"): string {
   if (ms < 5 * 60000) return "";
   return st.over ? "Ahí hace más de 24 h" : `Ahí hace ${durTxt(ms)}`;
 }
+
+// ---------- RUTA: una sola, la más rápida; el medio se elige solo por la velocidad ----------
+let routeTo: { lat: number; lng: number; name: string } | null = null, routeFrom: { lat: number; lng: number } | null = null, routeTimer = 0, routeBusy = false;
+function routeMode(): "foot" | "bike" | "car" {
+  const k = rideKmh("me");
+  if (k >= 22) return "car";
+  if (k >= 12) return "bike";
+  return "foot";
+}
+const MODE_TX = { foot: "A pie", bike: "En bici", car: "En auto o moto" };
+function clearRoute() {
+  routeTo = null; clearInterval(routeTimer); routeTimer = 0;
+  $("rtcard")?.remove();
+  const src = S.map?.getSource && S.map.getSource("route"); if (src) (src as any).setData({ type: "FeatureCollection", features: [] });
+}
+async function showRoute(dest: { lat: number; lng: number }, name: string) {
+  const me = personLoc("me");
+  if (!me) { toast("Esperando tu ubicación…"); return; }
+  routeTo = { ...dest, name };
+  if (S.tab !== "mapa") { S.tab = "mapa"; renderTab(); }
+  else renderTab();
+  for (let i = 0; i < 30 && !(S.map && S.map.isStyleLoaded()); i++) await new Promise((r) => setTimeout(r, 100));
+  await drawRoute(true);
+  clearInterval(routeTimer);
+  routeTimer = window.setInterval(() => { const m = personLoc("me"); if (!routeTo || !m) return; if (!routeFrom || distM(m, routeFrom) > 60) void drawRoute(false); }, 20000);
+}
+function distM(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const R = 6371000, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dg = (b.lng - a.lng) * r;
+  const x = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dg / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+async function drawRoute(fit: boolean) {
+  const me = personLoc("me"); const to = routeTo; if (!me || !to || routeBusy) return;
+  routeBusy = true;
+  try {
+    let mode = routeMode(); if (rideKmh("me") === 0 && distM(me, to) > 4000) mode = "car";
+    const r = await call<any>("GET", `/api/route?fl=${me.lat}&fg=${me.lng}&tl=${to.lat}&tg=${to.lng}&mode=${mode}`);
+    if (!routeTo) return;
+    if (r.status !== 200 || !r.data?.coords) { fallbackRoute(to); return; }
+    routeFrom = me;
+    const map = S.map; if (!map) return;
+    const geo = { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: r.data.coords } };
+    let src = map.getSource("route") as any;
+    if (!src) {
+      map.addSource("route", { type: "geojson", data: geo } as any);
+      map.addLayer({ id: "route-w", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#FFFFFF", "line-width": 9 } });
+      map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#2F6FE4", "line-width": 5.5 } });
+    } else src.setData(geo);
+    const km = r.data.distance >= 1000 ? (r.data.distance / 1000).toFixed(1).replace(".", ",") + " km" : r.data.distance + " m";
+    const min = Math.max(1, Math.round(r.data.duration / 60)); const tm = min >= 60 ? Math.floor(min / 60) + " h " + (min % 60) + " min" : min + " min";
+    let card = $("rtcard");
+    if (!card) {
+      card = document.createElement("div"); card.id = "rtcard"; card.className = "spcard"; $("app")?.appendChild(card);
+      card.addEventListener("click", (e) => { const k = (e.target as HTMLElement).getAttribute("data-rt"); if (k === "x") clearRoute(); else if (k === "g" && routeTo) window.open(`https://www.google.com/maps/dir/?api=1&destination=${routeTo.lat},${routeTo.lng}&travelmode=${mode === "car" ? "driving" : mode === "bike" ? "bicycling" : "walking"}`, "_blank"); });
+    }
+    card.innerHTML = `<div class="spt">${MODE_TX[r.data.mode as keyof typeof MODE_TX] ?? "Ruta"} · ${tm} · ${km}</div><div class="sps">Hasta ${esc(to.name)}. La ruta más rápida.</div><div class="spb"><button type="button" data-rt="x">Cerrar</button><button type="button" data-rt="g">Abrir en Google Maps</button></div>`;
+    if (fit) { const b = new maplibregl.LngLatBounds(r.data.coords[0], r.data.coords[0]); for (const c of r.data.coords) b.extend(c); map.fitBounds(b, { padding: { top: 120, bottom: 260, left: 40, right: 40 }, duration: 700, maxZoom: 17 }); }
+  } finally { routeBusy = false; }
+}
+function fallbackRoute(to: { lat: number; lng: number }) { clearRoute(); window.open(`https://www.google.com/maps/dir/?api=1&destination=${to.lat},${to.lng}&travelmode=walking`, "_blank"); }
 function personLoc(who: "me" | "pt"): { lat: number; lng: number } | null {
   if (who === "me") return S.myPos ? { lat: S.myPos.lat, lng: S.myPos.lng } : null;
   const p = S.partnerLoc; return p?.sharing && p.lat != null ? { lat: p.lat, lng: p.lng! } : null;
@@ -1833,7 +1893,7 @@ function showSearchHit(h: Hit) {
   card.addEventListener("click", (e) => {
     const k = (e.target as HTMLElement).getAttribute("data-sp"); if (!k) return;
     if (k === "x") clearSearchPin();
-    else if (k === "go") window.open(`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}&travelmode=walking`, "_blank");
+    else if (k === "go") { clearSearchPin(); void showRoute({ lat: h.lat, lng: h.lng }, h.label); }
     else if (k === "save") { clearSearchPin(); S.newPlacePos = { lat: h.lat, lng: h.lng }; S.addPlace = true; S.editPlace = null; renderTab(); }
   });
 }
@@ -2097,7 +2157,7 @@ document.addEventListener("click", (e) => {
   else if (act === "toggle-weeks") { S.weeksN = S.weeksN === 6 ? 12 : 6; renderTab(); loadTogether(); }
   else if (act === "close-trips") { closeTripMap(); S.trips = null; renderTab(); }
   else if (act === "trip-back") { if (S.trips) { closeTripMap(); S.trips.sel = null; renderTab(); } }
-  else if (act === "person-route") { const l = personLoc("pt"); if (l) window.open(`https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}&travelmode=walking`, "_blank"); }
+  else if (act === "person-route") { const l = personLoc("pt"); if (l) { S.person = null; void showRoute(l, S.partner?.name ?? "la otra persona"); } }
   else if (act === "viewer-close") { S.viewer = null; renderTab(); }
   else if (act === "viewer-next" && S.viewer) viewerGo(1);
   else if (act === "viewer-prev" && S.viewer) viewerGo(-1);

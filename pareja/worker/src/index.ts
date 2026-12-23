@@ -693,6 +693,24 @@ app.delete("/api/places/:id", async (c) => {
 });
 
 // ---------- HORAS JUNTOS ----------
+// ---------- RUTA (una sola, la más rápida) ----------
+app.get("/api/route", async (c) => {
+  const q = (k: string) => Number(c.req.query(k));
+  const [fl, fg, tl, tg] = [q("fl"), q("fg"), q("tl"), q("tg")];
+  if (![fl, fg, tl, tg].every((x) => Number.isFinite(x) && Math.abs(x) <= 180)) return c.json({ error: "coordenadas inválidas" }, 400);
+  const m = c.req.query("mode");
+  const prof = m === "foot" || m === "bike" || m === "car" ? m : "foot";
+  const url = `https://routing.openstreetmap.de/routed-${prof}/route/v1/driving/${fg.toFixed(5)},${fl.toFixed(5)};${tg.toFixed(5)},${tl.toFixed(5)}?overview=full&geometries=geojson&alternatives=false&steps=false`;
+  try {
+    const r = await fetch(url, { headers: { "user-agent": "near-app/1.0" }, cf: { cacheTtl: 30, cacheEverything: true } } as any);
+    if (!r.ok) return c.json({ error: "sin ruta" }, 502);
+    const d = (await r.json()) as any;
+    const rt = d?.routes?.[0];
+    if (d?.code !== "Ok" || !rt) return c.json({ error: "sin ruta" }, 404);
+    return c.json({ mode: prof, distance: Math.round(rt.distance), duration: Math.round(rt.duration), coords: rt.geometry.coordinates });
+  } catch { return c.json({ error: "servicio de rutas no disponible" }, 502); }
+});
+
 app.get("/api/together", async (c) => {
   const cid = await coupleOf(c, c.get("userId"));
   if (!cid) return c.json({ total_seconds: 0, week_seconds: 0, month_seconds: 0, weeks: [], together_now: false });
