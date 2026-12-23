@@ -721,11 +721,11 @@ async function drawRoute(fit: boolean) {
       card = document.createElement("div"); card.id = "rtcard"; card.className = "spcard"; $("app")?.appendChild(card);
       card.addEventListener("click", (e) => { const k = (e.target as HTMLElement).getAttribute("data-rt"); if (k === "x") clearRoute(); else if (k === "g" && routeTo) window.open(`https://www.google.com/maps/dir/?api=1&destination=${routeTo.lat},${routeTo.lng}&travelmode=${mode === "car" ? "driving" : mode === "bike" ? "bicycling" : "walking"}`, "_blank"); });
     }
-    card.innerHTML = `<div class="spt">${MODE_TX[r.data.mode as keyof typeof MODE_TX] ?? "Ruta"} · ${tm} · ${km}</div><div class="sps">Hasta ${esc(to.name)}. La ruta más rápida.</div><div class="spb"><button type="button" data-rt="x">Cerrar</button><button type="button" data-rt="g">Abrir en Google Maps</button></div>`;
+    card.innerHTML = `<div class="spt">${MODE_TX[r.data.mode as keyof typeof MODE_TX] ?? "Ruta"} · ${tm} · ${km}</div><div class="sps">Hasta ${esc(to.name)}. La ruta más rápida.</div><div class="spb"><button type="button" data-rt="x">Cerrar</button></div>`;
     if (fit) { const b = new maplibregl.LngLatBounds(r.data.coords[0], r.data.coords[0]); for (const c of r.data.coords) b.extend(c); map.fitBounds(b, { padding: { top: 120, bottom: 260, left: 40, right: 40 }, duration: 700, maxZoom: 17 }); }
   } finally { routeBusy = false; }
 }
-function fallbackRoute(to: { lat: number; lng: number }) { clearRoute(); window.open(`https://www.google.com/maps/dir/?api=1&destination=${to.lat},${to.lng}&travelmode=walking`, "_blank"); }
+function fallbackRoute(_to: { lat: number; lng: number }) { clearRoute(); toast("No se pudo calcular la ruta. Inténtalo de nuevo en un momento."); }
 function personLoc(who: "me" | "pt"): { lat: number; lng: number } | null {
   if (who === "me") return S.myPos ? { lat: S.myPos.lat, lng: S.myPos.lng } : null;
   const p = S.partnerLoc; return p?.sharing && p.lat != null ? { lat: p.lat, lng: p.lng! } : null;
@@ -1007,6 +1007,8 @@ function initMap() {
     map.on("touchstart", (e: any) => { clr(); if (e.points && e.points.length > 1) return; lp = window.setTimeout(() => { lp = undefined; S.newPlacePos = { lat: e.lngLat.lat, lng: e.lngLat.lng }; S.addPlace = true; S.editPlace = null; try { navigator.vibrate?.(25); } catch { } renderTab(); }, 650); });
     for (const ev of ["touchend", "touchmove", "touchcancel", "dragstart", "zoomstart"]) map.on(ev as any, clr);
   }
+  const zcls = () => { const z = map.getZoom(); const c = map.getContainer(); c.classList.toggle("mz-far", z < 14); c.classList.toggle("mz-mid", z >= 14 && z < 16); };
+  map.on("zoom", zcls); map.on("load", zcls);
   map.on("load", () => {
     addBuildings(map);
     for (const [k, col] of [["me", "#3E7BC2"], ["pt", "#E35A38"]] as const) {
