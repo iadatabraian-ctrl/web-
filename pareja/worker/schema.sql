@@ -118,3 +118,4 @@ CREATE TABLE IF NOT EXISTS inbox (
 CREATE INDEX IF NOT EXISTS inbox_user ON inbox(user_id, ts DESC);
 
 -- v13: llegada confirmada tras 40 s dentro del lugar
+-- v14: planes (migrate-v14.sql)

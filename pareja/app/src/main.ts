@@ -77,7 +77,7 @@ type DateItem = { id: string; title: string; icon: string; date: string; time: s
 type Outing = { id: string; title: string; note: string | null; taken_at: number; cover: string | null; photo_count: number; lat?: number | null; lng?: number | null };
 
 const S = {
-  statsOpen: false, weather: null as any, game: null as any,
+  statsOpen: false, weather: null as any, plans: null as Plan[] | null, plansOpen: false, planPick: "" as string, planForm: null as null | { title: string; cat: string; place: string; date: string; time: string; note: string },
   view: "auth" as "auth" | "app",
   who: "" as string,
   tab: "mapa" as "mapa" | "salidas" | "fechas" | "nosotros",
@@ -508,7 +508,7 @@ function appView() {
   hydrateCache();
   paintOffline();
   renderTab();
-  loadPlaces(); loadTogether(); loadOutings(); loadWeather(); loadGame();
+  loadPlaces(); loadTogether(); loadOutings(); loadWeather(); loadPlans();
   if (S.partner) { tick(); connectWs(); S.poll = window.setInterval(tick, 60000); }
 }
 
@@ -520,13 +520,13 @@ function renderTab() {
   killMap("outMap"); killMap("memMap");
   stage.classList.toggle("still", S.lastTab === S.tab); S.lastTab = S.tab;
   // Si solo se vuelve a dibujar lo mismo (llegaron datos, cambió el contador…), las hojas no repiten su animación de entrada: evita el pestañeo doble.
-  const ovSig = [S.settings, S.inbox, S.avisos, S.placesList, S.placeSheet, S.sheetPause, S.addPlace, S.editPlace, S.dateForm, S.addOuting, S.editOuting, S.detailOuting?.id, S.imp, S.viewer, S.person?.who, S.trips ? "t" + (S.trips.sel ?? "") : "", S.hist, S.confirmDel].map((x) => (x ? String(typeof x === "object" ? "o" : x) : "")).join("|");
+  const ovSig = [S.settings, S.inbox, S.avisos, S.plansOpen, S.planForm ? "pf" : "", S.placesList, S.placeSheet, S.sheetPause, S.addPlace, S.editPlace, S.dateForm, S.addOuting, S.editOuting, S.detailOuting?.id, S.imp, S.viewer, S.person?.who, S.trips ? "t" + (S.trips.sel ?? "") : "", S.hist, S.confirmDel].map((x) => (x ? String(typeof x === "object" ? "o" : x) : "")).join("|");
   stage.classList.toggle("noanim", ovSig === S.ovSig && /[^|]/.test(ovSig)); S.ovSig = ovSig;
   if (S.tab === "mapa") stage.innerHTML = mapaScreen();
   else if (S.tab === "salidas") stage.innerHTML = salidasScreen();
   else if (S.tab === "fechas") stage.innerHTML = fechasScreen();
   else stage.innerHTML = nosotrosScreen();
-  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.inbox ? inboxOverlay() : "") + (S.avisos ? avisosOverlay() : "") + (S.placesList ? placesListOverlay() : "") + (S.placeSheet ? placeSheetOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.dateForm ? dateFormOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.hist ? histOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
+  stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.inbox ? inboxOverlay() : "") + (S.avisos ? avisosOverlay() : "") + (S.plansOpen ? plansOverlay() : "") + (S.planForm ? planFormOverlay() : "") + (S.placesList ? placesListOverlay() : "") + (S.placeSheet ? placeSheetOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.dateForm ? dateFormOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.hist ? histOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
   if (S.inbox) { const l = document.querySelector<HTMLElement>(".inlist"); if (l) { const nd = l.querySelector<HTMLElement>(".newdiv"); l.scrollTop = nd ? Math.max(0, nd.offsetTop - 70) : l.scrollHeight; } }
   const idx = TABS.indexOf(S.tab);
   $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
@@ -535,7 +535,7 @@ function renderTab() {
     const html = `<span class="nface${tg ? " tg" : ""}"><img src="icons/leon${tg ? "_hug" : ""}.png" alt=""><img src="icons/terrier${tg ? "_hug" : ""}.png" alt=""></span><span>Nosotros</span>`;
     if (nb && nb.dataset.f !== String(tg)) { nb.innerHTML = html; nb.dataset.f = String(tg); }
   }
-  $("nav")!.style.display = S.settings || S.inbox || S.avisos || S.viewer || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm ? "none" : "";
+  $("nav")!.style.display = S.settings || S.inbox || S.avisos || S.plansOpen || S.planForm || S.viewer || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm ? "none" : "";
   const chip = $("chip");
   if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); const nc = h.firstElementChild as HTMLElement; if (nc.outerHTML !== chip.outerHTML) chip.replaceWith(nc); }
   if (S.person) paintPerson();
@@ -1487,43 +1487,81 @@ async function openHist() {
   }
 }
 
-// ---------- Clima de los dos ----------
+// ---------- Clima (una tarjeta: ahora, por hora y por día) ----------
 const WX: Record<number, [string, string]> = { 0: ["☀️", "Despejado"], 1: ["🌤️", "Casi despejado"], 2: ["⛅", "Parcialmente nublado"], 3: ["☁️", "Nublado"], 45: ["🌫️", "Niebla"], 48: ["🌫️", "Niebla"], 51: ["🌦️", "Llovizna"], 53: ["🌦️", "Llovizna"], 55: ["🌧️", "Llovizna"], 61: ["🌧️", "Lluvia"], 63: ["🌧️", "Lluvia"], 65: ["🌧️", "Lluvia fuerte"], 80: ["🌦️", "Chubascos"], 81: ["🌧️", "Chubascos"], 82: ["⛈️", "Chubascos fuertes"], 95: ["⛈️", "Tormenta"], 96: ["⛈️", "Tormenta"], 99: ["⛈️", "Tormenta"] };
-async function wxOf(l: { lat: number; lng: number }) {
-  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${l.lat.toFixed(3)}&longitude=${l.lng.toFixed(3)}&current=temperature_2m,weather_code&hourly=precipitation_probability&forecast_days=1&timezone=auto`);
-  if (!r.ok) throw new Error("wx");
-  const d = await r.json(); const code = d.current?.weather_code ?? 0;
-  const hrs: string[] = d.hourly?.time ?? [], pr: number[] = d.hourly?.precipitation_probability ?? []; const nowH = new Date().getHours();
-  let rain = ""; for (let i = 0; i < hrs.length; i++) { const h = Number(hrs[i].slice(11, 13)); if (h > nowH && h <= nowH + 6 && pr[i] >= 50) { rain = `${String(h).padStart(2, "0")}:00`; break; } }
-  const [ic, tx] = WX[code] ?? WX[Math.floor(code / 10) * 10] ?? ["🌡️", ""];
-  return { temp: Math.round(d.current?.temperature_2m ?? 0), ic, tx, rain };
-}
+const wxIc = (c: number) => (WX[c] ?? WX[Math.floor(c / 10) * 10] ?? ["🌡️", ""]);
 async function loadWeather() {
-  const me = personLoc("me") ?? (S.partnerLoc?.lat != null ? { lat: S.partnerLoc.lat, lng: S.partnerLoc.lng! } : null), pt = personLoc("pt");
-  if (!me && !pt) return;
-  try { const [a, b] = await Promise.all([me ? wxOf(me) : null, pt ? wxOf(pt) : null]); const nv = { me: a, pt: b, ts: Date.now() }; const same = JSON.stringify({ me: a, pt: b }) === JSON.stringify({ me: S.weather?.me, pt: S.weather?.pt }); S.weather = nv; if (!same && S.tab === "nosotros") renderTab(); } catch { /* sin clima */ }
+  const me = personLoc("me") ?? personLoc("pt"); if (!me) return;
+  const pt = personLoc("pt"), apart = pt && personLoc("me") && distM(personLoc("me")!, pt) > 30000;
+  try {
+    const [a, b] = await Promise.all([call<any>("GET", `/api/weather?lat=${me.lat}&lng=${me.lng}`), apart ? call<any>("GET", `/api/weather?lat=${pt!.lat}&lng=${pt!.lng}`) : Promise.resolve(null)]);
+    if (a.status !== 200) return;
+    const nv = { me: a.data, pt: b && b.status === 200 ? b.data : null };
+    const same = JSON.stringify(nv) === JSON.stringify(S.weather); S.weather = nv; if (!same && S.tab === "nosotros") renderTab();
+  } catch { /* sin clima */ }
+}
+function wxBlock(d: any, title: string) {
+  const [ic, tx] = wxIc(d.current?.weather_code ?? 0);
+  const times: string[] = d.hourly?.time ?? []; const nowKey = d.current?.time?.slice(0, 13) ?? "";
+  let i0 = Math.max(0, times.findIndex((t) => t.slice(0, 13) === nowKey));
+  const hours = []; for (let i = i0; i < Math.min(times.length, i0 + 12); i++) { const pr = d.hourly.precipitation_probability?.[i] ?? 0; hours.push(`<div class="whr"><span class="wh">${i === i0 ? "Ahora" : times[i].slice(11, 13) + "h"}</span><span class="wi">${wxIc(d.hourly.weather_code[i])[0]}</span><b>${Math.round(d.hourly.temperature_2m[i])}°</b><span class="wp${pr >= 40 ? " hi" : ""}">${pr >= 20 ? pr + "%" : ""}</span></div>`); }
+  const dn = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"]; const days = (d.daily?.time ?? []).map((t: string, i: number) => { const dt = new Date(t + "T12:00:00"); const pr = d.daily.precipitation_probability_max?.[i] ?? 0; return `<div class="wdy"><span class="wh">${i === 0 ? "Hoy" : dn[dt.getDay()]}</span><span class="wi">${wxIc(d.daily.weather_code[i])[0]}</span><b>${Math.round(d.daily.temperature_2m_max[i])}°</b><span class="wmin">${Math.round(d.daily.temperature_2m_min[i])}°</span><span class="wp${pr >= 40 ? " hi" : ""}">${pr >= 20 ? pr + "%" : ""}</span></div>`; }).join("");
+  const feels = d.current?.apparent_temperature != null ? ` · sensación ${Math.round(d.current.apparent_temperature)}°` : "";
+  return `<div class="card wx"><div class="wnow"><div class="wxi">${ic}</div><div class="wtt"><b>${Math.round(d.current?.temperature_2m ?? 0)}°</b><span>${esc(tx)}${feels}</span></div>${title ? `<div class="wloc">${esc(title)}</div>` : ""}</div><div class="wlbl">Próximas horas</div><div class="wscroll">${hours.join("")}</div><div class="wlbl">Próximos días</div><div class="wscroll">${days}</div></div>`;
 }
 function weatherCard() {
-  const w = S.weather; const pn = S.partner?.name ?? "La otra persona";
-  if (!w) return `<div class="nsec"><div class="nttl">El clima</div><div class="card wx"><div class="wcol sk" style="height:70px"></div></div></div>`;
-  const col = (who: string, x: any) => x ? `<div class="wcol"><div class="wic">${x.ic}</div><div class="wt"><b>${x.temp}°</b><span>${esc(x.tx)}</span></div><div class="wwho">${esc(who)}</div></div>` : `<div class="wcol"><div class="wwho">${esc(who)}</div><div class="wtx2">Sin ubicación</div></div>`;
-  const note = w.pt?.rain ? `${esc(pn)}: lluvia probable a las ${w.pt.rain}` : w.me?.rain ? `Lluvia probable a las ${w.me.rain}` : "";
-  return `<div class="nsec"><div class="nttl">El clima</div><div class="card wx"><div class="wrow">${col("Tú", w.me)}<div class="wdiv"></div>${col(pn, w.pt)}</div>${note ? `<div class="wnote">☔ ${note}</div>` : ""}</div></div>`;
+  const w = S.weather;
+  if (!w) return `<div class="nsec"><div class="nttl">El clima</div><div class="card wx"><div class="sk" style="height:150px;border-radius:14px"></div></div></div>`;
+  const pn = S.partner?.name ?? "La otra persona";
+  return `<div class="nsec"><div class="nttl">El clima</div>${wxBlock(w.me, w.pt ? "Tú" : "")}${w.pt ? `<div style="height:10px"></div>${wxBlock(w.pt, pn)}` : ""}</div>`;
 }
 
-// ---------- Tres en raya ----------
-async function loadGame() {
-  const r = await call<any>("GET", "/api/game");
-  if (r.status === 200) { const same = JSON.stringify(r.data) === JSON.stringify(S.game); S.game = r.data; if (!same && S.tab === "nosotros") renderTab(); }
+// ---------- Planes ----------
+type Plan = { id: string; title: string; cat: string; place_id: string | null; when_ts: number | null; note: string; done: number; done_at: number | null; created_by: string };
+const PCAT: Record<string, [string, string]> = { comer: ["🍽️", "Comer"], salir: ["🚶", "Salir"], viaje: ["🧳", "Viaje"], peli: ["🎬", "Peli"], otro: ["✨", "Otro"] };
+async function loadPlans() {
+  const r = await call<any>("GET", "/api/plans");
+  if (r.status === 200) { const nv: Plan[] = r.data.plans ?? []; const same = JSON.stringify(nv) === JSON.stringify(S.plans); S.plans = nv; cacheSet("plans", nv); if (!same && (S.tab === "nosotros" || S.plansOpen)) renderTab(); }
 }
-function gameCard() {
-  const g = S.game; const pn = S.partner?.name ?? "la otra persona";
-  if (!g) return `<div class="nsec"><div class="nttl">Tres en raya</div><div class="card gm"><div class="wcol sk" style="height:160px"></div></div></div>`;
-  const over = !!g.winner;
-  const status = g.winner === "me" ? "¡Ganaste!" : g.winner === "pt" ? `Ganó ${esc(pn)}` : g.winner === "draw" ? "Empate" : g.turn === "me" ? "Te toca" : `Turno de ${esc(pn)}`;
-  const mk = (c: string) => c === "X" ? `<span class="mx">✕</span>` : c === "O" ? `<span class="mo">◯</span>` : "";
-  const cells = (g.board as string).split("").map((c, i) => `<button class="gc${c !== " " ? " f" : ""}" data-act="game-move" data-i="${i}"${c !== " " || over || g.turn !== "me" ? " disabled" : ""}>${mk(c)}</button>`).join("");
-  return `<div class="nsec"><div class="nttl">Tres en raya</div><div class="card gm"><div class="gb">${cells}</div><div class="gside"><div class="gst${g.turn === "me" && !over ? " my" : ""}">${status}</div><div class="gsc">Tú <b>${g.score.me}</b> · ${esc(pn)} <b>${g.score.pt}</b></div>${over ? `<button class="gnew" data-act="game-new">Nueva partida</button>` : `<div class="ghint2">Se juega por turnos. Te avisamos cuando te toque.</div>`}</div></div></div>`;
+function planWhen(ts: number | null) {
+  if (!ts) return ""; const d = new Date(ts), n = new Date(); const dn = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+  const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime(); const dd = Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - t0) / 86400_000);
+  const day = dd === 0 ? "Hoy" : dd === 1 ? "Mañana" : `${dn[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`; return d.getHours() === 0 && d.getMinutes() === 0 ? day : `${day} ${hm}`;
+}
+function plansCard() {
+  const pl = S.plans; if (pl === null) return `<div class="nsec"><div class="nttl">Planes</div><div class="card"><div class="sk" style="height:60px;border-radius:14px"></div></div></div>`;
+  const pend = pl.filter((p) => !p.done); const next = pend[0];
+  const body = next ? `<div class="pnext"><span class="pci">${PCAT[next.cat]?.[0] ?? "✨"}</span><div class="pnt"><b>${esc(next.title)}</b><span>${next.when_ts ? planWhen(next.when_ts) : "Sin fecha"}${next.place_id ? " · " + esc((S.places ?? []).find((x) => x.id === next.place_id)?.name ?? "") : ""}</span></div></div>` : `<div class="pempty">Todavía no hay planes. Agreguen el primero.</div>`;
+  return `<div class="nsec"><div class="nttl">Planes</div><div class="card pl" data-act="open-plans">${body}<div class="prow"><span class="pcount">${pend.length} pendiente${pend.length === 1 ? "" : "s"}</span><button class="padd" data-act="plan-new">+ Nuevo plan</button></div></div></div>`;
+}
+function plansOverlay() {
+  const pl = S.plans ?? []; const places = S.places ?? [];
+  const row = (p: Plan) => `<div class="plrow${p.done ? " dn" : ""}${S.planPick === p.id ? " pick" : ""}"><button class="plck" data-act="plan-done" data-id="${p.id}" aria-label="Marcar hecho">${p.done ? "✓" : ""}</button><div class="plb"><b>${PCAT[p.cat]?.[0] ?? "✨"} ${esc(p.title)}</b><span>${[p.when_ts ? planWhen(p.when_ts) : "", p.place_id ? (places.find((x) => x.id === p.place_id)?.name ?? "") : "", p.note].filter(Boolean).map(esc).join(" · ")}</span></div><button class="plx" data-act="plan-del" data-id="${p.id}" aria-label="Borrar">×</button></div>`;
+  const next = pl.filter((p) => !p.done && p.when_ts), ideas = pl.filter((p) => !p.done && !p.when_ts), done = pl.filter((p) => p.done);
+  const grp = (t: string, a: Plan[]) => a.length ? `<div class="plg">${t}</div>${a.map(row).join("")}` : "";
+  const empty = !pl.length ? `<div class="sempty">Todavía no hay planes.</div>` : "";
+  return `<div class="ovl" data-act="close-plans"><div class="psheet full sfull"><div class="shead"><button class="sback" data-act="close-plans" aria-label="Volver">‹</button><div style="font-size:19px;font-weight:800;flex:1">Planes</div><button class="padd" data-act="plan-new">+ Nuevo</button></div><button class="pdice" data-act="plan-pick">🎲 ¿Qué hacemos hoy?</button><div class="inlist" style="max-height:none;flex:1;gap:0;justify-content:flex-start">${empty}${grp("Próximos", next)}${grp("Ideas", ideas)}${grp("Hechos", done)}</div></div></div>`;
+}
+function planFormOverlay() {
+  const f = S.planForm!; const places = S.places ?? [];
+  const chips = Object.entries(PCAT).map(([k, [ic, tx]]) => `<button type="button" class="pchip${f.cat === k ? " on" : ""}" data-act="plan-cat" data-k="${k}">${ic} ${tx}</button>`).join("");
+  return `<div class="ovl" data-act="close-planform"><div class="psheet" data-keep="1"><div style="font-size:19px;font-weight:800;margin-bottom:12px">Nuevo plan</div><input id="plTitle" class="pin" placeholder="¿Qué quieren hacer?" maxlength="80" value="${esc(f.title)}"><div class="pchips">${chips}</div><select id="plPlace" class="pin"><option value="">Sin lugar</option>${places.map((x) => `<option value="${x.id}"${f.place === x.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select><div class="prow2"><input id="plDate" type="date" class="pin" value="${esc(f.date)}"><input id="plTime" type="time" class="pin" value="${esc(f.time)}"></div><input id="plNote" class="pin" placeholder="Nota (opcional)" maxlength="200" value="${esc(f.note)}"><button class="gnew" style="width:100%;margin-top:12px;padding:13px" data-act="plan-save">Guardar plan</button></div></div>`;
+}
+function readPlanForm() {
+  const f = S.planForm; if (!f) return; const v = (id: string) => (document.getElementById(id) as HTMLInputElement | null)?.value ?? "";
+  f.title = v("plTitle"); f.place = v("plPlace"); f.date = v("plDate"); f.time = v("plTime"); f.note = v("plNote");
+}
+function planPickToday() {
+  const w = S.weather?.me; const rainy = w ? (w.daily?.precipitation_probability_max?.[0] ?? 0) >= 50 || (w.current?.weather_code ?? 0) >= 51 : false;
+  let pool = (S.plans ?? []).filter((p) => !p.done); if (!pool.length) { toast("Primero agreguen algún plan."); return; }
+  if (rainy) { const indoor = pool.filter((p) => p.cat === "peli" || p.cat === "comer" || p.cat === "otro"); if (indoor.length) pool = indoor; }
+  const p = pool[Math.floor(Math.random() * pool.length)]; S.planPick = p.id; renderTab();
+  toast(`${PCAT[p.cat]?.[0] ?? "✨"} ${p.title}${rainy ? " · hoy llueve, plan de interior" : ""}`);
+}
+
+// ---------- Jugar ----------
+function playCard() {
+  return `<div class="nsec"><div class="nttl">Jugar</div><div class="card pl"><button class="gl" data-act="open-game" data-url="https://bonk.io"><span class="gli">🎮</span><div class="gln"><b>Bonk.io</b><span>Peleas con física, 1 contra 1 en sala privada. Mejor en computadora: pide teclado.</span></div><span class="glo">›</span></button></div></div>`;
 }
 const dayTxt = (n: number) => n === 1 ? "1 día" : `${n} días`;
 function nosotrosScreen() {
@@ -1553,7 +1591,8 @@ function nosotrosScreen() {
   return `<div class="screen scroll">
     <div class="hero"><div class="heroIc"><div class="duo${t.together_now ? " tgn" : ""}"><img src="icons/${t.together_now ? "leon_hug" : "leon"}.png" alt=""><img src="icons/${t.together_now ? "terrier_hug" : "terrier"}.png" alt=""></div></div><div class="heroTx"><div class="heroLbl">Tú y ${esc(ptName)}, juntos</div><div class="heroBig">${t.days_total != null ? dayTxt(t.days_total) : total}</div><div class="heroSub">${t.days_total != null ? `${total} en total` : "Se suman cuando están cerca, a menos de 100 m, por 5 minutos o más."}</div>${pendTx}</div><button class="heroChev" data-act="open-hist" aria-label="Historial juntos">${SVG.chev}</button></div>
     ${weatherCard()}
-    ${gameCard()}
+    ${plansCard()}
+    ${playCard()}
     <button class="statsbtn" data-act="toggle-stats"><span>Estadísticas de tiempo juntos</span><span class="chv${S.statsOpen ? " open" : ""}">${SVG.chev}</span></button>
     ${S.statsOpen ? `<div class="statsbox">${stats}</div>` : ""}
   </div>`;
@@ -2184,6 +2223,21 @@ document.addEventListener("click", (e) => {
   if (act === "ota-now") { otaCheck(true); return; }
   if (act === "open-inbox") { S.inbox = true; S.inboxItems = null; renderTab(); loadInbox(true, "chat"); return; }
   if (act === "close-inbox") { S.inbox = false; renderTab(); loadInbox(false); return; }
+  if (act === "open-plans") { S.plansOpen = true; S.planPick = ""; renderTab(); loadPlans(); return; }
+  if (act === "close-plans") { S.plansOpen = false; renderTab(); return; }
+  if (act === "plan-new") { const d = new Date(); S.planForm = { title: "", cat: "salir", place: "", date: "", time: "", note: "" }; void d; renderTab(); return; }
+  if (act === "close-planform") { S.planForm = null; renderTab(); return; }
+  if (act === "plan-cat") { readPlanForm(); S.planForm!.cat = (t as HTMLElement).dataset.k ?? "otro"; renderTab(); return; }
+  if (act === "plan-save") {
+    readPlanForm(); const f = S.planForm!; if (!f.title.trim()) { toast("Escribe qué quieren hacer."); return; }
+    const when = f.date ? new Date(`${f.date}T${f.time || "00:00"}:00`).getTime() : null;
+    S.planForm = null; renderTab();
+    call<any>("POST", "/api/plans", { title: f.title, cat: f.cat, place_id: f.place || null, when_ts: when, note: f.note }).then((r) => { if (r.status !== 200) toast(r.data?.error ?? "No se pudo guardar."); loadPlans(); }); return;
+  }
+  if (act === "plan-done") { const id = (t as HTMLElement).dataset.id!; const p = (S.plans ?? []).find((x) => x.id === id); if (p) { p.done = p.done ? 0 : 1; renderTab(); call<any>("PATCH", `/api/plans/${id}`, { done: !!p.done }).then(() => loadPlans()); } return; }
+  if (act === "plan-del") { const id = (t as HTMLElement).dataset.id!; S.plans = (S.plans ?? []).filter((x) => x.id !== id); renderTab(); call<any>("DELETE", `/api/plans/${id}`).then(() => loadPlans()); return; }
+  if (act === "plan-pick") { planPickToday(); return; }
+  if (act === "open-game") { window.open((t as HTMLElement).dataset.url ?? "https://bonk.io", "_blank"); return; }
   if (act === "open-avisos") { S.avisos = true; S.inboxItems = null; renderTab(); loadInbox(true, "avisos"); return; }
   if (act === "close-avisos") { S.avisos = false; renderTab(); loadInbox(false); return; }
   if (act === "open-settings") { S.settings = true; renderTab(); loadVersions(); call<any>("GET", "/api/notif").then((r) => { if (r.status === 200) { S.notif = r.data; if (S.settings) renderTab(); } }); }
@@ -2236,8 +2290,6 @@ document.addEventListener("click", (e) => {
   }
   else if (act === "close-hist") { S.hist = null; renderTab(); }
   else if (act === "toggle-stats") { S.statsOpen = !S.statsOpen; renderTab(); }
-  else if (act === "game-move") { const i = Number((t as HTMLElement).dataset.i); const g = S.game; if (g && g.turn === "me" && !g.winner && g.board[i] === " ") { g.board = g.board.slice(0, i) + g.mark + g.board.slice(i + 1); g.turn = "pt"; renderTab(); call<any>("POST", "/api/game/move", { i }).then(() => loadGame()); } }
-  else if (act === "game-new") { call<any>("POST", "/api/game/new", {}).then(() => loadGame()); }
   else if (act === "toggle-weeks") { S.weeksN = S.weeksN === 6 ? 12 : 6; renderTab(); loadTogether(); }
   else if (act === "close-trips") { closeTripMap(); S.trips = null; renderTab(); }
   else if (act === "trip-back") { if (S.trips) { closeTripMap(); S.trips.sel = null; renderTab(); } }
@@ -2351,7 +2403,7 @@ async function refreshCurrent() {
   };
   document.addEventListener("touchstart", (e) => {
     pulling = false; el = null; dy = 0;
-    if (S.view !== "app" || S.viewer || S.settings || S.inbox || S.avisos || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm || S.placesList || S.placeSheet || S.person || S.detailOuting || S.trips) return;
+    if (S.view !== "app" || S.viewer || S.settings || S.inbox || S.avisos || S.plansOpen || S.planForm || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm || S.placesList || S.placeSheet || S.person || S.detailOuting || S.trips) return;
     const sc = (e.target as HTMLElement).closest<HTMLElement>(".screen.scroll");
     if (sc && sc.scrollTop <= 0) { el = sc; y0 = e.touches[0].clientY; }
   }, { passive: true });

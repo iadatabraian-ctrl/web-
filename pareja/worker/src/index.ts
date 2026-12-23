@@ -693,6 +693,58 @@ app.delete("/api/places/:id", async (c) => {
 });
 
 // ---------- HORAS JUNTOS ----------
+// ---------- PLANES ----------
+const PLAN_CATS = ["comer", "salir", "viaje", "peli", "otro"];
+app.get("/api/plans", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ plans: [] });
+  const r = await c.env.DB.prepare("SELECT id,title,cat,place_id,when_ts,note,done,done_at,created_by,created_at FROM plans WHERE couple_id = ? ORDER BY done ASC, CASE WHEN when_ts IS NULL THEN 1 ELSE 0 END, when_ts ASC, created_at DESC LIMIT 300").bind(cid).all();
+  return c.json({ plans: r.results ?? [] });
+});
+app.post("/api/plans", async (c) => {
+  const uid = c.get("userId");
+  const cid = await coupleOf(c, uid);
+  if (!cid) return c.json({ error: "necesitas vincular a la otra persona" }, 409);
+  const b = await c.req.json<{ title?: string; cat?: string; place_id?: string | null; when_ts?: number | null; note?: string }>().catch(() => ({} as any));
+  const title = typeof b.title === "string" ? b.title.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+  if (!title) return c.json({ error: "escribe un título" }, 400);
+  const cat = PLAN_CATS.includes(b.cat ?? "") ? b.cat! : "otro";
+  const when = typeof b.when_ts === "number" && b.when_ts > 0 ? Math.round(b.when_ts) : null;
+  const note = typeof b.note === "string" ? b.note.trim().slice(0, 200) : "";
+  let placeId: string | null = null;
+  if (b.place_id) { const ok = await c.env.DB.prepare("SELECT 1 FROM places WHERE id = ? AND couple_id = ?").bind(b.place_id, cid).first(); if (ok) placeId = b.place_id; }
+  const pid = randomToken(10);
+  await c.env.DB.prepare("INSERT INTO plans (id,couple_id,title,cat,place_id,when_ts,note,done,created_by,created_at) VALUES (?,?,?,?,?,?,?,0,?,?)").bind(pid, cid, title, cat, placeId, when, note, uid, now()).run();
+  const n = await nameOf(c, uid);
+  c.executionCtx.waitUntil(pushToPartner(c, uid, "dates", `📝 ${n} agregó un plan`, title));
+  return c.json({ id: pid });
+});
+app.patch("/api/plans/:id", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
+  const b = await c.req.json<{ done?: boolean }>().catch(() => ({} as any));
+  await c.env.DB.prepare("UPDATE plans SET done = ?, done_at = ? WHERE id = ? AND couple_id = ?").bind(b.done ? 1 : 0, b.done ? now() : null, c.req.param("id"), cid).run();
+  return c.json({ ok: true });
+});
+app.delete("/api/plans/:id", async (c) => {
+  const cid = await coupleOf(c, c.get("userId"));
+  if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
+  await c.env.DB.prepare("DELETE FROM plans WHERE id = ? AND couple_id = ?").bind(c.req.param("id"), cid).run();
+  return c.json({ ok: true });
+});
+
+// ---------- CLIMA (Open-Meteo, ubicación redondeada y en caché) ----------
+app.get("/api/weather", async (c) => {
+  const lat = Math.round(Number(c.req.query("lat")) * 100) / 100, lng = Math.round(Number(c.req.query("lng")) * 100) / 100;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return c.json({ error: "coordenadas inválidas" }, 400);
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code,apparent_temperature&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=auto`;
+  try {
+    const r = await fetch(url, { cf: { cacheTtl: 900, cacheEverything: true } } as any);
+    if (!r.ok) return c.json({ error: "clima no disponible" }, 502);
+    return c.json(await r.json());
+  } catch { return c.json({ error: "clima no disponible" }, 502); }
+});
+
 // ---------- RECORRIDO PEGADO A LAS CALLES (map matching) ----------
 app.post("/api/match", async (c) => {
   const b: { coords?: number[][]; mode?: string } = await c.req.json<{ coords?: number[][]; mode?: string }>().catch(() => ({}));
