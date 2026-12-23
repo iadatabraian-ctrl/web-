@@ -1601,8 +1601,6 @@ function nosotrosScreen() {
     <div class="hero"><div class="heroIc"><div class="duo${t.together_now ? " tgn" : ""}"><img src="icons/${t.together_now ? "leon_hug" : "leon"}.png" alt=""><img src="icons/${t.together_now ? "terrier_hug" : "terrier"}.png" alt=""></div></div><div class="heroTx"><div class="heroLbl">Tú y ${esc(ptName)}, juntos</div><div class="heroBig">${t.days_total != null ? dayTxt(t.days_total) : total}</div><div class="heroSub">${t.days_total != null ? `${total} en total` : "Se suman cuando están cerca, a menos de 100 m, por 5 minutos o más."}</div>${pendTx}</div><button class="heroChev" data-act="open-hist" aria-label="Historial juntos">${SVG.chev}</button></div>
     ${weatherCard()}
     ${plansCard()}
-    ${playCard()}
-    <button class="statsbtn" data-act="toggle-stats"><span>Estadísticas de tiempo juntos</span><span class="chv${S.statsOpen ? " open" : ""}">${SVG.chev}</span></button>
     ${S.statsOpen ? `<div class="statsbox">${stats}</div>` : ""}
   </div>`;
 }
