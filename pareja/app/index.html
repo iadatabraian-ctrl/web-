@@ -692,6 +692,29 @@ nav button:not(.on) .nic{width:28px;height:28px;margin-bottom:1px}
 .gd{flex:none;min-width:76px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 8px;border-radius:16px;border:2px solid transparent;background:rgba(255,255,255,.55);color:inherit;font-size:12.5px}.gwx.night .gd{background:rgba(255,255,255,.12)}
 .gd.on{border-color:#2F6FE4;background:rgba(255,255,255,.9)}.gwx.night .gd.on{border-color:#8FB6FF;background:rgba(255,255,255,.22)}.gd b{font-size:12.5px;font-weight:700}
 .gpre{display:flex;justify-content:space-between;align-items:center;margin:12px 4px 0;padding-top:12px;border-top:1px solid rgba(0,0,0,.08);font-size:14px}.gwx.night .gpre{border-color:rgba(255,255,255,.15)}.gpre b{font-weight:800}
+.psheet.chatbg{background:#FBF4E6;position:relative;overflow:hidden}
+.psheet.chatbg::before{content:"";position:absolute;left:-20px;bottom:64px;width:230px;height:240px;background:url(chat-hug.jpg) center/contain no-repeat;mix-blend-mode:multiply;opacity:.3;pointer-events:none;-webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent 100%);mask-image:radial-gradient(closest-side,#000 55%,transparent 100%)}
+.psheet.chatbg>*:not(.fhearts){position:relative;z-index:1}
+.fhearts{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.fh{position:absolute;bottom:-30px;font-style:normal;opacity:0;animation:fhup linear infinite}
+@keyframes fhup{0%{transform:translateY(0) translateX(0) scale(.8);opacity:0}12%{opacity:.34}50%{transform:translateY(-45vh) translateX(14px) scale(1)}88%{opacity:.26}100%{transform:translateY(-105vh) translateX(-10px) scale(1.1);opacity:0}}
+@media (prefers-reduced-motion:reduce){.fh{animation:none;opacity:.16;bottom:auto;top:calc(var(--i,0)*6%)}}
+.chead{display:flex;align-items:center;gap:12px;padding:2px 0 10px;border-bottom:1px solid rgba(61,58,46,.08);margin-bottom:6px}
+.cav{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#FFE9D6,#FFD2B8);display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 2px 6px rgba(61,58,46,.15)}.cav img{width:38px;height:38px;object-fit:contain}
+.cnm{font-size:20px;font-weight:800;color:#1F1F1F}
+.dsep{align-self:center;margin:10px 0 4px}.dsep span{display:block;padding:4px 14px;border-radius:12px;background:rgba(220,212,196,.7);font-size:12.5px;font-weight:700;color:#6E6652}
+.chatbg .bub{max-width:80%;padding:9px 14px;gap:10px;border-radius:20px;align-items:flex-end;flex-wrap:wrap}
+.chatbg .bub .btx{font-size:16.5px;line-height:1.3;word-break:break-word;white-space:pre-wrap}.chatbg .bub .bts{font-size:11px;margin-left:auto;padding-top:2px}
+.chatbg .bub.her{background:#fff;border-bottom-left-radius:6px}.chatbg .bub.me{background:linear-gradient(135deg,#FFD3B5,#FFC09A);border-bottom-right-radius:6px}
+.chatbg .bub.pic{padding:4px;position:relative;display:block}.bimg{display:block;max-width:230px;max-height:300px;border-radius:16px;object-fit:cover}
+.chatbg .bub.pic .bts{position:absolute;right:12px;bottom:10px;color:#fff;background:rgba(0,0,0,.38);padding:1px 7px;border-radius:9px;margin:0}
+.chatbg .chatbar{gap:8px;padding:6px 0 2px}.chatbg .chatbar input{flex:1;min-width:0;min-height:48px;border-radius:0;background:transparent;box-shadow:none;padding:0 4px;font-size:16px}
+.chatbg .chatbar{background:none}.chatbar .cib{border:none;background:none;font-size:21px;color:#6E6652;width:34px;height:44px;padding:0;flex:none}
+.chatbg .chatbar>*{position:relative}
+.chatbar{position:relative}.chatbg .chatbar::before{content:"";position:absolute;left:0;right:56px;top:2px;bottom:-2px;background:#fff;border-radius:26px;box-shadow:0 2px 8px rgba(61,58,46,.12);z-index:-0}
+.chatbg .chatbar>*{z-index:1}.chatbg .chatbar .cib:first-child{margin-left:8px}
+.chatbg .chsend{width:48px;height:48px;background:linear-gradient(135deg,#FF9A5C,#F7634A);box-shadow:0 4px 10px rgba(247,99,74,.35)}
+.emopan{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;background:#fff;border-radius:18px;padding:8px;margin:6px 0;max-height:190px;overflow-y:auto;box-shadow:0 2px 10px rgba(61,58,46,.14)}.emopan button{border:none;background:none;font-size:24px;padding:5px 0}
 </style>
 </head>
 <body><div id="app"><div class="boot" id="boot"><div class="authlogo"><img src="icons/pin.png" alt=""></div><h1 class="authttl">Near</h1><div class="bdots"><i></i><i></i><i></i></div><div class="bmsg" id="bmsg">Cargando…</div></div></div><script type="module" src="/src/main.ts"></script></body>

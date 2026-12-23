@@ -60,7 +60,7 @@ async function pushToUser(env: Env, userId: string, kind: NKind, title: string, 
   if (!env.FCM_SA || !(await notifOn(env, userId, kind))) return;
   const toks = await env.DB.prepare("SELECT token FROM device_tokens WHERE user_id = ?").bind(userId).all<{ token: string }>();
   const list = (toks.results ?? []).map((t) => t.token); if (!list.length) return;
-  const dead = await sendPush(env.FCM_SA, list, title, body);
+  const dead = await sendPush(env.FCM_SA, list, title, body.startsWith("img:") ? "📷 Foto" : body);
   for (const d of dead) await env.DB.prepare("DELETE FROM device_tokens WHERE token = ?").bind(d).run();
 }
 async function pushToPartner(c: { env: Env }, fromUserId: string, kind: NKind, title: string, body: string) {
@@ -72,7 +72,7 @@ async function pushToPartner(c: { env: Env }, fromUserId: string, kind: NKind, t
   const toks = await c.env.DB.prepare("SELECT token FROM device_tokens WHERE user_id = ?").bind(pid).all<{ token: string }>();
   const list = (toks.results ?? []).map((t) => t.token);
   if (!list.length) return;
-  const dead = await sendPush(c.env.FCM_SA, list, title, body);
+  const dead = await sendPush(c.env.FCM_SA, list, title, body.startsWith("img:") ? "📷 Foto" : body);
   for (const d of dead) await c.env.DB.prepare("DELETE FROM device_tokens WHERE token = ?").bind(d).run();
 }
 const TOKEN_TTL = 60 * 60 * 24 * 30;
@@ -407,13 +407,43 @@ app.post("/api/nudge", async (c) => {
 app.post("/api/msg", async (c) => {
   const id = c.get("userId");
   const b = await c.req.json<{ text?: string }>().catch(() => ({} as { text?: string }));
-  const text = typeof b.text === "string" ? b.text.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+  const text = typeof b.text === "string" ? b.text.replace(/[ \t]+/g, " ").trim().slice(0, 500) : "";
   if (!text) return c.json({ error: "escribe un mensaje" }, 400);
   const n = await nameOf(c, id);
   c.executionCtx.waitUntil(notifyPartner(c, id, { type: "msg", text, from: n }));
   c.executionCtx.waitUntil(pushToPartner(c, id, "msg", `${animalOf(id)} ${n}`, text));
   c.executionCtx.waitUntil(saveInbox(c.env, id, "my_msg", "Tú", text, 1).catch(() => {}));
   return c.json({ ok: true });
+});
+
+app.post("/api/msg/photo", async (c) => {
+  if (!c.env.PHOTOS) return c.json({ error: "las fotos no están habilitadas" }, 503);
+  const id = c.get("userId");
+  const cid = await coupleOf(c, id);
+  if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
+  const ct = c.req.header("Content-Type") ?? "image/jpeg";
+  if (!ct.startsWith("image/")) return c.json({ error: "debe ser una imagen" }, 400);
+  const buf = await c.req.arrayBuffer();
+  if (buf.byteLength > 6_000_000) return c.json({ error: "imagen demasiado grande" }, 413);
+  const pid = randomToken(12);
+  await c.env.PHOTOS.put(`chat/${cid}/${pid}.jpg`, buf, { httpMetadata: { contentType: ct } });
+  const n = await nameOf(c, id);
+  const body = `img:${pid}`;
+  c.executionCtx.waitUntil(notifyPartner(c, id, { type: "msg", text: "📷 Foto", from: n }));
+  c.executionCtx.waitUntil(pushToPartner(c, id, "msg", `${animalOf(id)} ${n}`, body));
+  c.executionCtx.waitUntil(saveInbox(c.env, id, "my_msg", "Tú", body, 1).catch(() => {}));
+  return c.json({ ok: true, id: pid });
+});
+app.get("/chatphoto/:id", async (c) => {
+  if (!c.env.PHOTOS) return c.text("sin almacenamiento", 503);
+  const p = await verifyJwt(c.req.query("t") ?? "", c.env.JWT_SECRET);
+  if (!p?.sub) return c.text("no autorizado", 401);
+  const cid = await coupleOf(c, p.sub);
+  const pid = c.req.param("id");
+  if (!cid || !/^[A-Za-z0-9_-]{6,40}$/.test(pid)) return c.text("no encontrada", 404);
+  const obj = await c.env.PHOTOS.get(`chat/${cid}/${pid}.jpg`);
+  if (!obj) return c.text("no encontrada", 404);
+  return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType ?? "image/jpeg", "Cache-Control": "private, max-age=86400" } });
 });
 
 app.post("/api/push/register", async (c) => {
