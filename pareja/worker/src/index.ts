@@ -737,7 +737,7 @@ app.delete("/api/plans/:id", async (c) => {
 app.get("/api/weather", async (c) => {
   const lat = Math.round(Number(c.req.query("lat")) * 100) / 100, lng = Math.round(Number(c.req.query("lng")) * 100) / 100;
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return c.json({ error: "coordenadas inválidas" }, 400);
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code,apparent_temperature&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=auto`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code,apparent_temperature,is_day&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=auto`;
   try {
     const r = await fetch(url, { cf: { cacheTtl: 900, cacheEverything: true } } as any);
     if (!r.ok) return c.json({ error: "clima no disponible" }, 502);

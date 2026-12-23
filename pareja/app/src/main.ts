@@ -77,7 +77,7 @@ type DateItem = { id: string; title: string; icon: string; date: string; time: s
 type Outing = { id: string; title: string; note: string | null; taken_at: number; cover: string | null; photo_count: number; lat?: number | null; lng?: number | null };
 
 const S = {
-  statsOpen: false, weather: null as any, plans: null as Plan[] | null, plansOpen: false, planPick: "" as string, planForm: null as null | { title: string; cat: string; place: string; date: string; time: string; note: string },
+  statsOpen: false, wxDay: 0, weather: null as any, plans: null as Plan[] | null, plansOpen: false, planPick: "" as string, planForm: null as null | { title: string; cat: string; place: string; date: string; time: string; note: string },
   view: "auth" as "auth" | "app",
   who: "" as string,
   tab: "mapa" as "mapa" | "salidas" | "fechas" | "nosotros",
@@ -1500,14 +1500,23 @@ async function loadWeather() {
     const same = JSON.stringify(nv) === JSON.stringify(S.weather); S.weather = nv; if (!same && S.tab === "nosotros") renderTab();
   } catch { /* sin clima */ }
 }
+const wxI = (c: number, day: number) => (!day && (c === 0 || c === 1)) ? "🌙" : (!day && c === 2) ? "🌥️" : wxIc(c)[0];
 function wxBlock(d: any, title: string) {
-  const [ic, tx] = wxIc(d.current?.weather_code ?? 0);
+  const day0 = d.current?.is_day ?? 1; const cc = d.current?.weather_code ?? 0; const tx = wxIc(cc)[1]; const night = !day0;
+  const dates: string[] = d.daily?.time ?? []; const sel = Math.min(S.wxDay, Math.max(0, dates.length - 1));
   const times: string[] = d.hourly?.time ?? []; const nowKey = d.current?.time?.slice(0, 13) ?? "";
-  let i0 = Math.max(0, times.findIndex((t) => t.slice(0, 13) === nowKey));
-  const hours = []; for (let i = i0; i < Math.min(times.length, i0 + 12); i++) { const pr = d.hourly.precipitation_probability?.[i] ?? 0; hours.push(`<div class="whr"><span class="wh">${i === i0 ? "Ahora" : times[i].slice(11, 13) + "h"}</span><span class="wi">${wxIc(d.hourly.weather_code[i])[0]}</span><b>${Math.round(d.hourly.temperature_2m[i])}°</b><span class="wp${pr >= 40 ? " hi" : ""}">${pr >= 20 ? pr + "%" : ""}</span></div>`); }
-  const dn = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"]; const days = (d.daily?.time ?? []).map((t: string, i: number) => { const dt = new Date(t + "T12:00:00"); const pr = d.daily.precipitation_probability_max?.[i] ?? 0; return `<div class="wdy"><span class="wh">${i === 0 ? "Hoy" : dn[dt.getDay()]}</span><span class="wi">${wxIc(d.daily.weather_code[i])[0]}</span><b>${Math.round(d.daily.temperature_2m_max[i])}°</b><span class="wmin">${Math.round(d.daily.temperature_2m_min[i])}°</span><span class="wp${pr >= 40 ? " hi" : ""}">${pr >= 20 ? pr + "%" : ""}</span></div>`; }).join("");
-  const feels = d.current?.apparent_temperature != null ? ` · sensación ${Math.round(d.current.apparent_temperature)}°` : "";
-  return `<div class="card wx"><div class="wnow"><div class="wxi">${ic}</div><div class="wtt"><b>${Math.round(d.current?.temperature_2m ?? 0)}°</b><span>${esc(tx)}${feels}</span></div>${title ? `<div class="wloc">${esc(title)}</div>` : ""}</div><div class="wlbl">Próximas horas</div><div class="wscroll">${hours.join("")}</div><div class="wlbl">Próximos días</div><div class="wscroll">${days}</div></div>`;
+  const hrs: string[] = []; const dateSel = dates[sel] ?? "";
+  for (let i = 0; i < times.length; i++) {
+    if (times[i].slice(0, 10) !== dateSel) continue;
+    if (sel === 0 && times[i].slice(0, 13) < nowKey) continue;
+    const pr = d.hourly.precipitation_probability?.[i] ?? 0;
+    hrs.push(`<div class="gh"><b>${Math.round(d.hourly.temperature_2m[i])}°</b><span class="gi">${wxI(d.hourly.weather_code[i], d.hourly.is_day?.[i] ?? 1)}</span><span class="gt">${sel === 0 && times[i].slice(0, 13) === nowKey ? "Ahora" : times[i].slice(11, 13) + ":00"}</span>${pr >= 20 ? `<span class="gp">${pr}%</span>` : ""}</div>`);
+  }
+  const dn = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+  const chips = dates.map((t, i) => { const dt = new Date(t + "T12:00:00"); return `<button class="gd${i === sel ? " on" : ""}" data-act="wx-day" data-i="${i}"><span>${i === 0 ? "hoy" : dn[dt.getDay()]}</span><span class="gi">${wxIc(d.daily.weather_code[i])[0]}</span><b>${Math.round(d.daily.temperature_2m_max[i])}°/${Math.round(d.daily.temperature_2m_min[i])}°</b></button>`; }).join("");
+  const pm = d.daily?.precipitation_probability_max?.[sel] ?? 0;
+  const feels = d.current?.apparent_temperature != null ? `Sensación térmica de ${Math.round(d.current.apparent_temperature)}°` : "";
+  return `<div class="card wx gwx${night ? " night" : ""}"><div class="gtop2"><span>${title ? esc(title) : "Ahora"}</span></div><div class="gnow"><div class="gbig">${Math.round(d.current?.temperature_2m ?? 0)}°<span class="gbi">${wxI(cc, day0)}</span></div><div class="gdesc"><b>${esc(tx)}</b><span>${feels}</span></div></div><div class="gstrip">${hrs.join("")}</div><div class="gdays">${chips}</div><div class="gpre"><span>Precipitaciones</span><b>${pm} %</b></div></div>`;
 }
 function weatherCard() {
   const w = S.weather;
@@ -2223,6 +2232,7 @@ document.addEventListener("click", (e) => {
   if (act === "ota-now") { otaCheck(true); return; }
   if (act === "open-inbox") { S.inbox = true; S.inboxItems = null; renderTab(); loadInbox(true, "chat"); return; }
   if (act === "close-inbox") { S.inbox = false; renderTab(); loadInbox(false); return; }
+  if (act === "wx-day") { S.wxDay = Number((t as HTMLElement).dataset.i ?? 0); renderTab(); return; }
   if (act === "open-plans") { S.plansOpen = true; S.planPick = ""; renderTab(); loadPlans(); return; }
   if (act === "close-plans") { S.plansOpen = false; renderTab(); return; }
   if (act === "plan-new") { const d = new Date(); S.planForm = { title: "", cat: "salir", place: "", date: "", time: "", note: "" }; void d; renderTab(); return; }
