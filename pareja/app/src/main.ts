@@ -1467,10 +1467,10 @@ function fechasScreen() {
   return `<div class="screen scroll">${head}${nextCard}${cal}<div class="dlist">${list}</div><div style="height:90px"></div><button class="dfab" data-act="add-date" aria-label="Nueva fecha">+</button></div>`;
 }
 // Próxima fecha: cuenta regresiva grande con su dibujo.
-function nextDateCard(d: DateItem, o: Date) {
+function nextDateCard(d: DateItem, o: Date, mini = false) {
   const n = daysTo(o);
   const big = n === 0 ? "¡Es hoy!" : n === 1 ? "Mañana" : String(n);
-  return `<button class="dhero${n === 0 ? " today" : ""}" data-act="${n === 0 && ours(d) ? "party" : "date-open"}" data-id="${d.id}"><div class="dht"><span>${n > 1 ? "Faltan" : n === 1 ? "Ya casi" : "Llegó el día"}</span><div class="dhn${n > 1 ? "" : " w"}">${big}${n > 1 ? `<small>días</small>` : ""}</div><b>${esc(d.title)}</b><span>${fmtDayF(o)}${d.time ? " · " + d.time : ""}</span></div><div class="dhi">${dIcon(d.icon)}</div></button>`;
+  return `<button class="dhero${mini ? " cmp" : ""}${n === 0 ? " today" : ""}" data-act="${n === 0 && ours(d) ? "party" : "date-open"}" data-id="${d.id}"><div class="dht"><span>${n > 1 ? "Faltan" : n === 1 ? "Ya casi" : "Llegó el día"}</span><div class="dhn${n > 1 ? "" : " w"}">${big}${n > 1 ? `<small>días</small>` : ""}</div><b>${esc(d.title)}</b><span>${fmtDayF(o)}${d.time ? " · " + d.time : ""}</span></div><div class="dhi">${dIcon(d.icon)}</div></button>`;
 }
 // El calendario es de uso general (cumpleaños de otra gente, trámites…): solo lo marcado con el corazón es de ustedes dos.
 const ours = (d: DateItem) => d.icon === "💗";
@@ -1760,7 +1760,7 @@ function nosotrosScreen() {
     <button class="pettop" data-act="open-hist"><span>Tú y ${esc(ptName)}</span><b>${t ? (t.days_total != null ? dayTxt(t.days_total) : segToHM(t.total_seconds)) + " juntos" : "…"}</b>${t && t.days_total != null ? `<span>${segToHM(t.total_seconds)} en total ›</span>` : ""}</button>
     <div class="petbot"><b>${esc(mood === "together" ? line : b ? `${ptName}: ${line.charAt(0).toLowerCase() + line.slice(1)}` : line)}</b>${far}${pend}</div></div>`;
   const ups = (S.dates ?? []).filter(ours).map((d) => ({ d, o: nextOccur(d) })).filter((x) => x.o).sort((x, y) => x.o!.getTime() - y.o!.getTime())[0];
-  return `<div class="screen scroll">${hero}${plansCard()}${ups ? nextDateCard(ups.d, ups.o!) : ""}<div style="height:26px"></div></div>`;
+  return `<div class="screen scroll">${hero}${plansCard()}${ups ? nextDateCard(ups.d, ups.o!, true) : ""}<div style="height:8px;flex:none"></div></div>`;
 }
 
 // ---------- SALIDAS ----------

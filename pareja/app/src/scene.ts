@@ -94,15 +94,16 @@ const BG_VS = `attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position
 // Mascota: malla de 28×28 deformada en el vértice.
 const SP_VS = `
 attribute vec2 p; varying vec2 uv; varying float vy;
-uniform vec2 uR,uPos; uniform float uS,uFlip,uBend,uSq,uBreath,uRot,uHead,uTail; uniform vec4 uTailP;
+uniform vec2 uR,uPos; uniform float uS,uFlip,uBend,uSq,uBreath,uRot,uHead,uTail; uniform vec4 uTailP,uHat; // uHat: gorrito puesto en (x,y) de la mascota, con tamaño y giro
 void main(){
-  uv=vec2(p.x,p.y); float y=1.-p.y; // y: 0 pies, 1 cabeza
-  vec2 q=vec2(p.x-.5,y-.055);
+  uv=p; vec2 P=p; if(uHat.z>0.){ vec2 h=(p-vec2(.5,.76))*uHat.z; float ca=cos(uHat.w),sa=sin(uHat.w); P=uHat.xy+mat2(ca,sa,-sa,ca)*h; }
+  float y=1.-P.y; // y: 0 pies, 1 cabeza
+  vec2 q=vec2(P.x-.5,y-.055);
   q.x*=1.+uBreath*.022*exp(-pow((y-.42)/.2,2.)); q.y*=1.+uBreath*.008*y;
   q.y*=uSq; q.x*=1./sqrt(uSq);
   float up=smoothstep(.1,1.,y); q.x+=uBend*up*up*.42; q.y-=abs(uBend)*up*up*.07;
   float hd=smoothstep(.6,.86,y); vec2 c=vec2(uBend*.2,.68); vec2 r=q-c; float a=uHead*hd; q=c+mat2(cos(a),-sin(a),sin(a),cos(a))*r;
-  float tw=exp(-dot((p-uTailP.xy)/uTailP.zw,(p-uTailP.xy)/uTailP.zw)); q+=vec2(-.25,1.)*uTail*tw*.11;
+  float tw=exp(-dot((P-uTailP.xy)/uTailP.zw,(P-uTailP.xy)/uTailP.zw)); q+=vec2(-.25,1.)*uTail*tw*.11;
   float cr=cos(uRot),sr=sin(uRot); q=mat2(cr,-sr,sr,cr)*q; q.x*=uFlip;
   vec2 s=uPos+q*uS; vy=y; gl_Position=vec4(s/uR*2.-1.,0.,1.);
 }`;
@@ -134,7 +135,9 @@ const GR_FS = `precision highp float;varying vec3 vc;void main(){gl_FragColor=ve
 const PT_VS = `
 attribute vec4 a; uniform vec2 uR; uniform float uT,uK,uD,uT0,uNight; uniform vec2 uC; varying float al; varying vec3 vs; varying float rot;
 void main(){ vec2 p; float s; rot=0.; vs=a.xyz;
-  if(uK>3.5){ float k=fract(a.y+uT*(.035+.035*a.w)); p=vec2(fract(a.x+uT*.012+.05*sin(uT*.7+a.z*20.)*(.5+a.w)),1.04-k)*uR; s=mix(9.,18.,a.z)*uD; al=smoothstep(0.,.08,k)*(1.-smoothstep(.72,.94,k)); rot=uT*(.7+a.w)+a.z*9.; }
+  if(uK>5.5){ float k=clamp((uT-uT0)/.8,0.,1.), h=1.-pow(1.-k,2.); float d=a.y*a.y*.1*(1.-k*.5); p=vec2(uC.x+(a.x-.5)*.02*uR.x*a.y+sin(h*9.+uC.x)*.004*uR.x,max(.42*uR.y,mix(.42*uR.y,uC.y,h)-d*uR.y)); s=mix(8.,3.5,a.y)*uD; al=(1.-a.y*.75)*(1.-smoothstep(.8,1.1,uT-uT0))*smoothstep(0.,.05,k); }
+  else if(uK>4.5){ float t=uT-uT0; float k=clamp(t/2.5,0.,1.); float an=a.x*6.283; p=uC+vec2(cos(an),sin(an)*.8+.15)*(.45+.55*a.y)*uR.x*.2*(1.-pow(1.-k,2.6))-vec2(0.,.2*k*k*uR.y); s=mix(5.,10.,a.z)*uD*(1.-.4*k); al=step(0.,t)*(1.-smoothstep(.45,1.,k))*(.75+.25*sin(uT*30.+a.w*40.)); }
+  else if(uK>3.5){ float k=fract(a.y+uT*(.035+.035*a.w)); p=vec2(fract(a.x+uT*.012+.05*sin(uT*.7+a.z*20.)*(.5+a.w)),1.04-k)*uR; s=mix(9.,18.,a.z)*uD; al=smoothstep(0.,.08,k)*(1.-smoothstep(.72,.94,k)); rot=uT*(.7+a.w)+a.z*9.; }
   else if(uK>2.5){ float t=uT-uT0; float k=clamp(t/2.5,0.,1.); float an=a.x*6.283; p=uC+vec2(cos(an),sin(an))*(.35+.65*sqrt(a.y))*uR.x*.21*(1.-pow(1.-k,3.))-vec2(0.,.07*k*k*uR.y); s=mix(6.,12.,a.z)*uD*(1.-.45*k); al=step(0.,t)*(1.-smoothstep(.4,1.,k))*(.72+.28*sin(uT*28.+a.w*40.)); }
   else if(uK<.5){ p=vec2(fract(a.x+sin(uT*.13+a.z*6.28)*.05+uT*.004),mix(.05,.62,fract(a.y+uT*.008*(a.w+.3)))+.012*sin(uT*.8+a.z*20.))*uR; s=mix(2.2,5.5,a.w)*uD*mix(.75,1.6,uNight); al=mix(.5,pow(.5+.5*sin(uT*(1.+a.w)+a.z*30.),3.),uNight); }
   else { float t=uT-uT0-a.w*.5; float L=uK<1.5?3.4:1.5; float k=clamp(t/L,0.,1.); float an=a.x*6.283; float sp=(.25+a.y)*uR.x*(uK<1.5?.62:.72);
@@ -144,7 +147,7 @@ void main(){ vec2 p; float s; rot=0.; vs=a.xyz;
 const PT_FS = `
 precision highp float; uniform float uK,uNight; uniform vec3 uCol; varying float al; varying vec3 vs; varying float rot;
 void main(){ vec2 q=gl_PointCoord*2.-1.; q.y=-q.y;
-  if(uK>3.5){ q=mat2(cos(rot),-sin(rot),sin(rot),cos(rot))*q; q.y/=.45+.55*abs(cos(rot*.6)); float d=length(vec2(q.x,abs(q.y)+.55)); float m=1.-smoothstep(.95,1.06,d); vec3 c=uCol*mix(.72,1.18,vs.z)*mix(1.,.5,uNight); c*=1.-.25*smoothstep(.07,.0,abs(q.y)); gl_FragColor=vec4(c,1.)*m*al; }
+  if(uK>3.5&&uK<4.5){ q=mat2(cos(rot),-sin(rot),sin(rot),cos(rot))*q; q.y/=.45+.55*abs(cos(rot*.6)); float d=length(vec2(q.x,abs(q.y)+.55)); float m=1.-smoothstep(.95,1.06,d); vec3 c=uCol*mix(.72,1.18,vs.z)*mix(1.,.5,uNight); c*=1.-.25*smoothstep(.07,.0,abs(q.y)); gl_FragColor=vec4(c,1.)*m*al; }
   else if(uK>2.5){ float r=length(q); vec3 c=mix(uCol*uCol,vec3(1.),.55*exp(-r*r*26.)); gl_FragColor=vec4(c,0.)*exp(-r*r*4.)*smoothstep(1.,.6,r)*al*1.5; }
   else if(uK>.5&&uK<1.5){ q=mat2(cos(rot),-sin(rot),sin(rot),cos(rot))*q*1.18; q.y-=.06; float x=abs(q.x); float d=q.x*q.x+pow(q.y*1.12-sqrt(x)*.62,2.); float m=smoothstep(.8,.68,d); vec3 c=mix(vec3(.93,.25,.24),vec3(1.,.56,.55),vs.z); c+=.28*smoothstep(.34,0.,length(q-vec2(-.3,.36))); gl_FragColor=vec4(c,1.)*m*al; }
   else { float r=length(q); float g=exp(-r*r*4.5)*smoothstep(1.,.7,r); vec3 c=uK<.5?mix(vec3(1.,.98,.86),vec3(.86,1.,.45),uNight):vec3(1.,.83,.5); gl_FragColor=vec4(c,.0)*g*al*(uK<.5?mix(.5,1.,uNight):1.2); } }`;
@@ -160,20 +163,23 @@ type Spr = "leon" | "leon_cel" | "terrier" | "terrier_cel";
 const EYES: Record<Spr, number[][] | null> = {
   leon: [[.5117, .1094, .024, .0235], [.6387, .1025, .021, .021]], terrier: [[.7031, .2383, .017, .0175], [.8418, .2598, .016, .0165]], leon_cel: null, terrier_cel: null,
 };
+// Dónde va el gorrito en cada dibujo: x, y (de arriba hacia abajo), ancho y giro.
+const HATS: Record<string, number[][]> = { leon: [[.575, .075, .215, .02]], leon_cel: [[.572, .07, .185, .1]], terrier: [[.745, .165, .225, .06]], terrier_cel: [[.478, .138, .18, -.02]], hug: [[.335, .175, .2, -.12], [.548, .125, .225, .16]], leon_sleep: [[.655, .5, .235, .12]], terrier_sleep: [[.755, .345, .235, .32]] };
 const TAIL: Record<Spr, number[]> = { leon: [.12, .78, .13, .09], leon_cel: [.14, .8, .13, .09], terrier: [.17, .32, .14, .12], terrier_cel: [.34, .64, .07, .08] };
 
 type Actor = { base: "leon" | "terrier"; x: number; y: number; s: number; flip: number; bend: number; sq: number; rot: number; head: number; tail: number; cel: number; blink: number; hop: number; zz?: boolean };
 const GY = .185; // altura del piso: deja lugar al texto de abajo
 export type Mood = "together" | "near" | "far";
 export type SceneState = { me: "leon" | "terrier"; mood: Mood; hour: number; cloud: number; rain: number; sleep: boolean; fx?: SeasonFx };
-export type SeasonFx = { season: "verano" | "otono" | "invierno" | "primavera"; xmas: boolean; fire: boolean };
+export type SeasonFx = { season: "verano" | "otono" | "invierno" | "primavera"; xmas: boolean; fire: number };
 const TINT = { verano: [[.56, .68, .3], 0], otono: [[.66, .47, .2], .42], invierno: [[.56, .62, .56], .34], primavera: [[.5, .74, .34], .16] } as const;
+const EVERY = [1, .85, .42, .22]; // segundos entre cohetes: Nochebuena, 31, medianoche
 const FIRE = [[1, .42, .36], [1, .8, .36], [.45, .85, 1], [.62, 1, .55], [1, .55, .85], [.8, .7, 1]];
-// Época del año en el hemisferio sur, luces de fin de año y fuegos artificiales de las dos medianoches.
+// Época del año en el hemisferio sur, adornos de Navidad del 24 al 30 y cohetes el 31.
 export function seasonFx(d: Date): SeasonFx {
   const m = d.getMonth() + 1, day = d.getDate(), h = d.getHours(), x = m * 100 + day;
   const season = x >= 1221 || x < 320 ? "verano" : x < 621 ? "otono" : x < 921 ? "invierno" : "primavera";
-  return { season, xmas: x >= 1208 || x <= 106, fire: (x === 1231 && h >= 21) || (x === 101 && h < 3) || (x === 1224 && h >= 23) || (x === 1225 && h < 2) };
+  return { season, xmas: x >= 1224 && x <= 1230, fire: (x === 1231 && h === 23 && d.getMinutes() >= 50) || (x === 101 && h === 0) ? 3 : (x === 1231 && h >= 20) || (x === 101 && h < 3) ? 2 : (x === 1224 && h >= 23) || (x === 1225 && h < 2) ? 1 : 0 };
 }
 
 // Guirnalda de luces para las fiestas.
@@ -215,10 +221,14 @@ export class PetScene {
       this.ready = true; this.size(); this.el.classList.add("ok"); return true;
     } catch (e) { console.warn("escena", e); return false; } finally { this.busy = false; }
   }
+  // Árbol y gorritos: solo se bajan en las fiestas.
+  private xm = 0;
+  private async loadXmas() { if (this.xm) return; this.xm = 1; const ks = ["hat", "tree", "tree_l"]; try { const im = await Promise.all(ks.map((k) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = `pets/${k}.png`; }))); ks.forEach((k, n) => this.tex(k, im[n])); } catch { this.xm = 0; } }
   private size() {
     this.W = this.el.clientWidth || this.W; this.H = this.el.clientHeight || this.H; this.D = Math.min(2, window.devicePixelRatio || 1); const k = this.q * Math.min(1.5, this.D);
     this.bgC.width = Math.round(this.W * k); this.bgC.height = Math.round(this.H * k); this.fgC.width = Math.round(this.W * this.D); this.fgC.height = Math.round(this.H * this.D); if (!this.ready) return; this.b.viewport(0, 0, this.bgC.width, this.bgC.height); this.g.viewport(0, 0, this.fgC.width, this.fgC.height); this.bgAt = 0; this.draw(this.now());
   }
+  private treeX = -1; private treeAt = 0;
   preload() { if (!this.ready) void this.init(); }
   // Solo dibuja mientras está en pantalla: al cambiar de pestaña, taparla o salir de la app, se detiene.
   start() { if (this.raf) return; if (!this.ready) { void this.init().then((ok) => { if (ok) this.loop(); }); return; } this.loop(); }
@@ -242,22 +252,28 @@ export class PetScene {
   }
   private use(g: WebGLRenderingContext, k: string, b: string, list: [string, number, number, number][]) { const P = this.P[k]; g.useProgram(P.p); g.bindBuffer(g.ARRAY_BUFFER, this.B[b]); for (let i = 0; i < 4; i++) g.disableVertexAttribArray(i); for (const [n, c, st, of] of list) { const l = g.getAttribLocation(P.p, n); if (l < 0) continue; g.enableVertexAttribArray(l); g.vertexAttribPointer(l, c, g.FLOAT, false, st * 4, of * 4); } return P.u; }
   private draw(t: number) {
-    const { b, g, W, H, D, pal: p, st } = this; if (!this.ready || b.isContextLost() || g.isContextLost()) return; const hr = st.hour, day = hr > 6 && hr < 20, k = day ? (hr - 6) / 14 : ((hr + 4) % 24) / 10; const sun = [mix(.16, .84, k), .56 + Math.sin(k * Math.PI) * .12], hz = .5, top = .41;
-    if (!this.bgAt || t - this.bgAt > .066) { this.bgAt = t || .001; const u = this.use(b, "bg", "bg", [["p", 2, 2, 0]]); b.uniform2f(u.uR, W, H); b.uniform1f(u.uT, t); b.uniform1f(u.uNight, p.night); b.uniform1f(u.uCloud, st.cloud); b.uniform1f(u.uHorizon, hz); b.uniform1f(u.uFlash, st.fx?.fire && !this.still ? .5 * Math.exp(-((t / .85) % 1) * 5) : 0); b.uniform3fv(u.cTop, p.top); b.uniform3fv(u.cMid, p.mid); b.uniform3fv(u.cHor, p.hor); b.uniform3fv(u.cFar, p.far); b.uniform3f(u.uSun, sun[0], sun[1], 0); b.drawArrays(b.TRIANGLES, 0, 3); }
+    const { b, g, W, H, D, pal: p, st } = this; if (!this.ready || b.isContextLost() || g.isContextLost()) return; if (st.fx?.xmas && !this.T.tree) void this.loadXmas(); const hr = st.hour, day = hr > 6 && hr < 20, k = day ? (hr - 6) / 14 : ((hr + 4) % 24) / 10; const sun = [mix(.16, .84, k), .56 + Math.sin(k * Math.PI) * .12], hz = .5, top = .41;
+    if (!this.bgAt || t - this.bgAt > .066) { this.bgAt = t || .001; const u = this.use(b, "bg", "bg", [["p", 2, 2, 0]]); b.uniform2f(u.uR, W, H); b.uniform1f(u.uT, t); b.uniform1f(u.uNight, p.night); b.uniform1f(u.uCloud, st.cloud); b.uniform1f(u.uHorizon, hz); b.uniform1f(u.uFlash, st.fx?.fire && !this.still ? (st.fx.fire > 1 ? .32 : .5) * Math.exp(-((t / EVERY[st.fx.fire]) % 1) * 4) : 0); b.uniform3fv(u.cTop, p.top); b.uniform3fv(u.cMid, p.mid); b.uniform3fv(u.cHor, p.hor); b.uniform3fv(u.cFar, p.far); b.uniform3f(u.uSun, sun[0], sun[1], 0); b.drawArrays(b.TRIANGLES, 0, 3); }
     g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); if (this.meet) { this.meet = false; this.moodAt = t; if (st.mood === "together") { this.burstAt = t + .85; this.burstC = [.5, .5]; } } const run = st.mood === "together" ? clamp((t - this.moodAt) / .9) : 1; const gap = st.mood === "far" ? .17 : run < 1 && this.from === "far" ? .17 * (1 - smooth(0, .75, run)) : 0; const A = this.actors(t);
     { const u = this.use(g, "ld", "quad", [["p", 2, 2, 0]]); g.uniform2f(u.uR, W, H); g.uniform2f(u.uPos, W / 2, H * top / 2); g.uniform2f(u.uSz, W, H * top); g.uniform1f(u.uRot, 0); g.uniform1f(u.uGap, gap / 1); g.uniform3fv(u.g2, p.g2); g.uniform3fv(u.uL, p.light); g.drawArrays(g.TRIANGLES, 0, 6); }
     const grass = (f: number, n: number) => { const u = this.use(g, "gr", "gr", [["a", 4, 7, 0], ["b", 3, 7, 4]]); g.uniform2f(u.uR, W, H); g.uniform1f(u.uT, t); g.uniform1f(u.uTop, top); g.uniform1f(u.uGap, gap); g.uniform3fv(u.g1, p.g1); g.uniform3fv(u.g2, p.g2); g.uniform3fv(u.uL, p.light); g.uniform4f(u.uF, A[0].x, A[0].y, A[1].x, A[1].y); g.drawArrays(g.TRIANGLES, f, n); };
     const row = this.rows[Math.min(21, Math.round((top - GY + .015) / (top + .03) * 21))]; grass(0, row);
     const shadow = (x: number, y: number, w: number, al: number) => { const u = this.use(g, "qd", "quad", [["p", 2, 2, 0]]); g.uniform2f(u.uR, W, H); g.uniform2f(u.uPos, x, y); g.uniform2f(u.uSz, w, w * .15); g.uniform1f(u.uRot, 0); g.uniform1f(u.uA, al); g.drawArrays(g.TRIANGLES, 0, 6); };
-    const spr = (n: string, a: Actor, al = 1) => { const u = this.use(g, "sp", "mesh", [["p", 2, 2, 0]]); g.bindTexture(g.TEXTURE_2D, this.T[n]); g.uniform2f(u.uR, W, H); g.uniform2f(u.uPos, a.x, a.y + a.hop); g.uniform1f(u.uS, a.s); g.uniform1f(u.uFlip, a.flip); g.uniform1f(u.uBend, a.bend); g.uniform1f(u.uSq, a.sq); g.uniform1f(u.uBreath, Math.sin(t * 2.1 + a.flip)); g.uniform1f(u.uRot, a.rot); g.uniform1f(u.uHead, a.head); g.uniform1f(u.uTail, a.tail); g.uniform4fv(u.uTailP, TAIL[n as Spr] ?? [-3, -3, .1, .1]);
-      g.uniform3fv(u.uL, p.light); g.uniform1f(u.uNight, p.night * .8); const E = EYES[n as Spr]; g.uniform1f(u.uBlink, E ? a.blink : 0); g.uniform1f(u.uA, al); g.uniform1f(u.uSide, sun[0] > a.x / W ? 1 : -1); g.uniform1f(u.uGlow, 0); const e = E ?? [[2, 2, .01, .01], [2, 2, .01, .01]]; g.uniform4fv(u.uE1, e[0]); g.uniform4fv(u.uE2, e[1]); g.drawArrays(g.TRIANGLES, 0, this.N.mesh); };
+    const spr = (n: string, a: Actor, al = 1, hat?: number[]) => { const u = this.use(g, "sp", "mesh", [["p", 2, 2, 0]]); g.bindTexture(g.TEXTURE_2D, this.T[hat ? "hat" : n]); g.uniform4fv(u.uHat, hat ?? [0, 0, 0, 0]); g.uniform2f(u.uR, W, H); g.uniform2f(u.uPos, a.x, a.y + a.hop); g.uniform1f(u.uS, a.s); g.uniform1f(u.uFlip, a.flip); g.uniform1f(u.uBend, a.bend); g.uniform1f(u.uSq, a.sq); g.uniform1f(u.uBreath, Math.sin(t * 2.1 + a.flip)); g.uniform1f(u.uRot, a.rot); g.uniform1f(u.uHead, a.head); g.uniform1f(u.uTail, a.tail); g.uniform4fv(u.uTailP, TAIL[n as Spr] ?? [-3, -3, .1, .1]);
+      g.uniform3fv(u.uL, p.light); g.uniform1f(u.uNight, p.night * .8); const E = EYES[n as Spr]; g.uniform1f(u.uBlink, E && !hat ? a.blink : 0); g.uniform1f(u.uA, al); g.uniform1f(u.uSide, sun[0] > a.x / W ? 1 : -1); g.uniform1f(u.uGlow, 0); const e = E ?? [[2, 2, .01, .01], [2, 2, .01, .01]]; g.uniform4fv(u.uE1, e[0]); g.uniform4fv(u.uE2, e[1]); g.drawArrays(g.TRIANGLES, 0, this.N.mesh); if (!hat && st.fx?.xmas && this.T.hat) for (const h of HATS[n] ?? []) spr(n, a, al, h); };
+    if (st.fx?.xmas && this.T.tree) { // detrás de las mascotas: al medio si están cada uno en su lado, a la derecha si están lejos (río) o abrazados
+      const want = st.mood === "near" ? .5 : .83; if (this.treeX < 0) this.treeX = want; if (want !== this.treeX && !this.treeAt) this.treeAt = t; const k = this.treeAt ? (t - this.treeAt) / .8 : 1; if (this.treeAt && k > .5) this.treeX = want; if (k >= 1) this.treeAt = 0;
+      const S = Math.min(H * .43, W * .56), pop = this.treeAt ? Math.max(.02, Math.abs(1 - 2 * clamp(k))) : 1, y = H * .335, tr: Actor = { base: "leon", x: this.treeX * W, y, s: S * pop, flip: 1, bend: Math.sin(t * .8) * .012, sq: 1, rot: 0, head: 0, tail: 0, cel: 0, blink: 0, hop: 0 };
+      shadow(tr.x, y, S * .62 * pop, .5); spr("tree", tr); g.blendFunc(g.ONE, g.ONE); spr("tree_l", tr, (.3 + .7 * p.night) * (this.still ? .85 : .72 + .28 * Math.sin(t * 2.4))); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+    }
     if (st.mood === "together" && run >= 1) { const e = Math.min(t - this.tapAt[0], 9), U = Math.min(H * .62, W * .6), pop = e < 1 ? Math.sin(e * 9) * Math.exp(-e * 4) * .06 : 0, hit = t - this.moodAt - .9, inn = smooth(0, .22, hit), sqz = hit < 1.1 ? Math.sin(hit * 11) * Math.exp(-hit * 4.5) * .1 : 0; shadow(W * .5, H * GY, U * .8, .5); spr("hug", { base: "leon", x: W * .5, y: H * (GY - .01), s: U * mix(.88, 1, inn), flip: st.me === "leon" ? -1 : 1, bend: Math.sin(t * 1.25) * .045, sq: 1 + pop - sqz + Math.sin(t * 2) * .006, rot: Math.sin(t * 1.25) * .012, head: Math.sin(t * 1.25 + .5) * .03, tail: 0, cel: 0, blink: 0, hop: 0 }); }
     else for (const a of A) { shadow(a.x, a.y + a.s * .01, a.s * (.84 - a.hop / a.s), .5 * (1 - a.hop / a.s)); spr(a.zz ? a.base + "_sleep" : a.cel ? a.base + "_cel" : a.base, a); }
     grass(row, this.N.gr - row);
     const pts = (kk: number, n: number, c: number[], t0: number, col: number[] = [1, 1, 1]) => { const u = this.use(g, "pt", "pt", [["a", 4, 4, 0]]); g.uniform2f(u.uR, W, H); g.uniform1f(u.uT, t); g.uniform1f(u.uK, kk); g.uniform1f(u.uD, D); g.uniform1f(u.uT0, t0); g.uniform3fv(u.uCol, col); g.uniform1f(u.uNight, p.night); g.uniform2f(u.uC, c[0] * W, c[1] * H); g.drawArrays(g.POINTS, 0, n); };
     if (st.rain < .1) pts(0, p.night > .4 ? (st.fx?.season === "verano" ? 52 : 26) : 18, [0, 0], 0); else if (!this.still) { const u = this.use(g, "rn", "rn", [["a", 4, 4, 0]]); g.uniform2f(u.uR, W, H); g.uniform1f(u.uT, t); g.uniform3fv(u.uL, p.light); g.drawArrays(g.LINES, 0, Math.round(mix(50, 170, st.rain)) * 2); }
     if (!this.still && st.rain < .1) { if (st.fx?.season === "otono") { pts(4, 9, [0, 0], 0, [.86, .5, .16]); pts(4, 15, [0, 0], 0, [.78, .36, .14]); } else if (st.fx?.season === "primavera") pts(4, 8, [0, 0], 0, [1, .74, .82]); }
-    if (!this.still && st.fx?.fire) for (let j = 0; j < 3; j++) { const n = Math.floor(t / .85) - j, r = (k: number) => { const v = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }; pts(3, 60, [.14 + r(1) * .72, .64 + r(2) * .24], n * .85, FIRE[Math.floor(r(3) * FIRE.length)]); }
+    // Cohetes: cada uno sube desde la costa dejando una estela y explota; algunos caen como sauce dorado.
+    if (!this.still && st.fx?.fire) { const ev = EVERY[st.fx.fire], up = .8, back = Math.ceil((2.5 + up) / ev); for (let j = 0; j < back; j++) { const n = Math.floor(t / ev) - j, r = (k: number) => { const v = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }, t0 = n * ev, c = [.08 + r(1) * .84, .6 + r(2) * .32], col = FIRE[Math.floor(r(3) * FIRE.length)]; if (t - t0 < up + .25) pts(6, 16, c, t0, [1, .78, .45]); if (t - t0 > up) pts(r(4) > .8 ? 5 : 3, r(5) > .5 ? 60 : 42, c, t0 + up, r(4) > .8 ? [1, .72, .3] : col); } }
     if (st.mood === "together" && run >= 1 && !this.still) { const c = Math.floor(t / 3.2); pts(1, 9, [.5, .6], c * 3.2); pts(1, 7, [.5, .6], (c - .5) * 3.2); } if (t > this.burstAt && t - this.burstAt < 4.2) pts(1, 22, this.burstC, this.burstAt);
   }
 }
