@@ -874,12 +874,18 @@ app.post("/api/outings", async (c) => {
   const id = c.get("userId");
   const cid = await coupleOf(c, id);
   if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
-  const b = await c.req.json<{ title?: string; note?: string; taken_at?: number; lat?: number; lng?: number }>();
+  const b = await c.req.json<{ id?: string; title?: string; note?: string; taken_at?: number; lat?: number; lng?: number }>();
   if (!b.title) return c.json({ error: "falta título" }, 400);
   const lat = typeof b.lat === "number" && Math.abs(b.lat) <= 90 ? b.lat : null;
   const lng = typeof b.lng === "number" && Math.abs(b.lng) <= 180 ? b.lng : null;
-  const oid = randomToken(10);
-  await c.env.DB.prepare("INSERT INTO outings (id,couple_id,title,note,taken_at,created_by,created_at,lat,lng) VALUES (?,?,?,?,?,?,?,?,?)")
+  // La app guarda sin internet con un id propio: si reintenta, no se crea dos veces.
+  const mine = typeof b.id === "string" && /^[\w-]{12,40}$/.test(b.id) ? b.id : null;
+  if (mine) {
+    const old = await c.env.DB.prepare("SELECT couple_id FROM outings WHERE id = ?").bind(mine).first<{ couple_id: string }>();
+    if (old) return old.couple_id === cid ? c.json({ id: mine }) : c.json({ error: "id en uso" }, 409);
+  }
+  const oid = mine ?? randomToken(10);
+  await c.env.DB.prepare("INSERT OR IGNORE INTO outings (id,couple_id,title,note,taken_at,created_by,created_at,lat,lng) VALUES (?,?,?,?,?,?,?,?,?)")
     .bind(oid, cid, b.title.trim().slice(0, 80), (b.note ?? "").trim().slice(0, 300), b.taken_at ?? now(), id, now(), lat, lng).run();
   return c.json({ id: oid });
 });
@@ -895,10 +901,16 @@ app.post("/api/outings/:id/photo", async (c) => {
   if (!ct.startsWith("image/")) return c.json({ error: "debe ser una imagen" }, 400);
   const buf = await c.req.arrayBuffer();
   if (buf.byteLength > 6_000_000) return c.json({ error: "imagen demasiado grande" }, 413);
-  const photoId = randomToken(12);
+  const pid = c.req.query("pid") ?? "";
+  const mine = /^[\w-]{12,40}$/.test(pid) ? pid : null; // mismo id al reintentar: la foto no se repite
+  if (mine) {
+    const old = await c.env.DB.prepare("SELECT couple_id FROM photos WHERE id = ?").bind(mine).first<{ couple_id: string }>();
+    if (old) return old.couple_id === cid ? c.json({ id: mine }) : c.json({ error: "id en uso" }, 409);
+  }
+  const photoId = mine ?? randomToken(12);
   const key = `couple/${cid}/${photoId}.jpg`;
   await c.env.PHOTOS.put(key, buf, { httpMetadata: { contentType: ct } });
-  await c.env.DB.prepare("INSERT INTO photos (id,outing_id,couple_id,r2_key,created_at) VALUES (?,?,?,?,?)").bind(photoId, oid, cid, key, now()).run();
+  await c.env.DB.prepare("INSERT OR IGNORE INTO photos (id,outing_id,couple_id,r2_key,created_at) VALUES (?,?,?,?,?)").bind(photoId, oid, cid, key, now()).run();
   return c.json({ id: photoId });
 });
 app.get("/api/outings/:id/photos", async (c) => {
