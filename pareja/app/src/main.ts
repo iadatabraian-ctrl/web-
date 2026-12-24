@@ -9,7 +9,6 @@ import { startSharing, stopSharing, setupStatus, openAppSettings, requestBattery
 import { Capacitor } from "@capacitor/core";
 import { CapacitorUpdater } from "@capgo/capacitor-updater";
 import { PushNotifications } from "@capacitor/push-notifications";
-import { capsuleArrived, capsuleBack, capsuleBannerFor, capsuleCard, capsulesReset, drawCapsuleMarkers, initCapsules, loadCapsules } from "./capsule";
 
 const root = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -474,7 +473,6 @@ async function loadSharing() {
   startOwnWatch();
 }
 function logout() {
-  capsulesReset();
   teardown(); stopSharing().catch(() => {});
   call("PUT", "/api/sharing", { enabled: false }).catch(() => {});
   setToken(null); whoView();
@@ -507,13 +505,9 @@ function appView() {
       <button data-tab="nosotros"><span class="nface"><img src="icons/leon.png" alt=""><img src="icons/terrier.png" alt=""></span><span>Nosotros</span></button>
     </nav>`;
   { const a = S.who === "mari" ? "terrier" : "leon"; $("nicMap")!.setAttribute("src", `icons/${a}_pin.png`); $("nicMom")!.setAttribute("src", `icons/${a}_cam.png`); } // cada uno ve su propio personaje
-  initCapsules({ root, who: () => S.who ?? "braian", places: () => S.places ?? [], myPos: () => S.myPos, weather: () => S.weather, toast, celebrate, mapLib: maplibregl, shrink: shrinkImage,
-    changed: () => { if (S.tab === "mapa") drawCapsuleMarkers(S.map); if (S.tab === "nosotros" && !document.querySelector("#stage .ovl")) renderTab(); },
-    address: async (lat, lng) => { const r = await call<any>("GET", `/api/geocode/reverse?lat=${lat}&lng=${lng}`); return r.status === 200 ? r.data?.short ?? "" : ""; } });
   hydrateCache();
   paintOffline();
   renderTab();
-  if (S.partner) loadCapsules();
   loadPlaces(); loadTogether(); loadOutings(); loadWeather(); loadPlans();
   if (S.partner) { tick(); connectWs(); S.poll = window.setInterval(tick, 60000); }
 }
@@ -551,7 +545,6 @@ function renderTab() {
   if (S.tab === "salidas" && S.salidasView === "mapa") setTimeout(initMemMap, 0);
   if (S.addOuting || S.editOuting) setTimeout(initOutMap, 0);
   if (S.addPlace || S.editPlace) setTimeout(initPlaceMap, 0);
-  capsuleBannerFor(S.tab, !!stage.querySelector(".ovl"));
 }
 
 // ---------- MAPA ----------
@@ -1141,7 +1134,6 @@ function drawPlaceMarkers() {
     const m = new maplibregl.Marker({ element: placeEl(pl.icon, pl.name, pl.id), anchor: "bottom" }).setLngLat([pl.lng, pl.lat]).addTo(S.map);
     S.placeMk.push(m);
   }
-  drawCapsuleMarkers(S.map);
 }
 function lineData(): any {
   const feats: any[] = [];
@@ -1244,7 +1236,7 @@ async function refreshLive(manual = false) {
   } finally { refreshing = false; const b = $("rfrbtn"); if (b) { b.textContent = "↻"; b.removeAttribute("disabled"); } }
 }
 if (Capacitor.isNativePlatform()) CapApp.addListener("appStateChange", (st) => { if (st.isActive) { refreshLive(false); loadInbox(false); } else stopOwnWatch(); });
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { refreshLive(false); if (S.view === "app" && S.partner) loadCapsules(); } });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshLive(false); });
 let ownDrawAt = 0; let ownDrawPos: { lat: number; lng: number } | null = null;
 function onOwnPoint(p: { lat: number; lng: number; accuracy: number }) {
   const prev = ownDrawPos; S.myPos = p;
@@ -1282,8 +1274,6 @@ function connectWs() {
       else if (m.type === "arrival") toast(`${S.partner?.name ?? "La otra persona"} llegó a ${m.place}`, ptAnimal() + "_peek");
       else if (m.type === "msg") { loadInbox(S.inbox, "chat"); celebrate(`${m.from ?? S.partner?.name ?? "Alguien"}: ${m.text}`, undefined, ptAnimal()); }
       else if (m.type === "nudge") { loadInbox(S.inbox, "chat"); celebrate(`${m.from ?? S.partner?.name ?? "Alguien"} te mandó un abrazo`, undefined, ptAnimal() + "_hug"); }
-      else if (m.type === "capsule") capsuleArrived();
-      else if (m.type === "capsule_open") { loadCapsules(); toast(`${S.partner?.name ?? "La otra persona"} abrió tu cápsula`, ptAnimal() + "_cel"); }
       else if (m.type === "departure") toast(`${S.partner?.name ?? "La otra persona"} salió de ${m.place}`, ptAnimal());
     };
     sock.onclose = () => { S.sock = null; S.retry = window.setTimeout(connectWs, 5000); };
@@ -1423,8 +1413,7 @@ function placeSheetOverlay() {
   const p = (S.places ?? []).find((x) => x.id === S.placeSheet); if (!p) return "";
   return `<div class="ovl" data-act="close-place-sheet"><div class="psheet">
     <div class="lugar up" style="padding:0;position:relative"><div class="ic">${ICON(p.icon)}</div><div class="big" style="flex:1;min-width:0"><div class="n" style="font-size:18px;font-weight:800">${esc(p.name)}</div><div class="m" data-paddr="${p.id}" style="font-size:12.5px;color:#8A8065">Avisa al llegar · ${p.radius} m</div></div>${pmenuHtml(p.id, true)}</div>
-    <button class="opt" data-cap="new:${p.id}">Esconder una cápsula aquí</button>
-    <button class="sec2" data-edit-place="${p.id}">Editar lugar</button>
+    <button class="opt" data-edit-place="${p.id}">Editar lugar</button>
     ${S.pmenu === p.id ? `<button class="cancel" data-del-place="${p.id}" style="color:#C0442A">Eliminar lugar</button>` : ""}
     <button class="cancel" data-act="close-place-sheet">Cerrar</button>
   </div></div>`;
@@ -1611,7 +1600,6 @@ function nosotrosScreen() {
   return `<div class="screen scroll">
     <div class="hero"><div class="heroIc"><div class="duo${t.together_now ? " tgn" : ""}"><img src="icons/${t.together_now ? "leon_hug" : "leon"}.png" alt=""><img src="icons/${t.together_now ? "terrier_hug" : "terrier"}.png" alt=""></div></div><div class="heroTx"><div class="heroLbl">Tú y ${esc(ptName)}, juntos</div><div class="heroBig">${t.days_total != null ? dayTxt(t.days_total) : total}</div><div class="heroSub">${t.days_total != null ? `${total} en total` : "Se suman cuando están cerca, a menos de 100 m, por 5 minutos o más."}</div>${pendTx}</div><button class="heroChev" data-act="open-hist" aria-label="Historial juntos">${SVG.chev}</button></div>
     ${weatherCard()}
-    ${S.partner ? capsuleCard() : ""}
     ${plansCard()}
     ${S.statsOpen ? `<div class="statsbox">${stats}</div>` : ""}
   </div>`;
@@ -1908,7 +1896,7 @@ function pauseOverlay() {
     <button class="cancel" data-act="close-pause">Cancelar</button>
   </div></div>`;
 }
-const INBOX_ICON: Record<string, string> = { my_hug: "🤗", my_msg: "💬", hug: "🤗", msg: "💬", near: "📍", places: "🏠", stop: "⏸️", dates: "📅", capsule: "💌" };
+const INBOX_ICON: Record<string, string> = { my_hug: "🤗", my_msg: "💬", hug: "🤗", msg: "💬", near: "📍", places: "🏠", stop: "⏸️", dates: "📅" };
 function inboxWhen(ts: number) {
   const d = new Date(ts), n = new Date();
   const hm = d.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
@@ -2378,7 +2366,6 @@ document.addEventListener("focusin", (e) => {
 // Botón/gesto "atrás" de Android: cierra lo que esté arriba; si no hay nada, vuelve al mapa; en el mapa minimiza (no cierra) la app.
 const tabHist: string[] = [];
 function handleBack() {
-  if (capsuleBack()) return;
   const stage = $("stage");
   if (S.view === "app" && stage) {
     const vw = document.querySelector<HTMLElement>('.viewer [data-act="viewer-close"]'); if (vw) { vw.click(); return; }

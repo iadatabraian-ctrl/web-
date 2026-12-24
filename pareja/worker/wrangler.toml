@@ -22,7 +22,3 @@ bucket_name = "pareja-photos"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["CoupleRoom"]
-
-# Postales de las cápsulas (Workers AI)
-[ai]
-binding = "AI"
