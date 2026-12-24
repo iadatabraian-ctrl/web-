@@ -159,15 +159,16 @@ const EYES: Record<Spr, number[][] | null> = {
 const TAIL: Record<Spr, number[]> = { leon: [.12, .78, .13, .09], leon_cel: [.14, .8, .13, .09], terrier: [.17, .32, .14, .12], terrier_cel: [.34, .64, .07, .08] };
 
 type Actor = { base: "leon" | "terrier"; x: number; y: number; s: number; flip: number; bend: number; sq: number; rot: number; head: number; tail: number; cel: number; blink: number; hop: number };
+const GY = .185; // altura del piso: deja lugar al texto de abajo
 export type Mood = "together" | "near" | "far";
-export type SceneState = { me: "leon" | "terrier"; mood: Mood; hour: number; cloud: number; rain: number };
+export type SceneState = { me: "leon" | "terrier"; mood: Mood; hour: number; cloud: number; rain: number; sleep: boolean };
 
 export class PetScene {
   readonly el = document.createElement("div");
   private bgC = document.createElement("canvas"); private fgC = document.createElement("canvas"); private b!: WebGLRenderingContext; private g!: WebGLRenderingContext;
   private P: Record<string, { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }> = {}; private B: Record<string, WebGLBuffer> = {}; private N: Record<string, number> = {}; private rows: number[] = []; private T: Record<string, WebGLTexture> = {};
   private W = 1; private H = 1; private D = 1; private q = .7; private slow = 0; private raf = 0; private last = 0; private t0 = performance.now(); private ready = false; private busy = false; private bgAt = 0;
-  private st: SceneState = { me: "leon", mood: "near", hour: 12, cloud: .2, rain: 0 }; private pal = palette(12, .2); private moodAt = -9; private tapAt = [-99, -99]; private burstAt = -99; private burstC = [.5, .5];
+  private st: SceneState = { me: "leon", mood: "near", hour: 12, cloud: .2, rain: 0, sleep: false }; private pal = palette(12, .2); private moodAt = -9; private tapAt = [-99, -99]; private burstAt = -99; private burstC = [.5, .5];
   private still = matchMedia("(prefers-reduced-motion:reduce)").matches;
   constructor() {
     this.el.className = "petsc"; this.el.append(this.bgC, this.fgC);
@@ -209,8 +210,8 @@ export class PetScene {
   private loop() { if (this.raf) return; this.last = 0; const f = (n: number) => { if (!this.el.isConnected || !this.ready) { this.raf = 0; return; } this.raf = requestAnimationFrame(f); if (n - this.last < 30 || document.hidden) return; const dt = n - this.last; this.last = n; if (this.still && this.bgAt) return;
     const r = this.el.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return; if (dt > 60 && dt < 400) this.slow++; else this.slow = Math.max(0, this.slow - .5); if (this.slow > 20 && this.q > .35) { this.slow = 0; this.q *= .7; this.size(); } this.draw(this.still ? 3 : this.now()); }; this.raf = requestAnimationFrame(f); }
   private actors(t: number): Actor[] {
-    const { W, H, st } = this, U = Math.min(H * .56, W * .42), gy = H * .1, other = st.me === "leon" ? "terrier" : "leon"; const sleep = st.hour >= 23 || st.hour < 6;
-    const far = st.mood === "far", x = far ? .155 : .3; const ar = [[st.me, x, 1], [other, 1 - x, -1]] as ["leon" | "terrier", number, number][];
+    const { W, H, st } = this, U = Math.min(H * .56, W * .42), gy = H * GY, other = st.me === "leon" ? "terrier" : "leon"; const sleep = st.sleep;
+    const far = st.mood === "far", x = far ? .2 : .3; const ar = [[st.me, x, 1], [other, 1 - x, -1]] as ["leon" | "terrier", number, number][];
     return ar.map(([base, px, flip], i) => {
       const o = i * 1.7, dog = base === "terrier", T = t + o; const bl = (p: number, off: number) => { const k = (T + off) % p; return k < .17 ? Math.sin(k / .17 * Math.PI) : 0; };
       const a: Actor = { base, x: px * W, y: gy, s: U * (dog ? .92 : 1) * (far ? .82 : 1), flip, bend: Math.sin(T * 1.1) * .035, sq: 1 + (sleep ? Math.sin(T * 1.3) * .012 : 0), rot: 0, head: Math.sin(T * .7) * .04, tail: Math.sin(T * (dog ? 9 : 3)) * .5, cel: 0, blink: Math.max(bl(3.9, 0), bl(9.7, 1.2)), hop: 0 };
@@ -224,16 +225,16 @@ export class PetScene {
   }
   private use(g: WebGLRenderingContext, k: string, b: string, list: [string, number, number, number][]) { const P = this.P[k]; g.useProgram(P.p); g.bindBuffer(g.ARRAY_BUFFER, this.B[b]); for (let i = 0; i < 4; i++) g.disableVertexAttribArray(i); for (const [n, c, st, of] of list) { const l = g.getAttribLocation(P.p, n); if (l < 0) continue; g.enableVertexAttribArray(l); g.vertexAttribPointer(l, c, g.FLOAT, false, st * 4, of * 4); } return P.u; }
   private draw(t: number) {
-    const { b, g, W, H, D, pal: p, st } = this; if (!this.ready || b.isContextLost() || g.isContextLost()) return; const hr = st.hour, day = hr > 6 && hr < 20, k = day ? (hr - 6) / 14 : ((hr + 4) % 24) / 10; const sun = [mix(.16, .84, k), .5 + Math.sin(k * Math.PI) * .3], hz = .43, top = .33;
+    const { b, g, W, H, D, pal: p, st } = this; if (!this.ready || b.isContextLost() || g.isContextLost()) return; const hr = st.hour, day = hr > 6 && hr < 20, k = day ? (hr - 6) / 14 : ((hr + 4) % 24) / 10; const sun = [mix(.16, .84, k), .56 + Math.sin(k * Math.PI) * .26], hz = .5, top = .41;
     if (!this.bgAt || t - this.bgAt > .066) { this.bgAt = t || .001; const u = this.use(b, "bg", "bg", [["p", 2, 2, 0]]); b.uniform2f(u.uR, W, H); b.uniform1f(u.uT, t); b.uniform1f(u.uNight, p.night); b.uniform1f(u.uCloud, st.cloud); b.uniform1f(u.uHorizon, hz); b.uniform1f(u.uFlash, 0); b.uniform3fv(u.cTop, p.top); b.uniform3fv(u.cMid, p.mid); b.uniform3fv(u.cHor, p.hor); b.uniform3fv(u.cFar, p.far); b.uniform3f(u.uSun, sun[0], sun[1], 0); b.drawArrays(b.TRIANGLES, 0, 3); }
     g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); const gap = st.mood === "far" ? .17 : 0; const A = this.actors(t);
     { const u = this.use(g, "ld", "quad", [["p", 2, 2, 0]]); g.uniform2f(u.uR, W, H); g.uniform2f(u.uPos, W / 2, H * top / 2); g.uniform2f(u.uSz, W, H * top); g.uniform1f(u.uRot, 0); g.uniform1f(u.uGap, gap / 1); g.uniform3fv(u.g2, p.g2); g.uniform3fv(u.uL, p.light); g.drawArrays(g.TRIANGLES, 0, 6); }
     const grass = (f: number, n: number) => { const u = this.use(g, "gr", "gr", [["a", 4, 7, 0], ["b", 3, 7, 4]]); g.uniform2f(u.uR, W, H); g.uniform1f(u.uT, t); g.uniform1f(u.uTop, top); g.uniform1f(u.uGap, gap); g.uniform3fv(u.g1, p.g1); g.uniform3fv(u.g2, p.g2); g.uniform3fv(u.uL, p.light); g.uniform4f(u.uF, A[0].x, A[0].y, A[1].x, A[1].y); g.drawArrays(g.TRIANGLES, f, n); };
-    const row = this.rows[Math.min(21, Math.round((top - .085) / (top + .03) * 21))]; grass(0, row);
+    const row = this.rows[Math.min(21, Math.round((top - GY + .015) / (top + .03) * 21))]; grass(0, row);
     const shadow = (x: number, y: number, w: number, al: number) => { const u = this.use(g, "qd", "quad", [["p", 2, 2, 0]]); g.uniform2f(u.uR, W, H); g.uniform2f(u.uPos, x, y); g.uniform2f(u.uSz, w, w * .15); g.uniform1f(u.uRot, 0); g.uniform1f(u.uA, al); g.drawArrays(g.TRIANGLES, 0, 6); };
     const spr = (n: string, a: Actor, al = 1) => { const u = this.use(g, "sp", "mesh", [["p", 2, 2, 0]]); g.bindTexture(g.TEXTURE_2D, this.T[n]); g.uniform2f(u.uR, W, H); g.uniform2f(u.uPos, a.x, a.y + a.hop); g.uniform1f(u.uS, a.s); g.uniform1f(u.uFlip, a.flip); g.uniform1f(u.uBend, a.bend); g.uniform1f(u.uSq, a.sq); g.uniform1f(u.uBreath, Math.sin(t * 2.1 + a.flip)); g.uniform1f(u.uRot, a.rot); g.uniform1f(u.uHead, a.head); g.uniform1f(u.uTail, a.tail); g.uniform4fv(u.uTailP, TAIL[n as Spr] ?? [-3, -3, .1, .1]);
       g.uniform3fv(u.uL, p.light); g.uniform1f(u.uNight, p.night * .8); const E = EYES[n as Spr]; g.uniform1f(u.uBlink, E ? a.blink : 0); g.uniform1f(u.uA, al); g.uniform1f(u.uSide, sun[0] > a.x / W ? 1 : -1); g.uniform1f(u.uGlow, 0); const e = E ?? [[2, 2, .01, .01], [2, 2, .01, .01]]; g.uniform4fv(u.uE1, e[0]); g.uniform4fv(u.uE2, e[1]); g.drawArrays(g.TRIANGLES, 0, this.N.mesh); };
-    if (st.mood === "together") { const e = Math.min(t - this.tapAt[0], 9), U = Math.min(H * .72, W * .6), pop = e < 1 ? Math.sin(e * 9) * Math.exp(-e * 4) * .06 : 0, inn = smooth(0, .5, t - this.moodAt); shadow(W * .5, H * .1, U * .8, .5); spr("hug", { base: "leon", x: W * .5, y: H * .09, s: U * mix(.8, 1, inn), flip: st.me === "leon" ? -1 : 1, bend: Math.sin(t * 1.25) * .045, sq: 1 + pop + Math.sin(t * 2) * .006, rot: Math.sin(t * 1.25) * .012, head: Math.sin(t * 1.25 + .5) * .03, tail: 0, cel: 0, blink: 0, hop: 0 }); }
+    if (st.mood === "together") { const e = Math.min(t - this.tapAt[0], 9), U = Math.min(H * .62, W * .6), pop = e < 1 ? Math.sin(e * 9) * Math.exp(-e * 4) * .06 : 0, inn = smooth(0, .5, t - this.moodAt); shadow(W * .5, H * GY, U * .8, .5); spr("hug", { base: "leon", x: W * .5, y: H * (GY - .01), s: U * mix(.8, 1, inn), flip: st.me === "leon" ? -1 : 1, bend: Math.sin(t * 1.25) * .045, sq: 1 + pop + Math.sin(t * 2) * .006, rot: Math.sin(t * 1.25) * .012, head: Math.sin(t * 1.25 + .5) * .03, tail: 0, cel: 0, blink: 0, hop: 0 }); }
     else for (const a of A) { shadow(a.x, a.y + a.s * .01, a.s * (.84 - a.hop / a.s), .5 * (1 - a.hop / a.s)); spr(a.cel ? a.base + "_cel" : a.base, a); }
     grass(row, this.N.gr - row);
     const pts = (kk: number, n: number, c: number[], t0: number) => { const u = this.use(g, "pt", "pt", [["a", 4, 4, 0]]); g.uniform2f(u.uR, W, H); g.uniform1f(u.uT, t); g.uniform1f(u.uK, kk); g.uniform1f(u.uD, D); g.uniform1f(u.uT0, t0); g.uniform1f(u.uNight, p.night); g.uniform2f(u.uC, c[0] * W, c[1] * H); g.drawArrays(g.POINTS, 0, n); };
