@@ -965,7 +965,7 @@ app.delete("/api/outings/:id", async (c) => {
 });
 
 // ---------- FECHAS IMPORTANTES ----------
-const DATE_ICONS = ["🎂", "💗", "✈️", "🎓", "🎄", "⭐", "🎆", "🍽️", "🎁", "🏠"];
+const DATE_ICONS = ["🎂", "💗", "✈️", "🎓", "🎄", "⭐", "🎆", "🍽️", "🎁", "🏠", "🏖️", "🎵"];
 const REMINDS = [0, 15, 60, 180, 1440];
 type DateRow = { id: string; title: string; icon: string; date: string; time: string | null; repeat: number; remind_min: number | null; tz: number; last_fired: number };
 type DateBody = { title?: string; icon?: string; date?: string; time?: string | null; repeat?: boolean; remind_min?: number | null; tz?: number };

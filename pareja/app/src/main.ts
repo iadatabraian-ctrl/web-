@@ -4,7 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol as PmProtocol } from "pmtiles";
 import { API, call, getToken, setToken, net } from "./api";
 import { PetScene, type Mood } from "./scene";
-import { add as addPend, drop as dropPend, edit as editPend, flush as flushPend, initOutbox, localPhoto, newId, pending, pendingOf, progress } from "./outbox";
+import { add as addPend, drop as dropPend, edit as editPend, flush as flushPend, initOutbox, isGone, localPhoto, newId, pending, pendingOf, progress } from "./outbox";
 import { readExif } from "./exif";
 import { searchAddress, searchPoi, type Hit } from "./search";
 import { startSharing, stopSharing, setupStatus, openAppSettings, requestBattery, openAutostart, requestLocationPerm } from "./tracking";
@@ -65,7 +65,7 @@ const ICON = (k: string) => `<img src="icons/${k}.png" alt="">`;
 // Foto: la copia que todavía está en el teléfono si existe; si no, la del servidor.
 const photoUrl = (ph: string) => localPhoto(ph) ?? `${API}/photo/${ph}?t=${getToken()}`;
 // Los emojis guardados en fechas y planes se muestran con los mismos dibujos 3D del resto de la app.
-const E3D: Record<string, string> = { "🎂": "torta", "💗": "corazon", "✈️": "avion", "🎓": "estudio", "🎄": "regalo", "⭐": "estrella", "🎆": "brindis", "🍽️": "restaurante", "🎁": "regalo", "🏠": "casa", "🏖️": "playa", "🎵": "musica", "🎬": "cine" };
+const E3D: Record<string, string> = { "🎂": "torta", "💗": "corazon", "✈️": "avion", "🎓": "estudio", "🎄": "regalo", "⭐": "estrella", "🎆": "brindis", "🍽️": "restaurante", "🍦": "helado", "🎁": "regalo", "🏠": "casa", "🏖️": "playa", "🎵": "musica", "🎬": "cine" };
 const dIcon = (e: string) => ICON(E3D[e] ?? "corazon");
 const MEGRAD = "linear-gradient(135deg,#6FB1E8,#3E7BC2)";
 const MEGRAD_OFF = "linear-gradient(135deg,#C9C3AE,#A8A28C)";
@@ -120,7 +120,7 @@ const S = {
   editPlace: null as Place | null,
   editOuting: null as Outing | null,
   momAdd: false,
-  salidasView: "lista" as "lista" | "mapa",
+  salidasView: "mapa" as "lista" | "mapa", // las fotos no quedan en primera plana
   camPhoto: null as File | null,
   weeksN: 6 as 6 | 12,
   hist: null as null | { open: boolean; data: any },
@@ -235,7 +235,7 @@ function celebrate(text: string, done?: () => void, img?: string) {
 function hugFx(text: string) {
   $("hugfx")?.remove(); const el = document.createElement("div"); el.id = "hugfx"; el.className = "hugfx";
   const h = Array.from({ length: 18 }, (_, i) => `<i style="--x:${((i * 47) % 100) - 50};--d:${((i * 31) % 12) / 10}s;--s:${14 + (i * 11) % 22}px;--r:${((i * 53) % 60) - 30}deg">${HEART}</i>`).join("");
-  el.innerHTML = `<div class="hfs"><div class="hfr l"><img src="pets/terrier_cel.png" alt=""></div><div class="hfr r"><img src="pets/leon_cel.png" alt=""></div><img class="hfh" src="pets/hug.png" alt=""><div class="hfx">${h}</div></div><b>${esc(text)}</b>`;
+  el.innerHTML = `<div class="hfs"><div class="hfr l"><img src="pets/terrier_cel.png" alt=""></div><div class="hfr r"><img src="pets/leon_cel.png" alt=""></div><div class="hfx">${h}</div><img class="hfh" src="pets/hug.png" alt=""></div><b>${esc(text)}</b>`;
   const end = () => { if (el.classList.contains("out")) return; el.classList.add("out"); setTimeout(() => el.remove(), 320); };
   el.addEventListener("click", end); root.appendChild(el);
   Promise.all(Array.from(el.querySelectorAll("img")).map((i) => i.decode().catch(() => { }))).then(() => { el.classList.add("go"); setTimeout(() => { try { navigator.vibrate?.([30, 40, 60]); } catch { } }, 950); setTimeout(end, 4200); });
@@ -509,7 +509,7 @@ function paintOffline() {
 }
 window.addEventListener("netchange", paintOffline);
 window.addEventListener("offline", paintOffline);
-window.addEventListener("online", () => { paintOffline(); if (S.view === "app") renderTab(); });
+window.addEventListener("online", () => { paintOffline(); bgRender(); });
 function appView() {
   teardown(); S.view = "app";
   root.innerHTML = `
@@ -519,6 +519,7 @@ function appView() {
     </div>
     <div id="offbar" style="display:none">Sin conexión</div>
     <div id="stage"></div>
+    <input type="file" id="camFile" accept="image/*" capture="environment" hidden><input type="file" id="impFiles" accept="image/*" multiple hidden><input type="file" id="addPhotos" accept="image/*" multiple hidden>
     <nav id="nav">
       <button data-tab="mapa"><img class="nic" id="nicMap" src="icons/leon_pin.png" alt=""><span>Mapa</span></button>
       <button data-tab="salidas"><img class="nic" id="nicMom" src="icons/terrier_cam.png" alt=""><span>Momentos</span></button>
@@ -530,12 +531,25 @@ function appView() {
   paintOffline();
   renderTab();
   loadPlaces(); loadTogether(); loadOutings(); loadWeather(); loadPlans(); loadDates();
-  void initOutbox(S.who, () => { if (S.tab === "salidas" && !S.addOuting && !S.editOuting && !S.imp && !S.viewer) renderTab(); }, async () => { await loadOutings(); });
+  void initOutbox(S.who, () => { if (S.tab === "salidas") bgRender(); }, async () => { await loadOutings(); const o = S.detailOuting; if (o) { const f = allOutings().find((x) => x.id === o.id); if (f) S.detailOuting = f; } }, paintQueue);
+  window.setTimeout(() => { if (S.view === "app") (petScene ??= new PetScene()).preload(); }, 2500);
   if (S.partner) { tick(); connectWs(); S.poll = window.setInterval(tick, 60000); }
 }
 
 const TABS = ["mapa", "salidas", "fechas", "nosotros"];
 function killMap(k: "map" | "outMap" | "memMap") { if (S[k]) { try { S[k].remove(); } catch { } S[k] = null; } }
+// Datos que llegan solos (red, cola, clima…): no se redibuja encima de alguien que está escribiendo o eligiendo; al cerrar la hoja se ve lo nuevo.
+function bgRender() {
+  if (S.view !== "app" || S.addOuting || S.editOuting || S.imp || S.viewer || S.momAdd || S.addPlace || S.editPlace || S.dateForm || S.planForm || S.inbox || S.confirmDel) return;
+  const a = document.activeElement as HTMLElement | null; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.closest("#stage")) return;
+  const q = "#stage .screen.scroll", y = document.querySelector(q)?.scrollTop ?? 0; renderTab(); const n = document.querySelector(q); if (n && y) n.scrollTop = y;
+}
+const bgKeep = () => { const q = "#stage .screen.scroll", y = document.querySelector(q)?.scrollTop ?? 0; renderTab(); const n = document.querySelector(q); if (n && y) n.scrollTop = y; };
+// Avance de la subida: solo cambia el texto, sin redibujar la pantalla.
+function paintQueue() {
+  const q = document.querySelector(".outq"); if (q) { const h = document.createElement("div"); h.innerHTML = queueBar(); const n = h.firstElementChild; if (n && n.outerHTML !== q.outerHTML) q.replaceWith(n); }
+  const o = S.detailOuting, d = document.querySelector<HTMLElement>(".mdet2 .offn"); if (o && d) { const t = pendTx(o.id); if (t) d.textContent = t; else d.remove(); }
+}
 function renderTab() {
   const stage = $("stage"); if (!stage) return;
   // El mapa principal se conserva entre pestañas (evita recargar los tiles y el parpadeo).
@@ -553,12 +567,12 @@ function renderTab() {
   const idx = TABS.indexOf(S.tab);
   $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
   { // Nosotros: la cara de los dos; se abrazan cuando están cerca.
-    const nb = $("nav")!.querySelector<HTMLElement>('[data-tab="nosotros"]'); const tg = !!S.together?.together_now;
+    const nb = $("nav")!.querySelector<HTMLElement>('[data-tab="nosotros"]'); const tg = petMood() === "together";
     const html = `<span class="nface${tg ? " tg" : ""}"><img src="icons/leon${tg ? "_hug" : ""}.png" alt=""><img src="icons/terrier${tg ? "_hug" : ""}.png" alt=""></span><span>Nosotros</span>`;
     if (nb && nb.dataset.f !== String(tg)) { nb.innerHTML = html; nb.dataset.f = String(tg); }
   }
   $("nav")!.style.display = stage.querySelector(".ovl,.viewer,.tripfull") ? "none" : "";
-  mountScene(stage);
+  mountScene(stage); if (!stage.classList.contains("still")) enterFx(stage);
   const chip = $("chip");
   if (chip) { const h = document.createElement("div"); h.innerHTML = chipHtml(); const nc = h.firstElementChild as HTMLElement; if (nc.outerHTML !== chip.outerHTML) chip.replaceWith(nc); }
   if (S.person) paintPerson();
@@ -570,6 +584,11 @@ function renderTab() {
   if (S.addPlace || S.editPlace) setTimeout(initPlaceMap, 0);
 }
 
+// Detalles con movimiento que se disparan al entrar a una pantalla.
+function enterFx(stage: HTMLElement) {
+  if (calm) return; const n = stage.querySelector<HTMLElement>(".dhn:not(.w)"), t = n?.firstChild, to = Number(t?.textContent); if (!t || !(to > 1)) return;
+  const t0 = performance.now(), from = Math.max(0, to - 24); const f = (now: number) => { if (!n!.isConnected) return; const k = Math.min(1, Math.max(0, (now - t0) / 750)); t.textContent = String(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(f); }; t.textContent = String(from); requestAnimationFrame(f);
+}
 // ---------- MAPA ----------
 // ¿La otra persona cae dentro de alguno de los lugares guardados?
 function placeAt(lat: number, lng: number): Place | null {
@@ -947,7 +966,7 @@ function ptLine(): { main: string; icon: string; full: boolean } {
   const pl = placeAt(p.lat, p.lng!), st = stayInfo("pt"), long = st && Date.now() - st.since >= 5 * 60000;
   if (pl) return { main: `${old ? "Estaba en" : "En"} ${pl.name}${st?.over ? " hace más de un día" : long && !old ? " " + sinceTx(st!.since) : ""}`, icon: pl.icon, full: true };
   const h = moveHist.pt; if (!old && h && h.speed > .6 && Date.now() - h.moveTs < 90_000) return { main: "Caminando" + (S.myPos ? ", " + distTo(p.lat, p.lng!).replace(/^A /, "a ") : ""), icon: "", full: true };
-  return { main: S.myPos ? distTo(p.lat, p.lng!) : "Compartiendo en vivo", icon: "", full: false };
+  const d = S.myPos ? distTo(p.lat, p.lng!) : ""; return { main: old ? (d ? "Última vez, " + d.charAt(0).toLowerCase() + d.slice(1) : "Sin datos nuevos") : d || "Compartiendo en vivo", icon: "", full: false };
 }
 function miniHtml() {
   const ptName = S.partner?.name ?? "La otra persona";
@@ -961,14 +980,15 @@ function miniHtml() {
   }
   const stay = sharing && !st0.full ? stayTxt("pt") : "";
   const stale = sharing && !!p!.ts && Date.now() - p!.ts > STALE_MS;
-  const sub = sharing ? updTxt(p!.ts) : "";
+  const sub = sharing ? updTxt(p!.ts).replace("Última actualización", "Actualizado") : "";
+  let extra = ""; if (sharing) { const c = where.search(/, (a \d|muy cerca)| desde (las|ayer|hace) /); if (c > 0) { extra = where.slice(c).replace(/^,? /, "").replace(/^./, (x) => x.toUpperCase()); where = where.slice(0, c); } }
   const ptBat = sharing && p!.battery != null ? `<div class="bat" style="color:${p!.battery <= 15 ? "#EA5440" : "#4FA85B"}">${SVG.bat}${p!.battery}%</div>` : "";
   // Tu propio estado, en una línea discreta.
   const meDot = S.sharing ? "#4FA85B" : "#B8B29A";
   const meSub = S.sharing ? (rideKmh("me") ? `En movimiento · ${rideKmh("me")} km/h` : "Estás compartiendo en vivo") : (S.pausedUntil ? "Estás en pausa" : "No estás compartiendo");
   return `<div class="mcard pt${stale ? " stale" : ""}" data-act="person-pt">
       <div class="av" style="background:${PTGRAD}"><img class="an" src="icons/${ptAnimal()}${sharing && rideKmh("pt") ? "_moto" : sharing && p?.mood ? "_" + p.mood : ""}.png" alt=""><span class="s" style="background:${ptDot}"></span></div>
-      <div class="big"><div class="n">${esc(ptName)}</div><div class="where">${whereIcon}${esc(where)}</div>${sharing ? `<div class="addr" id="ptAddr">${esc(S.ptAddr)}</div>` : ""}${stay ? `<div class="stay">${esc(stay)}</div>` : ""}${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
+      <div class="big"><div class="n">${esc(ptName)}</div><div class="where">${whereIcon}${esc(where)}</div>${extra ? `<div class="stay">${esc(extra)}</div>` : ""}${sharing ? `<div class="addr" id="ptAddr">${esc(S.ptAddr)}</div>` : ""}${stay ? `<div class="stay">${esc(stay)}</div>` : ""}${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
       ${ptBat}
     </div>
     <div class="meline" data-act="person-me"><span class="medot" style="background:${meDot}"></span><span>Tú · ${esc(meSub)}${S.sharing && stayTxt("me") ? " · " + esc(stayTxt("me")) : ""}<span id="meAddr">${S.meAddr ? " · " + esc(S.meAddr) : ""}</span></span></div>`;
@@ -1043,13 +1063,14 @@ function placeEl(icon: string, name: string, id = "") {
 }
 function initMap() {
   const el = $("map"); if (!el) return;
-  if (S.map && S.mapPh !== mapPhase()) { killMap("map"); S.mkMe = S.mkPt = null; S.placeMk = []; } // cambió la luz afuera: mapa nuevo de día, atardecer o noche
+  if (S.map && S.mapPh !== mapPhase() && !net.off) { killMap("map"); S.mkMe = S.mkPt = null; S.placeMk = []; } // cambió la luz afuera: mapa nuevo de día, atardecer o noche
   if (S.map) { // reutilizo el mapa ya cargado
     el.replaceWith(S.map.getContainer()); S.map.resize(); drawPlaceMarkers(); refreshMarkers(false); paintTrail(false); return;
   }
   S.mapPh = mapPhase(); el.className = S.mapPh;
   const lc = S.myPos ?? { lat: -34.9078, lng: -56.1881 };
-  const map = new maplibregl.Map({ container: "map", style: `https://tiles.openfreemap.org/styles/${S.mapPh === "night" ? "fiord" : "liberty"}`, center: [lc.lng, lc.lat], zoom: 13, attributionControl: { compact: true } as any });
+  const map = new maplibregl.Map({ container: "map", style: `https://tiles.openfreemap.org/styles/${S.mapPh === "night" ? "fiord" : "liberty"}`, center: [lc.lng, lc.lat], zoom: 13, attributionControl: false as any });
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), "top-left"); foldAttr(map);
   S.map = map; S.userMoved = false;
   // Si movés o hacés zoom vos, el mapa deja de reencuadrarse solo hasta que toques "Actualizar".
   for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) map.on(ev as any, (e: any) => { if (e?.originalEvent) S.userMoved = true; });
@@ -1068,11 +1089,11 @@ function initMap() {
       map.addLayer({ id: "trail-" + k, type: "line", source: "trail-" + k, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": col, "line-width": 4 } });
     }
     map.addSource("link", { type: "geojson", data: lineData() } as any);
-    map.addLayer({ id: "link-w", type: "line", source: "link", paint: { "line-color": "#FFFFFF", "line-width": 5, "line-opacity": 0.8 } });
+    map.addLayer({ id: "link-w", type: "line", source: "link", paint: { "line-color": "#FFFFFF", "line-width": 5, "line-opacity": S.mapPh === "night" ? .3 : .8 } });
     map.addLayer({ id: "link", type: "line", source: "link", paint: { "line-color": "#EA5440", "line-width": 2.4, "line-dasharray": [1, 2.2] } });
     drawPlaceMarkers();
     refreshMarkers();
-    locateOnce();
+    locateOnce(); if (routeTo) void drawRoute(false);
   });
   new ResizeObserver(() => S.map && S.map.resize()).observe(el);
 }
@@ -1228,6 +1249,22 @@ function refreshMarkers(fit = true) {
   const mini = document.querySelector(".mini"); if (mini) mini.innerHTML = miniHtml();
   refreshAddrs();
   if (fit && !S.userMoved) fitView();
+  antLine(); meetFx();
+}
+const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+// Los puntos de la línea avanzan hacia ti solo mientras la otra persona se está acercando.
+const ANT = [[0, 1.6, 1.6], [.4, 1.6, 1.2], [.8, 1.6, .8], [1.2, 1.6, .4], [0, 0, 1.6, 1.6], [0, .4, 1.6, 1.2], [0, .8, 1.6, .8], [0, 1.2, 1.6, .4]];
+let antT = 0, antI = 0;
+function antLine() {
+  const on = !calm && comingMin() > 0; if (!on) { if (antT) { clearInterval(antT); antT = 0; try { S.map?.setPaintProperty("link", "line-dasharray", [1, 2.2]); } catch { } } return; }
+  if (antT) return; antT = window.setInterval(() => { if (document.hidden || S.tab !== "mapa" || !S.map?.getLayer?.("link")) return; if (!comingMin()) { antLine(); return; } antI = (antI + ANT.length - 1) % ANT.length; try { S.map.setPaintProperty("link", "line-dasharray", ANT[antI]); } catch { } }, 90);
+}
+// Al encontrarse, las dos mascotas saltan una vez y salen corazones.
+let wasTg: boolean | null = null;
+function meetFx() {
+  const tg = petMood() === "together"; if (wasTg === false && tg && S.mkMe && S.mkPt) {
+    for (const k of ["mkMe", "mkPt"] as const) { const el: HTMLElement = S[k].getElement(); el.classList.add("meet"); const h = document.createElement("div"); h.className = "meeth"; h.innerHTML = Array.from({ length: 5 }, (_, i) => `<i style="--x:${(i - 2) * 16}px;--d:${i * .09}s">${HEART}</i>`).join(""); el.append(h); setTimeout(() => { el.classList.remove("meet"); h.remove(); }, 2600); } try { navigator.vibrate?.([25, 40, 45]); } catch { } }
+  wasTg = tg;
 }
 // Movimiento suave: en vez de saltar, el marcador se desliza desde su posición anterior (entre 3 m y 2 km) en ~0,8 s.
 function glide(mk: any, from: { lng: number; lat: number } | null, to: [number, number]): boolean {
@@ -1306,7 +1343,7 @@ async function tick() {
   const d = r.data;
   S.partnerLoc = d?.sharing ? { sharing: true, lat: d.lat, lng: d.lng, battery: d.battery, ts: d.ts, name: d.name, mood: d.mood ?? null } : { sharing: false, name: d?.name, paused_until: d?.paused_until ?? null };
   cacheSet("ploc", S.partnerLoc); notePt();
-  if (S.tab === "mapa" && S.map) { if (S.mapPh !== mapPhase() && !document.querySelector("#stage .ovl")) renderTab(); else refreshMarkers(); }
+  if (S.tab === "mapa" && S.map) { if (S.mapPh !== mapPhase() && !net.off && !document.querySelector("#stage .ovl")) renderTab(); else refreshMarkers(); }
   // El recorrido (24 h) se refresca cada ~4 min para calcular "hace cuánto está ahí".
   if (Date.now() - trailAt > 240_000) {
     trailAt = Date.now();
@@ -1322,7 +1359,7 @@ function connectWs() {
     const sock = new WebSocket(API.replace(/^http/, "ws") + "/ws", ["pareja", t]); S.sock = sock;
     sock.onmessage = (e) => {
       const m = JSON.parse(String(e.data));
-      if (m.type === "mood") { S.partnerMood = m.mood ?? null; if (S.partnerLoc) S.partnerLoc = { ...S.partnerLoc, mood: S.partnerMood }; if (S.tab === "mapa") { if (S.map) refreshMarkers(false); renderTab(); } }
+      if (m.type === "mood") { S.partnerMood = m.mood ?? null; if (S.partnerLoc) S.partnerLoc = { ...S.partnerLoc, mood: S.partnerMood }; if (S.tab === "mapa") { if (S.map) refreshMarkers(false); bgRender(); } }
       else if (m.type === "loc") { S.partnerLoc = { sharing: true, lat: m.lat, lng: m.lng, battery: m.battery, ts: m.ts, name: S.partner?.name, mood: S.partnerLoc?.mood ?? S.partnerMood }; cacheSet("ploc", S.partnerLoc); notePt(); if (S.tab === "mapa" && S.map) refreshMarkers(); }
       else if (m.type === "stopped") { S.partnerLoc = { sharing: false, name: S.partner?.name }; cacheSet("ploc", S.partnerLoc); if (S.tab === "mapa" && S.map) refreshMarkers(); toast(`${S.partner?.name ?? "La otra persona"} dejó de compartir su ubicación`, ptAnimal() + "_sleep"); }
       else if (m.type === "arrival") toast(`${S.partner?.name ?? "La otra persona"} llegó a ${m.place}`, ptAnimal() + "_peek");
@@ -1369,7 +1406,7 @@ const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSta
 const parseIso = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 async function loadDates() {
   const r = await call<any>("GET", "/api/dates");
-  if (r.status === 200) { const nv = r.data.dates ?? []; const same = JSON.stringify(nv) === JSON.stringify(S.dates); S.dates = nv; cacheSet("dates", nv); if (!same && (S.tab === "fechas" || S.tab === "nosotros") && !S.dateForm) renderTab(); dayParty(); }
+  if (r.status === 200) { const nv = r.data.dates ?? []; const same = JSON.stringify(nv) === JSON.stringify(S.dates); S.dates = nv; cacheSet("dates", nv); if (!same && (S.tab === "fechas" || S.tab === "nosotros") && !S.dateForm) bgRender(); dayParty(); }
 }
 // ¿Cae la fecha en ese día (considerando repetición anual)?
 function dateHits(d: DateItem, iso: string) {
@@ -1423,13 +1460,15 @@ function fechasScreen() {
 function nextDateCard(d: DateItem, o: Date) {
   const n = daysTo(o);
   const big = n === 0 ? "¡Es hoy!" : n === 1 ? "Mañana" : String(n);
-  return `<button class="dhero${n === 0 ? " today" : ""}" data-act="${n === 0 ? "party" : "date-open"}" data-id="${d.id}"><div class="dht"><span>${n > 1 ? "Faltan" : n === 1 ? "Ya casi" : "Llegó el día"}</span><div class="dhn${n > 1 ? "" : " w"}">${big}${n > 1 ? `<small>días</small>` : ""}</div><b>${esc(d.title)}</b><span>${fmtDayF(o)}${d.time ? " · " + d.time : ""}</span></div><div class="dhi">${dIcon(d.icon)}</div></button>`;
+  return `<button class="dhero${n === 0 ? " today" : ""}" data-act="${n === 0 && ours(d) ? "party" : "date-open"}" data-id="${d.id}"><div class="dht"><span>${n > 1 ? "Faltan" : n === 1 ? "Ya casi" : "Llegó el día"}</span><div class="dhn${n > 1 ? "" : " w"}">${big}${n > 1 ? `<small>días</small>` : ""}</div><b>${esc(d.title)}</b><span>${fmtDayF(o)}${d.time ? " · " + d.time : ""}</span></div><div class="dhi">${dIcon(d.icon)}</div></button>`;
 }
+// El calendario es de uso general (cumpleaños de otra gente, trámites…): solo lo marcado con el corazón es de ustedes dos.
+const ours = (d: DateItem) => d.icon === "💗";
 const petsStill = () => `<img src="pets/leon.png" alt=""><img src="pets/terrier.png" alt="">`;
 // El día de la fecha: festejo a pantalla completa, una sola vez por fecha (se puede repetir tocando la tarjeta).
 function dayParty(force?: string) {
   const iso = isoOf(new Date()); if (S.view !== "app" || $("party")) return;
-  const d = (S.dates ?? []).find((x) => (force ? x.id === force : dateHits(x, iso) && !localStorage.getItem(`near_party_${x.id}_${iso}`))); if (!d) return;
+  const d = (S.dates ?? []).find((x) => (force ? x.id === force : ours(x) && dateHits(x, iso) && !localStorage.getItem(`near_party_${x.id}_${iso}`))); if (!d) return;
   if (!force && document.querySelector("#stage .ovl,#stage .viewer")) return;
   localStorage.setItem(`near_party_${d.id}_${iso}`, "1");
   const cols = ["#EA5440", "#FFC23E", "#4FA85B", "#6FB1E8", "#F7A6C1"];
@@ -1454,6 +1493,7 @@ function dateFormOverlay() {
     <div style="font-size:19px;font-weight:800">${f.id ? "Editar fecha" : "Nueva fecha"}</div>
     <input class="field" id="dfName" placeholder="Nombre (Cumpleaños, Viaje, Cena…)" maxlength="40" value="${esc(f.title)}">
     <div class="demos">${icons}</div>
+    ${f.icon === "💗" ? `<div class="offn">Con el corazón, esta fecha también aparece en Nosotros y ese día se festeja.</div>` : ""}
     <div class="dfrow"><span>Fecha</span><input class="field" id="dfDate" type="date" value="${f.date}"></div>
     <div class="setrow" data-act="df-time"><div style="font-weight:800;font-size:15px">Poner hora <span style="font-weight:600;font-size:12.5px;color:#8A8065">(opcional)</span></div><div class="sw${f.withTime ? " on" : ""}"><i></i></div></div>
     ${f.withTime ? `<div class="dfrow"><span>Hora</span><input class="field" id="dfTime" type="time" value="${f.time}"></div>` : ""}
@@ -1528,7 +1568,7 @@ function addPlaceOverlay() {
 // ---------- NOSOTROS ----------
 async function loadTogether() {
   const r = await call<any>("GET", "/api/together?weeks=" + S.weeksN);
-  if (r.status === 200) { const same = JSON.stringify(r.data) === JSON.stringify(S.together); S.together = r.data; cacheSet("together", S.together); if (!same && S.tab === "nosotros") renderTab(); }
+  if (r.status === 200) { const same = JSON.stringify(r.data) === JSON.stringify(S.together); S.together = r.data; cacheSet("together", S.together); if (!same && S.tab === "nosotros") bgRender(); }
 }
 
 // ---------- HISTORIAL JUNTOS ----------
@@ -1573,7 +1613,7 @@ async function loadWeather() {
     const [a, b] = await Promise.all([call<any>("GET", `/api/weather?lat=${me.lat}&lng=${me.lng}`), apart ? call<any>("GET", `/api/weather?lat=${pt!.lat}&lng=${pt!.lng}`) : Promise.resolve(null)]);
     if (a.status !== 200) return;
     const nv = { me: a.data, pt: b && b.status === 200 ? b.data : null };
-    const same = JSON.stringify(nv) === JSON.stringify(S.weather); S.weather = nv; if (!same && S.tab === "nosotros") renderTab();
+    const same = JSON.stringify(nv) === JSON.stringify(S.weather); S.weather = nv; if (!same && S.tab === "nosotros") bgRender();
   } catch { /* sin clima */ }
 }
 // Dibujito del pronóstico, solo donde sirve: junto a un plan o una fecha de los próximos días.
@@ -1595,7 +1635,7 @@ type Plan = { id: string; title: string; cat: string; place_id: string | null; w
 const PCAT: Record<string, [string, string]> = { comer: ["restaurante", "Comer"], salir: ["parque", "Salir"], viaje: ["avion", "Viaje"], peli: ["cine", "Peli"], otro: ["globo", "Otro"] };
 async function loadPlans() {
   const r = await call<any>("GET", "/api/plans");
-  if (r.status === 200) { const nv: Plan[] = r.data.plans ?? []; const same = JSON.stringify(nv) === JSON.stringify(S.plans); S.plans = nv; cacheSet("plans", nv); if (!same && (S.tab === "nosotros" || S.plansOpen)) renderTab(); }
+  if (r.status === 200) { const nv: Plan[] = r.data.plans ?? []; const same = JSON.stringify(nv) === JSON.stringify(S.plans); S.plans = nv; cacheSet("plans", nv); if (!same && (S.tab === "nosotros" || S.plansOpen)) bgRender(); }
 }
 function planWhen(ts: number | null) {
   if (!ts) return ""; const d = new Date(ts), n = new Date(); const dn = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
@@ -1647,8 +1687,8 @@ const nowH = () => { const d = new Date(); return d.getHours() + d.getMinutes() 
 function skyHour() { const h = nowH(), { rise, set } = sunTimes(); return h >= rise && h <= set ? 6.5 + (h - rise) / (set - rise) * 12.7 : h > set ? Math.min(23.9, 19.2 + (h - set) * 1.4) : Math.max(.01, 6.5 - (rise - h) * 1.1); }
 function mapPhase(): "day" | "dusk" | "night" { const h = nowH(), { rise, set } = sunTimes(); return h > set + .5 || h < rise - .4 ? "night" : h > set - .9 || h < rise + .6 ? "dusk" : "day"; }
 function petMood(): Mood {
-  if (S.together?.together_now) return "together"; const a = personLoc("me"), b = personLoc("pt"); if (!a || !b) return "near";
-  const d = haversine(a, b); return d < 100 ? "together" : d > 1500 ? "far" : "near";
+  const a = personLoc("me"), b = personLoc("pt"); if (!a || !b) return "near"; const fresh = !!S.partnerLoc?.ts && Date.now() - S.partnerLoc.ts < STALE_MS; // un dato viejo no alcanza para decir que están juntos
+  const d = haversine(a, b); return fresh && (d < 100 || (d < 400 && S.together?.together_now)) ? "together" : d > 1500 ? "far" : "near";
 }
 function mountScene(stage: HTMLElement) {
   const host = stage.querySelector<HTMLElement>("#petHost");
@@ -1658,13 +1698,6 @@ function mountScene(stage: HTMLElement) {
   const cloud = c === 0 ? .08 : c === 1 ? .2 : c === 2 ? .45 : .85, rain = c < 51 || (c >= 71 && c < 80) ? 0 : c <= 55 ? .35 : c >= 95 || c === 65 || c === 82 ? 1 : .65;
   petScene.set({ me: myAnimal(), mood: petMood(), hour: skyHour(), cloud, rain, sleep: h >= 23 || h < 6 });
   host.prepend(petScene.el); petScene.start();
-}
-// Un recuerdo por día: primero los de un día como hoy; si no hay, uno distinto cada día.
-function memoryOfDay(): { o: Outing; tx: string } | null {
-  const l = (S.outings ?? []).filter((o) => o.cover); if (!l.length) return null; const n = new Date();
-  const ago = l.map((o) => { const d = new Date(o.taken_at); return { o, same: d.getDate() === n.getDate(), m: (n.getFullYear() - d.getFullYear()) * 12 + n.getMonth() - d.getMonth() }; }).filter((x) => x.same && x.m > 0).sort((a, b) => b.m - a.m)[0];
-  if (ago) return { o: ago.o, tx: ago.m % 12 === 0 ? (ago.m === 12 ? "Hace un año, un día como hoy" : `Hace ${ago.m / 12} años, un día como hoy`) : ago.m === 1 ? "Hace un mes, un día como hoy" : `Hace ${ago.m} meses, un día como hoy` };
-  const o = l[Math.floor(Date.now() / 86400_000) % l.length]; return { o, tx: new Date(o.taken_at).toLocaleDateString("es-UY", { day: "numeric", month: "long", year: "numeric" }) };
 }
 function nosotrosScreen() {
   const t = S.together; const ptName = S.partner?.name ?? "La otra persona";
@@ -1677,34 +1710,34 @@ function nosotrosScreen() {
     <button class="pettop" data-act="open-hist"><span>Tú y ${esc(ptName)}</span><b>${t ? (t.days_total != null ? dayTxt(t.days_total) : segToHM(t.total_seconds)) + " juntos" : "…"}</b>${t && t.days_total != null ? `<span>${segToHM(t.total_seconds)} en total ›</span>` : ""}</button>
     ${w ? `<div class="petwx">${wxSvg(w.weather_code ?? 0, w.is_day ?? 1)}${Math.round(w.temperature_2m)}°</div>` : ""}
     <div class="petbot"><b>${esc(mood === "together" ? line : b ? `${ptName}: ${line.charAt(0).toLowerCase() + line.slice(1)}` : line)}</b>${far}${pend}</div></div>`;
-  const m = memoryOfDay();
-  const mem = m ? `<button class="memcard" data-open-outing="${m.o.id}"><img src="${photoUrl(m.o.cover!)}" alt="" loading="lazy"><div><span>${esc(m.tx)}</span><b>${esc(m.o.title)}</b></div></button>` : S.outings === null ? `<div class="sk" style="height:200px;border-radius:24px"></div>` : `<button class="memcard no" data-tab="salidas">${ICON(myAnimal() + "_cam")}<div><b>Su primer recuerdo</b><span>Suban una foto y va a aparecer aquí.</span></div></button>`;
-  const ups = (S.dates ?? []).map((d) => ({ d, o: nextOccur(d) })).filter((x) => x.o).sort((x, y) => x.o!.getTime() - y.o!.getTime())[0];
-  return `<div class="screen scroll">${hero}${mem}${ups ? nextDateCard(ups.d, ups.o!) : ""}${plansCard()}<div style="height:26px"></div></div>`;
+  const ups = (S.dates ?? []).filter(ours).map((d) => ({ d, o: nextOccur(d) })).filter((x) => x.o).sort((x, y) => x.o!.getTime() - y.o!.getTime())[0];
+  return `<div class="screen scroll">${hero}${ups ? nextDateCard(ups.d, ups.o!) : ""}${plansCard()}<div style="height:26px"></div></div>`;
 }
 
 // ---------- SALIDAS ----------
 async function loadOutings() {
   const r = await call<any>("GET", "/api/outings");
-  if (r.status === 200) { const nv = r.data.outings ?? []; const same = JSON.stringify(nv) === JSON.stringify(S.outings) && S.photosEnabled === !!r.data.photos_enabled; S.outings = nv; S.photosEnabled = !!r.data.photos_enabled; cacheSet("outings", { outings: S.outings, photos: S.photosEnabled }); if (!same && S.tab === "salidas") renderTab(); }
+  if (r.status === 200) { const nv = r.data.outings ?? []; const same = JSON.stringify(nv) === JSON.stringify(S.outings) && S.photosEnabled === !!r.data.photos_enabled; S.outings = nv; S.photosEnabled = !!r.data.photos_enabled; cacheSet("outings", { outings: S.outings, photos: S.photosEnabled }); if (!same && S.tab === "salidas") bgRender(); }
 }
 // Lo publicado más lo que todavía espera internet, en una sola lista.
 function allOutings(): Outing[] {
-  const l = (S.outings ?? []).map((o) => { const p = pendingOf(o.id); return p ? { ...o, pend: true, cover: o.cover ?? p.photos[0]?.id ?? null, photo_count: o.photo_count + p.photos.length } : o; });
+  const l = (S.outings ?? []).filter((o) => !isGone(o.id)).map((o) => { const p = pendingOf(o.id); return p ? { ...o, ...(p.dirty ? { title: p.title, note: p.note, lat: p.lat, lng: p.lng } : {}), pend: true, cover: o.cover ?? p.photos[0]?.id ?? null, photo_count: o.photo_count + p.photos.length } : o; });
   for (const p of pending()) if (!l.some((o) => o.id === p.id)) { if (p.posted && !p.photos.length) continue; l.push({ id: p.id, pend: true, title: p.title || "Momento", note: p.note, taken_at: p.taken_at, lat: p.lat, lng: p.lng, cover: p.photos[0]?.id ?? null, photo_count: p.photos.length }); }
   return l.sort((a, b) => b.taken_at - a.taken_at);
 }
 const pendTx = (id: string) => { const p = pendingOf(id); return !p ? "" : p.err ? p.err : progress() && !net.off ? progress() + "…" : "Se publica al volver internet"; };
+function queueBar(): string {
+  const wait = pending().length; const err = pending().find((p) => p.err);
+  return wait ? `<button class="outq" data-act="out-retry"><i class="${progress() && !net.off ? "spin" : ""}"></i><span><b>${wait === 1 ? "1 momento guardado en tu teléfono" : `${wait} momentos guardados en tu teléfono`}</b>${esc(err ? err.err! + " · toca para reintentar" : progress() && !net.off ? progress() + "…" : "Se publica solo cuando haya internet")}</span></button>` : "";
+}
 function salidasScreen() {
-  const inputs = `<input type="file" id="camFile" accept="image/*" capture="environment" style="display:none"><input type="file" id="impFiles" accept="image/*" multiple style="display:none">`;
   const l = allOutings(), mapOn = S.salidasView === "mapa";
-  const head = `<div class="mhead"><div class="scrh-t">Momentos</div><div class="seg2"><button class="${mapOn ? "" : "on"}" data-view="lista">Fotos</button><button class="${mapOn ? "on" : ""}" data-view="mapa">Mapa</button></div></div>${inputs}`;
+  const head = `<div class="mhead"><div class="scrh-t">Momentos</div><div class="seg2"><button class="${mapOn ? "on" : ""}" data-view="mapa">Mapa</button><button class="${mapOn ? "" : "on"}" data-view="lista">Fotos</button></div></div>`;
   const fab = `<button class="fab" data-act="mom-add" aria-label="Nuevo momento">${SVG.plus}</button>`;
   if (S.outings === null && !l.length) return `<div class="screen scroll">${head}${skCards(2)}</div>${fab}`;
   if (!l.length) return `<div class="screen scroll">${head}${petEmpty("cam", "Su álbum empieza aquí", "Saquen una foto o suban las que ya tienen. También funciona sin internet.")}<button class="addbtn" data-act="mom-add">${SVG.plus} Primer momento</button></div>`;
-  if (mapOn) return `<div class="screen mapfill">${head}<div class="memmap" id="memMap"></div></div>${fab}`;
-  const wait = pending().length; const err = pending().find((p) => p.err);
-  const bar = wait ? `<button class="outq" data-act="out-retry"><i class="${progress() && !net.off ? "spin" : ""}"></i><span><b>${wait === 1 ? "1 momento guardado en tu teléfono" : `${wait} momentos guardados en tu teléfono`}</b>${esc(err ? err.err! + " · toca para reintentar" : progress() && !net.off ? progress() + "…" : "Se publica solo cuando haya internet")}</span></button>` : "";
+  if (mapOn) return `<div class="screen mapfill">${head}${queueBar()}<div class="memmap" id="memMap"></div></div>${fab}`;
+  const bar = queueBar();
   let html = "", month = "", open = false, k = 0;
   for (const o of l) {
     const d = new Date(o.taken_at), key = `${MESES[d.getMonth()]} ${d.getFullYear()}`;
@@ -1731,12 +1764,15 @@ function memMarkerEl(o: Outing) {
   d.innerHTML = `${inner}<div class="tail"></div>`;
   return d;
 }
+// El crédito del mapa se muestra al abrir y después queda en el botón "i".
+const foldAttr = (map: any) => map.once("load", () => setTimeout(() => { try { map.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"); } catch { } }, 4000));
 function initMemMap() {
   const el = $("memMap"); if (!el) return;
   killMap("memMap");
   const pts = allOutings().filter((o) => o.lat != null && o.lng != null);
   const center: [number, number] = pts.length ? [pts[0].lng!, pts[0].lat!] : (S.myPos ? [S.myPos.lng, S.myPos.lat] : [-56.1881, -34.9078]);
-  const map = new maplibregl.Map({ container: "memMap", style: "https://tiles.openfreemap.org/styles/liberty", center, zoom: 13, attributionControl: { compact: true } as any });
+  const map = new maplibregl.Map({ container: "memMap", style: "https://tiles.openfreemap.org/styles/liberty", center, zoom: 13, attributionControl: false as any });
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), "top-left"); foldAttr(map);
   S.memMap = map;
   map.on("load", () => {
     const b = new maplibregl.LngLatBounds();
@@ -1754,9 +1790,16 @@ async function loadDetailPhotos(id: string) {
   if (!p || p.posted) { const r = await call<any>("GET", `/api/outings/${id}/photos`); if (r.status === 200) ids = (r.data?.photos ?? []).map((x: any) => x.id); else if (!loc.length) return; }
   if (S.detailOuting?.id === id) { S.detailPhotos = [...ids, ...loc.filter((x) => !ids.includes(x))]; renderTab(); }
 }
-function openOuting(id: string) {
-  const o = allOutings().find((x) => x.id === id); if (!o) return;
-  S.detailOuting = o; S.detailPhotos = []; renderTab(); setTimeout(fillAddrs, 0); if (o.photo_count > 0) loadDetailPhotos(id);
+function openOuting(id: string, src?: HTMLElement) {
+  const o = allOutings().find((x) => x.id === id); if (!o) return; const im = src?.querySelector<HTMLElement>("img,.face"), a = im?.getBoundingClientRect();
+  S.detailOuting = o; S.detailPhotos = []; bgKeep(); if (o.cover && a?.width) growPhoto(a, photoUrl(o.cover), im!.classList.contains("face")); setTimeout(fillAddrs, 0); if (o.photo_count > 0) loadDetailPhotos(id);
+}
+// La foto crece desde su lugar hasta el detalle.
+function growPhoto(a: DOMRect, url: string, round: boolean) {
+  const card = document.querySelector<HTMLElement>(".mcard2"), ph = card?.querySelector<HTMLElement>(".mphoto"); if (calm || !card || !ph) return;
+  card.style.animation = "none"; const b = ph.getBoundingClientRect(), g = document.createElement("div"); g.className = "grow"; g.style.backgroundImage = `url('${url}')`; root.appendChild(g);
+  const box = (r: DOMRect, rad: string) => ({ left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", borderRadius: rad }); card.animate([{ opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 }], { duration: 340 });
+  g.animate([box(a, round ? "50%" : "20px"), box(b, "28px 28px 0 0")], { duration: 320, easing: "cubic-bezier(.22,.8,.25,1)", fill: "forwards" }).onfinish = () => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90 }).onfinish = () => g.remove(); setTimeout(() => g.remove(), 900);
 }
 // Cambia de foto sin redibujar toda la pantalla (evita el parpadeo del fondo).
 function viewerGo(d: number) {
@@ -1783,7 +1826,7 @@ function viewerGo(d: number) {
   const im = new Image(); im.onload = run; im.onerror = run; im.src = url; window.setTimeout(run, 600);
   const o = v.ids[(v.i + d + n) % n]; const pre = new Image(); pre.src = photoUrl(o);
 }
-let viewerAnim = false;
+let viewerAnim = false; let addTo: Outing | null = null;
 function viewerOverlay() {
   const v = S.viewer!; const id = v.ids[v.i];
   const nav = v.ids.length > 1 ? `<button class="vnav l" data-act="viewer-prev" aria-label="Anterior">‹</button><button class="vnav r" data-act="viewer-next" aria-label="Siguiente">›</button>` : "";
@@ -1812,7 +1855,7 @@ function outingDetailOverlay() {
     ? `<div class="mphoto" data-view-photo="0" style="background-image:url('${photoUrl(o.cover)}')"></div>`
     : `<div class="mphoto noimg"><div class="mh">${ICON("corazon")}</div></div>`;
   const gal = S.detailPhotos.length > 1 ? `<div class="gal">${S.detailPhotos.map((id, i) => `<div class="gph${i === 0 ? " cov" : ""}" data-pid="${id}" data-view-photo="${i}" style="background-image:url('${photoUrl(id)}')"></div>`).join("")}</div>` : "";
-  const addp = S.photosEnabled ? `<input type="file" id="addPhotos" accept="image/*" multiple style="display:none"><button class="maddp" data-act="add-photos" id="addPhotosBtn">+ Fotos</button>` : "";
+  const addp = S.photosEnabled ? `<button class="maddp" data-act="add-photos" id="addPhotosBtn">+ Fotos</button>` : "";
   return `<div class="ovl mdetovl" data-act="close-detail"><div class="mcard2">${photo}
     <button class="mclose" data-act="close-detail" aria-label="Cerrar">‹</button>${addp}
     <div class="mdet2">
@@ -1864,7 +1907,7 @@ async function confirmImport() {
     im.msg = `Guardando ${++done} de ${im.groups.length}…`; const m = document.querySelector(".psheet .amsg"); if (m) m.textContent = im.msg;
     try { const { out, bad } = await toBlobs(g.files); failed += bad; if (out.length) await addPend({ id: newId(), title: g.title.trim() || "Momento", note: "", taken_at: g.takenAt, lat: g.lat, lng: g.lng, photos: out, posted: false }); } catch { failed += g.files.length; }
   }
-  S.imp = null; S.salidasView = "lista"; renderTab(); celebrate(failed ? `Listo, ${failed} ${failed === 1 ? "foto falló" : "fotos fallaron"}` : savedTx());
+  S.imp = null; renderTab(); celebrate(failed ? `Listo, ${failed} ${failed === 1 ? "foto falló" : "fotos fallaron"}` : savedTx());
 }
 function nowLocal() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
 function addOutingOverlay() {
@@ -2070,7 +2113,7 @@ async function loadInbox(openIt: boolean, scope: "chat" | "avisos" = "chat") {
     if (S.inbox || S.avisos) renderTab();
     const pend = scope === "chat" ? S.unread : S.unreadAv;
     if (pend > 0) call("POST", "/api/inbox/read", { scope }).then(() => { if (scope === "chat") S.unread = 0; else S.unreadAv = 0; });
-  } else if (changed && S.view === "app" && !S.person && !S.settings && !S.addPlace && !S.editPlace && !S.dateForm) renderTab();
+  } else if (changed && S.view === "app" && !S.person && !S.settings && !S.addPlace && !S.editPlace && !S.dateForm) bgRender();
 }
 // ---------- actualización por aire (solo la parte web; lo nativo va por APK) ----------
 // Al abrir: confirma que esta versión arrancó bien (si no, el plugin vuelve solo a la anterior),
@@ -2251,7 +2294,7 @@ async function saveOuting() {
   try {
     const { out, bad } = await toBlobs(files, (i) => { if (msg && files.length > 1) msg.textContent = `Preparando foto ${i} de ${files.length}…`; });
     await addPend({ id: newId(), title, note, taken_at: taken, lat: pos?.lat ?? null, lng: pos?.lng ?? null, photos: out, posted: false });
-    S.addOuting = false; S.newOutingPos = null; S.camPhoto = null; S.tab = "salidas"; S.salidasView = "lista"; renderTab(); celebrate(bad ? `Guardado, pero ${bad} ${bad === 1 ? "foto no se pudo leer" : "fotos no se pudieron leer"}` : savedTx());
+    S.addOuting = false; S.newOutingPos = null; S.camPhoto = null; S.tab = "salidas"; renderTab(); celebrate(bad ? `Guardado, pero ${bad} ${bad === 1 ? "foto no se pudo leer" : "fotos no se pudieron leer"}` : savedTx());
   } catch { if (msg) msg.textContent = "No se pudo guardar en el teléfono. ¿Queda espacio libre?"; } finally { S.busy = false; }
 }
 async function updateOuting() {
@@ -2264,15 +2307,15 @@ async function updateOuting() {
   if (msg) msg.textContent = "Guardando…";
   const pos = S.newOutingPos ?? (ed.lat != null ? { lat: ed.lat, lng: ed.lng! } : S.myPos);
   const pq = pendingOf(ed.id);
-  if (pq && !pq.posted) await editPend(ed.id, { title, note, lat: pos?.lat ?? null, lng: pos?.lng ?? null });
-  const r = pq && !pq.posted ? { status: 200, data: null as any } : await call<any>("PUT", "/api/outings/" + ed.id, { title, note, lat: pos?.lat, lng: pos?.lng });
+  if (pq) await editPend(ed.id, { title, note, lat: pos?.lat ?? null, lng: pos?.lng ?? null });
+  const r = pq ? { status: 200, data: null as any } : await call<any>("PUT", "/api/outings/" + ed.id, { title, note, lat: pos?.lat, lng: pos?.lng });
   S.busy = false;
   if (r.status === 200) { S.editOuting = null; S.newOutingPos = null; await loadOutings(); renderTab(); celebrate("Momento actualizado"); }
   else if (msg) msg.textContent = r.data?.error ?? "No se pudo.";
 }
 async function delOuting(id: string) {
-  const pq = pendingOf(id); if (pq) await dropPend(id);
-  if (!pq || pq.posted) { const r = await call("DELETE", "/api/outings/" + id); if (r.status !== 200 && r.status !== 404) toast(net.off ? "Para eliminarlo hace falta internet" : "No se pudo eliminar"); }
+  if (pendingOf(id)) await dropPend(id);
+  else { const r = await call("DELETE", "/api/outings/" + id); if (r.status !== 200 && r.status !== 404) toast(net.off ? "Para eliminarlo hace falta internet" : "No se pudo eliminar"); }
   await loadOutings(); renderTab();
 }
 
@@ -2323,7 +2366,7 @@ document.addEventListener("click", (e) => {
   if (tab) { if (tab !== S.tab) { tabHist.push(S.tab); if (tabHist.length > 12) tabHist.shift(); } S.tab = tab as any; renderTab(); if (tab === "fechas") loadDates(); if (tab === "nosotros") loadTogether(); if (tab === "salidas") loadOutings(); if (tab === "lugares") loadPlaces(); return; }
   const mood = t.getAttribute("data-mood"); if (mood !== null) { S.myMood = mood || null; call("PUT", "/api/mood", { mood: mood || null }).catch(() => {}); if (S.map) refreshMarkers(false); renderTab(); toast(mood ? "Estado cambiado" : "Estado normal", myAnimal() + (mood ? "_" + mood : "")); return; }
   const view = t.getAttribute("data-view"); if (view) { S.salidasView = view as any; renderTab(); return; }
-  const oo = t.getAttribute("data-open-outing"); if (oo) { openOuting(oo); return; }
+  const oo = t.getAttribute("data-open-outing"); if (oo) { openOuting(oo, t); return; }
   const pause = t.getAttribute("data-pause"); if (pause) { S.sheetPause = false; setSharing(true, parseInt(pause, 10)); return; }
   const pm = t.getAttribute("data-pm"); if (pm) { S.pmenu = S.pmenu === pm ? null : pm; renderTab(); return; }
   const cd = t.getAttribute("data-cal"); if (cd) { S.calSel = S.calSel === cd ? null : cd; renderTab(); return; }
@@ -2381,7 +2424,7 @@ document.addEventListener("click", (e) => {
   else if (act === "close-pause") { S.sheetPause = false; renderTab(); }
   else if (act === "toggle") { S.settings = false; setSharing(!S.sharing); }
   else if (act === "logout") logout();
-  else if (act === "cal-prev" || act === "cal-next") { S.calM += act === "cal-next" ? 1 : -1; if (S.calM > 11) { S.calM = 0; S.calY++; } if (S.calM < 0) { S.calM = 11; S.calY--; } renderTab(); }
+  else if (act === "cal-prev" || act === "cal-next") { S.calM += act === "cal-next" ? 1 : -1; if (S.calM > 11) { S.calM = 0; S.calY++; } if (S.calM < 0) { S.calM = 11; S.calY--; } bgKeep(); if (!calm) document.querySelector(".calg")?.animate([{ transform: `translateX(${act === "cal-next" ? 44 : -44}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" }); }
   else if (act === "add-date") { const d = S.calSel ?? isoOf(new Date()); S.dateForm = { title: "", icon: "🎂", date: d, withTime: false, time: "20:00", repeat: false, remind: 1440 }; renderTab(); }
   else if (act === "close-date-form") { S.dateForm = null; renderTab(); }
   else if (act === "df-time") { syncDateForm(); if (S.dateForm) S.dateForm.withTime = !S.dateForm.withTime; renderTab(); }
@@ -2435,7 +2478,7 @@ document.addEventListener("click", (e) => {
   else if (act === "viewer-del" && S.viewer) { S.viewer.confirm = true; renderTab(); }
   else if (act === "viewer-del-no" && S.viewer) { S.viewer.confirm = false; renderTab(); }
   else if (act === "viewer-del-yes") viewerDelete();
-  else if (act === "add-photos") $("addPhotos")?.click();
+  else if (act === "add-photos") { addTo = S.detailOuting; $("addPhotos")?.click(); }
   else if (act === "import-photos") $("impFiles")?.click();
   else if (act === "camera") $("camFile")?.click();
   else if (act === "close-import") { S.imp = null; renderTab(); }
@@ -2493,7 +2536,7 @@ document.addEventListener("input", (e) => { const el = e.target as HTMLInputElem
 document.addEventListener("change", async (e) => {
   if ((e.target as HTMLElement).id === "addPhotos") {
     const inp = e.target as HTMLInputElement; const fs = Array.from(inp.files ?? []).slice(0, 30); inp.value = "";
-    const o = S.detailOuting; if (!o || !fs.length) return;
+    const o = S.detailOuting ?? addTo; if (!o || !fs.length) return;
     const m = $("addPhotosMsg");
     if (m) m.textContent = "Guardando…";
     const { out, bad } = await toBlobs(fs);

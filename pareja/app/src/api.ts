@@ -16,11 +16,11 @@ function setOff(v: boolean) {
 }
 const cacheable = (p: string) => !p.startsWith("/api/geocode") && !p.includes("/photo");
 
-export async function call<T = any>(method: string, path: string, body?: unknown): Promise<{ status: number; data: T }> {
+export async function call<T = any>(method: string, path: string, body?: unknown, ms = 0): Promise<{ status: number; data: T }> {
   const t = getToken();
   // Sin señal el fetch puede quedar colgado minutos: los GET se cortan rápido y caen a la copia guardada.
-  const ac = method === "GET" ? new AbortController() : null;
-  const to = ac ? setTimeout(() => ac.abort(), net.off ? 2500 : 5000) : 0;
+  const ac = method === "GET" || ms ? new AbortController() : null;
+  const to = ac ? setTimeout(() => ac.abort(), ms || (net.off ? 2500 : 5000)) : 0;
   try {
     const r = await fetch(API + path, {
       signal: ac?.signal,
