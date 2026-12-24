@@ -5,7 +5,7 @@ import { sendPush } from "./fcm";
 
 export { CoupleRoom } from "./room";
 
-type Env = { DB: D1Database; JWT_SECRET: string; ROOM: DurableObjectNamespace; PHOTOS?: R2Bucket; PAIR_KEY?: string; FCM_SA?: string };
+type Env = { DB: D1Database; JWT_SECRET: string; ROOM: DurableObjectNamespace; PHOTOS?: R2Bucket; AI?: { run(model: string, input: unknown): Promise<any> }; PAIR_KEY?: string; FCM_SA?: string };
 type Vars = { userId: string };
 
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -324,6 +324,7 @@ app.post("/api/location", async (c) => {
   ).bind(id, b.lat, b.lng, b.accuracy ?? null, battery, now()).run();
   c.executionCtx.waitUntil(notifyPartner(c, id, { type: "loc", lat: b.lat, lng: b.lng, accuracy: b.accuracy ?? null, battery, ts: now() }));
   c.executionCtx.waitUntil(processLocation(c, id, b.lat, b.lng));
+  c.executionCtx.waitUntil(checkCapsules(c.env, id, b.lat, b.lng, b.accuracy ?? null));
   if (!(typeof b.accuracy === "number" && b.accuracy > 45)) c.executionCtx.waitUntil(recordTrail(c, id, b.lat, b.lng));
   return c.json({ ok: true });
 });
@@ -1020,4 +1021,131 @@ async function fireDateReminders(env: Env) {
   }
 }
 
-export default { fetch: app.fetch, scheduled: (_e: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) => { ctx.waitUntil(fireDateReminders(env)); } };
+// ---------- CÁPSULAS ----------
+// Una cápsula cerrada nunca se le menciona a quien la va a recibir: ni en la lista, ni en los errores, ni por el archivo.
+type CapRow = { id: string; couple_id: string; from_id: string; to_id: string; kind: "place" | "date"; text: string; photo: string | null; audio: string | null; postcard: string | null; lat: number | null; lng: number | null; radius: number; place_name: string; icon: string; open_at: number | null; armed: number; near_since: number | null; unlocked_at: number | null; opened_at: number | null; created_at: number };
+const CAP_DWELL_MS = 20_000; // hay que seguir ahí 20 s: pasar de largo no la abre
+const CAP_AI_DAY = 5;        // postales por día para los dos
+const MID = /^[A-Za-z0-9_-]{6,40}$/;
+async function unlockCapsule(env: Env, cap: CapRow) {
+  const u = await env.DB.prepare("UPDATE capsules SET unlocked_at = ?, near_since = NULL WHERE id = ? AND unlocked_at IS NULL").bind(now(), cap.id).run();
+  if (!u.meta.changes) return; // otra ubicación la abrió en el mismo momento
+  const n = await nameOf({ env }, cap.from_id);
+  await Promise.allSettled([
+    notifyPartner({ env }, cap.from_id, { type: "capsule", id: cap.id }),
+    pushToUserAs(env, cap.to_id, "capsule", "msg", `💌 ${n} te dejó algo ${cap.kind === "place" ? "aquí" : "para hoy"}`, cap.kind === "place" ? `Escondió una cápsula en ${cap.place_name}. Ábrela en Near.` : "Llegó el día de abrir su cápsula. Está en Near."),
+  ]);
+}
+// Igual que pushToUser, pero con un tipo propio en la bandeja y la preferencia de avisos de otro tipo.
+async function pushToUserAs(env: Env, userId: string, inboxKind: string, pref: NKind, title: string, body: string) {
+  await saveInbox(env, userId, inboxKind, title, body).catch(() => {});
+  if (!env.FCM_SA || !(await notifOn(env, userId, pref))) return;
+  const toks = await env.DB.prepare("SELECT token FROM device_tokens WHERE user_id = ?").bind(userId).all<{ token: string }>();
+  const list = (toks.results ?? []).map((t) => t.token); if (!list.length) return;
+  for (const d of await sendPush(env.FCM_SA, list, title, body)) await env.DB.prepare("DELETE FROM device_tokens WHERE token = ?").bind(d).run();
+}
+async function checkCapsules(env: Env, id: string, lat: number, lng: number, acc: number | null) {
+  if (acc !== null && acc > 120) return; // ubicación demasiado imprecisa para decidir
+  const rows = await env.DB.prepare("SELECT * FROM capsules WHERE to_id = ? AND kind = 'place' AND unlocked_at IS NULL").bind(id).all<CapRow>();
+  for (const cap of rows.results ?? []) {
+    const d = distM(lat, lng, cap.lat!, cap.lng!);
+    if (!cap.armed) { if (d > cap.radius + 100) await env.DB.prepare("UPDATE capsules SET armed = 1 WHERE id = ?").bind(cap.id).run(); continue; }
+    if (d > cap.radius) { if (cap.near_since && d > cap.radius * 1.3) await env.DB.prepare("UPDATE capsules SET near_since = NULL WHERE id = ?").bind(cap.id).run(); continue; }
+    if (cap.near_since && now() - cap.near_since >= CAP_DWELL_MS) await unlockCapsule(env, cap);
+    else if (!cap.near_since) await env.DB.prepare("UPDATE capsules SET near_since = ? WHERE id = ?").bind(now(), cap.id).run();
+  }
+}
+// Cada 5 min: abre las de fecha, y las de lugar si llegó y el teléfono se quedó quieto (sin mandar otra ubicación).
+async function sweepCapsules(env: Env) {
+  const due = await env.DB.prepare("SELECT * FROM capsules WHERE kind = 'date' AND unlocked_at IS NULL AND open_at <= ?").bind(now()).all<CapRow>();
+  for (const cap of due.results ?? []) await unlockCapsule(env, cap);
+  const near = await env.DB.prepare("SELECT k.*, l.lat AS llat, l.lng AS llng FROM capsules k JOIN last_location l ON l.user_id = k.to_id JOIN sharing s ON s.user_id = k.to_id AND s.enabled = 1 WHERE k.kind = 'place' AND k.unlocked_at IS NULL AND k.armed = 1 AND k.near_since <= ?").bind(now() - 60_000).all<CapRow & { llat: number; llng: number }>();
+  for (const cap of near.results ?? []) if (distM(cap.llat, cap.llng, cap.lat!, cap.lng!) <= cap.radius) await unlockCapsule(env, cap);
+}
+const capOut = (r: CapRow, me: string, full: boolean) => ({
+  id: r.id, mine: r.from_id === me, kind: r.kind, place_name: r.place_name, icon: r.icon, lat: r.lat, lng: r.lng, open_at: r.open_at, created_at: r.created_at, unlocked_at: r.unlocked_at, opened_at: r.opened_at,
+  ...(full ? { text: r.text, photo: r.photo, audio: r.audio, postcard: r.postcard } : {}),
+});
+app.get("/api/capsules", async (c) => {
+  const id = c.get("userId"); const cid = await coupleOf(c, id); if (!cid) return c.json({ capsules: [] });
+  const r = await c.env.DB.prepare("SELECT * FROM capsules WHERE couple_id = ? AND (from_id = ? OR (to_id = ? AND unlocked_at IS NOT NULL)) ORDER BY created_at DESC LIMIT 200").bind(cid, id, id).all<CapRow>();
+  return c.json({ capsules: (r.results ?? []).map((x) => capOut(x, id, false)) });
+});
+app.post("/api/capsules/media", async (c) => {
+  if (!c.env.PHOTOS) return c.json({ error: "el almacenamiento no está habilitado" }, 503);
+  const id = c.get("userId"); const cid = await coupleOf(c, id); if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
+  const ct = c.req.header("Content-Type") ?? ""; if (!/^(image\/(jpeg|png|webp)|audio\/(webm|mp4|ogg|mpeg))/.test(ct)) return c.json({ error: "tipo de archivo no admitido" }, 400);
+  const buf = await c.req.arrayBuffer(); if (!buf.byteLength || buf.byteLength > 6_000_000) return c.json({ error: "archivo demasiado grande" }, 413);
+  const mid = randomToken(12); await c.env.PHOTOS.put(`capsule/${cid}/${mid}`, buf, { httpMetadata: { contentType: ct }, customMetadata: { by: id } });
+  return c.json({ id: mid });
+});
+app.get("/capmedia/:id", async (c) => {
+  if (!c.env.PHOTOS) return c.text("sin almacenamiento", 503);
+  const p = await verifyJwt(c.req.query("t") ?? "", c.env.JWT_SECRET); if (!p?.sub) return c.text("no autorizado", 401);
+  const cid = await coupleOf(c, p.sub); const mid = c.req.param("id"); if (!cid || !MID.test(mid)) return c.text("no encontrada", 404);
+  const o = await c.env.PHOTOS.get(`capsule/${cid}/${mid}`); if (!o) return c.text("no encontrada", 404);
+  if (o.customMetadata?.by !== p.sub) {
+    const ok = await c.env.DB.prepare("SELECT 1 AS k FROM capsules WHERE to_id = ? AND unlocked_at IS NOT NULL AND (photo = ? OR audio = ? OR postcard = ?)").bind(p.sub, mid, mid, mid).first();
+    if (!ok) return c.text("no encontrada", 404);
+  }
+  return new Response(o.body, { headers: { "Content-Type": o.httpMetadata?.contentType ?? "application/octet-stream", "Content-Length": String(o.size), "Cache-Control": "private, max-age=86400" } });
+});
+app.post("/api/capsules", async (c) => {
+  const id = c.get("userId"); const cid = await coupleOf(c, id); const to = cid ? await partnerId(c, id, cid) : null; if (!cid || !to) return c.json({ error: "todavía no están vinculados" }, 409);
+  const b = await c.req.json<Record<string, any>>().catch(() => ({} as Record<string, any>));
+  const text = typeof b.text === "string" ? b.text.replace(/\r/g, "").trim().slice(0, 600) : ""; const media: Record<string, string | null> = {};
+  for (const k of ["photo", "audio", "postcard"]) {
+    const m = b[k]; if (m == null) { media[k] = null; continue; }
+    const h = typeof m === "string" && MID.test(m) ? await c.env.PHOTOS?.head(`capsule/${cid}/${m}`) : null; if (!h || h.customMetadata?.by !== id) return c.json({ error: "Falta un archivo. Agrégalo de nuevo." }, 400); media[k] = m;
+  }
+  if (!text && !media.photo && !media.audio && !media.postcard) return c.json({ error: "Escribe algo o agrega una foto o tu voz." }, 400);
+  const icon = /^[a-z_]{2,20}$/.test(b.icon ?? "") ? b.icon : "corazon"; const kid = randomToken(9); let lat = null, lng = null, name = "", openAt = null, armed = 1;
+  if (b.kind === "place") {
+    if (!Number.isFinite(b.lat) || !Number.isFinite(b.lng) || Math.abs(b.lat) > 90 || Math.abs(b.lng) > 180) return c.json({ error: "Elige el lugar en el mapa." }, 400);
+    name = typeof b.place_name === "string" ? b.place_name.trim().slice(0, 40) : ""; if (!name) return c.json({ error: "Ponle un nombre a este lugar." }, 400); lat = b.lat; lng = b.lng;
+    const l = await c.env.DB.prepare("SELECT lat,lng FROM last_location WHERE user_id = ?").bind(to).first<{ lat: number; lng: number }>();
+    if (l && distM(l.lat, l.lng, lat, lng) <= 150) armed = 0; // ya está ahí: se abre la próxima vez que llegue
+  } else if (b.kind === "date") { if (!Number.isFinite(b.open_at) || b.open_at <= now() || b.open_at > now() + 5 * 366 * 86400_000) return c.json({ error: "Elige una fecha y hora que todavía no pasaron." }, 400); openAt = Math.round(b.open_at); }
+  else return c.json({ error: "falta elegir cuándo se abre" }, 400);
+  await c.env.DB.prepare("INSERT INTO capsules (id,couple_id,from_id,to_id,kind,text,photo,audio,postcard,lat,lng,radius,place_name,icon,open_at,armed,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,100,?,?,?,?,?)").bind(kid, cid, id, to, b.kind, text, media.photo, media.audio, media.postcard, lat, lng, name, icon, openAt, armed, now()).run();
+  return c.json({ id: kid, waits: armed === 0 });
+});
+async function capFor(c: { env: Env }, kid: string, me: string) {
+  const r = await c.env.DB.prepare("SELECT * FROM capsules WHERE id = ?").bind(kid).first<CapRow>();
+  return r && (r.from_id === me || (r.to_id === me && r.unlocked_at)) ? r : null;
+}
+app.get("/api/capsules/:id", async (c) => { const r = await capFor(c, c.req.param("id"), c.get("userId")); return r ? c.json({ capsule: capOut(r, c.get("userId"), true) }) : c.json({ error: "no encontrada" }, 404); });
+app.post("/api/capsules/:id/open", async (c) => {
+  const id = c.get("userId"); const r = await capFor(c, c.req.param("id"), id); if (!r || r.to_id !== id) return c.json({ error: "no encontrada" }, 404);
+  const u = await c.env.DB.prepare("UPDATE capsules SET opened_at = ? WHERE id = ? AND opened_at IS NULL").bind(now(), r.id).run();
+  if (u.meta.changes) { const n = await nameOf(c, id); c.executionCtx.waitUntil(Promise.allSettled([notifyPartner(c, id, { type: "capsule_open", id: r.id }), pushToUserAs(c.env, r.from_id, "capsule", "msg", `💌 ${n} abrió tu cápsula`, r.kind === "place" ? `La encontró en ${r.place_name}.` : "La leyó recién.")])); }
+  return c.json({ ok: true });
+});
+app.delete("/api/capsules/:id", async (c) => {
+  const id = c.get("userId"); const r = await c.env.DB.prepare("DELETE FROM capsules WHERE id = ? AND from_id = ? AND unlocked_at IS NULL RETURNING *").bind(c.req.param("id"), id).first<CapRow>();
+  if (!r) return c.json({ error: "Ya la encontró: no se puede borrar." }, 409);
+  for (const m of [r.photo, r.audio, r.postcard]) if (m && c.env.PHOTOS) c.executionCtx.waitUntil(c.env.PHOTOS.delete(`capsule/${r.couple_id}/${m}`));
+  return c.json({ ok: true });
+});
+const SCENES: Record<string, string> = { casa: "in front of a cozy little house with a garden", cafe: "at an outdoor cafe table with two coffee cups", restaurante: "at a candle-lit restaurant terrace", parque: "in a leafy park with tall trees", playa: "on a sandy river beach", gym: "outside a small neighborhood gym", trabajo: "outside a small office building", estudio: "outside a university building", compras: "on a lively shopping street", cine: "in front of an old cinema with a lit marquee", iglesia: "in front of a small-town church square", helado: "in front of an ice cream shop", avion: "at a small airport watching a plane take off", planta: "in a blooming botanical garden" };
+app.post("/api/capsules/postcard", async (c) => {
+  if (!c.env.PHOTOS || !c.env.AI) return c.json({ error: "las postales no están habilitadas" }, 503);
+  const id = c.get("userId"); const cid = await coupleOf(c, id); if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
+  const b = await c.req.json<{ photo?: string | null; icon?: string; hour?: number }>().catch(() => ({} as { photo?: string | null; icon?: string; hour?: number })); const day = new Date().toISOString().slice(0, 10);
+  const q = await c.env.DB.prepare("INSERT INTO capsule_ai (couple_id,day,n) VALUES (?,?,1) ON CONFLICT(couple_id,day) DO UPDATE SET n = n + 1 WHERE n < ? RETURNING n").bind(cid, day, CAP_AI_DAY).first();
+  if (!q) return c.json({ error: "límite diario" }, 429);
+  try {
+    const pets = await c.env.PHOTOS.get("ai/pets.jpg"); if (!pets) throw new Error("falta la referencia");
+    const own = b.photo && MID.test(b.photo) ? await c.env.PHOTOS.get(`capsule/${cid}/${b.photo}`) : null; const ph = own?.customMetadata?.by === id ? own : null;
+    const h = Number(b.hour ?? 12); const light = h < 6 || h >= 21 ? "at night under the stars with warm lights" : h < 9 ? "at sunrise with soft pink light" : h >= 18 ? "at golden sunset" : "on a bright sunny day";
+    const where = ph ? "in the exact place shown in image 1, keeping its real buildings, landscape and layout recognizable" : (SCENES[b.icon ?? ""] ?? "on a grassy riverbank with a wide calm river");
+    const f = new FormData(); f.append("prompt", `Vintage travel postcard illustration, soft 3D animated film style. The two animals from image 0, a brown sea lion and a white bull terrier with a red collar, sit side by side as best friends ${where}, ${light}. Keep both animals looking exactly like image 0. Only these two characters, no people, no text, no letters, no frame.`);
+    f.append("width", "1024"); f.append("height", "768"); f.append("input_image_0", new Blob([await pets.arrayBuffer()], { type: "image/jpeg" }), "pets.jpg"); if (ph) f.append("input_image_1", new Blob([await ph.arrayBuffer()], { type: "image/jpeg" }), "place.jpg");
+    const body = new Response(f); const r = await c.env.AI.run("@cf/black-forest-labs/flux-2-klein-4b", { multipart: { body: body.body, contentType: body.headers.get("content-type") } });
+    if (!r?.image) throw new Error("sin imagen"); const buf = Uint8Array.from(atob(r.image), (x) => x.charCodeAt(0));
+    const mid = randomToken(12); await c.env.PHOTOS.put(`capsule/${cid}/${mid}`, buf, { httpMetadata: { contentType: buf[0] === 0x89 ? "image/png" : "image/jpeg" }, customMetadata: { by: id } });
+    return c.json({ id: mid });
+  } catch (e) { console.warn("postal", String(e)); await c.env.DB.prepare("UPDATE capsule_ai SET n = n - 1 WHERE couple_id = ? AND day = ?").bind(cid, day).run(); return c.json({ error: "no se pudo dibujar" }, 502); }
+});
+
+export default { fetch: app.fetch, scheduled: (_e: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) => { ctx.waitUntil(fireDateReminders(env)); ctx.waitUntil(sweepCapsules(env)); } };

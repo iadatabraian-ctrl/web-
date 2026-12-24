@@ -1,0 +1,24 @@
+// Prueba de cápsulas contra `wrangler dev` local (con --test-scheduled).
+const B = process.env.API ?? "http://localhost:8787";
+const j = async (m: string, p: string, body?: unknown, t?: string) => { const r = await fetch(B + p, { method: m, headers: { "content-type": "application/json", ...(t ? { authorization: `Bearer ${t}` } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { s: r.status, b: (await r.json().catch(() => null)) as any }; };
+const ok = (n: string, c: boolean, x?: unknown) => { console.log(c ? "OK  " : "FAIL", n, c ? "" : JSON.stringify(x)); if (!c) process.exitCode = 1; };
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)); const s = Date.now();
+const reg = async (n: string) => (await j("POST", "/auth/register", { email: `${n}${s}@t.com`, name: n, password: "password1" })).b.token as string;
+const a = await reg("Ana"), b = await reg("Bea"), z = await reg("Zoe"); const code = (await j("POST", "/api/invite", {}, a)).b.code; await j("POST", "/api/join", { code }, b); await j("PUT", "/api/sharing", { enabled: true }, b);
+const at = (d: number) => ({ lat: -31.38 + d / 111320, lng: -57.96, accuracy: 10, battery: 50 }); const loc = (d: number) => j("POST", "/api/location", at(d), b);
+const up = async (ct: string, t: string) => { const r = await fetch(B + "/api/capsules/media", { method: "POST", headers: { "content-type": ct, authorization: `Bearer ${t}` }, body: new Uint8Array([1, 2, 3, 4]) }); return { s: r.status, id: ((await r.json()) as any).id as string }; };
+const get = async (id: string, t: string) => (await fetch(`${B}/capmedia/${id}?t=${t}`)).status;
+await loc(5000); await wait(300); const ph = await up("image/jpeg", a); ok("sube foto", ph.s === 200); ok("rechaza otro tipo", (await up("text/html", a)).s === 400);
+const cap = { kind: "place", place_name: "Costanera", icon: "playa", lat: -31.38, lng: -57.96, text: "hola", photo: ph.id };
+ok("vacía rechazada", (await j("POST", "/api/capsules", { ...cap, text: " ", photo: null }, a)).s === 400); ok("archivo ajeno rechazado", (await j("POST", "/api/capsules", { ...cap, place_name: "X" }, b)).s === 400);
+const c = await j("POST", "/api/capsules", cap, a); ok("crea", c.s === 200 && c.b.waits === false, c); const id = c.b.id;
+ok("quien la escribió la ve", (await j("GET", "/api/capsules", undefined, a)).b.capsules.length === 1); ok("cerrada: no aparece en la lista de la otra persona", (await j("GET", "/api/capsules", undefined, b)).b.capsules.length === 0);
+ok("cerrada: 404 por id", (await j("GET", `/api/capsules/${id}`, undefined, b)).s === 404); ok("cerrada: 404 al abrir", (await j("POST", `/api/capsules/${id}/open`, {}, b)).s === 404); ok("cerrada: 404 el archivo", (await get(ph.id, b)) === 404); ok("la foto propia sí", (await get(ph.id, a)) === 200);
+await loc(60); await wait(300); ok("recién llegó: todavía no", (await j("GET", "/api/capsules", undefined, b)).b.capsules.length === 0); await loc(500); await wait(200); await loc(50); await wait(1500); await loc(50); await wait(300); ok("salió y volvió: cuenta de nuevo", (await j("GET", "/api/capsules", undefined, b)).b.capsules.length === 0);
+await wait(20500); await loc(40); await wait(500); const L = (await j("GET", "/api/capsules", undefined, b)).b.capsules; ok("20 s en el lugar: se abre", L.length === 1 && L[0].text === undefined && L[0].mine === false, L);
+ok("contenido disponible", (await j("GET", `/api/capsules/${id}`, undefined, b)).b.capsule?.text === "hola"); ok("archivo disponible", (await get(ph.id, b)) === 200); ok("otra persona no", (await get(ph.id, z)) === 404 && (await j("GET", `/api/capsules/${id}`, undefined, z)).s === 404);
+ok("ya encontrada no se borra", (await j("DELETE", `/api/capsules/${id}`, undefined, a)).s === 409); await j("POST", `/api/capsules/${id}/open`, {}, b); await wait(300); ok("quien la escribió se entera", !!(await j("GET", "/api/capsules", undefined, a)).b.capsules[0].opened_at);
+const inb = (await j("GET", "/api/inbox", undefined, b)).b; ok("un solo aviso", JSON.stringify(inb).split("te dejó algo aquí").length === 2, inb);
+const c2 = await j("POST", "/api/capsules", { ...cap, photo: null }, a); ok("ya está ahí: espera", c2.b.waits === true); await loc(30); await wait(300); await loc(400); await wait(300); await loc(30); await wait(300); ok("borrar cerrada", (await j("DELETE", `/api/capsules/${c2.b.id}`, undefined, a)).s === 200);
+ok("fecha pasada rechazada", (await j("POST", "/api/capsules", { kind: "date", text: "x", open_at: s - 1 }, a)).s === 400); await j("POST", "/api/capsules", { kind: "date", text: "x", icon: "regalo", open_at: Date.now() + 1500 }, a); await wait(1800); await fetch(B + "/__scheduled?cron=*"); await wait(600); ok("fecha: se abre sola", (await j("GET", "/api/capsules", undefined, b)).b.capsules.length === 2);
+ok("postal sin IA: 503", (await j("POST", "/api/capsules/postcard", {}, a)).s === 503);
