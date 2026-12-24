@@ -1641,12 +1641,28 @@ async function markSeen(id: string) { openedSnaps.add(id); saveOpened(); const r
 async function loadSnaps() {
   for (const id of [...openedSnaps]) await markSeen(id);
   const q = await call<any>("GET", "/api/snaps"); if (q.status !== 200 || !Array.isArray(q.data?.snaps)) return;
-  S.snaps = q.data.snaps; paintSnap();
+  S.snaps = q.data.snaps; paintSnap(); void loadThumbs();
 }
+// Fotos sin abrir, bajadas para la miniatura (bajarlas no las da por vistas). Se sueltan cuando ya no hacen falta.
+const snapUrl = new Map<string, string>();
+const sentWait = () => (S.snaps ?? []).filter((x) => x.mine && !x.seen);
+const cornerSnaps = () => { const n = newSnaps(); return n.length ? n : sentWait().slice(-1); };
+async function getSnap(id: string) { // url local, "" si ya no existe
+  const had = snapUrl.get(id); if (had) return had;
+  const r = await fetch(`${API}/snap/${id}?t=${encodeURIComponent(getToken() ?? "")}`); if (r.status === 404) return ""; if (!r.ok) throw new Error("snap");
+  const b = await r.blob(); const again = snapUrl.get(id); if (again) return again; const u = URL.createObjectURL(b); snapUrl.set(id, u); return u;
+}
+async function loadThumbs() {
+  const l = cornerSnaps().slice(0, 2); for (const [id, u] of snapUrl) if (id !== openId && !(S.snaps ?? []).some((x) => x.id === id && !x.seen)) { URL.revokeObjectURL(u); snapUrl.delete(id); }
+  for (const x of l) if (!snapUrl.has(x.id)) { try { if (await getSnap(x.id)) paintSnap(); } catch { } }
+}
+let openId = "";
 function snapChip() {
-  const n = newSnaps().length, sent = (S.snaps ?? []).filter((x) => x.mine).pop();
-  if (n) return `<button class="snc new" id="snc" data-act="snap-open" aria-label="Ver ${n === 1 ? "la foto" : n + " fotos"}"><i></i><span><img src="icons/${ptAnimal()}_cam.png" alt=""></span>${n > 1 ? `<em>${n}</em>` : ""}</button>`;
-  return `<button class="snc" id="snc" data-act="snap-cam" aria-label="Mandar una foto para ver una vez"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M12 9v6M9 12h6"/></svg></span>${sent ? `<em class="st">${sent.react || (sent.seen ? "✓✓" : "✓")}</em>` : ""}</button>`;
+  const nw = newSnaps().length, l = cornerSnaps(), sent = (S.snaps ?? []).filter((x) => x.mine).pop();
+  const pic = (x: Snap | undefined, c: string) => x ? `<span class="${c}">${snapUrl.has(x.id) ? `<img src="${snapUrl.get(x.id)}" alt="">` : ""}</span>` : "";
+  const th = l.length ? `<button class="snt${nw ? " new" : ""}" data-act="snap-open" aria-label="${nw ? "Ver la foto que te mandaron" : "Ver la foto que mandaste"}">${pic(l[1], "b")}${pic(l[0], "f")}<em>${nw ? nw : "✓"}</em></button>` : "";
+  const st = !l.length && sent ? `<em class="st">${sent.react || "✓✓"}</em>` : "";
+  return `<div class="snc" id="snc">${th}<button class="snadd${l.length ? " sm" : ""}" data-act="snap-cam" aria-label="Mandar una instantánea"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M12 9v6M9 12h6"/></svg>${l.length ? "" : "<b>Instantánea</b>"}${st}</button></div>`;
 }
 // Se actualizan solo la esquina del chat y el globito de mensajes: no se redibuja lo que se está escribiendo.
 function paintSnap() {
@@ -1654,7 +1670,7 @@ function paintSnap() {
   const b = document.querySelector<HTMLElement>('.bellb[data-act="open-inbox"]'); if (b) { b.querySelector(".ubadge")?.remove(); b.insertAdjacentHTML("beforeend", chatBadge()); }
 }
 const chatBadge = () => { const n = S.unread + newSnaps().length; return n > 0 ? `<i class="ubadge">${n > 9 ? "9+" : n}</i>` : ""; };
-function snapCardEl() { $("snap")?.remove(); const el = document.createElement("div"); el.id = "snap"; el.className = "snapv"; root.appendChild(el); return el; }
+function snapCardEl() { ($("snap") as any)?.onclose?.(); $("snap")?.remove(); const el = document.createElement("div"); el.id = "snap"; el.className = "snapv"; root.appendChild(el); return el; }
 async function snapPreview(f: File) {
   let blob: Blob; try { blob = await shrinkImage(f); } catch { toast("No se pudo leer la foto"); return; }
   const url = URL.createObjectURL(blob), el = snapCardEl(); let busy = false;
@@ -1663,26 +1679,27 @@ async function snapPreview(f: File) {
     const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]"); if (!k || busy) return; if (k.dataset.k === "no") { el.remove(); URL.revokeObjectURL(url); return; }
     busy = true; k.textContent = "Enviando…"; const c = new AbortController(), to = setTimeout(() => c.abort(), 60_000); let ok = false;
     try { ok = (await fetch(`${API}/api/snap`, { method: "POST", signal: c.signal, headers: { Authorization: `Bearer ${getToken()}`, "Content-Type": "image/jpeg" }, body: blob })).ok; } catch { } clearTimeout(to);
-    if (ok) { el.remove(); URL.revokeObjectURL(url); void loadSnaps(); toast("Foto enviada", myAnimal() + "_cam"); } else { busy = false; k.textContent = "Reintentar"; const p = el.querySelector("p"); if (p) p.textContent = "No se pudo enviar. Revisa tu internet."; }
+    if (ok) { el.classList.add("snout"); setTimeout(() => { el.remove(); URL.revokeObjectURL(url); }, 380); void loadSnaps(); if (!$("snc")) toast("Instantánea enviada", myAnimal() + "_cam"); } else { busy = false; k.textContent = "Reintentar"; const p = el.querySelector("p"); if (p) p.textContent = "No se pudo enviar. Revisa tu internet."; }
   });
 }
-// La foto se baja entera antes de darla por vista: si se corta internet, no se pierde.
+// Al abrir una recibida se da por vista y se borra del servidor; la propia se puede mirar mientras no la abran.
 async function openSnap() {
-  const x = newSnaps()[0]; if (!x) return; const el = snapCardEl(); let url = "";
+  const x = cornerSnaps()[0]; if (!x || openId) return; const el = snapCardEl(); openId = x.id; let ready = false;
   el.innerHTML = `<div class="sncard"><div class="snw"></div></div>`;
-  const close = () => { el.remove(); if (url) URL.revokeObjectURL(url); paintSnap(); };
+  const close = () => { el.remove(); openId = ""; if (ready && !x.mine) { const u = snapUrl.get(x.id); if (u) URL.revokeObjectURL(u); snapUrl.delete(x.id); } paintSnap(); void loadThumbs(); };
+  (el as any).onclose = close;
   el.addEventListener("click", (e) => {
     const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]")?.dataset.k;
     if (k === "cam") { close(); $("snapCam")?.click(); return; }
-    if (k && url) { el.style.pointerEvents = "none"; void call("POST", `/api/snap/${x.id}/react`, { e: k }).then((r) => { if (r.status !== 200) toast("No se pudo enviar la reacción"); }); for (let i = 0; i < 7; i++) { const s = document.createElement("i"); s.className = "snfly"; s.textContent = k; s.style.cssText = `left:${22 + i * 9}%;animation-delay:${i * 50}ms;font-size:${24 + (i * 7) % 18}px`; el.appendChild(s); } setTimeout(() => { close(); if (newSnaps().length) void openSnap(); }, 850); return; }
-    close(); if (url && newSnaps().length) void openSnap();
+    if (k && ready) { el.style.pointerEvents = "none"; void call("POST", `/api/snap/${x.id}/react`, { e: k }).then((r) => { if (r.status !== 200) toast("No se pudo enviar la reacción"); }); for (let i = 0; i < 7; i++) { const s = document.createElement("i"); s.className = "snfly"; s.textContent = k; s.style.cssText = `left:${22 + i * 9}%;animation-delay:${i * 50}ms;font-size:${24 + (i * 7) % 18}px`; el.appendChild(s); } setTimeout(() => { if (!el.isConnected) return; close(); if (newSnaps().length) void openSnap(); }, 850); return; }
+    close(); if (ready && !x.mine && newSnaps().length) void openSnap();
   });
   try {
-    const r = await fetch(`${API}/snap/${x.id}?t=${encodeURIComponent(getToken() ?? "")}`);
-    if (r.status === 404) { close(); toast("Esa foto ya no está"); void loadSnaps(); return; } if (!r.ok) throw 0;
-    const u = URL.createObjectURL(await r.blob()); if (!el.isConnected) { URL.revokeObjectURL(u); return; } url = u;
-    el.innerHTML = `<div class="sncard"><img src="${url}" alt="Foto de ${esc(S.partner?.name ?? "la otra persona")}"></div><div class="snre">${REACTS.map((e) => `<button data-k="${e}">${e}</button>`).join("")}<button class="snb" data-k="cam" aria-label="Responder con otra foto">${SVG.plus}</button></div>`;
-    void markSeen(x.id); paintSnap();
+    const url = await getSnap(x.id); if (!el.isConnected) return;
+    if (!url) { close(); toast(x.mine ? "Ya la vio" : "Esa foto ya no está"); void loadSnaps(); return; } ready = true;
+    const name = esc(S.partner?.name ?? "La otra persona");
+    el.innerHTML = `<div class="sncard"><img src="${url}" alt="Instantánea"></div>${x.mine ? `<p>${name} todavía no la abrió</p>` : `<div class="snre">${REACTS.map((e) => `<button data-k="${e}">${e}</button>`).join("")}<button class="snb" data-k="cam" aria-label="Responder con otra foto">${SVG.plus}</button></div>`}`;
+    if (!x.mine) { void markSeen(x.id); paintSnap(); }
   } catch { if (el.isConnected) { close(); toast("Sin internet. La foto sigue ahí."); } }
 }
 function plansOverlay() {
@@ -2532,7 +2549,7 @@ document.addEventListener("focusin", (e) => {
 // Botón/gesto "atrás" de Android: cierra lo que esté arriba; si no hay nada, vuelve al mapa; en el mapa minimiza (no cierra) la app.
 const tabHist: string[] = [];
 function handleBack() {
-  const full = $("party") ?? $("hugfx") ?? $("snap"); if (full) { full.remove(); return; }
+  const full = $("party") ?? $("hugfx") ?? $("snap"); if (full) { if ((full as any).onclose) (full as any).onclose(); else full.remove(); return; }
   const stage = $("stage");
   if (S.view === "app" && stage) {
     const vw = document.querySelector<HTMLElement>('.viewer [data-act="viewer-close"]'); if (vw) { vw.click(); return; }
