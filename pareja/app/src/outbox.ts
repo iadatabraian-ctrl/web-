@@ -31,7 +31,7 @@ export async function add(p: Omit<Pend, "who" | "at">) {
 export async function edit(id: string, d: Partial<Pend>) {
   const p = pendingOf(id); if (!p) return;
   if (d.photos) { const keep = new Set(d.photos.map((x) => x.id)); const out = p.photos.filter((x) => x.sent && !keep.has(x.id)).map((x) => x.id); if (out.length) p.kill = [...(p.kill ?? []), ...out]; }
-  Object.assign(p, d); if (p.tried && ("title" in d || "note" in d || "lat" in d)) p.dirty = true; p.err = undefined; await put(p); changed(); void flush();
+  Object.assign(p, d); if (p.tried && ("title" in d || "note" in d || "taken_at" in d || "lat" in d)) p.dirty = true; p.err = undefined; await put(p); changed(); void flush();
 }
 // Eliminar algo que está en la cola: si el servidor pudo haberlo recibido, la baja también queda en la cola.
 export async function drop(id: string) {
@@ -62,7 +62,7 @@ export async function flush() {
       const failed = new Set<string>(); let n = 0;
       for (; ;) { // se vuelve a mirar después de cada paso: en el medio pudieron editarlo, borrarlo o sumarle fotos
         if (p.del) break;
-        if (p.dirty) { p.dirty = false; const r = mine(await call<any>("PUT", "/api/outings/" + p.id, { title: p.title, note: p.note, lat: p.lat ?? undefined, lng: p.lng ?? undefined }, T).then((x) => { if (x.status !== 200) p!.dirty = true; return x; })); net(r.status); if (r.status !== 200) { p.dirty = false; bad = r.status === 404 ? "El momento ya no existe" : r.data?.error ?? "No se pudo editar"; } any = true; await put(p); continue; }
+        if (p.dirty) { p.dirty = false; const r = mine(await call<any>("PUT", "/api/outings/" + p.id, { title: p.title, note: p.note, taken_at: p.taken_at, lat: p.lat ?? undefined, lng: p.lng ?? undefined }, T).then((x) => { if (x.status !== 200) p!.dirty = true; return x; })); net(r.status); if (r.status !== 200) { p.dirty = false; bad = r.status === 404 ? "El momento ya no existe" : r.data?.error ?? "No se pudo editar"; } any = true; await put(p); continue; }
         const k = p.kill?.[0]; if (k) { const r = mine(await call<any>("DELETE", "/api/photos/" + k, undefined, T)); net(r.status); p.kill = p.kill!.filter((x) => x !== k); any = true; await put(p); continue; }
         const ph = p.photos.find((x) => !failed.has(x.id)); if (!ph) break;
         const total = n + p.photos.length - failed.size; n++; prog = total > 1 ? `Subiendo ${n} de ${total}` : "Subiendo"; ticked(); let st = 0;

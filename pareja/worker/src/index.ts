@@ -923,14 +923,14 @@ app.put("/api/outings/:id", async (c) => {
   const cid = await coupleOf(c, c.get("userId"));
   if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
   const oid = c.req.param("id");
-  const b = await c.req.json<{ title?: string; note?: string; lat?: number; lng?: number }>();
+  const b = await c.req.json<{ title?: string; note?: string; taken_at?: number; lat?: number; lng?: number }>();
   if (!b.title) return c.json({ error: "falta título" }, 400);
   const own = await c.env.DB.prepare("SELECT 1 FROM outings WHERE id = ? AND couple_id = ?").bind(oid, cid).first();
   if (!own) return c.json({ error: "no encontrada" }, 404);
   const lat = typeof b.lat === "number" && Math.abs(b.lat) <= 90 ? b.lat : null;
   const lng = typeof b.lng === "number" && Math.abs(b.lng) <= 180 ? b.lng : null;
-  await c.env.DB.prepare("UPDATE outings SET title = ?, note = ?, lat = ?, lng = ? WHERE id = ? AND couple_id = ?")
-    .bind(b.title.trim().slice(0, 80), (b.note ?? "").trim().slice(0, 300), lat, lng, oid, cid).run();
+  await c.env.DB.prepare("UPDATE outings SET title = ?, note = ?, taken_at = COALESCE(?, taken_at), lat = ?, lng = ? WHERE id = ? AND couple_id = ?")
+    .bind(b.title.trim().slice(0, 80), (b.note ?? "").trim().slice(0, 300), typeof b.taken_at === "number" && b.taken_at > 0 && b.taken_at < 4102444800000 ? Math.round(b.taken_at) : null, lat, lng, oid, cid).run(); // sin fecha (versiones viejas) se conserva la que tenía
   return c.json({ ok: true });
 });
 app.post("/api/photos/:id/cover", async (c) => {

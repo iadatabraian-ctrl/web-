@@ -1721,7 +1721,7 @@ async function loadOutings() {
 }
 // Lo publicado más lo que todavía espera internet, en una sola lista.
 function allOutings(): Outing[] {
-  const l = (S.outings ?? []).filter((o) => !isGone(o.id)).map((o) => { const p = pendingOf(o.id); return p ? { ...o, ...(p.dirty ? { title: p.title, note: p.note, lat: p.lat, lng: p.lng } : {}), pend: true, cover: o.cover ?? p.photos[0]?.id ?? null, photo_count: o.photo_count + p.photos.length } : o; });
+  const l = (S.outings ?? []).filter((o) => !isGone(o.id)).map((o) => { const p = pendingOf(o.id); return p ? { ...o, ...(p.dirty ? { title: p.title, note: p.note, taken_at: p.taken_at, lat: p.lat, lng: p.lng } : {}), pend: true, cover: o.cover ?? p.photos[0]?.id ?? null, photo_count: o.photo_count + p.photos.length } : o; });
   for (const p of pending()) if (!l.some((o) => o.id === p.id)) { if (p.posted && !p.photos.length) continue; l.push({ id: p.id, pend: true, title: p.title || "Momento", note: p.note, taken_at: p.taken_at, lat: p.lat, lng: p.lng, cover: p.photos[0]?.id ?? null, photo_count: p.photos.length }); }
   return l.sort((a, b) => b.taken_at - a.taken_at);
 }
@@ -1909,7 +1909,7 @@ async function confirmImport() {
   }
   S.imp = null; renderTab(); celebrate(failed ? `Listo, ${failed} ${failed === 1 ? "foto falló" : "fotos fallaron"}` : savedTx());
 }
-function nowLocal() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
+function nowLocal(ms = Date.now()) { const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
 function addOutingOverlay() {
   const ed = S.editOuting;
   // En edición no mostramos el selector de foto (las fotos se gestionan aparte).
@@ -1921,7 +1921,7 @@ function addOutingOverlay() {
     <div style="font-size:19px;font-weight:800">${ed ? "Editar momento" : "Nuevo momento"}</div>
     <input class="field" id="outTitle" placeholder="Título (Tarde de café, Cena…)" maxlength="80" value="${ed ? esc(ed.title) : ""}">
     <textarea class="field" id="outNote" placeholder="Una nota (opcional)" maxlength="300">${ed && ed.note ? esc(ed.note) : ""}</textarea>
-    ${!ed ? `<div style="font-size:12.5px;color:#8A8065;margin-bottom:-4px">Fecha y hora</div><input class="field" type="datetime-local" id="outWhen" value="${nowLocal()}">` : ""}
+    <div style="font-size:12.5px;color:#8A8065;margin-bottom:-4px">Fecha y hora</div><input class="field" type="datetime-local" id="outWhen" value="${nowLocal(ed ? ed.taken_at : undefined)}">
     ${!ed && S.camPhoto ? `<img class="campv" id="camPv" alt="">` : ""}
     ${photoRow}
     ${addrSearchHtml()}
@@ -2299,16 +2299,18 @@ async function saveOuting() {
 }
 async function updateOuting() {
   const ed = S.editOuting; if (!ed) return;
-  const title = (($("outTitle") as HTMLInputElement)?.value || "").trim();
+  const whenV = ($("outWhen") as HTMLInputElement | null)?.value, w = whenV && whenV !== nowLocal(ed.taken_at) ? new Date(whenV).getTime() : NaN, taken_at = isFinite(w) ? w : ed.taken_at;
+  let title = (($("outTitle") as HTMLInputElement)?.value || "").trim();
   const note = (($("outNote") as HTMLTextAreaElement)?.value || "").trim();
   const msg = $("outMsg");
   if (!title) { if (msg) msg.textContent = "Pon un título."; return; }
+  if (title === "Momento del " + fmtDay(ed.taken_at)) title = "Momento del " + fmtDay(taken_at); // el título automático sigue a la fecha
   if (S.busy) return; S.busy = true;
   if (msg) msg.textContent = "Guardando…";
   const pos = S.newOutingPos ?? (ed.lat != null ? { lat: ed.lat, lng: ed.lng! } : S.myPos);
   const pq = pendingOf(ed.id);
-  if (pq) await editPend(ed.id, { title, note, lat: pos?.lat ?? null, lng: pos?.lng ?? null });
-  const r = pq ? { status: 200, data: null as any } : await call<any>("PUT", "/api/outings/" + ed.id, { title, note, lat: pos?.lat, lng: pos?.lng });
+  if (pq) await editPend(ed.id, { title, note, taken_at, lat: pos?.lat ?? null, lng: pos?.lng ?? null });
+  const r = pq ? { status: 200, data: null as any } : await call<any>("PUT", "/api/outings/" + ed.id, { title, note, taken_at, lat: pos?.lat, lng: pos?.lng });
   S.busy = false;
   if (r.status === 200) { S.editOuting = null; S.newOutingPos = null; await loadOutings(); renderTab(); celebrate("Momento actualizado"); }
   else if (msg) msg.textContent = r.data?.error ?? "No se pudo.";
