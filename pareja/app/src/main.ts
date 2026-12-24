@@ -86,7 +86,7 @@ type DateItem = { id: string; title: string; icon: string; date: string; time: s
 type Outing = { pend?: boolean; id: string; title: string; note: string | null; taken_at: number; cover: string | null; photo_count: number; lat?: number | null; lng?: number | null };
 
 const S = {
-  emojiOpen: false, weather: null as any, plans: null as Plan[] | null, plansOpen: false, planPick: "" as string, planForm: null as null | { title: string; cat: string; place: string; date: string; time: string; note: string },
+  emojiOpen: false, plans: null as Plan[] | null, plansOpen: false, planPick: "" as string, planForm: null as null | { title: string; cat: string; place: string; date: string; time: string; note: string },
   view: "auth" as "auth" | "app",
   who: "" as string,
   tab: "mapa" as "mapa" | "salidas" | "fechas" | "nosotros",
@@ -533,7 +533,7 @@ function appView() {
   hydrateCache();
   paintOffline();
   renderTab();
-  loadPlaces(); loadTogether(); loadOutings(); loadWeather(); loadPlans(); loadDates(); loadSnaps();
+  loadPlaces(); loadTogether(); loadOutings(); loadPlans(); loadDates(); loadSnaps();
   void initOutbox(S.who, () => { if (S.tab === "salidas") bgRender(); }, async () => { await loadOutings(); const o = S.detailOuting; if (o) { const f = allOutings().find((x) => x.id === o.id); if (f) S.detailOuting = f; } }, paintQueue);
   window.setTimeout(() => { if (S.view === "app") (petScene ??= new PetScene()).preload(); }, 2500);
   if (S.partner) { tick(); connectWs(); S.poll = window.setInterval(tick, 60000); }
@@ -541,7 +541,7 @@ function appView() {
 
 const TABS = ["mapa", "salidas", "fechas", "nosotros"];
 function killMap(k: "map" | "outMap" | "memMap") { if (S[k]) { try { S[k].remove(); } catch { } S[k] = null; } }
-// Datos que llegan solos (red, cola, clima…): no se redibuja encima de alguien que está escribiendo o eligiendo; al cerrar la hoja se ve lo nuevo.
+// Datos que llegan solos (red, cola…): no se redibuja encima de alguien que está escribiendo o eligiendo; al cerrar la hoja se ve lo nuevo.
 function bgRender() {
   if (S.view !== "app" || S.addOuting || S.editOuting || S.imp || S.viewer || S.momAdd || S.addPlace || S.editPlace || S.dateForm || S.planForm || S.inbox || S.confirmDel) return;
   const a = document.activeElement as HTMLElement | null; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.closest("#stage")) return;
@@ -1446,7 +1446,7 @@ function fechasScreen() {
   }
   const cal = `<div class="calcard"><div class="calh"><button class="calnav" data-act="cal-prev">‹</button><b>${MESES[S.calM]} ${S.calY}</b><button class="calnav" data-act="cal-next">›</button></div>
     <div class="calwd"><i>L</i><i>M</i><i>X</i><i>J</i><i>V</i><i>S</i><i>D</i></div><div class="calg">${cells}</div></div>`;
-  const row = (d: DateItem, o: Date | null, sub: string) => `<button class="card drow" data-edit-date="${d.id}"><div class="dic">${dIcon(d.icon)}</div><div class="big"><div class="n">${esc(d.title)}</div><div class="m">${sub}</div></div>${o ? fcast(o.getTime()) : ""}${o ? `<span class="dcnt">${daysTxt(daysTo(o))}</span>` : ""}</button>`;
+  const row = (d: DateItem, o: Date | null, sub: string) => `<button class="card drow" data-edit-date="${d.id}"><div class="dic">${dIcon(d.icon)}</div><div class="big"><div class="n">${esc(d.title)}</div><div class="m">${sub}</div></div>${o ? `<span class="dcnt">${daysTxt(daysTo(o))}</span>` : ""}</button>`;
   let list = "";
   if (S.calSel) {
     const dt = parseIso(S.calSel); const ev = all.filter((d) => dateHits(d, S.calSel!));
@@ -1612,33 +1612,6 @@ async function openHist() {
   }
 }
 
-// ---------- Clima (una tarjeta: ahora, por hora y por día) ----------
-const WX: Record<number, [string, string]> = { 0: ["☀️", "Despejado"], 1: ["🌤️", "Casi despejado"], 2: ["⛅", "Parcialmente nublado"], 3: ["☁️", "Nublado"], 45: ["🌫️", "Niebla"], 48: ["🌫️", "Niebla"], 51: ["🌦️", "Llovizna"], 53: ["🌦️", "Llovizna"], 55: ["🌧️", "Llovizna"], 61: ["🌧️", "Lluvia"], 63: ["🌧️", "Lluvia"], 65: ["🌧️", "Lluvia fuerte"], 80: ["🌦️", "Chubascos"], 81: ["🌧️", "Chubascos"], 82: ["⛈️", "Chubascos fuertes"], 95: ["⛈️", "Tormenta"], 96: ["⛈️", "Tormenta"], 99: ["⛈️", "Tormenta"] };
-const wxIc = (c: number) => (WX[c] ?? WX[Math.floor(c / 10) * 10] ?? ["🌡️", ""]);
-async function loadWeather() {
-  const me = personLoc("me") ?? personLoc("pt"); if (!me) return;
-  const pt = personLoc("pt"), apart = pt && personLoc("me") && distM(personLoc("me")!, pt) > 30000;
-  try {
-    const [a, b] = await Promise.all([call<any>("GET", `/api/weather?lat=${me.lat}&lng=${me.lng}`), apart ? call<any>("GET", `/api/weather?lat=${pt!.lat}&lng=${pt!.lng}`) : Promise.resolve(null)]);
-    if (a.status !== 200) return;
-    const nv = { me: a.data, pt: b && b.status === 200 ? b.data : null };
-    const same = JSON.stringify(nv) === JSON.stringify(S.weather); S.weather = nv; if (!same && S.tab === "nosotros") bgRender();
-  } catch { /* sin clima */ }
-}
-// Dibujito del pronóstico, solo donde sirve: junto a un plan o una fecha de los próximos días.
-function wxSvg(c: number, day = 1) {
-  const sun = day ? `<circle cx="12" cy="12" r="5" fill="#FFB92E"/><g stroke="#FFB92E" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M5 5l1.7 1.7M17.3 17.3 19 19M5 19l1.7-1.7M17.3 6.7 19 5"/></g>` : `<path d="M19 14.5A8 8 0 0 1 9.5 5a8 8 0 1 0 9.500 9.500Z" fill="#8C9AD8"/>`;
-  const cl = (f: string, y = 0) => `<path transform="translate(0 ${y})" d="M7 18a4 4 0 0 1-.4-8A5.500 5.500 0 0 1 17 9.300 4.400 4.400 0 0 1 17.500 18Z" fill="${f}"/>`;
-  const dr = `<g stroke="#4C93DB" stroke-width="2" stroke-linecap="round"><path d="M8.500 17.500 7.700 21M12.500 17.500 11.700 21M16.500 17.500 15.700 21"/></g>`;
-  const g = c <= 1 ? sun : c === 2 ? `<g transform="translate(5 -3) scale(.75)">${sun}</g>${cl("#C6D2DD", 1)}` : c < 51 ? cl("#AEBBC8") : c >= 95 ? `${cl("#8492A6", -4)}<path d="m12.500 13-3 4.500h2.500l-1 4 4-5.500h-2.500l1-3Z" fill="#FFB92E"/>` : `${cl("#A3B4C6", -4)}${dr}`;
-  return `<svg class="wxs" viewBox="0 0 24 24" aria-hidden="true">${g}</svg>`;
-}
-function fcast(ts: number): string {
-  const d = S.weather?.me?.daily; if (!d?.time) return ""; const i = d.time.indexOf(isoOf(new Date(ts))); if (i < 0) return "";
-  const pr = d.precipitation_probability_max?.[i] ?? 0;
-  return `<span class="fc" aria-label="${esc(wxIc(d.weather_code[i])[1])}">${wxSvg(d.weather_code[i])}<em>${Math.round(d.temperature_2m_max[i])}°${pr >= 30 ? `<small>${pr}%</small>` : ""}</em></span>`;
-}
-
 // ---------- Planes ----------
 type Plan = { id: string; title: string; cat: string; place_id: string | null; when_ts: number | null; note: string; done: number; done_at: number | null; created_by: string };
 const PCAT: Record<string, [string, string]> = { comer: ["restaurante", "Comer"], salir: ["parque", "Salir"], viaje: ["avion", "Viaje"], peli: ["cine", "Peli"], otro: ["globo", "Otro"] };
@@ -1655,7 +1628,7 @@ function plansCard() {
   const pl = S.plans; if (pl === null) return `<div class="dcd pl"><div class="sk" style="height:96px;border-radius:14px"></div></div>`;
   const pend = pl.filter((p) => !p.done), next = pend[0];
   const body = next ? `<b>${esc(next.title)}</b><span>${next.when_ts ? planWhen(next.when_ts) : "Sin fecha"}</span>` : `<b>Sin planes</b><span>Agreguen el primero</span>`;
-  return `<button class="dcd pl" data-act="${pl.length ? "open-plans" : "plan-new"}"><i class="dut">Planes${pend.length > 1 ? `<em>${pend.length}</em>` : ""}</i><span class="dui">${ICON(next ? PCAT[next.cat]?.[0] ?? "globo" : "globo")}${next?.when_ts ? fcast(next.when_ts) : ""}</span>${body}</button>`;
+  return `<button class="dcd pl" data-act="${pl.length ? "open-plans" : "plan-new"}"><i class="dut">Planes${pend.length > 1 ? `<em>${pend.length}</em>` : ""}</i><span class="dui">${ICON(next ? PCAT[next.cat]?.[0] ?? "globo" : "globo")}</span>${body}</button>`;
 }
 // ---------- INSTANTÁNEAS: foto del momento, se borra sola a las 24 h ----------
 const SNAP_MS = 24 * 3600_000;
@@ -1705,7 +1678,7 @@ function openSnaps() {
 }
 function plansOverlay() {
   const pl = S.plans ?? []; const places = S.places ?? [];
-  const row = (p: Plan) => `<div class="plrow${p.done ? " dn" : ""}${S.planPick === p.id ? " pick" : ""}"><button class="plck" data-act="plan-done" data-id="${p.id}" aria-label="Marcar hecho">${p.done ? "✓" : ""}</button><span class="pli">${ICON(PCAT[p.cat]?.[0] ?? "globo")}</span><div class="plb"><b>${esc(p.title)}</b><span>${[p.when_ts ? planWhen(p.when_ts) : "", p.place_id ? (places.find((x) => x.id === p.place_id)?.name ?? "") : "", p.note].filter(Boolean).map(esc).join(" · ")}</span></div>${p.when_ts && !p.done ? fcast(p.when_ts) : ""}<button class="plx" data-act="plan-del" data-id="${p.id}" aria-label="Borrar">×</button></div>`;
+  const row = (p: Plan) => `<div class="plrow${p.done ? " dn" : ""}${S.planPick === p.id ? " pick" : ""}"><button class="plck" data-act="plan-done" data-id="${p.id}" aria-label="Marcar hecho">${p.done ? "✓" : ""}</button><span class="pli">${ICON(PCAT[p.cat]?.[0] ?? "globo")}</span><div class="plb"><b>${esc(p.title)}</b><span>${[p.when_ts ? planWhen(p.when_ts) : "", p.place_id ? (places.find((x) => x.id === p.place_id)?.name ?? "") : "", p.note].filter(Boolean).map(esc).join(" · ")}</span></div><button class="plx" data-act="plan-del" data-id="${p.id}" aria-label="Borrar">×</button></div>`;
   const next = pl.filter((p) => !p.done && p.when_ts), ideas = pl.filter((p) => !p.done && !p.when_ts), done = pl.filter((p) => p.done);
   const grp = (t: string, a: Plan[]) => a.length ? `<div class="plg">${t}</div>${a.map(row).join("")}` : "";
   const empty = !pl.length ? petEmpty("peek", "Todavía no hay planes", "Anoten lo que tengan ganas de hacer: una peli, una comida, un viaje.") : "";
@@ -1721,11 +1694,9 @@ function readPlanForm() {
   f.title = v("plTitle"); f.place = v("plPlace"); f.date = v("plDate"); f.time = v("plTime"); f.note = v("plNote");
 }
 function planPickToday() {
-  const w = S.weather?.me; const rainy = w ? (w.daily?.precipitation_probability_max?.[0] ?? 0) >= 50 || (w.current?.weather_code ?? 0) >= 51 : false;
-  let pool = (S.plans ?? []).filter((p) => !p.done); if (!pool.length) { toast("Primero agreguen algún plan."); return; }
-  if (rainy) { const indoor = pool.filter((p) => p.cat === "peli" || p.cat === "comer" || p.cat === "otro"); if (indoor.length) pool = indoor; }
+  const pool = (S.plans ?? []).filter((p) => !p.done); if (!pool.length) { toast("Primero agreguen algún plan."); return; }
   const p = pool[Math.floor(Math.random() * pool.length)]; S.planPick = p.id; renderTab();
-  toast(`${p.title}${rainy ? " · hoy llueve, plan de interior" : ""}`, PCAT[p.cat]?.[0] ?? "globo");
+  toast(p.title, PCAT[p.cat]?.[0] ?? "globo");
 }
 
 const dayTxt = (n: number) => n === 1 ? "1 día" : `${n} días`;
@@ -1749,9 +1720,8 @@ function mountScene(stage: HTMLElement) {
   const host = stage.querySelector<HTMLElement>("#petHost");
   if (!host || stage.querySelector(".ovl,.viewer")) { petScene?.stop(); if (host && petScene) host.prepend(petScene.el); return; }
   petScene ??= new PetScene();
-  const c = S.weather?.me?.current?.weather_code ?? 1, h = new Date().getHours();
-  const cloud = c === 0 ? .08 : c === 1 ? .2 : c === 2 ? .45 : .85, rain = c < 51 || (c >= 71 && c < 80) ? 0 : c <= 55 ? .35 : c >= 95 || c === 65 || c === 82 ? 1 : .65;
-  petScene.set({ me: myAnimal(), mood: petMood(), hour: skyHour(), cloud, rain, sleep: (h >= 23 || h < 6) && !seasonFx(new Date()).fire, fx: seasonFx(new Date()) }); // con fuegos artificiales no duermen
+  const h = new Date().getHours(), cloud = [.1, .3, .18, .45, .24, .38, .14][new Date().getDate() % 7]; // nubes decorativas: cambian de un día a otro, no son el clima real
+  petScene.set({ me: myAnimal(), mood: petMood(), hour: skyHour(), cloud, rain: 0, sleep: (h >= 23 || h < 6) && !seasonFx(new Date()).fire, fx: seasonFx(new Date()) }); // con fuegos artificiales no duermen
   host.prepend(petScene.el); petScene.start();
 }
 function nosotrosScreen() {
@@ -1759,11 +1729,9 @@ function nosotrosScreen() {
   const mood = petMood(), a = personLoc("me"), b = personLoc("pt");
   const line = mood === "together" ? "Están juntos ahora" : b ? ptLine().main : `${ptName} no comparte ahora`;
   const far = mood !== "together" && a && b && !/ km| m /.test(line + " ") ? `<span>${mTxt(haversine(a, b))} entre ustedes</span>` : "";
-  const w = S.weather?.me?.current;
   const pend = !net.off && t ? "" : net.off ? `<span>Sin conexión: el tiempo juntos se suma al volver</span>` : "";
   const hero = `<div class="petcard" id="petHost"><div class="petfb"><img src="pets/leon.png" alt=""><img src="pets/terrier.png" alt=""></div>
     <button class="pettop" data-act="open-hist"><span>Tú y ${esc(ptName)}</span><b>${t ? (t.days_total != null ? dayTxt(t.days_total) : segToHM(t.total_seconds)) + " juntos" : "…"}</b>${t && t.days_total != null ? `<span>${segToHM(t.total_seconds)} en total ›</span>` : ""}</button>
-    ${w ? `<div class="petwx">${wxSvg(w.weather_code ?? 0, w.is_day ?? 1)}${Math.round(w.temperature_2m)}°</div>` : ""}
     <div class="petbot"><b>${esc(mood === "together" ? line : b ? `${ptName}: ${line.charAt(0).toLowerCase() + line.slice(1)}` : line)}</b>${far}${pend}</div></div>`;
   const ups = (S.dates ?? []).filter(ours).map((d) => ({ d, o: nextOccur(d) })).filter((x) => x.o).sort((x, y) => x.o!.getTime() - y.o!.getTime())[0];
   return `<div class="screen scroll">${hero}<div class="duos">${snapCard()}${plansCard()}</div>${ups ? nextDateCard(ups.d, ups.o!) : ""}<div style="height:26px"></div></div>`;
