@@ -134,15 +134,19 @@ const GR_FS = `precision highp float;varying vec3 vc;void main(){gl_FragColor=ve
 const PT_VS = `
 attribute vec4 a; uniform vec2 uR; uniform float uT,uK,uD,uT0,uNight; uniform vec2 uC; varying float al; varying vec3 vs; varying float rot;
 void main(){ vec2 p; float s; rot=0.; vs=a.xyz;
-  if(uK<.5){ p=vec2(fract(a.x+sin(uT*.13+a.z*6.28)*.05+uT*.004),mix(.05,.62,fract(a.y+uT*.008*(a.w+.3)))+.012*sin(uT*.8+a.z*20.))*uR; s=mix(2.2,5.5,a.w)*uD*mix(.75,1.6,uNight); al=mix(.5,pow(.5+.5*sin(uT*(1.+a.w)+a.z*30.),3.),uNight); }
+  if(uK>3.5){ float k=fract(a.y+uT*(.035+.035*a.w)); p=vec2(fract(a.x+uT*.012+.05*sin(uT*.7+a.z*20.)*(.5+a.w)),1.04-k)*uR; s=mix(9.,18.,a.z)*uD; al=smoothstep(0.,.08,k)*(1.-smoothstep(.72,.94,k)); rot=uT*(.7+a.w)+a.z*9.; }
+  else if(uK>2.5){ float t=uT-uT0; float k=clamp(t/2.5,0.,1.); float an=a.x*6.283; p=uC+vec2(cos(an),sin(an))*(.35+.65*sqrt(a.y))*uR.x*.21*(1.-pow(1.-k,3.))-vec2(0.,.07*k*k*uR.y); s=mix(6.,12.,a.z)*uD*(1.-.45*k); al=step(0.,t)*(1.-smoothstep(.4,1.,k))*(.72+.28*sin(uT*28.+a.w*40.)); }
+  else if(uK<.5){ p=vec2(fract(a.x+sin(uT*.13+a.z*6.28)*.05+uT*.004),mix(.05,.62,fract(a.y+uT*.008*(a.w+.3)))+.012*sin(uT*.8+a.z*20.))*uR; s=mix(2.2,5.5,a.w)*uD*mix(.75,1.6,uNight); al=mix(.5,pow(.5+.5*sin(uT*(1.+a.w)+a.z*30.),3.),uNight); }
   else { float t=uT-uT0-a.w*.5; float L=uK<1.5?3.4:1.5; float k=clamp(t/L,0.,1.); float an=a.x*6.283; float sp=(.25+a.y)*uR.x*(uK<1.5?.62:.72);
     p=uC+vec2(cos(an),sin(an)*.8+.35)*sp*(1.-pow(1.-k,3.))+vec2(sin(uT*2.+a.z*9.)*8.*uD*k,(uK<1.5?.16*k:-.1*k*k)*uR.y);
     s=(uK<1.5?mix(9.,27.,a.z):mix(2.,6.,a.z))*uD*(1.-.35*k); al=t<0.?0.:smoothstep(0.,.06,k)*(1.-smoothstep(.55,1.,k)); rot=sin(uT*1.6+a.z*12.)*.45; }
   gl_PointSize=s; gl_Position=vec4(p/uR*2.-1.,0.,1.); }`;
 const PT_FS = `
-precision highp float; uniform float uK,uNight; varying float al; varying vec3 vs; varying float rot;
+precision highp float; uniform float uK,uNight; uniform vec3 uCol; varying float al; varying vec3 vs; varying float rot;
 void main(){ vec2 q=gl_PointCoord*2.-1.; q.y=-q.y;
-  if(uK>.5&&uK<1.5){ q=mat2(cos(rot),-sin(rot),sin(rot),cos(rot))*q*1.18; q.y-=.06; float x=abs(q.x); float d=q.x*q.x+pow(q.y*1.12-sqrt(x)*.62,2.); float m=smoothstep(.8,.68,d); vec3 c=mix(vec3(.93,.25,.24),vec3(1.,.56,.55),vs.z); c+=.28*smoothstep(.34,0.,length(q-vec2(-.3,.36))); gl_FragColor=vec4(c,1.)*m*al; }
+  if(uK>3.5){ q=mat2(cos(rot),-sin(rot),sin(rot),cos(rot))*q; q.y/=.45+.55*abs(cos(rot*.6)); float d=length(vec2(q.x,abs(q.y)+.55)); float m=1.-smoothstep(.95,1.06,d); vec3 c=uCol*mix(.72,1.18,vs.z)*mix(1.,.5,uNight); c*=1.-.25*smoothstep(.07,.0,abs(q.y)); gl_FragColor=vec4(c,1.)*m*al; }
+  else if(uK>2.5){ float r=length(q); vec3 c=mix(uCol*uCol,vec3(1.),.55*exp(-r*r*26.)); gl_FragColor=vec4(c,0.)*exp(-r*r*4.)*smoothstep(1.,.6,r)*al*1.5; }
+  else if(uK>.5&&uK<1.5){ q=mat2(cos(rot),-sin(rot),sin(rot),cos(rot))*q*1.18; q.y-=.06; float x=abs(q.x); float d=q.x*q.x+pow(q.y*1.12-sqrt(x)*.62,2.); float m=smoothstep(.8,.68,d); vec3 c=mix(vec3(.93,.25,.24),vec3(1.,.56,.55),vs.z); c+=.28*smoothstep(.34,0.,length(q-vec2(-.3,.36))); gl_FragColor=vec4(c,1.)*m*al; }
   else { float r=length(q); float g=exp(-r*r*4.5)*smoothstep(1.,.7,r); vec3 c=uK<.5?mix(vec3(1.,.98,.86),vec3(.86,1.,.45),uNight):vec3(1.,.83,.5); gl_FragColor=vec4(c,.0)*g*al*(uK<.5?mix(.5,1.,uNight):1.2); } }`;
 // Lluvia y planos simples (sombra, cartel, sobre).
 const RN_VS = `attribute vec4 a;uniform vec2 uR;uniform float uT;varying float al;void main(){float sp=mix(1.1,1.9,a.z);float y=fract(a.y-uT*sp);float L=mix(.018,.045,a.z);vec2 p=vec2(fract(a.x)*1.2-.1-(1.-y)*.05,y*1.1);p+=a.w*vec2(.045,1.)*L;al=mix(.22,.6,a.z)*a.w;gl_Position=vec4(p*2.-1.,0.,1.);}`;
@@ -161,8 +165,19 @@ const TAIL: Record<Spr, number[]> = { leon: [.12, .78, .13, .09], leon_cel: [.14
 type Actor = { base: "leon" | "terrier"; x: number; y: number; s: number; flip: number; bend: number; sq: number; rot: number; head: number; tail: number; cel: number; blink: number; hop: number; zz?: boolean };
 const GY = .185; // altura del piso: deja lugar al texto de abajo
 export type Mood = "together" | "near" | "far";
-export type SceneState = { me: "leon" | "terrier"; mood: Mood; hour: number; cloud: number; rain: number; sleep: boolean };
+export type SceneState = { me: "leon" | "terrier"; mood: Mood; hour: number; cloud: number; rain: number; sleep: boolean; fx?: SeasonFx };
+export type SeasonFx = { season: "verano" | "otono" | "invierno" | "primavera"; xmas: boolean; fire: boolean };
+const TINT = { verano: [[.56, .68, .3], 0], otono: [[.66, .47, .2], .42], invierno: [[.56, .62, .56], .34], primavera: [[.5, .74, .34], .16] } as const;
+const FIRE = [[1, .42, .36], [1, .8, .36], [.45, .85, 1], [.62, 1, .55], [1, .55, .85], [.8, .7, 1]];
+// Época del año en el hemisferio sur, luces de fin de año y fuegos artificiales de las dos medianoches.
+export function seasonFx(d: Date): SeasonFx {
+  const m = d.getMonth() + 1, day = d.getDate(), h = d.getHours(), x = m * 100 + day;
+  const season = x >= 1221 || x < 320 ? "verano" : x < 621 ? "otono" : x < 921 ? "invierno" : "primavera";
+  return { season, xmas: x >= 1208 || x <= 106, fire: (x === 1231 && h >= 21) || (x === 101 && h < 3) || (x === 1224 && h >= 23) || (x === 1225 && h < 2) };
+}
 
+// Guirnalda de luces para las fiestas.
+const garland = () => { const col = ["#FF5B4D", "#FFC93F", "#5BD06B", "#5AB6FF", "#FF8FC2"]; let h = ""; for (let s = 0; s < 2; s++) for (let i = 0; i < 7; i++) { const u = (i + .5) / 7; h += `<i style="left:${(s + u) * 50}%;top:${4 + 120 * u * (1 - u)}px;--c:${col[(s * 7 + i) % 5]};--d:${((i * 7 + s * 3) % 10) / 6}s"></i>`; } return `<div class="gar" aria-hidden="true"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 4Q25 64 50 4Q75 64 100 4" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>${h}</div>`; };
 export class PetScene {
   readonly el = document.createElement("div");
   private bgC = document.createElement("canvas"); private fgC = document.createElement("canvas"); private b!: WebGLRenderingContext; private g!: WebGLRenderingContext;
@@ -171,13 +186,13 @@ export class PetScene {
   private st: SceneState = { me: "leon", mood: "near", hour: 12, cloud: .2, rain: 0, sleep: false }; private pal = palette(12, .2); private moodAt = -9; private meet = false; private from: Mood = "near"; private tapAt = [-99, -99]; private burstAt = -99; private burstC = [.5, .5];
   private still = matchMedia("(prefers-reduced-motion:reduce)").matches;
   constructor() {
-    this.el.className = "petsc"; this.el.append(this.bgC, this.fgC); this.el.insertAdjacentHTML("beforeend", '<div class="pz a" aria-hidden="true"><i>z</i><i>z</i></div><div class="pz b" aria-hidden="true"><i>z</i><i>z</i></div>');
+    this.el.className = "petsc"; this.el.append(this.bgC, this.fgC); this.el.insertAdjacentHTML("beforeend", '<div class="pz a" aria-hidden="true"><i>z</i><i>z</i></div><div class="pz b" aria-hidden="true"><i>z</i><i>z</i></div>' + garland());
     this.el.addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("button,[data-act]")) return; const r = this.el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, t = this.now(); this.tapAt[x < .5 ? 0 : 1] = t; if (this.st.mood === "together") this.tapAt = [t, t]; this.burstAt = t; this.burstC = [x, .5]; navigator.vibrate?.(14); });
     for (const c of [this.bgC, this.fgC]) c.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.ready = false; }); for (const c of [this.bgC, this.fgC]) c.addEventListener("webglcontextrestored", () => { if (this.b?.isContextLost() || this.g?.isContextLost()) return; void this.init().then((ok) => { if (ok && this.el.isConnected) { this.stop(); this.loop(); } }); });
     new ResizeObserver(() => this.size()).observe(this.el);
   }
   private now() { return (performance.now() - this.t0) / 1000; }
-  set(s: SceneState) { if (s.mood !== this.st.mood) { this.from = this.st.mood; this.meet = this.ready && !this.still; if (!this.meet) this.moodAt = -9; } this.st = s; this.el.classList.toggle("slp", s.sleep && s.mood !== "together"); this.pal = palette(s.hour, s.cloud); this.bgAt = 0; }
+  set(s: SceneState) { if (s.mood !== this.st.mood) { this.from = this.st.mood; this.meet = this.ready && !this.still; if (!this.meet) this.moodAt = -9; } this.st = s; this.el.classList.toggle("slp", s.sleep && s.mood !== "together"); this.pal = palette(s.hour, s.cloud); this.bgAt = 0; const [tc, tk] = TINT[s.fx?.season ?? "verano"], dim = 1 - this.pal.night * .78; this.pal.g1 = this.pal.g1.map((v, i) => mix(v, tc[i] * dim, tk)); this.pal.g2 = this.pal.g2.map((v, i) => mix(v, tc[i] * dim * .5, tk)); this.el.classList.toggle("xm", !!s.fx?.xmas); this.el.classList.toggle("dk", this.pal.night > .4); }
   private prog(g: WebGLRenderingContext, k: string, vs: string, fs: string) {
     const mk = (t: number, s: string) => { const x = g.createShader(t)!; g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(k + ": " + g.getShaderInfoLog(x)); return x; };
     const p = g.createProgram()!; g.attachShader(p, mk(g.VERTEX_SHADER, vs)); g.attachShader(p, mk(g.FRAGMENT_SHADER, fs)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(k + ": " + g.getProgramInfoLog(p));
@@ -228,7 +243,7 @@ export class PetScene {
   private use(g: WebGLRenderingContext, k: string, b: string, list: [string, number, number, number][]) { const P = this.P[k]; g.useProgram(P.p); g.bindBuffer(g.ARRAY_BUFFER, this.B[b]); for (let i = 0; i < 4; i++) g.disableVertexAttribArray(i); for (const [n, c, st, of] of list) { const l = g.getAttribLocation(P.p, n); if (l < 0) continue; g.enableVertexAttribArray(l); g.vertexAttribPointer(l, c, g.FLOAT, false, st * 4, of * 4); } return P.u; }
   private draw(t: number) {
     const { b, g, W, H, D, pal: p, st } = this; if (!this.ready || b.isContextLost() || g.isContextLost()) return; const hr = st.hour, day = hr > 6 && hr < 20, k = day ? (hr - 6) / 14 : ((hr + 4) % 24) / 10; const sun = [mix(.16, .84, k), .56 + Math.sin(k * Math.PI) * .12], hz = .5, top = .41;
-    if (!this.bgAt || t - this.bgAt > .066) { this.bgAt = t || .001; const u = this.use(b, "bg", "bg", [["p", 2, 2, 0]]); b.uniform2f(u.uR, W, H); b.uniform1f(u.uT, t); b.uniform1f(u.uNight, p.night); b.uniform1f(u.uCloud, st.cloud); b.uniform1f(u.uHorizon, hz); b.uniform1f(u.uFlash, 0); b.uniform3fv(u.cTop, p.top); b.uniform3fv(u.cMid, p.mid); b.uniform3fv(u.cHor, p.hor); b.uniform3fv(u.cFar, p.far); b.uniform3f(u.uSun, sun[0], sun[1], 0); b.drawArrays(b.TRIANGLES, 0, 3); }
+    if (!this.bgAt || t - this.bgAt > .066) { this.bgAt = t || .001; const u = this.use(b, "bg", "bg", [["p", 2, 2, 0]]); b.uniform2f(u.uR, W, H); b.uniform1f(u.uT, t); b.uniform1f(u.uNight, p.night); b.uniform1f(u.uCloud, st.cloud); b.uniform1f(u.uHorizon, hz); b.uniform1f(u.uFlash, st.fx?.fire && !this.still ? .5 * Math.exp(-((t / .85) % 1) * 5) : 0); b.uniform3fv(u.cTop, p.top); b.uniform3fv(u.cMid, p.mid); b.uniform3fv(u.cHor, p.hor); b.uniform3fv(u.cFar, p.far); b.uniform3f(u.uSun, sun[0], sun[1], 0); b.drawArrays(b.TRIANGLES, 0, 3); }
     g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); if (this.meet) { this.meet = false; this.moodAt = t; if (st.mood === "together") { this.burstAt = t + .85; this.burstC = [.5, .5]; } } const run = st.mood === "together" ? clamp((t - this.moodAt) / .9) : 1; const gap = st.mood === "far" ? .17 : run < 1 && this.from === "far" ? .17 * (1 - smooth(0, .75, run)) : 0; const A = this.actors(t);
     { const u = this.use(g, "ld", "quad", [["p", 2, 2, 0]]); g.uniform2f(u.uR, W, H); g.uniform2f(u.uPos, W / 2, H * top / 2); g.uniform2f(u.uSz, W, H * top); g.uniform1f(u.uRot, 0); g.uniform1f(u.uGap, gap / 1); g.uniform3fv(u.g2, p.g2); g.uniform3fv(u.uL, p.light); g.drawArrays(g.TRIANGLES, 0, 6); }
     const grass = (f: number, n: number) => { const u = this.use(g, "gr", "gr", [["a", 4, 7, 0], ["b", 3, 7, 4]]); g.uniform2f(u.uR, W, H); g.uniform1f(u.uT, t); g.uniform1f(u.uTop, top); g.uniform1f(u.uGap, gap); g.uniform3fv(u.g1, p.g1); g.uniform3fv(u.g2, p.g2); g.uniform3fv(u.uL, p.light); g.uniform4f(u.uF, A[0].x, A[0].y, A[1].x, A[1].y); g.drawArrays(g.TRIANGLES, f, n); };
@@ -239,8 +254,10 @@ export class PetScene {
     if (st.mood === "together" && run >= 1) { const e = Math.min(t - this.tapAt[0], 9), U = Math.min(H * .62, W * .6), pop = e < 1 ? Math.sin(e * 9) * Math.exp(-e * 4) * .06 : 0, hit = t - this.moodAt - .9, inn = smooth(0, .22, hit), sqz = hit < 1.1 ? Math.sin(hit * 11) * Math.exp(-hit * 4.5) * .1 : 0; shadow(W * .5, H * GY, U * .8, .5); spr("hug", { base: "leon", x: W * .5, y: H * (GY - .01), s: U * mix(.88, 1, inn), flip: st.me === "leon" ? -1 : 1, bend: Math.sin(t * 1.25) * .045, sq: 1 + pop - sqz + Math.sin(t * 2) * .006, rot: Math.sin(t * 1.25) * .012, head: Math.sin(t * 1.25 + .5) * .03, tail: 0, cel: 0, blink: 0, hop: 0 }); }
     else for (const a of A) { shadow(a.x, a.y + a.s * .01, a.s * (.84 - a.hop / a.s), .5 * (1 - a.hop / a.s)); spr(a.zz ? a.base + "_sleep" : a.cel ? a.base + "_cel" : a.base, a); }
     grass(row, this.N.gr - row);
-    const pts = (kk: number, n: number, c: number[], t0: number) => { const u = this.use(g, "pt", "pt", [["a", 4, 4, 0]]); g.uniform2f(u.uR, W, H); g.uniform1f(u.uT, t); g.uniform1f(u.uK, kk); g.uniform1f(u.uD, D); g.uniform1f(u.uT0, t0); g.uniform1f(u.uNight, p.night); g.uniform2f(u.uC, c[0] * W, c[1] * H); g.drawArrays(g.POINTS, 0, n); };
-    if (st.rain < .1) pts(0, p.night > .4 ? 30 : 18, [0, 0], 0); else if (!this.still) { const u = this.use(g, "rn", "rn", [["a", 4, 4, 0]]); g.uniform2f(u.uR, W, H); g.uniform1f(u.uT, t); g.uniform3fv(u.uL, p.light); g.drawArrays(g.LINES, 0, Math.round(mix(50, 170, st.rain)) * 2); }
+    const pts = (kk: number, n: number, c: number[], t0: number, col: number[] = [1, 1, 1]) => { const u = this.use(g, "pt", "pt", [["a", 4, 4, 0]]); g.uniform2f(u.uR, W, H); g.uniform1f(u.uT, t); g.uniform1f(u.uK, kk); g.uniform1f(u.uD, D); g.uniform1f(u.uT0, t0); g.uniform3fv(u.uCol, col); g.uniform1f(u.uNight, p.night); g.uniform2f(u.uC, c[0] * W, c[1] * H); g.drawArrays(g.POINTS, 0, n); };
+    if (st.rain < .1) pts(0, p.night > .4 ? (st.fx?.season === "verano" ? 52 : 26) : 18, [0, 0], 0); else if (!this.still) { const u = this.use(g, "rn", "rn", [["a", 4, 4, 0]]); g.uniform2f(u.uR, W, H); g.uniform1f(u.uT, t); g.uniform3fv(u.uL, p.light); g.drawArrays(g.LINES, 0, Math.round(mix(50, 170, st.rain)) * 2); }
+    if (!this.still && st.rain < .1) { if (st.fx?.season === "otono") { pts(4, 9, [0, 0], 0, [.86, .5, .16]); pts(4, 15, [0, 0], 0, [.78, .36, .14]); } else if (st.fx?.season === "primavera") pts(4, 8, [0, 0], 0, [1, .74, .82]); }
+    if (!this.still && st.fx?.fire) for (let j = 0; j < 3; j++) { const n = Math.floor(t / .85) - j, r = (k: number) => { const v = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }; pts(3, 60, [.14 + r(1) * .72, .64 + r(2) * .24], n * .85, FIRE[Math.floor(r(3) * FIRE.length)]); }
     if (st.mood === "together" && run >= 1 && !this.still) { const c = Math.floor(t / 3.2); pts(1, 9, [.5, .6], c * 3.2); pts(1, 7, [.5, .6], (c - .5) * 3.2); } if (t > this.burstAt && t - this.burstAt < 4.2) pts(1, 22, this.burstC, this.burstAt);
   }
 }

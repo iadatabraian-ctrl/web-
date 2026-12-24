@@ -3,7 +3,7 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol as PmProtocol } from "pmtiles";
 import { API, call, getToken, setToken, net } from "./api";
-import { PetScene, type Mood } from "./scene";
+import { PetScene, seasonFx, type Mood } from "./scene";
 import { add as addPend, drop as dropPend, edit as editPend, flush as flushPend, initOutbox, isGone, localPhoto, newId, pending, pendingOf, progress } from "./outbox";
 import { readExif } from "./exif";
 import { searchAddress, searchPoi, type Hit } from "./search";
@@ -81,6 +81,7 @@ type Partner = { id: string; name: string } | null;
 type PLoc = { mood?: string | null; sharing: boolean; lat?: number; lng?: number; battery?: number | null; ts?: number; name?: string; paused_until?: number | null } | null;
 type Place = { id: string; name: string; icon: string; lat: number; lng: number; radius: number };
 type Together = { days_total?: number; days_week?: number; days_month?: number; total_seconds: number; week_seconds: number; month_seconds: number; weeks: number[]; together_now: boolean };
+type Snap = { id: string; ts: number; mine: boolean; seen: boolean };
 type DateItem = { id: string; title: string; icon: string; date: string; time: string | null; repeat: number; remind_min: number | null };
 type Outing = { pend?: boolean; id: string; title: string; note: string | null; taken_at: number; cover: string | null; photo_count: number; lat?: number | null; lng?: number | null };
 
@@ -93,6 +94,8 @@ const S = {
   calY: new Date().getFullYear(),
   calM: new Date().getMonth(),
   calSel: null as string | null,
+  dateF: "todas" as "todas" | "cumple" | "nuestras" | "otras",
+  snaps: null as Snap[] | null,
   dateForm: null as null | { id?: string; title: string; icon: string; date: string; withTime: boolean; time: string; repeat: boolean; remind: number | null; msg?: string },
   placeSheet: null as string | null,
   placesList: false,
@@ -519,7 +522,7 @@ function appView() {
     </div>
     <div id="offbar" style="display:none">Sin conexión</div>
     <div id="stage"></div>
-    <input type="file" id="camFile" accept="image/*" capture="environment" hidden><input type="file" id="impFiles" accept="image/*" multiple hidden><input type="file" id="addPhotos" accept="image/*" multiple hidden>
+    <input type="file" id="camFile" accept="image/*" capture="environment" hidden><input type="file" id="impFiles" accept="image/*" multiple hidden><input type="file" id="addPhotos" accept="image/*" multiple hidden><input type="file" id="snapCam" accept="image/*" capture="environment" hidden>
     <nav id="nav">
       <button data-tab="mapa"><img class="nic" id="nicMap" src="icons/leon_pin.png" alt=""><span>Mapa</span></button>
       <button data-tab="salidas"><img class="nic" id="nicMom" src="icons/terrier_cam.png" alt=""><span>Momentos</span></button>
@@ -530,7 +533,7 @@ function appView() {
   hydrateCache();
   paintOffline();
   renderTab();
-  loadPlaces(); loadTogether(); loadOutings(); loadWeather(); loadPlans(); loadDates();
+  loadPlaces(); loadTogether(); loadOutings(); loadWeather(); loadPlans(); loadDates(); loadSnaps();
   void initOutbox(S.who, () => { if (S.tab === "salidas") bgRender(); }, async () => { await loadOutings(); const o = S.detailOuting; if (o) { const f = allOutings().find((x) => x.id === o.id); if (f) S.detailOuting = f; } }, paintQueue);
   window.setTimeout(() => { if (S.view === "app") (petScene ??= new PetScene()).preload(); }, 2500);
   if (S.partner) { tick(); connectWs(); S.poll = window.setInterval(tick, 60000); }
@@ -565,7 +568,7 @@ function renderTab() {
   stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.inbox ? inboxOverlay() : "") + (S.avisos ? avisosOverlay() : "") + (S.plansOpen ? plansOverlay() : "") + (S.planForm ? planFormOverlay() : "") + (S.placesList ? placesListOverlay() : "") + (S.placeSheet ? placeSheetOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.dateForm ? dateFormOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.momAdd ? momAddOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.hist ? histOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
   if (S.inbox) { const l = document.querySelector<HTMLElement>(".inlist"); if (l) { const nd = l.querySelector<HTMLElement>(".newdiv"); l.scrollTop = nd ? Math.max(0, nd.offsetTop - 70) : l.scrollHeight; } }
   const idx = TABS.indexOf(S.tab);
-  $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = i === idx ? "on" : ""));
+  $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = (i === idx ? "on" : "") + (b.dataset.tab === "nosotros" && newSnaps().length ? " dot" : "")));
   { // Nosotros: la cara de los dos; se abrazan cuando están cerca.
     const nb = $("nav")!.querySelector<HTMLElement>('[data-tab="nosotros"]'); const tg = petMood() === "together";
     const html = `<span class="nface${tg ? " tg" : ""}"><img src="icons/leon${tg ? "_hug" : ""}.png" alt=""><img src="icons/terrier${tg ? "_hug" : ""}.png" alt=""></span><span>Nosotros</span>`;
@@ -1326,7 +1329,7 @@ async function refreshLive(manual = false) {
     if (manual) toast("Ubicación actualizada");
   } finally { refreshing = false; const b = $("rfrbtn"); if (b) { b.textContent = "↻"; b.removeAttribute("disabled"); } }
 }
-if (Capacitor.isNativePlatform()) CapApp.addListener("appStateChange", (st) => { if (st.isActive) { refreshLive(false); loadInbox(false); } else stopOwnWatch(); });
+if (Capacitor.isNativePlatform()) CapApp.addListener("appStateChange", (st) => { if (st.isActive) { refreshLive(false); loadInbox(false); if (S.view === "app") loadSnaps(); } else stopOwnWatch(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshLive(false); });
 let ownDrawAt = 0; let ownDrawPos: { lat: number; lng: number } | null = null;
 function onOwnPoint(p: { lat: number; lng: number; accuracy: number }) {
@@ -1365,6 +1368,8 @@ function connectWs() {
       else if (m.type === "arrival") toast(`${S.partner?.name ?? "La otra persona"} llegó a ${m.place}`, ptAnimal() + "_peek");
       else if (m.type === "msg") { loadInbox(S.inbox, "chat"); celebrate(`${m.from ?? S.partner?.name ?? "Alguien"}: ${m.text}`, undefined, ptAnimal()); }
       else if (m.type === "nudge") { loadInbox(S.inbox, "chat"); hugFx(`${m.from ?? S.partner?.name ?? "Alguien"} te mandó un abrazo`); }
+      else if (m.type === "snap") { loadSnaps(); toast(`${m.from ?? S.partner?.name ?? "Alguien"} te mandó una instantánea`, ptAnimal() + "_cam"); try { navigator.vibrate?.(30); } catch { } }
+      else if (m.type === "snapseen") loadSnaps();
       else if (m.type === "departure") toast(`${S.partner?.name ?? "La otra persona"} salió de ${m.place}`, ptAnimal());
     };
     sock.onclose = () => { S.sock = null; S.retry = window.setTimeout(connectWs, 5000); };
@@ -1451,8 +1456,12 @@ function fechasScreen() {
       outs.map((o) => `<div class="card drow" style="background:#FFF4EA"><div class="dic">${ICON(myAnimal() + "_cam")}</div><div class="big"><div class="n">${esc(o.title)}</div><div class="m">Momento de ese día · ${o.photo_count} fotos</div></div></div>`).join("") +
       (!ev.length && !outs.length ? `<div class="dempty">No hay nada este día.</div>` : "") +
       `<button class="addbtn" data-act="add-date">${SVG.plus} Agregar fecha este día</button>`;
-  } else if (ups.length > 1) {
-    list = `<div class="dlt">Después</div>` + ups.slice(1, 6).map(({ d, o }) => row(d, o, `${fmtDayF(o)}${d.time ? " · " + d.time : ""}${d.repeat ? " · cada año" : ""}`)).join("");
+  } else if (ups.length) {
+    const F: [typeof S.dateF, string, (d: DateItem) => boolean][] = [["todas", "Todas", () => true], ["cumple", "Cumpleaños", (d) => d.icon === "🎂"], ["nuestras", "Nuestras", ours], ["otras", "Otras", (d) => d.icon !== "🎂" && !ours(d)]];
+    const n = (f: (d: DateItem) => boolean) => ups.filter((x) => f(x.d)).length, sel = F.find((x) => x[0] === S.dateF)!, l = ups.filter((x) => sel[2](x.d));
+    list = `<div class="dfs">${F.map(([k, t, f]) => `<button class="rchip${k === S.dateF ? " s" : ""}" data-datef="${k}">${t}<em>${n(f)}</em></button>`).join("")}</div>`; let mo = "";
+    for (const { d, o } of l) { const k = `${MESES[o.getMonth()]}${o.getFullYear() === new Date().getFullYear() ? "" : " " + o.getFullYear()}`; if (k !== mo) { mo = k; list += `<div class="dlt">${k}</div>`; } list += row(d, o, `${fmtDayF(o)}${d.time ? " · " + d.time : ""}${d.repeat ? " · cada año" : ""}`); }
+    if (!l.length) list += `<div class="dempty">${S.dateF === "nuestras" ? "Marca una fecha con el corazón y aparece aquí." : "No hay fechas de este tipo."}</div>`;
   }
   return `<div class="screen scroll">${head}${nextCard}${cal}<div class="dlist">${list}</div><div style="height:90px"></div><button class="dfab" data-act="add-date" aria-label="Nueva fecha">+</button></div>`;
 }
@@ -1643,10 +1652,56 @@ function planWhen(ts: number | null) {
   const day = dd === 0 ? "Hoy" : dd === 1 ? "Mañana" : `${dn[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`; return d.getHours() === 0 && d.getMinutes() === 0 ? day : `${day} ${hm}`;
 }
 function plansCard() {
-  const pl = S.plans; if (pl === null) return `<div class="nsec"><div class="card"><div class="sk" style="height:60px;border-radius:14px"></div></div></div>`;
-  const pend = pl.filter((p) => !p.done); const next = pend[0];
-  const body = next ? `<div class="pnext"><span class="pci">${ICON(PCAT[next.cat]?.[0] ?? "globo")}</span><div class="pnt"><b>${esc(next.title)}</b><span>${next.when_ts ? planWhen(next.when_ts) : "Sin fecha"}${next.place_id ? " · " + esc((S.places ?? []).find((x) => x.id === next.place_id)?.name ?? "") : ""}</span></div>${next.when_ts ? fcast(next.when_ts) : ""}</div>` : `<div class="pempty">Todavía no hay planes. Agreguen el primero.</div>`;
-  return `<div class="nsec"><div class="card pl" data-act="open-plans"><div class="plhd">Planes</div>${body}<div class="prow"><span class="pcount">${pend.length} pendiente${pend.length === 1 ? "" : "s"}</span><button class="padd" data-act="plan-new">+ Nuevo plan</button></div></div></div>`;
+  const pl = S.plans; if (pl === null) return `<div class="dcd pl"><div class="sk" style="height:96px;border-radius:14px"></div></div>`;
+  const pend = pl.filter((p) => !p.done), next = pend[0];
+  const body = next ? `<b>${esc(next.title)}</b><span>${next.when_ts ? planWhen(next.when_ts) : "Sin fecha"}</span>` : `<b>Sin planes</b><span>Agreguen el primero</span>`;
+  return `<button class="dcd pl" data-act="${pl.length ? "open-plans" : "plan-new"}"><i class="dut">Planes${pend.length > 1 ? `<em>${pend.length}</em>` : ""}</i><span class="dui">${ICON(next ? PCAT[next.cat]?.[0] ?? "globo" : "globo")}${next?.when_ts ? fcast(next.when_ts) : ""}</span>${body}</button>`;
+}
+// ---------- INSTANTÁNEAS: foto del momento, se borra sola a las 24 h ----------
+const SNAP_MS = 24 * 3600_000;
+const liveSnaps = () => (S.snaps ?? []).filter((x) => Date.now() - x.ts < SNAP_MS);
+const newSnaps = () => liveSnaps().filter((x) => !x.mine && !x.seen);
+const agoS = (ts: number) => { const m = Math.floor((Date.now() - ts) / 60000); return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : `hace ${Math.floor(m / 60)} h`; };
+async function loadSnaps() {
+  const q = await call<any>("GET", "/api/snaps"); if (q.status !== 200 || !Array.isArray(q.data?.snaps)) return;
+  const same = JSON.stringify(q.data.snaps) === JSON.stringify(S.snaps); S.snaps = q.data.snaps; paintSnapDot(); if (!same && S.tab === "nosotros") bgRender();
+}
+function paintSnapDot() { $("nav")?.querySelector('[data-tab="nosotros"]')?.classList.toggle("dot", newSnaps().length > 0); }
+function snapCard() {
+  const l = liveSnaps(), nw = newSnaps().length, last = l[l.length - 1], name = S.partner?.name ?? "La otra persona";
+  const tx = nw ? `<b>${esc(name)} te mandó ${nw === 1 ? "una" : nw}</b><span>Toca para ver</span>` : last ? `<b>${last.mine ? (last.seen ? `${esc(name)} la vio` : "Enviada") : "Ver de nuevo"}</b><span>${agoS(last.ts)} · dura 24 h</span>` : `<b>Muéstrale tu ahora</b><span>Se borra en 24 horas</span>`;
+  return `<div class="dcd snp${nw ? " new" : ""}" data-act="${l.length ? "snap-open" : "snap-cam"}" role="button"><i class="dut">Instantánea</i><span class="dui">${ICON((nw ? ptAnimal() : myAnimal()) + "_cam")}</span>${tx}<button class="sncam" data-act="snap-cam" aria-label="Sacar una instantánea">${SVG.plus}</button></div>`;
+}
+// Antes de enviar se ve la foto: nada sale sin confirmar.
+async function snapPreview(f: File) {
+  $("snap")?.remove(); let blob: Blob; try { blob = await shrinkImage(f); } catch { toast("No se pudo leer la foto"); return; }
+  const url = URL.createObjectURL(blob), el = document.createElement("div"); el.id = "snap"; el.className = "snapv";
+  el.innerHTML = `<div class="snimg"><img src="${url}" alt=""></div><div class="snfoot"><p>Solo la ve ${esc(S.partner?.name ?? "la otra persona")}. Se borra en 24 horas.</p><div><button class="sng" data-k="no">Cancelar</button><button class="opt" data-k="ok">Enviar</button></div></div>`;
+  const close = () => { el.remove(); URL.revokeObjectURL(url); }; let busy = false;
+  el.addEventListener("click", async (e) => {
+    const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]"); if (!k || busy) return; if (k.dataset.k === "no") { close(); return; }
+    busy = true; k.textContent = "Enviando…"; const c = new AbortController(), to = setTimeout(() => c.abort(), 60_000); let ok = false;
+    try { ok = (await fetch(`${API}/api/snap`, { method: "POST", signal: c.signal, headers: { Authorization: `Bearer ${getToken()}`, "Content-Type": "image/jpeg" }, body: blob })).ok; } catch { } clearTimeout(to);
+    if (ok) { close(); await loadSnaps(); celebrate("Instantánea enviada", undefined, myAnimal()); } else { busy = false; k.textContent = "Reintentar"; const p = el.querySelector("p"); if (p) p.textContent = "No se pudo enviar. Revisa tu internet."; }
+  });
+  root.appendChild(el);
+}
+function openSnaps() {
+  const l = liveSnaps(); if (!l.length) return; let i = l.findIndex((x) => !x.mine && !x.seen); if (i < 0) i = l.length - 1;
+  $("snap")?.remove(); const el = document.createElement("div"); el.id = "snap"; el.className = "snapv"; root.appendChild(el); let ask = false;
+  const paint = () => {
+    const x = l[i], left = Math.max(1, Math.ceil((SNAP_MS - (Date.now() - x.ts)) / 3600_000)), name = S.partner?.name ?? "La otra persona";
+    el.innerHTML = `<div class="snbar">${l.map((_, k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("")}</div><div class="sntop"><img src="icons/${x.mine ? myAnimal() : ptAnimal()}.png" alt=""><span><b>${x.mine ? "Tú" : esc(name)}</b>${agoS(x.ts)} · se borra en ${left} h${x.mine ? (x.seen ? " · vista" : " · sin ver") : ""}</span><button data-k="x" aria-label="Cerrar">✕</button></div><div class="snimg" data-k="next"><img src="${API}/snap/${x.id}?t=${encodeURIComponent(getToken() ?? "")}" alt=""></div><div class="snfoot"><div>${x.mine ? `<button class="sng" data-k="del">${ask ? "Confirmar: eliminar" : "Eliminar"}</button>` : ""}<button class="opt" data-k="cam">${x.mine ? "Mandar otra" : "Responder con una foto"}</button></div></div>`;
+    const im = el.querySelector<HTMLImageElement>(".snimg img")!; im.onerror = () => { im.replaceWith(Object.assign(document.createElement("p"), { textContent: net.off ? "Sin internet: no se puede ver ahora" : "Esta foto ya no está" })); };
+    im.onload = () => { if (!x.mine && !x.seen) { x.seen = true; void call("POST", `/api/snap/${x.id}/seen`); paintSnapDot(); } };
+  };
+  el.addEventListener("click", async (e) => {
+    const t = e.target as HTMLElement, k = t.closest<HTMLElement>("[data-k]")?.dataset.k; if (!k) return;
+    if (k === "x") { el.remove(); bgRender(); return; } if (k === "cam") { $("snapCam")?.click(); return; }
+    if (k === "del") { if (!ask) { ask = true; paint(); return; } const r = await call("DELETE", `/api/snap/${l[i].id}`); if (r.status !== 200 && r.status !== 404) { toast("No se pudo eliminar"); return; } el.remove(); await loadSnaps(); toast("Eliminada para los dos"); return; }
+    ask = false; const back = (e as MouseEvent).clientX < innerWidth * .3; const n = i + (back ? -1 : 1); if (n < 0) return; if (n >= l.length) { el.remove(); bgRender(); return; } i = n; paint();
+  });
+  paint();
 }
 function plansOverlay() {
   const pl = S.plans ?? []; const places = S.places ?? [];
@@ -1696,7 +1751,7 @@ function mountScene(stage: HTMLElement) {
   petScene ??= new PetScene();
   const c = S.weather?.me?.current?.weather_code ?? 1, h = new Date().getHours();
   const cloud = c === 0 ? .08 : c === 1 ? .2 : c === 2 ? .45 : .85, rain = c < 51 || (c >= 71 && c < 80) ? 0 : c <= 55 ? .35 : c >= 95 || c === 65 || c === 82 ? 1 : .65;
-  petScene.set({ me: myAnimal(), mood: petMood(), hour: skyHour(), cloud, rain, sleep: h >= 23 || h < 6 });
+  petScene.set({ me: myAnimal(), mood: petMood(), hour: skyHour(), cloud, rain, sleep: (h >= 23 || h < 6) && !seasonFx(new Date()).fire, fx: seasonFx(new Date()) }); // con fuegos artificiales no duermen
   host.prepend(petScene.el); petScene.start();
 }
 function nosotrosScreen() {
@@ -1711,7 +1766,7 @@ function nosotrosScreen() {
     ${w ? `<div class="petwx">${wxSvg(w.weather_code ?? 0, w.is_day ?? 1)}${Math.round(w.temperature_2m)}°</div>` : ""}
     <div class="petbot"><b>${esc(mood === "together" ? line : b ? `${ptName}: ${line.charAt(0).toLowerCase() + line.slice(1)}` : line)}</b>${far}${pend}</div></div>`;
   const ups = (S.dates ?? []).filter(ours).map((d) => ({ d, o: nextOccur(d) })).filter((x) => x.o).sort((x, y) => x.o!.getTime() - y.o!.getTime())[0];
-  return `<div class="screen scroll">${hero}${ups ? nextDateCard(ups.d, ups.o!) : ""}${plansCard()}<div style="height:26px"></div></div>`;
+  return `<div class="screen scroll">${hero}<div class="duos">${snapCard()}${plansCard()}</div>${ups ? nextDateCard(ups.d, ups.o!) : ""}<div style="height:26px"></div></div>`;
 }
 
 // ---------- SALIDAS ----------
@@ -2360,17 +2415,18 @@ document.addEventListener("change", (e) => { const el = e.target as HTMLInputEle
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.target as HTMLElement)?.id === "chatIn") { e.preventDefault(); sendChat(); } });
 // ---------- eventos ----------
 document.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest("[data-act],[data-nk],[data-qm],[data-tab],[data-pause],[data-mood],[data-pm],[data-cal],[data-edit-date],[data-df-icon],[data-df-remind],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo],[data-geo],[data-trips-who],[data-trip]") as HTMLElement | null;
+  const t = (e.target as HTMLElement).closest("[data-act],[data-nk],[data-qm],[data-tab],[data-pause],[data-mood],[data-pm],[data-cal],[data-datef],[data-edit-date],[data-df-icon],[data-df-remind],[data-del-place],[data-del-outing],[data-edit-place],[data-edit-outing],[data-pick-icon],[data-view],[data-open-outing],[data-view-photo],[data-geo],[data-trips-who],[data-trip]") as HTMLElement | null;
   if (!t) return;
   // El fondo del overlay cierra solo si se toca el fondo mismo, no un campo o botón de adentro.
   if (t.classList.contains("ovl") && e.target !== t) return;
   const tab = t.getAttribute("data-tab");
-  if (tab) { if (tab !== S.tab) { tabHist.push(S.tab); if (tabHist.length > 12) tabHist.shift(); } S.tab = tab as any; renderTab(); if (tab === "fechas") loadDates(); if (tab === "nosotros") loadTogether(); if (tab === "salidas") loadOutings(); if (tab === "lugares") loadPlaces(); return; }
+  if (tab) { if (tab !== S.tab) { tabHist.push(S.tab); if (tabHist.length > 12) tabHist.shift(); } S.tab = tab as any; renderTab(); if (tab === "fechas") loadDates(); if (tab === "nosotros") { loadTogether(); loadSnaps(); } if (tab === "salidas") loadOutings(); if (tab === "lugares") loadPlaces(); return; }
   const mood = t.getAttribute("data-mood"); if (mood !== null) { S.myMood = mood || null; call("PUT", "/api/mood", { mood: mood || null }).catch(() => {}); if (S.map) refreshMarkers(false); renderTab(); toast(mood ? "Estado cambiado" : "Estado normal", myAnimal() + (mood ? "_" + mood : "")); return; }
   const view = t.getAttribute("data-view"); if (view) { S.salidasView = view as any; renderTab(); return; }
   const oo = t.getAttribute("data-open-outing"); if (oo) { openOuting(oo, t); return; }
   const pause = t.getAttribute("data-pause"); if (pause) { S.sheetPause = false; setSharing(true, parseInt(pause, 10)); return; }
   const pm = t.getAttribute("data-pm"); if (pm) { S.pmenu = S.pmenu === pm ? null : pm; renderTab(); return; }
+  const df = t.getAttribute("data-datef"); if (df) { S.dateF = df as any; const y = document.querySelector<HTMLElement>(".dfs")?.scrollLeft ?? 0; bgKeep(); const n = document.querySelector(".dfs"); if (n) n.scrollLeft = y; return; }
   const cd = t.getAttribute("data-cal"); if (cd) { S.calSel = S.calSel === cd ? null : cd; renderTab(); return; }
   const ed = t.getAttribute("data-edit-date"); if (ed) { const d = (S.dates ?? []).find((x) => x.id === ed); if (d) { S.dateForm = { id: d.id, title: d.title, icon: d.icon, date: d.date, withTime: !!d.time, time: d.time ?? "20:00", repeat: !!d.repeat, remind: d.remind_min }; renderTab(); } return; }
   const dfi = t.getAttribute("data-df-icon"); if (dfi && S.dateForm) { syncDateForm(); S.dateForm.icon = dfi; renderTab(); return; }
@@ -2400,6 +2456,8 @@ document.addEventListener("click", (e) => {
   if (act === "chat-emo") { const i = $("chatIn") as HTMLInputElement | null; if (i) { i.value += (t as HTMLElement).dataset.e ?? ""; i.focus(); } return; }
   if (act === "chat-attach") { ($("chatFile") as HTMLInputElement | null)?.click(); return; }
   if (act === "chat-cam") { ($("chatCam") as HTMLInputElement | null)?.click(); return; }
+  if (act === "snap-cam") { $("snapCam")?.click(); return; }
+  if (act === "snap-open") { openSnaps(); return; }
   if (act === "open-plans") { S.plansOpen = true; S.planPick = ""; renderTab(); loadPlans(); return; }
   if (act === "close-plans") { S.plansOpen = false; renderTab(); return; }
   if (act === "plan-new") { const d = new Date(); S.planForm = { title: "", cat: "salir", place: "", date: "", time: "", note: "" }; void d; renderTab(); return; }
@@ -2497,7 +2555,7 @@ document.addEventListener("focusin", (e) => {
 // Botón/gesto "atrás" de Android: cierra lo que esté arriba; si no hay nada, vuelve al mapa; en el mapa minimiza (no cierra) la app.
 const tabHist: string[] = [];
 function handleBack() {
-  const full = $("party") ?? $("hugfx"); if (full) { full.remove(); return; }
+  const full = $("party") ?? $("hugfx") ?? $("snap"); if (full) { full.remove(); return; }
   const stage = $("stage");
   if (S.view === "app" && stage) {
     const vw = document.querySelector<HTMLElement>('.viewer [data-act="viewer-close"]'); if (vw) { vw.click(); return; }
@@ -2536,6 +2594,7 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("input", (e) => { const el = e.target as HTMLInputElement; const i = el.getAttribute?.("data-imp-title"); if (i != null && S.imp) S.imp.groups[+i].title = el.value; });
 document.addEventListener("change", async (e) => {
+  if ((e.target as HTMLElement).id === "snapCam") { const inp = e.target as HTMLInputElement, f = inp.files?.[0]; inp.value = ""; if (f) void snapPreview(f); return; }
   if ((e.target as HTMLElement).id === "addPhotos") {
     const inp = e.target as HTMLInputElement; const fs = Array.from(inp.files ?? []).slice(0, 30); inp.value = "";
     const o = S.detailOuting ?? addTo; if (!o || !fs.length) return;
