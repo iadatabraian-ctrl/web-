@@ -19,6 +19,7 @@ const NAV_LINKS = [
 ];
 
 const SERVICE_LINKS = [
+  { href: "/tiendas-online", label: "Tiendas online" },
   { href: "/software-a-medida", label: "Software a medida" },
   { href: "/paginas-web", label: "Páginas web" },
   { href: "/automatizacion", label: "Automatizaciones" },

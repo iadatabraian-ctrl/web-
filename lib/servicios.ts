@@ -1,4 +1,5 @@
 export type ServicioSlug =
+  | "tiendas-online"
   | "software-a-medida"
   | "paginas-web"
   | "automatizacion"
@@ -8,7 +9,7 @@ export type Nivel = { nombre: string; etiqueta: string; precio: string; sufijo?:
 
 export type Servicio = {
   slug: ServicioSlug;
-  visual: "software" | "web" | "automatizacion" | "agentes";
+  visual: "tienda" | "software" | "web" | "automatizacion" | "agentes";
   nombre: string;
   eyebrow: string;
   metaTitle: string;
@@ -44,6 +45,59 @@ const PROCESO_BASE = [
 ];
 
 export const SERVICIOS: Servicio[] = [
+  {
+    slug: "tiendas-online",
+    visual: "tienda",
+    nombre: "Tiendas online",
+    eyebrow: "TIENDAS ONLINE",
+    metaTitle: "Tiendas online en Uruguay | DeployUY",
+    metaDescription:
+      "Diseño y desarrollo de tiendas online en Uruguay: catálogo con stock por talle, Mercado Pago, envíos y pedidos que llegan armados a WhatsApp. Hechas a medida.",
+    h1: "Tiendas online para vender en todo Uruguay",
+    intro: [
+      "Diseñamos y desarrollamos tu tienda con tu marca: el cliente ve el catálogo, elige talle y color, paga y el pedido te llega armado a WhatsApp.",
+      "Trabajamos desde Salto, con atención directa. Quien diseña y programa la tienda es también quien habla con vos.",
+    ],
+    incluye: [
+      { t: "Catálogo con stock", d: "Productos con fotos, precios, talles y colores. Lo que se agota se muestra agotado, así nadie compra algo que no tenés." },
+      { t: "Carrito y pago", d: "La compra se completa desde el celular en pocos pasos, con los medios de pago que uses.", con: ["Mercado Pago", "Tarjeta", "Transferencia bancaria"] },
+      { t: "Pedidos a WhatsApp", d: "Cada pedido llega con producto, talle, forma de entrega y datos del cliente, en un solo mensaje." },
+      { t: "Envíos y retiro", d: "Opciones de envío por courier, cadetería o retiro en el local, según cómo trabajes." },
+      { t: "Diseño con tu marca", d: "Colores, tipografía y fotos propias. La tienda se diseña desde cero y se prueba primero en celular." },
+      { t: "Carga de productos", d: "Capacitación para cargar y editar productos, precios y stock por tu cuenta." },
+      { t: "Puesta en línea y soporte", d: "Publicación, conexión del dominio y 30 días de garantía posteriores a la entrega." },
+    ],
+    cuandoConviene: [
+      "Vendés por Instagram y respondés «precio» y «talle» todo el día.",
+      "Perdés ventas porque contestás tarde y el cliente ya compró en otro lado.",
+      "Anotás los pedidos en chats, capturas o un cuaderno.",
+      "Vendés algo que ya no tenías en stock.",
+      "Querés vender a otros departamentos y no tenés cómo mostrar todo junto.",
+    ],
+    proceso: PROCESO_BASE,
+    valores: {
+      precio: "Hasta $25.000 UYU, según el alcance",
+      prefijo: "Hasta",
+      cifra: "$25.000 UYU",
+      detalle: "Según la cantidad de productos, los medios de pago y los envíos.",
+      desde: "$25.000",
+      factores: ["Cantidad de productos y variantes", "Medios de pago", "Envíos y zonas de entrega"],
+      plazo: "Hasta 20 días",
+      nota: "El valor final depende del alcance. Cada proyecto se cotiza de forma individual, sin paquetes cerrados.",
+    },
+    niveles: [
+      { nombre: "Tienda online", etiqueta: "Hasta", precio: "$25.000", sufijo: "UYU", plazo: "hasta 20 días", resumen: "Lista para recibir pedidos.", incluye: ["Catálogo, carrito y stock", "Medios de pago", "Pedidos a WhatsApp", "Capacitación para cargar productos"] },
+    ],
+    faq: [
+      { q: "¿Cuánto cuesta una tienda online en Uruguay?", a: "En DeployUY, una tienda online completa cuesta hasta $25.000 UYU. El valor final depende de la cantidad de productos, los medios de pago y los envíos." },
+      { q: "¿Cuánto demora?", a: "Hasta 20 días, según el alcance acordado en la propuesta." },
+      { q: "¿Voy a poder cargar mis productos?", a: "Sí. Incluye capacitación para cargar y editar productos, precios y stock por tu cuenta." },
+      { q: "¿Qué medios de pago se pueden usar?", a: "Mercado Pago, tarjeta y transferencia bancaria, entre otros, según lo que use tu negocio." },
+      { q: "¿Tengo que dejar de vender por Instagram?", a: "No. Instagram sigue siendo donde te encuentran; la tienda es adonde los mandás para elegir y comprar." },
+      { q: "¿Hay garantía?", a: "Sí. Después de la entrega hay 30 días de garantía: los errores se corrigen sin costo." },
+    ],
+    whatsappTexto: "Hola, quiero consultar por una tienda online",
+  },
   {
     slug: "software-a-medida",
     visual: "software",

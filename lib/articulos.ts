@@ -282,7 +282,7 @@ export const ARTICULOS: Articulo[] = [
       { q: "¿Hay garantía?", a: "Sí. Después de la entrega hay 30 días de garantía: los errores se corrigen sin costo." },
     ],
     whatsappTexto: "Hola, leí la guía de precios y quiero cotizar una tienda online",
-    servicio: { href: "/paginas-web", label: "Ver el servicio de páginas web" },
+    servicio: { href: "/tiendas-online", label: "Ver el servicio de tiendas online" },
   },
 ];
 

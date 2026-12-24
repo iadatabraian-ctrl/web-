@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Nav } from "@/components/Nav";
@@ -8,6 +7,7 @@ import { Bar } from "@/components/Bar";
 import { CuandoConviene } from "@/components/servicios/CuandoConviene";
 import { IncluyeLista } from "@/components/servicios/IncluyeLista";
 import { OtrosServicios } from "@/components/servicios/OtrosServicios";
+import { ArteServicio } from "@/components/servicios/ArteServicio";
 import { NotasPaso } from "@/components/NotasPaso";
 import { CasoCard } from "@/components/casos/CasoCard";
 import { CASOS, casosDe } from "@/lib/casos";
@@ -18,6 +18,9 @@ const SITE = "https://deployuy.com";
 
 /* Guías del blog que se enlazan desde cada servicio: sirven al lector y le dan a Google un camino hacia los artículos. */
 const GUIAS: Partial<Record<ServicioSlug, { slug: string; titulo: string }[]>> = {
+  "tiendas-online": [
+    { slug: "cuanto-cuesta-una-tienda-online-en-uruguay", titulo: "Cuánto cuesta una tienda online en Uruguay en 2026" },
+  ],
   "paginas-web": [
     { slug: "cuanto-cuesta-una-pagina-web-en-uruguay", titulo: "Cuánto cuesta una página web en Uruguay en 2026" },
     { slug: "cuanto-cuesta-una-tienda-online-en-uruguay", titulo: "Cuánto cuesta una tienda online en Uruguay en 2026" },
@@ -29,13 +32,6 @@ const GUIAS: Partial<Record<ServicioSlug, { slug: string; titulo: string }[]>> =
     { slug: "cuanto-cuesta-un-software-a-medida-en-uruguay", titulo: "Cuánto cuesta un software a medida en Uruguay en 2026" },
   ],
 };
-
-const CARD_IMG = {
-  software: "/img/servicios/card-software-2.webp",
-  web: "/img/servicios/card-web.webp",
-  automatizacion: "/img/servicios/card-automatizacion.webp",
-  agentes: "/img/servicios/card-agentes.webp",
-} as const;
 
 export function ServicePage({ slug }: { slug: ServicioSlug }) {
   const s = getServicio(slug);
@@ -133,14 +129,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
               </a>
             </div>
             <div className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-[1.75rem] bg-brand-black max-sm:mt-8 max-sm:aspect-[4/3.6] max-sm:max-w-none shadow-[0_30px_50px_-25px_rgba(90,26,0,0.6)] lg:max-w-none">
-              <Image
-                src={CARD_IMG[s.visual]}
-                alt={`Ilustración de ${s.nombre.toLowerCase()}`}
-                fill
-                priority
-                sizes="(min-width: 1024px) 40vw, 90vw"
-                className="object-cover"
-              />
+              <ArteServicio tipo={s.visual} />
             </div>
           </div>
         </section>
@@ -175,7 +164,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
           <div className="mx-auto max-w-6xl">
             <FadeIn>
               <h2 className={H2}>Valores y plazos</h2>
-              <p className="mt-4 max-w-2xl font-body text-sm text-brand-ink-on-cream-soft sm:text-base">Tres alcances de referencia. {s.valores.nota}</p>
+              <p className="mt-4 max-w-2xl font-body text-sm text-brand-ink-on-cream-soft sm:text-base">{s.niveles.length > 1 && "Tres alcances de referencia. "}{s.valores.nota}</p>
             </FadeIn>
             <FadeIn className="mt-10 sm:mt-16">
               <Niveles niveles={s.niveles} servicio={s.nombre.toLowerCase()} />
@@ -248,7 +237,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
               </nav>
             )}
             <h2 className="font-body text-xl font-extrabold uppercase tracking-[-0.02em] sm:text-3xl">Otros servicios</h2>
-            <OtrosServicios items={otros.map((o) => ({ slug: o.slug, nombre: o.nombre, img: CARD_IMG[o.visual] }))} />
+            <OtrosServicios items={otros.map((o) => ({ slug: o.slug, nombre: o.nombre, arte: o.visual }))} />
           </div>
         </section>
       </main>

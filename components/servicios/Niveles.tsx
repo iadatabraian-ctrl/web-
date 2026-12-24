@@ -8,12 +8,13 @@ import type { Nivel } from "@/lib/servicios";
 
 export function Niveles({ niveles, servicio }: { niveles: Nivel[]; servicio: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [act, setAct] = useState(1);
+  const unico = niveles.length === 1;
+  const [act, setAct] = useState(unico ? 0 : 1);
 
   // En celular arranca centrada en la tarjeta del medio.
   useEffect(() => {
     const el = ref.current;
-    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (!el || !el.children[1] || el.scrollWidth <= el.clientWidth) return;
     const c = el.children[1] as HTMLElement;
     el.scrollLeft = c.offsetLeft - (el.clientWidth - c.offsetWidth) / 2;
   }, []);
@@ -37,9 +38,9 @@ export function Niveles({ niveles, servicio }: { niveles: Nivel[]; servicio: str
     <div
       ref={ref}
       onScroll={onScroll}
-      className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 py-8 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:items-stretch lg:gap-6 lg:overflow-visible lg:p-0 [&::-webkit-scrollbar]:hidden">
+      className={`-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 py-8 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:grid ${unico ? "lg:max-w-lg" : "lg:grid-cols-3"} lg:items-stretch lg:gap-6 lg:overflow-visible lg:p-0 [&::-webkit-scrollbar]:hidden`}>
       {niveles.map((n, i) => {
-        const dest = i === 1;
+        const dest = unico || i === 1;
         const wa = `https://wa.me/59898648853?text=${encodeURIComponent(`Hola, quiero cotizar ${servicio}. Me interesa el alcance ${n.nombre.toLowerCase()}.`)}`;
         return (
           <article
@@ -52,7 +53,7 @@ export function Niveles({ niveles, servicio }: { niveles: Nivel[]; servicio: str
           >
             <div className="flex items-center justify-between">
               <h3 className="font-body text-lg font-extrabold uppercase tracking-wide">{n.nombre}</h3>
-              {dest && <span className="rounded-full bg-brand-accent px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-white">Más elegido</span>}
+              {dest && !unico && <span className="rounded-full bg-brand-accent px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-white">Más elegido</span>}
             </div>
             <p className={`mt-1.5 font-body text-[13px] sm:mt-2 sm:min-h-[2.6em] sm:text-sm ${dest ? "text-brand-ink-on-black-soft" : "text-brand-ink-on-cream-soft"}`}>{n.resumen}</p>
 
@@ -89,7 +90,7 @@ export function Niveles({ niveles, servicio }: { niveles: Nivel[]; servicio: str
         );
       })}
     </div>
-    <div aria-hidden="true" className="mt-1 flex justify-center gap-2 lg:hidden">
+    <div aria-hidden="true" className={`mt-1 flex justify-center gap-2 lg:hidden ${unico ? "hidden" : ""}`}>
       {niveles.map((n, i) => (
         <span key={n.nombre} className={`h-1.5 rounded-full transition-all duration-300 ${i === act ? "w-6 bg-brand-accent" : "w-1.5 bg-brand-ink-on-cream/25"}`} />
       ))}

@@ -10,6 +10,7 @@ import { WhatsAppIcon, InstagramIcon, GmailIcon } from "@/components/BrandIcons"
 import { cn } from "@/lib/utils";
 
 const SERVICIOS = [
+  { href: "/tiendas-online", label: "Tiendas online" },
   { href: "/software-a-medida", label: "Software a medida" },
   { href: "/paginas-web", label: "Páginas web" },
   { href: "/automatizacion", label: "Automatizaciones" },

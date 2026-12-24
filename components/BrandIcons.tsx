@@ -1,3 +1,4 @@
+import { useId } from "react";
 export function GmailIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="52 42 88 66" className={className} aria-hidden>
@@ -18,10 +19,8 @@ export function WhatsAppIcon({ className }: { className?: string }) {
   );
 }
 
-let gradientCount = 0;
-
 export function InstagramIcon({ className }: { className?: string }) {
-  const id = `ig-gradient-${++gradientCount}`;
+  const id = `ig-${useId()}`;
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden>
       <defs>

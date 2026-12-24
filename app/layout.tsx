@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { Anton, Barlow_Condensed, Inter_Tight, JetBrains_Mono, Montserrat, Saira } from "next/font/google";
+import { Anton, Inter_Tight, JetBrains_Mono, Montserrat, Saira } from "next/font/google";
 import "./globals.css";
 import { AvisoBarra } from "@/components/AvisoBarra";
 import { Analitica } from "@/components/Analitica";
 
 const anton = Anton({
   variable: "--font-display",
+  preload: false, // la portada no la usa
   weight: "400",
   subsets: ["latin"],
 });
@@ -21,14 +22,6 @@ const saira = Saira({
   variable: "--font-saira",
   style: ["normal", "italic"],
   axes: ["wdth"],
-  subsets: ["latin"],
-});
-
-// Palabra gigante «DEPLOY» de la portada: Barlow Condensed Black itálica (solo ese estilo).
-const barlow = Barlow_Condensed({
-  variable: "--font-barlow",
-  weight: "900",
-  style: ["italic"],
   subsets: ["latin"],
 });
 
@@ -48,25 +41,25 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://deployuy.com"),
-  title: "DeployUY · Software a medida y páginas web para todo Uruguay",
+  title: "DeployUY · Tiendas online, páginas web y software en Uruguay",
   description:
-    "Software a medida y páginas web para negocios de todo Uruguay. También automatización y agentes de IA para WhatsApp. Consultora de Salto.",
+    "Tiendas online, páginas web y software a medida para negocios de todo Uruguay. También automatización y agentes de IA para WhatsApp. Consultora de Salto.",
   alternates: { canonical: "https://deployuy.com/", types: { "application/rss+xml": "https://deployuy.com/blog/feed.xml" } },
   openGraph: {
     type: "website",
     siteName: "DeployUY",
     url: "https://deployuy.com/",
     locale: "es_UY",
-    title: "DeployUY · Software a medida y páginas web para todo Uruguay",
+    title: "DeployUY · Tiendas online, páginas web y software en Uruguay",
     description:
-      "Software a medida y páginas web para negocios de todo Uruguay. También automatización y agentes de IA para WhatsApp. Consultora de Salto.",
+      "Tiendas online, páginas web y software a medida para negocios de todo Uruguay. También automatización y agentes de IA para WhatsApp. Consultora de Salto.",
     images: [{ url: "/img/og-hero.jpg", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "DeployUY · Software a medida y páginas web para todo Uruguay",
+    title: "DeployUY · Tiendas online, páginas web y software en Uruguay",
     description:
-      "Software a medida y páginas web para negocios de todo Uruguay. También automatización y agentes de IA para WhatsApp. Consultora de Salto.",
+      "Tiendas online, páginas web y software a medida para negocios de todo Uruguay. También automatización y agentes de IA para WhatsApp. Consultora de Salto.",
     images: ["/img/og-hero.jpg"],
   },
   other: { "theme-color": "#050403" },
@@ -90,7 +83,7 @@ const jsonLd = {
       "@type": "WebPage",
       "@id": "https://deployuy.com/#pagina",
       url: "https://deployuy.com/",
-      name: "DeployUY · Software a medida y páginas web para todo Uruguay",
+      name: "DeployUY · Tiendas online, páginas web y software en Uruguay",
       inLanguage: "es-UY",
       isPartOf: { "@id": "https://deployuy.com/#sitio" },
       about: { "@id": ORG_ID },
@@ -137,6 +130,7 @@ const jsonLd = {
         "Agentes de IA para WhatsApp",
       ],
       serviceType: [
+        "Diseño y desarrollo de tiendas online",
         "Desarrollo de software a medida",
         "Diseño y desarrollo de páginas web",
         "Automatización de procesos",
@@ -150,7 +144,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="es"
-      className={`${anton.variable} ${montserrat.variable} ${jetbrainsMono.variable} ${saira.variable} ${barlow.variable} ${grot.variable} antialiased`}
+      className={`${anton.variable} ${montserrat.variable} ${jetbrainsMono.variable} ${saira.variable} ${grot.variable} antialiased`}
     >
       <body>
         <script

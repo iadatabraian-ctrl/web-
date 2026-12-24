@@ -1,3 +1,5 @@
+import type { ServicioSlug } from "@/lib/servicios";
+
 /* Lista de casos: un solo lugar para la página /casos, las tarjetas de cada servicio y el mapa del sitio.
    Para sumar un caso: agregar un objeto acá y crear su página en app/casos/<slug>/page.tsx. */
 
@@ -6,7 +8,7 @@ export type TemaCaso = { fondo: string; tinta: string; suave: string; acento: st
 
 export type Caso = {
   slug: string;
-  servicio: "software-a-medida" | "paginas-web" | "automatizacion" | "agentes-whatsapp";
+  servicios: ServicioSlug[];
   etiqueta: string;
   titulo: string;
   destacado: string;
@@ -19,7 +21,7 @@ export type Caso = {
 export const CASOS: Caso[] = [
   {
     slug: "emy",
-    servicio: "paginas-web",
+    servicios: ["tiendas-online", "paginas-web"],
     etiqueta: "Caso real",
     titulo: "EMY Indumentaria,",
     destacado: "tienda online.",
@@ -31,7 +33,7 @@ export const CASOS: Caso[] = [
   },
   {
     slug: "riofit",
-    servicio: "software-a-medida",
+    servicios: ["software-a-medida"],
     etiqueta: "Fitness app",
     titulo: "Río Fit,",
     destacado: "sistema para gimnasios.",
@@ -43,4 +45,4 @@ export const CASOS: Caso[] = [
   },
 ];
 
-export const casosDe = (servicio: Caso["servicio"]) => CASOS.filter((c) => c.servicio === servicio);
+export const casosDe = (servicio: ServicioSlug) => CASOS.filter((c) => c.servicios.includes(servicio));
