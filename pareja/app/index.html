@@ -780,7 +780,7 @@ nav button:not(.on) .nic{width:28px;height:28px;margin-bottom:1px}
 .pem{margin:auto;display:flex;flex-direction:column;align-items:center;text-align:center;padding:30px 26px;gap:4px}.pemi img{width:168px;height:168px;object-fit:contain;animation:petbob 3s ease-in-out infinite}.pem b{font-size:19px;font-weight:800;color:#1F1F1F;margin-top:8px}.pem span{font-size:14px;line-height:1.45;color:#7D7565;max-width:270px}
 .inic img{width:32px;height:32px;object-fit:contain;display:block}
 /* Mapa */
-#map{background:#EEF0DA}#map.dusk{background:#F3DFC8}#map.night{background:#28305A}
+#map.dusk .maplibregl-canvas{filter:sepia(.3) saturate(1.3) hue-rotate(-14deg) brightness(.97)}#map.night{background:#45516E}
 .mk .face .clip{position:absolute;inset:0;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center}.mk .face .an{animation:mbreath 3.2s ease-in-out infinite;transform-origin:50% 100%}@keyframes mbreath{50%{transform:scale(1.015,1.05)}}
 .mk.walk .face .an{animation:mwalk .62s ease-in-out infinite}@keyframes mwalk{0%,100%{transform:rotate(-6deg)}25%{transform:translateY(-6px)}50%{transform:rotate(6deg)}75%{transform:translateY(-6px)}}
 .mk.ride .face .an{animation:mride .34s ease-in-out infinite}@keyframes mride{50%{transform:translateY(-2px) rotate(-1.5deg)}}

@@ -3,7 +3,7 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol as PmProtocol } from "pmtiles";
 import { API, call, getToken, setToken, net } from "./api";
-import { tuneMap, houseLayer, hang, hangGeo, type Phase } from "./mapfx";
+import { hang, hangGeo } from "./mapfx";
 import { PetScene, garland, seasonFx, type Mood } from "./scene";
 import { add as addPend, drop as dropPend, edit as editPend, flush as flushPend, initOutbox, isGone, localPhoto, newId, pending, pendingOf, progress } from "./outbox";
 import { readExif } from "./exif";
@@ -17,7 +17,7 @@ const root = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const $ = (id: string) => document.getElementById(id);
 
-// Huellas de edificios (Overture Maps, PMTiles): casas que OpenStreetMap no tiene en Uruguay. Se dibujan con volumen.
+// Huellas de edificios (Overture Maps, PMTiles): casas que OpenStreetMap no tiene en Uruguay. Solo cuadritos grises.
 maplibregl.addProtocol("pmtiles", new PmProtocol().tile);
 const BLD_URL = "pmtiles://https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/2026-12-16.0/buildings.pmtiles";
 function addBuildings(map: any) {
@@ -26,7 +26,8 @@ function addBuildings(map: any) {
     map.addSource("bld", { type: "vector", url: BLD_URL, attribution: "Overture Maps" } as any);
     const first = (map.getStyle().layers as any[]).find((l) => l.type === "symbol");
     const before = first ? first.id : undefined;
-    map.addLayer(houseLayer((S.mapPh ?? "day") as Phase), before);
+    map.addLayer({ id: "bld-fill", type: "fill", source: "bld", "source-layer": "building", minzoom: 14.5, paint: { "fill-color": S.mapPh === "night" ? "#56627F" : "#E3E3E8", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.5, 1] } } as any, before);
+    map.addLayer({ id: "bld-line", type: "line", source: "bld", "source-layer": "building", minzoom: 15.5, paint: { "line-color": S.mapPh === "night" ? "#66738F" : "#D3D3DA", "line-width": 0.6 } } as any, before);
   } catch { }
 }
 
@@ -1075,8 +1076,7 @@ function initMap() {
   }
   S.mapPh = mapPhase(); el.className = S.mapPh;
   const lc = S.myPos ?? { lat: -34.9078, lng: -56.1881 };
-  const map = new maplibregl.Map({ container: "map", style: `https://tiles.openfreemap.org/styles/${S.mapPh === "night" ? "fiord" : "liberty"}`, center: [lc.lng, lc.lat], zoom: 13, pitch: 42, maxPitch: 60, attributionControl: false as any });
-  map.on("style.load", () => tuneMap(map, S.mapPh as Phase));
+  const map = new maplibregl.Map({ container: "map", style: `https://tiles.openfreemap.org/styles/${S.mapPh === "night" ? "fiord" : "liberty"}`, center: [lc.lng, lc.lat], zoom: 13, attributionControl: false as any });
   map.addControl(new maplibregl.AttributionControl({ compact: true }), "top-left"); foldAttr(map);
   S.map = map; S.userMoved = false;
   // Si movés o hacés zoom vos, el mapa deja de reencuadrarse solo hasta que toques "Actualizar".
