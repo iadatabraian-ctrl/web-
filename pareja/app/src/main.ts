@@ -929,7 +929,7 @@ function notePt() {
   if (l && p.ts <= l.ts) return; ptHist.push({ lat: p.lat, lng: p.lng!, ts: p.ts }); while (ptHist.length > 40 || (ptHist[0] && p.ts - ptHist[0].ts > 8 * 60000)) ptHist.shift();
   if (S.tab === "nosotros" && !document.querySelector("#stage .ovl")) { const b = document.querySelector(".petbot b"); if (b && petMood() !== "together") { const x = ptLine().main; b.textContent = `${S.partner?.name ?? "La otra persona"}: ${x.charAt(0).toLowerCase() + x.slice(1)}`; } }
 }
-// ¿Viene hacia ti? Solo cuenta su movimiento (medido contra donde estás tú ahora), no el tuyo.
+// Minutos hasta ti si se está acercando. El GPS no sabe a dónde va: por eso el texto dice que se acerca, nunca que viene a verte.
 function comingMin(): number {
   const me = personLoc("me"), n = ptHist.length; if (!me || n < 3) return 0; const z = ptHist[n - 1]; if (Date.now() - z.ts > 150_000) return 0;
   const w = ptHist.filter((h) => z.ts - h.ts <= 5 * 60000), a = w[0], dz = haversine(me, z), da = haversine(me, a), dt = (z.ts - a.ts) / 1000; if (w.length < 3 || dt < 40 || dz < 150) return 0;
@@ -942,7 +942,7 @@ function comingMin(): number {
 function sinceTx(ms: number) { const d = new Date(ms), n = new Date(); const y = new Date(n.getTime() - 86400_000); return d.toDateString() === n.toDateString() ? `desde las ${hhmm(ms)}` : d.toDateString() === y.toDateString() ? `desde ayer a las ${hhmm(ms)}` : `desde hace ${durTxt(n.getTime() - ms)}`; }
 function ptLine(): { main: string; icon: string; full: boolean } {
   const p = S.partnerLoc; if (!p?.sharing || p.lat == null) return { main: "", icon: "", full: false };
-  const old = !!p.ts && Date.now() - p.ts > STALE_MS, m = old ? 0 : comingMin(); if (m) return { main: `Viene hacia ti, llega en ${m >= 60 ? durTxt(m * 60000) : m + " min"}`, icon: ptAnimal() + "_moto", full: true };
+  const old = !!p.ts && Date.now() - p.ts > STALE_MS, m = old ? 0 : comingMin(); if (m) return { main: m <= 4 ? `Está cerca, a unos ${m} min de ti` : `Se está acercando, ${distTo(p.lat, p.lng!).replace(/^A /, "a ")}`, icon: "", full: true };
   const rk = old ? 0 : rideKmh("pt"); if (rk) return { main: `En camino, a ${rk} km/h`, icon: "", full: true };
   const pl = placeAt(p.lat, p.lng!), st = stayInfo("pt"), long = st && Date.now() - st.since >= 5 * 60000;
   if (pl) return { main: `${old ? "Estaba en" : "En"} ${pl.name}${st?.over ? " hace más de un día" : long && !old ? " " + sinceTx(st!.since) : ""}`, icon: pl.icon, full: true };
@@ -2452,6 +2452,7 @@ document.addEventListener("focusin", (e) => {
 // Botón/gesto "atrás" de Android: cierra lo que esté arriba; si no hay nada, vuelve al mapa; en el mapa minimiza (no cierra) la app.
 const tabHist: string[] = [];
 function handleBack() {
+  const full = $("party") ?? $("hugfx"); if (full) { full.remove(); return; }
   const stage = $("stage");
   if (S.view === "app" && stage) {
     const vw = document.querySelector<HTMLElement>('.viewer [data-act="viewer-close"]'); if (vw) { vw.click(); return; }
@@ -2540,7 +2541,7 @@ async function refreshCurrent() {
   };
   document.addEventListener("touchstart", (e) => {
     pulling = false; el = null; dy = 0;
-    if (S.view !== "app" || S.viewer || S.settings || S.inbox || S.avisos || S.plansOpen || S.planForm || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm || S.placesList || S.placeSheet || S.person || S.detailOuting || S.trips) return;
+    if (S.view !== "app" || S.viewer || S.momAdd || S.settings || S.inbox || S.avisos || S.plansOpen || S.planForm || S.addPlace || S.editPlace || S.addOuting || S.editOuting || S.dateForm || S.placesList || S.placeSheet || S.person || S.detailOuting || S.trips) return;
     const sc = (e.target as HTMLElement).closest<HTMLElement>(".screen.scroll");
     if (sc && sc.scrollTop <= 0) { el = sc; y0 = e.touches[0].clientY; }
   }, { passive: true });
