@@ -183,7 +183,7 @@ export function seasonFx(d: Date): SeasonFx {
 }
 
 // Guirnalda de luces para las fiestas.
-const garland = () => { const col = ["#FF5B4D", "#FFC93F", "#5BD06B", "#5AB6FF", "#FF8FC2"]; let h = ""; for (let s = 0; s < 2; s++) for (let i = 0; i < 7; i++) { const u = (i + .5) / 7; h += `<i style="left:${(s + u) * 50}%;top:${4 + 120 * u * (1 - u)}px;--c:${col[(s * 7 + i) % 5]};--d:${((i * 7 + s * 3) % 10) / 6}s"></i>`; } return `<div class="gar" aria-hidden="true"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 4Q25 64 50 4Q75 64 100 4" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>${h}</div>`; };
+export const garland = () => { const col = ["#FF5B4D", "#FFC93F", "#5BD06B", "#5AB6FF", "#FF8FC2"]; let h = ""; for (let s = 0; s < 2; s++) for (let i = 0; i < 7; i++) { const u = (i + .5) / 7; h += `<i style="left:${(s + u) * 50}%;top:${4 + 120 * u * (1 - u)}px;--c:${col[(s * 7 + i) % 5]};--d:${((i * 7 + s * 3) % 10) / 6}s"></i>`; } return `<div class="gar" aria-hidden="true"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 4Q25 64 50 4Q75 64 100 4" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>${h}</div>`; };
 export class PetScene {
   readonly el = document.createElement("div");
   private bgC = document.createElement("canvas"); private fgC = document.createElement("canvas"); private b!: WebGLRenderingContext; private g!: WebGLRenderingContext;

@@ -782,26 +782,48 @@ app.delete("/api/places/:id", async (c) => {
 // ---------- HORAS JUNTOS ----------
 // ---------- PLANES ----------
 const PLAN_CATS = ["comer", "salir", "viaje", "peli", "otro"];
+// El lugar libre y el aviso de un plan viajan al final de la nota, detrás de un separador invisible: no hace falta tocar la base y las versiones viejas de la app no lo ven.
+const PSEP = "\u001f";
+type PlanX = { p?: { name: string; lat?: number; lng?: number }; r?: number; at?: number; d?: 1; h?: string; f?: 1 };
+function planNote(note: string): { text: string; x: PlanX } { const i = (note ?? "").indexOf(PSEP); if (i < 0) return { text: note ?? "", x: {} }; try { return { text: note.slice(0, i), x: JSON.parse(note.slice(i + 1)) }; } catch { return { text: note.slice(0, i), x: {} }; } }
+type PlanBody = { title?: string; cat?: string; place_id?: string | null; when_ts?: number | null; note?: string; place?: { name?: string; lat?: number; lng?: number } | null; remind_min?: number | null; all_day?: boolean; hour?: string };
+async function planFields(env: Env, cid: string, b: PlanBody) {
+  const title = typeof b.title === "string" ? b.title.replace(/\s+/g, " ").trim().slice(0, 80) : "", cat = PLAN_CATS.includes(b.cat ?? "") ? b.cat! : "otro";
+  const when = typeof b.when_ts === "number" && b.when_ts > 0 ? Math.round(b.when_ts) : null, x: PlanX = {};
+  let placeId: string | null = null; if (b.place_id) { const ok = await env.DB.prepare("SELECT 1 FROM places WHERE id = ? AND couple_id = ?").bind(b.place_id, cid).first(); if (ok) placeId = b.place_id; }
+  const nm = typeof b.place?.name === "string" ? b.place.name.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+  if (nm && !placeId) { x.p = { name: nm }; const { lat, lng } = b.place!; if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat!) <= 90 && Math.abs(lng!) <= 180) { x.p.lat = lat; x.p.lng = lng; } }
+  if (when && typeof b.remind_min === "number" && b.remind_min >= 0 && b.remind_min <= 10080) { x.r = Math.round(b.remind_min); x.at = when + (b.all_day ? 9 * 3600_000 : 0) - x.r * 60_000; if (b.all_day) x.d = 1; else if (/^\d\d:\d\d$/.test(b.hour ?? "")) x.h = b.hour; }
+  const text = typeof b.note === "string" ? b.note.replaceAll(PSEP, "").trim().slice(0, 200) : "";
+  return { title, cat, when, placeId, note: Object.keys(x).length ? text + PSEP + JSON.stringify(x) : text };
+}
+// Cron: avisa a las dos personas cuando llega la hora del aviso de un plan. Queda también en Avisos.
+async function firePlanReminders(env: Env) {
+  const t = now(), rows = await env.DB.prepare("SELECT id,couple_id,title,place_id,when_ts,note FROM plans WHERE done = 0 AND when_ts > ? AND when_ts < ? AND instr(note, char(31)) > 0").bind(t - 24 * 3600_000, t + 8 * 86400_000).all<{ id: string; couple_id: string; title: string; place_id: string | null; when_ts: number; note: string }>();
+  for (const p of rows.results ?? []) {
+    const { text, x } = planNote(p.note); if (!x.at || x.f || t < x.at || t > Math.max(x.at, x.d ? 0 : p.when_ts) + 3 * 3600_000) continue;
+    const u = await env.DB.prepare("UPDATE plans SET note = ? WHERE id = ? AND note = ?").bind(text + PSEP + JSON.stringify({ ...x, f: 1 }), p.id, p.note).run(); if (!u.meta.changes) continue; // una sola vez
+    const m = Math.round((p.when_ts - t) / 60_000), h = Math.round(m / 60);
+    const when = x.d ? (x.r! >= 1440 ? "Es mañana" : "Es hoy") : (m <= 2 ? "Es ahora" : m < 60 ? `En ${m} minutos` : h < 24 ? `En ${h} ${h === 1 ? "hora" : "horas"}` : h <= 25 ? "Es mañana" : `En ${Math.round(h / 24)} días`) + (x.h ? ` · ${x.h}` : "");
+    const where = x.p?.name ?? (p.place_id ? (await env.DB.prepare("SELECT name FROM places WHERE id = ?").bind(p.place_id).first<{ name: string }>())?.name : "");
+    const us = await env.DB.prepare("SELECT id FROM users WHERE couple_id = ?").bind(p.couple_id).all<{ id: string }>();
+    for (const v of us.results ?? []) await pushToUser(env, v.id, "dates", `⏰ ${p.title}`, when + (where ? ` · ${where}` : ""));
+  }
+}
 app.get("/api/plans", async (c) => {
   const cid = await coupleOf(c, c.get("userId"));
   if (!cid) return c.json({ plans: [] });
   const r = await c.env.DB.prepare("SELECT id,title,cat,place_id,when_ts,note,done,done_at,created_by,created_at FROM plans WHERE couple_id = ? ORDER BY done ASC, CASE WHEN when_ts IS NULL THEN 1 ELSE 0 END, when_ts ASC, created_at DESC LIMIT 300").bind(cid).all();
-  return c.json({ plans: r.results ?? [] });
+  return c.json({ plans: (r.results ?? []).map((p: any) => { const { text, x } = planNote(p.note); return { ...p, note: text, place: x.p ?? null, remind_min: x.r ?? null }; }) });
 });
 app.post("/api/plans", async (c) => {
   const uid = c.get("userId");
   const cid = await coupleOf(c, uid);
   if (!cid) return c.json({ error: "necesitas vincular a la otra persona" }, 409);
-  const b = await c.req.json<{ title?: string; cat?: string; place_id?: string | null; when_ts?: number | null; note?: string }>().catch(() => ({} as any));
-  const title = typeof b.title === "string" ? b.title.replace(/\s+/g, " ").trim().slice(0, 80) : "";
-  if (!title) return c.json({ error: "escribe un título" }, 400);
-  const cat = PLAN_CATS.includes(b.cat ?? "") ? b.cat! : "otro";
-  const when = typeof b.when_ts === "number" && b.when_ts > 0 ? Math.round(b.when_ts) : null;
-  const note = typeof b.note === "string" ? b.note.trim().slice(0, 200) : "";
-  let placeId: string | null = null;
-  if (b.place_id) { const ok = await c.env.DB.prepare("SELECT 1 FROM places WHERE id = ? AND couple_id = ?").bind(b.place_id, cid).first(); if (ok) placeId = b.place_id; }
-  const pid = randomToken(10);
-  await c.env.DB.prepare("INSERT INTO plans (id,couple_id,title,cat,place_id,when_ts,note,done,created_by,created_at) VALUES (?,?,?,?,?,?,?,0,?,?)").bind(pid, cid, title, cat, placeId, when, note, uid, now()).run();
+  const f = await planFields(c.env, cid, await c.req.json<PlanBody>().catch(() => ({} as PlanBody)));
+  if (!f.title) return c.json({ error: "escribe un título" }, 400);
+  const pid = randomToken(10), title = f.title;
+  await c.env.DB.prepare("INSERT INTO plans (id,couple_id,title,cat,place_id,when_ts,note,done,created_by,created_at) VALUES (?,?,?,?,?,?,?,0,?,?)").bind(pid, cid, f.title, f.cat, f.placeId, f.when, f.note, uid, now()).run();
   const n = await nameOf(c, uid);
   c.executionCtx.waitUntil(pushToPartner(c, uid, "dates", `📝 ${n} agregó un plan`, title));
   return c.json({ id: pid });
@@ -812,6 +834,12 @@ app.patch("/api/plans/:id", async (c) => {
   const b = await c.req.json<{ done?: boolean }>().catch(() => ({} as any));
   await c.env.DB.prepare("UPDATE plans SET done = ?, done_at = ? WHERE id = ? AND couple_id = ?").bind(b.done ? 1 : 0, b.done ? now() : null, c.req.param("id"), cid).run();
   return c.json({ ok: true });
+});
+app.put("/api/plans/:id", async (c) => {
+  const cid = await coupleOf(c, c.get("userId")); if (!cid) return c.json({ error: "todavía no están vinculados" }, 409);
+  const f = await planFields(c.env, cid, await c.req.json<PlanBody>().catch(() => ({} as PlanBody))); if (!f.title) return c.json({ error: "escribe un título" }, 400);
+  const r = await c.env.DB.prepare("UPDATE plans SET title=?, cat=?, place_id=?, when_ts=?, note=? WHERE id = ? AND couple_id = ?").bind(f.title, f.cat, f.placeId, f.when, f.note, c.req.param("id"), cid).run();
+  return r.meta.changes ? c.json({ ok: true }) : c.json({ error: "no encontrado" }, 404);
 });
 app.delete("/api/plans/:id", async (c) => {
   const cid = await coupleOf(c, c.get("userId"));
@@ -1089,4 +1117,4 @@ async function fireDateReminders(env: Env) {
   }
 }
 
-export default { fetch: app.fetch, scheduled: (_e: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) => { ctx.waitUntil(fireDateReminders(env)); ctx.waitUntil(cleanSnaps(env)); } };
+export default { fetch: app.fetch, scheduled: (_e: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) => { ctx.waitUntil(fireDateReminders(env)); ctx.waitUntil(firePlanReminders(env)); ctx.waitUntil(cleanSnaps(env)); } };

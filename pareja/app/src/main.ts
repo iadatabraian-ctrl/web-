@@ -3,7 +3,8 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol as PmProtocol } from "pmtiles";
 import { API, call, getToken, setToken, net } from "./api";
-import { PetScene, seasonFx, type Mood } from "./scene";
+import { tuneMap, houseLayer, hang, hangGeo, type Phase } from "./mapfx";
+import { PetScene, garland, seasonFx, type Mood } from "./scene";
 import { add as addPend, drop as dropPend, edit as editPend, flush as flushPend, initOutbox, isGone, localPhoto, newId, pending, pendingOf, progress } from "./outbox";
 import { readExif } from "./exif";
 import { searchAddress, searchPoi, type Hit } from "./search";
@@ -16,7 +17,7 @@ const root = document.getElementById("app")!;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const $ = (id: string) => document.getElementById(id);
 
-// Huellas de edificios (Overture Maps, PMTiles): casas que OpenStreetMap no tiene en Uruguay. Solo cuadritos grises.
+// Huellas de edificios (Overture Maps, PMTiles): casas que OpenStreetMap no tiene en Uruguay. Se dibujan con volumen.
 maplibregl.addProtocol("pmtiles", new PmProtocol().tile);
 const BLD_URL = "pmtiles://https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/2026-12-16.0/buildings.pmtiles";
 function addBuildings(map: any) {
@@ -25,8 +26,7 @@ function addBuildings(map: any) {
     map.addSource("bld", { type: "vector", url: BLD_URL, attribution: "Overture Maps" } as any);
     const first = (map.getStyle().layers as any[]).find((l) => l.type === "symbol");
     const before = first ? first.id : undefined;
-    map.addLayer({ id: "bld-fill", type: "fill", source: "bld", "source-layer": "building", minzoom: 14.5, paint: { "fill-color": S.mapPh === "night" ? "#56627F" : "#E3E3E8", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.5, 1] } } as any, before);
-    map.addLayer({ id: "bld-line", type: "line", source: "bld", "source-layer": "building", minzoom: 15.5, paint: { "line-color": S.mapPh === "night" ? "#66738F" : "#D3D3DA", "line-width": 0.6 } } as any, before);
+    map.addLayer(houseLayer((S.mapPh ?? "day") as Phase), before);
   } catch { }
 }
 
@@ -86,7 +86,7 @@ type DateItem = { id: string; title: string; icon: string; date: string; time: s
 type Outing = { pend?: boolean; id: string; title: string; note: string | null; taken_at: number; cover: string | null; photo_count: number; lat?: number | null; lng?: number | null };
 
 const S = {
-  emojiOpen: false, plans: null as Plan[] | null, plansOpen: false, planPick: "" as string, planForm: null as null | { title: string; cat: string; place: string; date: string; time: string; note: string },
+  emojiOpen: false, plans: null as Plan[] | null, plansOpen: false, planPick: "" as string, planForm: null as null | { title: string; cat: string; place: string; date: string; time: string; note: string; id?: string; loc: { name: string; lat?: number; lng?: number } | null; remind: number | null },
   view: "auth" as "auth" | "app",
   who: "" as string,
   tab: "mapa" as "mapa" | "salidas" | "fechas" | "nosotros",
@@ -990,19 +990,20 @@ function miniHtml() {
   const meDot = S.sharing ? "#4FA85B" : "#B8B29A";
   const meSub = S.sharing ? (rideKmh("me") ? `En movimiento · ${rideKmh("me")} km/h` : "Estás compartiendo en vivo") : (S.pausedUntil ? "Estás en pausa" : "No estás compartiendo");
   return `<div class="mcard pt${stale ? " stale" : ""}" data-act="person-pt">
-      <div class="av" style="background:${PTGRAD}"><img class="an" src="icons/${ptAnimal()}${sharing && rideKmh("pt") ? "_moto" : sharing && p?.mood ? "_" + p.mood : ""}.png" alt=""><span class="s" style="background:${ptDot}"></span></div>
+      <div class="av" style="background:${PTGRAD}">${petIcon(ptAnimal() + (sharing && rideKmh("pt") ? "_moto" : sharing && p?.mood ? "_" + p.mood : ""))}<span class="s" style="background:${ptDot}"></span></div>
       <div class="big"><div class="n">${esc(ptName)}</div><div class="where">${whereIcon}${esc(where)}</div>${extra ? `<div class="stay">${esc(extra)}</div>` : ""}${sharing ? `<div class="addr" id="ptAddr">${esc(S.ptAddr)}</div>` : ""}${stay ? `<div class="stay">${esc(stay)}</div>` : ""}${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
       ${ptBat}
     </div>
     <div class="meline" data-act="person-me"><span class="medot" style="background:${meDot}"></span><span>Tú · ${esc(meSub)}${S.sharing && stayTxt("me") ? " · " + esc(stayTxt("me")) : ""}<span id="meAddr">${S.meAddr ? " · " + esc(S.meAddr) : ""}</span></span></div>`;
 }
 function mapaScreen() {
-  return `<div class="screen">
-    <div id="map"></div>
-    <button class="rbtn rfr" data-act="refresh-live" id="rfrbtn" aria-label="Actualizar ubicación">↻</button>
+  const xm = isXmas();
+  return `<div class="screen${xm ? " xm" : ""}">
+    <div id="map"></div>${xm ? `<div class="mgar${mapPhase() === "night" ? " dk" : ""}">${garland()}</div>` : ""}
+    <button class="rbtn rfr" data-act="refresh-live" id="rfrbtn" aria-label="Actualizar ubicación"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg></button>
     <button class="rbtn addpl" data-act="add-place" aria-label="Agregar un lugar">${SVG.plus}</button>
     <div class="trailinfo" id="trailinfo" style="display:none"></div>
-    <div class="sheet"><div class="grab"></div><div class="mini">${miniHtml()}</div></div>
+    <div class="sheet">${xm ? `<div class="mtree" aria-hidden="true"><img src="pets/tree.png" alt=""><img class="l" src="pets/tree_l.png" alt=""></div>` : ""}<div class="grab"></div><div class="mini">${miniHtml()}</div></div>
   </div>`;
 }
 // Quién es qué animal: tú y la otra persona, según con qué perfil entraste.
@@ -1049,13 +1050,15 @@ function gradBottom(grad: string): string {
   const a = h(c[0]), b = h(c[c.length - 1]);
   return "#" + a.map((v, i) => Math.round(v * 0.25 + b[i] * 0.75).toString(16).padStart(2, "0")).join("");
 }
+// En Navidad las mascotas usan el dibujo con gorrito puesto en la cabeza (en la moto van con casco).
+const petIcon = (n: string) => { const x = isXmas() && !n.endsWith("_moto"); return `<img class="an${x ? " xi" : ""}" src="icons/${x ? "x_" : ""}${n}.png" alt="">`; };
 function markerEl(animal: string, grad: string, badge: string, ring: boolean, st: PetSt = "", kmh = 0) {
   // Cada estado tiene su dibujo y su animación: camina a saltitos, va en moto con la calle pasando, duerme con su "z".
   if (st === "sleep" || st === "tired" || st === "hug" || st === "peek") { animal = animal + "_" + st; badge = ""; }
   if (st === "ride") { animal = animal + "_moto"; badge = ""; }
   const d = document.createElement("div"); d.className = "mk" + (st === "walk" || st === "ride" || st === "sleep" ? " " + st : ""); d.style.setProperty("--pc", gradBottom(grad));
   const fx = st === "sleep" ? `<div class="zz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></div>` : st === "hug" ? `<div class="mhe">${HEART}</div>` : "";
-  d.innerHTML = `<div class="face" style="background:${grad}">${ring ? '<span class="ring"></span>' : ""}<span class="clip">${st === "walk" || st === "ride" ? `<span class="road"></span>` : ""}<img class="an" src="icons/${animal}.png" alt=""></span>${badge ? `<div class="badge">${badge}</div>` : ""}${fx}</div><div class="tail"></div>${st === "ride" ? `<div class="spd">${kmh} km/h</div>` : ""}`;
+  d.innerHTML = `<div class="face" style="background:${grad}">${ring ? '<span class="ring"></span>' : ""}<span class="clip">${st === "walk" || st === "ride" ? `<span class="road"></span>` : ""}${petIcon(animal)}</span>${badge ? `<div class="badge">${badge}</div>` : ""}${fx}</div><div class="tail"></div>${st === "ride" ? `<div class="spd">${kmh} km/h</div>` : ""}`;
   return d;
 }
 function placeEl(icon: string, name: string, id = "") {
@@ -1072,7 +1075,8 @@ function initMap() {
   }
   S.mapPh = mapPhase(); el.className = S.mapPh;
   const lc = S.myPos ?? { lat: -34.9078, lng: -56.1881 };
-  const map = new maplibregl.Map({ container: "map", style: `https://tiles.openfreemap.org/styles/${S.mapPh === "night" ? "fiord" : "liberty"}`, center: [lc.lng, lc.lat], zoom: 13, attributionControl: false as any });
+  const map = new maplibregl.Map({ container: "map", style: `https://tiles.openfreemap.org/styles/${S.mapPh === "night" ? "fiord" : "liberty"}`, center: [lc.lng, lc.lat], zoom: 13, pitch: 42, maxPitch: 60, attributionControl: false as any });
+  map.on("style.load", () => tuneMap(map, S.mapPh as Phase));
   map.addControl(new maplibregl.AttributionControl({ compact: true }), "top-left"); foldAttr(map);
   S.map = map; S.userMoved = false;
   // Si movés o hacés zoom vos, el mapa deja de reencuadrarse solo hasta que toques "Actualizar".
@@ -1084,16 +1088,24 @@ function initMap() {
   }
   const zcls = () => { const z = map.getZoom(); const c = map.getContainer(); c.classList.toggle("mz-far", z < 14); c.classList.toggle("mz-mid", z >= 14 && z < 16); };
   map.on("zoom", zcls); map.on("load", zcls);
-  map.on("load", () => {
-    addBuildings(map);
+  map.on("style.load", () => { // sin esperar a que bajen todas las calles
+    if (map.getSource("link")) return; addBuildings(map);
     for (const [k, col] of [["me", "#3E7BC2"], ["pt", "#EA5440"]] as const) {
       map.addSource("trail-" + k, { type: "geojson", data: trailGeo(k) } as any);
       map.addLayer({ id: "trail-" + k + "-w", type: "line", source: "trail-" + k, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#FFFFFF", "line-width": 7, "line-opacity": 0.9 } });
       map.addLayer({ id: "trail-" + k, type: "line", source: "trail-" + k, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": col, "line-width": 4 } });
     }
+    const nt = S.mapPh === "night", xm = isXmas(), ln = { "line-cap": "round", "line-join": "round" } as any;
     map.addSource("link", { type: "geojson", data: lineData() } as any);
-    map.addLayer({ id: "link-w", type: "line", source: "link", paint: { "line-color": "#FFFFFF", "line-width": 5, "line-opacity": S.mapPh === "night" ? .3 : .8 } });
-    map.addLayer({ id: "link", type: "line", source: "link", paint: { "line-color": "#EA5440", "line-width": 2.4, "line-dasharray": [1, 2.2] } });
+    map.addLayer({ id: "link-w", type: "line", source: "link", filter: ["==", ["geometry-type"], "LineString"], layout: ln, paint: { "line-color": "#FFFFFF", "line-width": xm ? 4 : 6, "line-opacity": nt ? .22 : xm ? .55 : .85 } } as any);
+    map.addLayer({ id: "link", type: "line", source: "link", filter: ["==", ["geometry-type"], "LineString"], layout: xm ? ln : {}, paint: xm ? { "line-color": nt ? "#10152F" : "#3E4A36", "line-width": 1.6 } : { "line-color": "#EA5440", "line-width": 2.6, "line-dasharray": [1, 2.2] } } as any);
+    if (xm) {
+      const pt = ["==", ["geometry-type"], "Point"];
+      map.addLayer({ id: "bulb-g", type: "circle", source: "link", filter: pt, paint: { "circle-color": ["get", "c"], "circle-radius": nt ? 13 : 9, "circle-blur": 1, "circle-opacity": .6, "circle-opacity-transition": { duration: 500 }, "circle-translate": [0, 4] } } as any);
+      map.addLayer({ id: "bulb", type: "circle", source: "link", filter: pt, paint: { "circle-color": ["get", "c"], "circle-radius": 4.2, "circle-stroke-width": 1.2, "circle-stroke-color": "rgba(255,255,255,.75)", "circle-opacity-transition": { duration: 500 }, "circle-translate": [0, 4] } } as any);
+      map.on("zoomend", () => (map.getSource("link") as any)?.setData(lineData()));
+    }
+    runLink();
     drawPlaceMarkers();
     refreshMarkers();
     locateOnce(); if (routeTo) void drawRoute(false);
@@ -1209,10 +1221,25 @@ function drawPlaceMarkers() {
     S.placeMk.push(m);
   }
 }
+const isXmas = () => seasonFx(new Date()).xmas;
+function linkCurve() { const p = S.partnerLoc; return S.myPos && p?.sharing && p.lat != null ? hang(S.myPos, { lat: p.lat!, lng: p.lng! }) : null; }
 function lineData(): any {
-  const feats: any[] = [];
-  if (S.myPos && S.partnerLoc?.sharing && S.partnerLoc.lat != null) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: [[S.myPos.lng, S.myPos.lat], [S.partnerLoc.lng, S.partnerLoc.lat]] } });
-  return { type: "FeatureCollection", features: feats };
+  const f = linkCurve(); let n = 0;
+  if (f && S.map && isXmas()) { let L = 0, q = S.map.project(f(0)); for (let i = 1; i <= 10; i++) { const r = S.map.project(f(i / 10)); L += Math.hypot(r.x - q.x, r.y - q.y); q = r; } n = Math.max(3, Math.min(40, Math.round(L / 21))); }
+  return hangGeo(f, n);
+}
+// Vida de la línea: un corazón la recorre de una mascota a la otra y, en Navidad, las lucecitas titilan (más rápido si la otra persona está viniendo).
+let heartMk: any = null, linkT = 0, linkI = 0, linkS = 0;
+function runLink() {
+  if (linkT || calm) return; const d = document.createElement("div"); d.className = "lkh"; d.innerHTML = HEART; let last = 0;
+  const step = (now: number) => {
+    if (!S.map) { heartMk = null; linkT = 0; return; } linkT = requestAnimationFrame(step); if (document.hidden || S.tab !== "mapa" || now - last < 32) return; last = now;
+    const f = linkCurve(), P = 5200, u = (now % P) / 2900, go = !!f && u < 1 && petMood() !== "together";
+    if (go) { const e = u * u * (3 - 2 * u), t = Math.floor(now / P) % 2 && !comingMin() ? e : 1 - e; if (!heartMk || heartMk._map !== S.map) { try { heartMk?.remove(); } catch { } heartMk = new maplibregl.Marker({ element: d }).setLngLat(f!(t)).addTo(S.map); } heartMk.setLngLat(f!(t)); d.firstElementChild && ((d.firstElementChild as HTMLElement).style.transform = `scale(${Math.sin(Math.PI * u) ** .5})`); }
+    d.style.visibility = go ? "" : "hidden";
+    if (now - linkS > (comingMin() ? 260 : 700) && S.map.getLayer("bulb")) { linkS = now; linkI++; const o = (lo: number, hi: number) => ["match", ["%", ["+", ["get", "i"], linkI], 3], 0, lo, hi]; try { S.map.setPaintProperty("bulb", "circle-opacity", o(.45, 1)); S.map.setPaintProperty("bulb-g", "circle-opacity", o(.08, S.mapPh === "night" ? .85 : .6)); } catch { } }
+  };
+  linkT = requestAnimationFrame(step);
 }
 // Barra de distancia: las dos mascotas se acercan a medida que se acercan; a menos de 100 m se juntan.
 function distBar(d: number) {
@@ -1259,7 +1286,7 @@ const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const ANT = [[0, 1.6, 1.6], [.4, 1.6, 1.2], [.8, 1.6, .8], [1.2, 1.6, .4], [0, 0, 1.6, 1.6], [0, .4, 1.6, 1.2], [0, .8, 1.6, .8], [0, 1.2, 1.6, .4]];
 let antT = 0, antI = 0;
 function antLine() {
-  const on = !calm && comingMin() > 0; if (!on) { if (antT) { clearInterval(antT); antT = 0; try { S.map?.setPaintProperty("link", "line-dasharray", [1, 2.2]); } catch { } } return; }
+  const on = !calm && !isXmas() && comingMin() > 0; if (!on) { if (antT) { clearInterval(antT); antT = 0; try { if (!isXmas()) S.map?.setPaintProperty("link", "line-dasharray", [1, 2.2]); } catch { } } return; }
   if (antT) return; antT = window.setInterval(() => { if (document.hidden || S.tab !== "mapa" || !S.map?.getLayer?.("link")) return; if (!comingMin()) { antLine(); return; } antI = (antI + ANT.length - 1) % ANT.length; try { S.map.setPaintProperty("link", "line-dasharray", ANT[antI]); } catch { } }, 90);
 }
 // Al encontrarse, las dos mascotas saltan una vez y salen corazones.
@@ -1467,10 +1494,10 @@ function fechasScreen() {
   return `<div class="screen scroll">${head}${nextCard}${cal}<div class="dlist">${list}</div><div style="height:90px"></div><button class="dfab" data-act="add-date" aria-label="Nueva fecha">+</button></div>`;
 }
 // Próxima fecha: cuenta regresiva grande con su dibujo.
-function nextDateCard(d: DateItem, o: Date, mini = false) {
+function nextDateCard(d: DateItem, o: Date) {
   const n = daysTo(o);
   const big = n === 0 ? "¡Es hoy!" : n === 1 ? "Mañana" : String(n);
-  return `<button class="dhero${mini ? " cmp" : ""}${n === 0 ? " today" : ""}" data-act="${n === 0 && ours(d) ? "party" : "date-open"}" data-id="${d.id}"><div class="dht"><span>${n > 1 ? "Faltan" : n === 1 ? "Ya casi" : "Llegó el día"}</span><div class="dhn${n > 1 ? "" : " w"}">${big}${n > 1 ? `<small>días</small>` : ""}</div><b>${esc(d.title)}</b><span>${fmtDayF(o)}${d.time ? " · " + d.time : ""}</span></div><div class="dhi">${dIcon(d.icon)}</div></button>`;
+  return `<button class="dhero${n === 0 ? " today" : ""}" data-act="${n === 0 && ours(d) ? "party" : "date-open"}" data-id="${d.id}"><div class="dht"><span>${n > 1 ? "Faltan" : n === 1 ? "Ya casi" : "Llegó el día"}</span><div class="dhn${n > 1 ? "" : " w"}">${big}${n > 1 ? `<small>días</small>` : ""}</div><b>${esc(d.title)}</b><span>${fmtDayF(o)}${d.time ? " · " + d.time : ""}</span></div><div class="dhi">${dIcon(d.icon)}</div></button>`;
 }
 // El calendario es de uso general (cumpleaños de otra gente, trámites…): solo lo marcado con el corazón es de ustedes dos.
 const ours = (d: DateItem) => d.icon === "💗";
@@ -1614,7 +1641,7 @@ async function openHist() {
 }
 
 // ---------- Planes ----------
-type Plan = { id: string; title: string; cat: string; place_id: string | null; when_ts: number | null; note: string; done: number; done_at: number | null; created_by: string };
+type Plan = { id: string; title: string; cat: string; place_id: string | null; when_ts: number | null; note: string; done: number; done_at: number | null; created_by: string; place?: { name: string; lat?: number; lng?: number } | null; remind_min?: number | null };
 const PCAT: Record<string, [string, string]> = { comer: ["restaurante", "Comer"], salir: ["parque", "Salir"], viaje: ["avion", "Viaje"], peli: ["cine", "Peli"], otro: ["globo", "Otro"] };
 async function loadPlans() {
   const r = await call<any>("GET", "/api/plans");
@@ -1671,12 +1698,42 @@ function paintSnap() {
 }
 const chatBadge = () => { const n = S.unread + newSnaps().length; return n > 0 ? `<i class="ubadge">${n > 9 ? "9+" : n}</i>` : ""; };
 function snapCardEl() { ($("snap") as any)?.onclose?.(); $("snap")?.remove(); const el = document.createElement("div"); el.id = "snap"; el.className = "snapv"; root.appendChild(el); return el; }
-async function snapPreview(f: File) {
+// La cámara se ve dentro del mismo recuadro donde después aparece la foto. Si el teléfono no la deja usar así, se ofrece la cámara normal.
+let snapFace: "environment" | "user" = "environment";
+async function snapCamera() {
+  const el = snapCardEl(); let st: MediaStream | null = null, alive = true, busy = false;
+  const off = () => { st?.getTracks().forEach((t) => t.stop()); st = null; }, vis = () => { if (document.hidden) close(); };
+  const end = () => { alive = false; off(); document.removeEventListener("visibilitychange", vis); (el as any).onclose = null; }, close = () => { end(); el.remove(); };
+  (el as any).onclose = close; document.addEventListener("visibilitychange", vis);
+  el.innerHTML = `<div class="sncard"><video playsinline muted autoplay></video><div class="snw"></div></div><p>Se ve una sola vez</p><div class="sncam"><button class="sni" data-k="no" aria-label="Cerrar">×</button><button class="snsh" data-k="shot" aria-label="Sacar la foto" disabled></button><button class="sni" data-k="flip" aria-label="Cambiar de cámara"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-4.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4.5l2-2.5M20 20v-5h-5"/></svg></button></div>`;
+  const v = el.querySelector("video")!, sh = el.querySelector<HTMLButtonElement>(".snsh")!, card = el.querySelector(".sncard")!;
+  const start = async () => {
+    off(); sh.disabled = true; card.classList.remove("live"); busy = true;
+    try {
+      const m = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: snapFace, width: { ideal: 1920 }, height: { ideal: 1440 } } });
+      if (!alive) { m.getTracks().forEach((t) => t.stop()); return; } st = m; v.srcObject = m; await v.play().catch(() => { }); if (!alive) return;
+      card.classList.toggle("mir", snapFace === "user"); card.classList.add("live"); sh.disabled = false;
+    } catch (e: any) {
+      if (!alive) return; const no = e?.name === "NotAllowedError"; card.classList.add("live"); el.querySelector("p")!.textContent = no ? "Permite el uso de la cámara en los ajustes del teléfono, o elige la foto desde aquí." : "No se pudo abrir la cámara aquí.";
+      el.querySelector(".sncam")!.outerHTML = `<div class="snrow"><button class="sng" data-k="no">Cancelar</button><button data-k="sys">Otra cámara</button></div>`;
+    } finally { busy = false; }
+  };
+  el.addEventListener("click", (e) => {
+    const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]")?.dataset.k; if (!k) return;
+    if (k === "no") { close(); return; } if (k === "sys") { close(); $("snapCam")?.click(); return; } if (busy) return;
+    if (k === "flip") { snapFace = snapFace === "user" ? "environment" : "user"; void start(); return; }
+    const w = v.videoWidth, h = v.videoHeight; if (!w || !h) return; busy = true; const cw = Math.min(w, h * .75), ch = cw / .75, z = Math.min(1, 1600 / ch), c = document.createElement("canvas"); c.width = Math.round(cw * z); c.height = Math.round(ch * z);
+    const g = c.getContext("2d")!; if (snapFace === "user") { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(v, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, c.width, c.height); v.pause(); card.classList.add("flash"); try { navigator.vibrate?.(18); } catch { }
+    c.toBlob((b) => { if (!alive) return; end(); if (b) void snapPreview(new File([b], "i.jpg", { type: "image/jpeg" }), true); else el.remove(); }, "image/jpeg", .9);
+  });
+  if (!navigator.mediaDevices?.getUserMedia) { close(); $("snapCam")?.click(); return; } await start();
+}
+async function snapPreview(f: File, again = false) {
   let blob: Blob; try { blob = await shrinkImage(f); } catch { toast("No se pudo leer la foto"); return; }
-  const url = URL.createObjectURL(blob), el = snapCardEl(); let busy = false;
-  el.innerHTML = `<div class="sncard"><img src="${url}" alt=""></div><p>Se ve una sola vez</p><div class="snrow"><button class="sng" data-k="no">Cancelar</button><button data-k="ok">Enviar</button></div>`;
+  const url = URL.createObjectURL(blob), el = snapCardEl(); let busy = false; if (again) el.classList.add("still");
+  el.innerHTML = `<div class="sncard"><img src="${url}" alt=""></div><p>Se ve una sola vez</p><div class="snrow"><button class="sng" data-k="no">${again ? "Repetir" : "Cancelar"}</button><button data-k="ok">Enviar</button></div>`;
   el.addEventListener("click", async (e) => {
-    const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]"); if (!k || busy) return; if (k.dataset.k === "no") { el.remove(); URL.revokeObjectURL(url); return; }
+    const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]"); if (!k || busy) return; if (k.dataset.k === "no") { el.remove(); URL.revokeObjectURL(url); if (again) void snapCamera(); return; }
     busy = true; k.textContent = "Enviando…"; const c = new AbortController(), to = setTimeout(() => c.abort(), 60_000); let ok = false;
     try { ok = (await fetch(`${API}/api/snap`, { method: "POST", signal: c.signal, headers: { Authorization: `Bearer ${getToken()}`, "Content-Type": "image/jpeg" }, body: blob })).ok; } catch { } clearTimeout(to);
     if (ok) { el.classList.add("snout"); setTimeout(() => { el.remove(); URL.revokeObjectURL(url); }, 380); void loadSnaps(); if (!$("snc")) toast("Instantánea enviada", myAnimal() + "_cam"); } else { busy = false; k.textContent = "Reintentar"; const p = el.querySelector("p"); if (p) p.textContent = "No se pudo enviar. Revisa tu internet."; }
@@ -1690,7 +1747,7 @@ async function openSnap() {
   (el as any).onclose = close;
   el.addEventListener("click", (e) => {
     const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]")?.dataset.k;
-    if (k === "cam") { close(); $("snapCam")?.click(); return; }
+    if (k === "cam") { close(); void snapCamera(); return; }
     if (k && ready) { el.style.pointerEvents = "none"; void call("POST", `/api/snap/${x.id}/react`, { e: k }).then((r) => { if (r.status !== 200) toast("No se pudo enviar la reacción"); }); for (let i = 0; i < 7; i++) { const s = document.createElement("i"); s.className = "snfly"; s.textContent = k; s.style.cssText = `left:${22 + i * 9}%;animation-delay:${i * 50}ms;font-size:${24 + (i * 7) % 18}px`; el.appendChild(s); } setTimeout(() => { if (!el.isConnected) return; close(); if (newSnaps().length) void openSnap(); }, 850); return; }
     close(); if (ready && !x.mine && newSnaps().length) void openSnap();
   });
@@ -1704,20 +1761,28 @@ async function openSnap() {
 }
 function plansOverlay() {
   const pl = S.plans ?? []; const places = S.places ?? [];
-  const row = (p: Plan) => `<div class="plrow${p.done ? " dn" : ""}${S.planPick === p.id ? " pick" : ""}"><button class="plck" data-act="plan-done" data-id="${p.id}" aria-label="Marcar hecho">${p.done ? "✓" : ""}</button><span class="pli">${ICON(PCAT[p.cat]?.[0] ?? "globo")}</span><div class="plb"><b>${esc(p.title)}</b><span>${[p.when_ts ? planWhen(p.when_ts) : "", p.place_id ? (places.find((x) => x.id === p.place_id)?.name ?? "") : "", p.note].filter(Boolean).map(esc).join(" · ")}</span></div><button class="plx" data-act="plan-del" data-id="${p.id}" aria-label="Borrar">×</button></div>`;
+  const row = (p: Plan) => { const w = planPlace(p), sub = [p.when_ts ? planWhen(p.when_ts) : "", p.note].filter(Boolean).map(esc).join(" · "); return `<div class="plrow${p.done ? " dn" : ""}${S.planPick === p.id ? " pick" : ""}"><button class="plck" data-act="plan-done" data-id="${p.id}" aria-label="Marcar hecho">${p.done ? "✓" : ""}</button><span class="pli">${ICON(PCAT[p.cat]?.[0] ?? "globo")}</span><div class="plb" data-act="plan-edit" data-id="${p.id}"><b>${esc(p.title)}</b>${sub ? `<span>${sub}</span>` : ""}${w ? `<span class="plw">${PIN}${esc(w.name)}</span>` : ""}${p.remind_min != null && !p.done ? `<span class="plw r">${BELL}${remTx(p.remind_min, allDay(p.when_ts))}</span>` : ""}</div>${w?.lat != null && !p.done ? `<button class="plgo" data-act="plan-go" data-id="${p.id}">Ir</button>` : ""}<button class="plx" data-act="plan-del" data-id="${p.id}" aria-label="Borrar">×</button></div>`; };
   const next = pl.filter((p) => !p.done && p.when_ts), ideas = pl.filter((p) => !p.done && !p.when_ts), done = pl.filter((p) => p.done);
   const grp = (t: string, a: Plan[]) => a.length ? `<div class="plg">${t}</div>${a.map(row).join("")}` : "";
   const empty = !pl.length ? petEmpty("peek", "Todavía no hay planes", "Anoten lo que tengan ganas de hacer: una peli, una comida, un viaje.") : "";
   return `<div class="ovl" data-act="close-plans"><div class="psheet full sfull"><div class="shead"><button class="sback" data-act="close-plans" aria-label="Volver">‹</button><div style="font-size:19px;font-weight:800;flex:1">Planes</div><button class="padd" data-act="plan-new">+ Nuevo</button></div><button class="pdice" data-act="plan-pick">${ICON("estrella")}¿Qué hacemos hoy?</button><div class="inlist" style="max-height:none;flex:1;gap:0;justify-content:flex-start">${empty}${grp("Próximos", next)}${grp("Ideas", ideas)}${grp("Hechos", done)}</div></div></div>`;
 }
+const PIN = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><path d="M12 21s7-6.3 7-11.5A7 7 0 0 0 5 9.5C5 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/></svg>';
+const BELL = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg>';
+const allDay = (ts: number | null) => { if (!ts) return true; const d = new Date(ts); return !d.getHours() && !d.getMinutes(); };
+const PREM: [number | null, string, string][] = [[null, "Sin aviso", "Sin aviso"], [0, "A la hora", "Ese día 9:00"], [15, "15 min antes", ""], [60, "1 hora antes", ""], [180, "3 horas antes", ""], [1440, "1 día antes", "Día antes 9:00"]];
+const remTx = (m: number, day: boolean) => { const r = PREM.find((x) => x[0] === m); return r ? (day && r[2]) || r[1] : `${m} min antes`; };
+function planPlace(p: Plan) { const x = p.place_id ? (S.places ?? []).find((q) => q.id === p.place_id) : null; return x ? { name: x.name, lat: x.lat as number | undefined, lng: x.lng as number | undefined } : p.place ?? null; }
 function planFormOverlay() {
-  const f = S.planForm!; const places = S.places ?? [];
+  const f = S.planForm!, sv = f.place ? (S.places ?? []).find((x) => x.id === f.place) : null, nm = sv?.name ?? f.loc?.name ?? "";
   const chips = Object.entries(PCAT).map(([k, [ic, tx]]) => `<button type="button" class="pchip${f.cat === k ? " on" : ""}" data-act="plan-cat" data-k="${k}">${ICON(ic)}${tx}</button>`).join("");
-  return `<div class="ovl" data-act="close-planform"><div class="psheet" data-keep="1"><div style="font-size:19px;font-weight:800;margin-bottom:12px">Nuevo plan</div><input id="plTitle" class="pin" placeholder="¿Qué quieren hacer?" maxlength="80" value="${esc(f.title)}"><div class="pchips">${chips}</div><select id="plPlace" class="pin"><option value="">Sin lugar</option>${places.map((x) => `<option value="${x.id}"${f.place === x.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select><div class="prow2"><input id="plDate" type="date" class="pin" value="${esc(f.date)}"><input id="plTime" type="time" class="pin" value="${esc(f.time)}"></div><input id="plNote" class="pin" placeholder="Nota (opcional)" maxlength="200" value="${esc(f.note)}"><button class="gnew" style="width:100%;margin-top:12px;padding:13px" data-act="plan-save">Guardar plan</button></div></div>`;
+  const rem = f.date ? `<div class="pll">Recordatorio para los dos</div><div class="pchips">${PREM.filter((r) => f.time || r[2]).map((r) => `<button type="button" class="pchip${f.remind === r[0] ? " on" : ""}" data-act="plan-rem" data-k="${r[0] ?? ""}">${f.time ? r[1] : r[2]}</button>`).join("")}</div>` : `<div class="pll">Elige el día para poder ponerle recordatorio</div>`;
+  return `<div class="ovl" data-act="close-planform"><div class="psheet" data-keep="1"><div style="font-size:19px;font-weight:800;margin-bottom:12px">${f.id ? "Editar plan" : "Nuevo plan"}</div><input id="plTitle" class="pin" placeholder="¿Qué quieren hacer?" maxlength="80" value="${esc(f.title)}"><div class="pchips">${chips}</div><div class="plpl"><button type="button" class="pin" data-act="plan-place">${PIN}<span${nm ? "" : ' class="ph"'}>${nm ? esc(nm) : "¿Dónde? Cualquier lugar"}</span></button>${nm ? `<button type="button" class="plx" data-act="plan-noplace" aria-label="Quitar lugar">×</button>` : ""}</div><div class="prow2"><input id="plDate" type="date" class="pin" value="${esc(f.date)}"><input id="plTime" type="time" class="pin" value="${esc(f.time)}"></div>${rem}<input id="plNote" class="pin" placeholder="Nota (opcional)" maxlength="200" value="${esc(f.note)}"><button class="gnew" style="width:100%;margin-top:12px;padding:13px" data-act="plan-save">${f.id ? "Guardar cambios" : "Guardar plan"}</button></div></div>`;
 }
 function readPlanForm() {
   const f = S.planForm; if (!f) return; const v = (id: string) => (document.getElementById(id) as HTMLInputElement | null)?.value ?? "";
-  f.title = v("plTitle"); f.place = v("plPlace"); f.date = v("plDate"); f.time = v("plTime"); f.note = v("plNote");
+  const had = !!f.date, ht = !!f.time; f.title = v("plTitle"); f.date = v("plDate"); f.time = v("plTime"); f.note = v("plNote");
+  if (f.date && (!had || !!f.time !== ht) && (f.remind != null || !had)) f.remind = f.time ? 60 : 0; if (!f.date) f.remind = null; // al poner fecha queda con aviso; se puede sacar
 }
 function planPickToday() {
   const pool = (S.plans ?? []).filter((p) => !p.done); if (!pool.length) { toast("Primero agreguen algún plan."); return; }
@@ -1759,8 +1824,7 @@ function nosotrosScreen() {
   const hero = `<div class="petcard" id="petHost"><div class="petfb"><img src="pets/leon.png" alt=""><img src="pets/terrier.png" alt=""></div>
     <button class="pettop" data-act="open-hist"><span>Tú y ${esc(ptName)}</span><b>${t ? (t.days_total != null ? dayTxt(t.days_total) : segToHM(t.total_seconds)) + " juntos" : "…"}</b>${t && t.days_total != null ? `<span>${segToHM(t.total_seconds)} en total ›</span>` : ""}</button>
     <div class="petbot"><b>${esc(mood === "together" ? line : b ? `${ptName}: ${line.charAt(0).toLowerCase() + line.slice(1)}` : line)}</b>${far}${pend}</div></div>`;
-  const ups = (S.dates ?? []).filter(ours).map((d) => ({ d, o: nextOccur(d) })).filter((x) => x.o).sort((x, y) => x.o!.getTime() - y.o!.getTime())[0];
-  return `<div class="screen scroll">${hero}${plansCard()}${ups ? nextDateCard(ups.d, ups.o!, true) : ""}<div style="height:8px;flex:none"></div></div>`;
+  return `<div class="screen scroll">${hero}${plansCard()}<div style="height:8px;flex:none"></div></div>`;
 }
 
 // ---------- SALIDAS ----------
@@ -2236,22 +2300,25 @@ function showSearchHit(h: Hit) {
     else if (k === "save") { clearSearchPin(); S.newPlacePos = { lat: h.lat, lng: h.lng }; S.addPlace = true; S.editPlace = null; renderTab(); }
   });
 }
-function openSearch() {
+function openSearch(pick?: (h: Hit) => void) {
   if (document.getElementById("srchovl")) return;
   const c = S.map?.getCenter?.(); const lat = c?.lat ?? S.myPos?.lat ?? -31.3833, lng = c?.lng ?? S.myPos?.lng ?? -57.9667;
   const o = document.createElement("div"); o.id = "srchovl"; o.className = "srchovl";
-  o.innerHTML = `<div class="srchbar"><input id="sq" class="sqin" placeholder="Dirección, comercio o lugar…" autocomplete="off" enterkeyhint="search"><button type="button" class="sqx" id="sqx">Cancelar</button></div><div id="sres" class="sres"><div class="sempty">Prueba con “Elías Pascal 952”, “iglesia” o el nombre de un comercio.</div></div>`;
+  o.innerHTML = `<div class="srchbar"><input id="sq" class="sqin" placeholder="Dirección, comercio o lugar…" autocomplete="off" enterkeyhint="search"><button type="button" class="sqx" id="sqx">Cancelar</button></div><div id="sres" class="sres">${pick ? "" : `<div class="sempty">Prueba con “Elías Pascal 952”, “iglesia” o el nombre de un comercio.</div>`}</div>`;
   ($("stage") ?? document.body).appendChild(o);
   const inp = $("sq") as HTMLInputElement, box = $("sres")!; setTimeout(() => inp.focus(), 50);
   const close = () => o.remove();
   $("sqx")!.onclick = close;
   let tm: number | undefined, seq = 0;
+  // Al elegir dónde es un plan: arriba se puede usar tal cual lo escrito ("la casa de Juan") y sin escribir salen los lugares guardados.
+  const own: Hit[] = pick ? (S.places ?? []).map((p) => ({ label: p.name, sub: "Lugar guardado", lat: p.lat, lng: p.lng, kind: "place" as const })) : [];
   const render = (hits: Hit[], loading: boolean, q: string) => {
+    const free = pick && q ? 1 : 0; if (free) hits = [{ label: q, sub: "Usar tal como lo escribí", lat: NaN, lng: NaN, kind: "geo" }, ...hits]; else if (pick) hits = own;
     if (!hits.length) { box.innerHTML = `<div class="sempty">${loading ? "Buscando…" : q.length < 3 ? "Escribe al menos 3 letras." : "Sin resultados. Prueba con la calle y el número, o solo el nombre."}</div>`; return; }
     box.innerHTML = hits.map((h, i) => `<button type="button" class="sr" data-i="${i}"><span class="si">${h.kind === "place" ? "⭐" : h.kind === "poi" ? "🏪" : h.kind === "approx" ? "≈" : "📍"}</span><span class="st"><b>${esc(h.label)}</b>${h.sub ? `<i>${esc(h.sub)}</i>` : ""}</span></button>`).join("") + (loading ? `<div class="sempty">Buscando más…</div>` : "");
-    box.querySelectorAll<HTMLButtonElement>(".sr").forEach((b) => (b.onclick = () => { const h = hits[+b.dataset.i!]; close(); showSearchHit(h); }));
+    box.querySelectorAll<HTMLButtonElement>(".sr").forEach((b) => (b.onclick = () => { const h = hits[+b.dataset.i!]; close(); if (pick) pick(h); else showSearchHit(h); }));
   };
-  inp.oninput = () => {
+  if (pick) render([], false, ""); inp.oninput = () => {
     clearTimeout(tm); const q = inp.value.trim(); const my = ++seq;
     if (q.length < 3) { render([], false, q); return; }
     tm = window.setTimeout(async () => {
@@ -2450,18 +2517,24 @@ document.addEventListener("click", (e) => {
   if (act === "chat-emo") { const i = $("chatIn") as HTMLInputElement | null; if (i) { i.value += (t as HTMLElement).dataset.e ?? ""; i.focus(); } return; }
   if (act === "chat-attach") { ($("chatFile") as HTMLInputElement | null)?.click(); return; }
   if (act === "chat-cam") { ($("chatCam") as HTMLInputElement | null)?.click(); return; }
-  if (act === "snap-cam") { $("snapCam")?.click(); return; }
+  if (act === "snap-cam") { void snapCamera(); return; }
   if (act === "snap-open") { void openSnap(); return; }
   if (act === "open-plans") { S.plansOpen = true; S.planPick = ""; renderTab(); loadPlans(); return; }
   if (act === "close-plans") { S.plansOpen = false; renderTab(); return; }
-  if (act === "plan-new") { const d = new Date(); S.planForm = { title: "", cat: "salir", place: "", date: "", time: "", note: "" }; void d; renderTab(); return; }
+  if (act === "plan-new") { S.planForm = { title: "", cat: "salir", place: "", date: "", time: "", note: "", loc: null, remind: null }; renderTab(); return; }
+  if (act === "plan-edit") { const p = (S.plans ?? []).find((x) => x.id === (t as HTMLElement).dataset.id); if (!p) return; const d = p.when_ts ? new Date(p.when_ts) : null, dd = allDay(p.when_ts); S.planForm = { id: p.id, title: p.title, cat: p.cat, place: p.place_id ?? "", date: d ? isoOf(d) : "", time: d && !dd ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "", note: p.note, loc: p.place ?? null, remind: p.remind_min ?? null }; renderTab(); return; }
+  if (act === "plan-go") { const p = (S.plans ?? []).find((x) => x.id === (t as HTMLElement).dataset.id), w = p && planPlace(p); if (w?.lat != null) { S.plansOpen = false; void showRoute({ lat: w.lat, lng: w.lng! }, w.name); } return; }
+  if (act === "plan-place") { readPlanForm(); openSearch((h) => { const f = S.planForm; if (!f) return; const sv = h.kind === "place" ? (S.places ?? []).find((x) => x.lat === h.lat && x.lng === h.lng) : null; f.place = sv?.id ?? ""; f.loc = sv ? null : { name: h.label, ...(Number.isFinite(h.lat) ? { lat: h.lat, lng: h.lng } : {}) }; renderTab(); }); return; }
+  if (act === "plan-noplace") { readPlanForm(); S.planForm!.place = ""; S.planForm!.loc = null; renderTab(); return; }
+  if (act === "plan-rem") { readPlanForm(); const k = (t as HTMLElement).dataset.k; S.planForm!.remind = k ? +k : null; renderTab(); return; }
   if (act === "close-planform") { S.planForm = null; renderTab(); return; }
   if (act === "plan-cat") { readPlanForm(); S.planForm!.cat = (t as HTMLElement).dataset.k ?? "otro"; renderTab(); return; }
   if (act === "plan-save") {
     readPlanForm(); const f = S.planForm!; if (!f.title.trim()) { toast("Escribe qué quieren hacer."); return; }
     const when = f.date ? new Date(`${f.date}T${f.time || "00:00"}:00`).getTime() : null;
+    if (when && f.remind != null && (f.time ? when : when + 86400_000) < Date.now()) { toast("Esa fecha ya pasó. Cámbiala o quita el recordatorio."); return; }
     S.planForm = null; renderTab();
-    call<any>("POST", "/api/plans", { title: f.title, cat: f.cat, place_id: f.place || null, when_ts: when, note: f.note }).then((r) => { if (r.status !== 200) toast(r.data?.error ?? "No se pudo guardar."); loadPlans(); }); return;
+    call<any>(f.id ? "PUT" : "POST", "/api/plans" + (f.id ? `/${f.id}` : ""), { title: f.title, cat: f.cat, place_id: f.place || null, place: f.loc, when_ts: when, note: f.note, remind_min: when ? f.remind : null, all_day: !f.time, hour: f.time }).then((r) => { if (r.status !== 200) { toast(r.data?.error ?? "No se pudo guardar. Revisa tu internet."); if (!S.planForm) { S.planForm = f; renderTab(); } } loadPlans(); }); return;
   }
   if (act === "plan-done") { const id = (t as HTMLElement).dataset.id!; const p = (S.plans ?? []).find((x) => x.id === id); if (p) { p.done = p.done ? 0 : 1; renderTab(); call<any>("PATCH", `/api/plans/${id}`, { done: !!p.done }).then(() => loadPlans()); } return; }
   if (act === "plan-del") { const id = (t as HTMLElement).dataset.id!; S.plans = (S.plans ?? []).filter((x) => x.id !== id); renderTab(); call<any>("DELETE", `/api/plans/${id}`).then(() => loadPlans()); return; }
@@ -2586,6 +2659,7 @@ document.addEventListener("input", (e) => {
     b2.innerHTML = list.length ? list.map((x) => `<button type="button" data-geo="${x.lat},${x.lng}">${esc(x.label)}</button>`).join("") : `<div class="srchnone">Sin resultados</div>`;
   }, 650);
 });
+document.addEventListener("change", (e) => { const id = (e.target as HTMLElement).id; if ((id === "plDate" || id === "plTime") && S.planForm) { readPlanForm(); renderTab(); } }); // la fecha habilita el recordatorio
 document.addEventListener("input", (e) => { const el = e.target as HTMLInputElement; const i = el.getAttribute?.("data-imp-title"); if (i != null && S.imp) S.imp.groups[+i].title = el.value; });
 document.addEventListener("change", async (e) => {
   if ((e.target as HTMLElement).id === "snapCam") { const inp = e.target as HTMLInputElement, f = inp.files?.[0]; inp.value = ""; if (f) void snapPreview(f); return; }
