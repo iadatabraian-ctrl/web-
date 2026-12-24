@@ -81,7 +81,7 @@ type Partner = { id: string; name: string } | null;
 type PLoc = { mood?: string | null; sharing: boolean; lat?: number; lng?: number; battery?: number | null; ts?: number; name?: string; paused_until?: number | null } | null;
 type Place = { id: string; name: string; icon: string; lat: number; lng: number; radius: number };
 type Together = { days_total?: number; days_week?: number; days_month?: number; total_seconds: number; week_seconds: number; month_seconds: number; weeks: number[]; together_now: boolean };
-type Snap = { id: string; ts: number; mine: boolean; seen: boolean };
+type Snap = { id: string; ts: number; mine: boolean; seen: boolean; react?: string };
 type DateItem = { id: string; title: string; icon: string; date: string; time: string | null; repeat: number; remind_min: number | null };
 type Outing = { pend?: boolean; id: string; title: string; note: string | null; taken_at: number; cover: string | null; photo_count: number; lat?: number | null; lng?: number | null };
 
@@ -518,7 +518,7 @@ function appView() {
   root.innerHTML = `
     <div class="hdr">
       <div class="brand"><div class="logo">${ICON("pin")}</div>Near</div>
-      <div class="hgroup">${chipHtml()}<button class="gear bellb" data-act="open-avisos" aria-label="Avisos"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B372F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>${S.unreadAv > 0 ? `<i class="ubadge av">${S.unreadAv > 9 ? "9+" : S.unreadAv}</i>` : ""}</button><button class="gear bellb" data-act="open-inbox" aria-label="Mensajes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B372F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>${S.unread > 0 ? `<i class="ubadge">${S.unread > 9 ? "9+" : S.unread}</i>` : ""}</button><button class="gear" data-act="open-settings">${SVG.gear}</button></div>
+      <div class="hgroup">${chipHtml()}<button class="gear bellb" data-act="open-avisos" aria-label="Avisos"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B372F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>${S.unreadAv > 0 ? `<i class="ubadge av">${S.unreadAv > 9 ? "9+" : S.unreadAv}</i>` : ""}</button><button class="gear bellb" data-act="open-inbox" aria-label="Mensajes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B372F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>${chatBadge()}</button><button class="gear" data-act="open-settings">${SVG.gear}</button></div>
     </div>
     <div id="offbar" style="display:none">Sin conexión</div>
     <div id="stage"></div>
@@ -568,7 +568,7 @@ function renderTab() {
   stage.insertAdjacentHTML("beforeend", (S.settings ? settingsOverlay() : "") + (S.inbox ? inboxOverlay() : "") + (S.avisos ? avisosOverlay() : "") + (S.plansOpen ? plansOverlay() : "") + (S.planForm ? planFormOverlay() : "") + (S.placesList ? placesListOverlay() : "") + (S.placeSheet ? placeSheetOverlay() : "") + (S.sheetPause ? pauseOverlay() : "") + (S.addPlace || S.editPlace ? addPlaceOverlay() : "") + (S.dateForm ? dateFormOverlay() : "") + (S.addOuting || S.editOuting ? addOutingOverlay() : "") + (S.detailOuting ? outingDetailOverlay() : "") + (S.momAdd ? momAddOverlay() : "") + (S.imp ? importOverlay() : "") + (S.viewer ? viewerOverlay() : "") + (S.person ? personOverlay() : "") + (S.trips ? tripsOverlay() : "") + (S.hist ? histOverlay() : "") + (S.confirmDel ? confirmDelOverlay() : ""));
   if (S.inbox) { const l = document.querySelector<HTMLElement>(".inlist"); if (l) { const nd = l.querySelector<HTMLElement>(".newdiv"); l.scrollTop = nd ? Math.max(0, nd.offsetTop - 70) : l.scrollHeight; } }
   const idx = TABS.indexOf(S.tab);
-  $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = (i === idx ? "on" : "") + (b.dataset.tab === "nosotros" && newSnaps().length ? " dot" : "")));
+  $("nav")!.querySelectorAll("button").forEach((b, i) => (b.className = (i === idx ? "on" : "")));
   { // Nosotros: la cara de los dos; se abrazan cuando están cerca.
     const nb = $("nav")!.querySelector<HTMLElement>('[data-tab="nosotros"]'); const tg = petMood() === "together";
     const html = `<span class="nface${tg ? " tg" : ""}"><img src="icons/leon${tg ? "_hug" : ""}.png" alt=""><img src="icons/terrier${tg ? "_hug" : ""}.png" alt=""></span><span>Nosotros</span>`;
@@ -1368,8 +1368,9 @@ function connectWs() {
       else if (m.type === "arrival") toast(`${S.partner?.name ?? "La otra persona"} llegó a ${m.place}`, ptAnimal() + "_peek");
       else if (m.type === "msg") { loadInbox(S.inbox, "chat"); celebrate(`${m.from ?? S.partner?.name ?? "Alguien"}: ${m.text}`, undefined, ptAnimal()); }
       else if (m.type === "nudge") { loadInbox(S.inbox, "chat"); hugFx(`${m.from ?? S.partner?.name ?? "Alguien"} te mandó un abrazo`); }
-      else if (m.type === "snap") { loadSnaps(); toast(`${m.from ?? S.partner?.name ?? "Alguien"} te mandó una instantánea`, ptAnimal() + "_cam"); try { navigator.vibrate?.(30); } catch { } }
+      else if (m.type === "snap") { loadSnaps(); toast(`${m.from ?? S.partner?.name ?? "Alguien"} te mandó una foto`, ptAnimal() + "_cam"); try { navigator.vibrate?.(30); } catch { } }
       else if (m.type === "snapseen") loadSnaps();
+      else if (m.type === "snapreact") { loadSnaps(); toast(`${m.from ?? S.partner?.name ?? "Alguien"} reaccionó ${m.e} a tu foto`, ptAnimal()); }
       else if (m.type === "departure") toast(`${S.partner?.name ?? "La otra persona"} salió de ${m.place}`, ptAnimal());
     };
     sock.onclose = () => { S.sock = null; S.retry = window.setTimeout(connectWs, 5000); };
@@ -1630,51 +1631,59 @@ function plansCard() {
   const body = next ? `<b>${esc(next.title)}</b><span>${next.when_ts ? planWhen(next.when_ts) : "Sin fecha"}</span>` : `<b>Sin planes</b><span>Agreguen el primero</span>`;
   return `<button class="dcd pl" data-act="${pl.length ? "open-plans" : "plan-new"}"><i class="dut">Planes${pend.length > 1 ? `<em>${pend.length}</em>` : ""}</i><span class="dui">${ICON(next ? PCAT[next.cat]?.[0] ?? "globo" : "globo")}</span>${body}</button>`;
 }
-// ---------- INSTANTÁNEAS: foto del momento, se borra sola a las 24 h ----------
-const SNAP_MS = 24 * 3600_000;
-const liveSnaps = () => (S.snaps ?? []).filter((x) => Date.now() - x.ts < SNAP_MS);
-const newSnaps = () => liveSnaps().filter((x) => !x.mine && !x.seen);
-const agoS = (ts: number) => { const m = Math.floor((Date.now() - ts) / 60000); return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : `hace ${Math.floor(m / 60)} h`; };
+// ---------- INSTANTÁNEAS: viven en una esquina del chat, se ven una sola vez y se reacciona con un toque ----------
+const REACTS = ["❤️", "😂", "😍", "😮", "🔥"];
+// Las ya abiertas se recuerdan en el teléfono hasta que el servidor confirme: sin red no vuelven a aparecer.
+const openedSnaps = new Set<string>((() => { try { return JSON.parse(localStorage.getItem("near_snapseen") || "[]"); } catch { return []; } })());
+const saveOpened = () => { try { localStorage.setItem("near_snapseen", JSON.stringify([...openedSnaps])); } catch { } };
+const newSnaps = () => (S.snaps ?? []).filter((x) => !x.mine && !x.seen && !openedSnaps.has(x.id));
+async function markSeen(id: string) { openedSnaps.add(id); saveOpened(); const r = await call("POST", `/api/snap/${id}/seen`); if (r.status === 200) { openedSnaps.delete(id); saveOpened(); S.snaps = (S.snaps ?? []).filter((x) => x.id !== id); } }
 async function loadSnaps() {
+  for (const id of [...openedSnaps]) await markSeen(id);
   const q = await call<any>("GET", "/api/snaps"); if (q.status !== 200 || !Array.isArray(q.data?.snaps)) return;
-  const same = JSON.stringify(q.data.snaps) === JSON.stringify(S.snaps); S.snaps = q.data.snaps; paintSnapDot(); if (!same && S.tab === "nosotros") bgRender();
+  S.snaps = q.data.snaps; paintSnap();
 }
-function paintSnapDot() { $("nav")?.querySelector('[data-tab="nosotros"]')?.classList.toggle("dot", newSnaps().length > 0); }
-function snapCard() {
-  const l = liveSnaps(), nw = newSnaps().length, last = l[l.length - 1], name = S.partner?.name ?? "La otra persona";
-  const tx = nw ? `<b>${esc(name)} te mandó ${nw === 1 ? "una" : nw}</b><span>Toca para ver</span>` : last ? `<b>${last.mine ? (last.seen ? `${esc(name)} la vio` : "Enviada") : "Ver de nuevo"}</b><span>${agoS(last.ts)} · dura 24 h</span>` : `<b>Muéstrale tu ahora</b><span>Se borra en 24 horas</span>`;
-  return `<div class="dcd snp${nw ? " new" : ""}" data-act="${l.length ? "snap-open" : "snap-cam"}" role="button"><i class="dut">Instantánea</i><span class="dui">${ICON((nw ? ptAnimal() : myAnimal()) + "_cam")}</span>${tx}<button class="sncam" data-act="snap-cam" aria-label="Sacar una instantánea">${SVG.plus}</button></div>`;
+function snapChip() {
+  const n = newSnaps().length, sent = (S.snaps ?? []).filter((x) => x.mine).pop();
+  if (n) return `<button class="snc new" id="snc" data-act="snap-open" aria-label="Ver ${n === 1 ? "la foto" : n + " fotos"}"><i></i><span><img src="icons/${ptAnimal()}_cam.png" alt=""></span>${n > 1 ? `<em>${n}</em>` : ""}</button>`;
+  return `<button class="snc" id="snc" data-act="snap-cam" aria-label="Mandar una foto para ver una vez"><span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M12 9v6M9 12h6"/></svg></span>${sent ? `<em class="st">${sent.react || (sent.seen ? "✓✓" : "✓")}</em>` : ""}</button>`;
 }
-// Antes de enviar se ve la foto: nada sale sin confirmar.
+// Se actualizan solo la esquina del chat y el globito de mensajes: no se redibuja lo que se está escribiendo.
+function paintSnap() {
+  const c = $("snc"); if (c) c.outerHTML = snapChip();
+  const b = document.querySelector<HTMLElement>('.bellb[data-act="open-inbox"]'); if (b) { b.querySelector(".ubadge")?.remove(); b.insertAdjacentHTML("beforeend", chatBadge()); }
+}
+const chatBadge = () => { const n = S.unread + newSnaps().length; return n > 0 ? `<i class="ubadge">${n > 9 ? "9+" : n}</i>` : ""; };
+function snapCardEl() { $("snap")?.remove(); const el = document.createElement("div"); el.id = "snap"; el.className = "snapv"; root.appendChild(el); return el; }
 async function snapPreview(f: File) {
-  $("snap")?.remove(); let blob: Blob; try { blob = await shrinkImage(f); } catch { toast("No se pudo leer la foto"); return; }
-  const url = URL.createObjectURL(blob), el = document.createElement("div"); el.id = "snap"; el.className = "snapv";
-  el.innerHTML = `<div class="snimg"><img src="${url}" alt=""></div><div class="snfoot"><p>Solo la ve ${esc(S.partner?.name ?? "la otra persona")}. Se borra en 24 horas.</p><div><button class="sng" data-k="no">Cancelar</button><button class="opt" data-k="ok">Enviar</button></div></div>`;
-  const close = () => { el.remove(); URL.revokeObjectURL(url); }; let busy = false;
+  let blob: Blob; try { blob = await shrinkImage(f); } catch { toast("No se pudo leer la foto"); return; }
+  const url = URL.createObjectURL(blob), el = snapCardEl(); let busy = false;
+  el.innerHTML = `<div class="sncard"><img src="${url}" alt=""></div><p>Se ve una sola vez</p><div class="snrow"><button class="sng" data-k="no">Cancelar</button><button data-k="ok">Enviar</button></div>`;
   el.addEventListener("click", async (e) => {
-    const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]"); if (!k || busy) return; if (k.dataset.k === "no") { close(); return; }
+    const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]"); if (!k || busy) return; if (k.dataset.k === "no") { el.remove(); URL.revokeObjectURL(url); return; }
     busy = true; k.textContent = "Enviando…"; const c = new AbortController(), to = setTimeout(() => c.abort(), 60_000); let ok = false;
     try { ok = (await fetch(`${API}/api/snap`, { method: "POST", signal: c.signal, headers: { Authorization: `Bearer ${getToken()}`, "Content-Type": "image/jpeg" }, body: blob })).ok; } catch { } clearTimeout(to);
-    if (ok) { close(); await loadSnaps(); celebrate("Instantánea enviada", undefined, myAnimal()); } else { busy = false; k.textContent = "Reintentar"; const p = el.querySelector("p"); if (p) p.textContent = "No se pudo enviar. Revisa tu internet."; }
+    if (ok) { el.remove(); URL.revokeObjectURL(url); void loadSnaps(); toast("Foto enviada", myAnimal() + "_cam"); } else { busy = false; k.textContent = "Reintentar"; const p = el.querySelector("p"); if (p) p.textContent = "No se pudo enviar. Revisa tu internet."; }
   });
-  root.appendChild(el);
 }
-function openSnaps() {
-  const l = liveSnaps(); if (!l.length) return; let i = l.findIndex((x) => !x.mine && !x.seen); if (i < 0) i = l.length - 1;
-  $("snap")?.remove(); const el = document.createElement("div"); el.id = "snap"; el.className = "snapv"; root.appendChild(el); let ask = false;
-  const paint = () => {
-    const x = l[i], left = Math.max(1, Math.ceil((SNAP_MS - (Date.now() - x.ts)) / 3600_000)), name = S.partner?.name ?? "La otra persona";
-    el.innerHTML = `<div class="snbar">${l.map((_, k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("")}</div><div class="sntop"><img src="icons/${x.mine ? myAnimal() : ptAnimal()}.png" alt=""><span><b>${x.mine ? "Tú" : esc(name)}</b>${agoS(x.ts)} · se borra en ${left} h${x.mine ? (x.seen ? " · vista" : " · sin ver") : ""}</span><button data-k="x" aria-label="Cerrar">✕</button></div><div class="snimg" data-k="next"><img src="${API}/snap/${x.id}?t=${encodeURIComponent(getToken() ?? "")}" alt=""></div><div class="snfoot"><div>${x.mine ? `<button class="sng" data-k="del">${ask ? "Confirmar: eliminar" : "Eliminar"}</button>` : ""}<button class="opt" data-k="cam">${x.mine ? "Mandar otra" : "Responder con una foto"}</button></div></div>`;
-    const im = el.querySelector<HTMLImageElement>(".snimg img")!; im.onerror = () => { im.replaceWith(Object.assign(document.createElement("p"), { textContent: net.off ? "Sin internet: no se puede ver ahora" : "Esta foto ya no está" })); };
-    im.onload = () => { if (!x.mine && !x.seen) { x.seen = true; void call("POST", `/api/snap/${x.id}/seen`); paintSnapDot(); } };
-  };
-  el.addEventListener("click", async (e) => {
-    const t = e.target as HTMLElement, k = t.closest<HTMLElement>("[data-k]")?.dataset.k; if (!k) return;
-    if (k === "x") { el.remove(); bgRender(); return; } if (k === "cam") { $("snapCam")?.click(); return; }
-    if (k === "del") { if (!ask) { ask = true; paint(); return; } const r = await call("DELETE", `/api/snap/${l[i].id}`); if (r.status !== 200 && r.status !== 404) { toast("No se pudo eliminar"); return; } el.remove(); await loadSnaps(); toast("Eliminada para los dos"); return; }
-    ask = false; const back = (e as MouseEvent).clientX < innerWidth * .3; const n = i + (back ? -1 : 1); if (n < 0) return; if (n >= l.length) { el.remove(); bgRender(); return; } i = n; paint();
+// La foto se baja entera antes de darla por vista: si se corta internet, no se pierde.
+async function openSnap() {
+  const x = newSnaps()[0]; if (!x) return; const el = snapCardEl(); let url = "";
+  el.innerHTML = `<div class="sncard"><div class="snw"></div></div>`;
+  const close = () => { el.remove(); if (url) URL.revokeObjectURL(url); paintSnap(); };
+  el.addEventListener("click", (e) => {
+    const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]")?.dataset.k;
+    if (k === "cam") { close(); $("snapCam")?.click(); return; }
+    if (k && url) { el.style.pointerEvents = "none"; void call("POST", `/api/snap/${x.id}/react`, { e: k }).then((r) => { if (r.status !== 200) toast("No se pudo enviar la reacción"); }); for (let i = 0; i < 7; i++) { const s = document.createElement("i"); s.className = "snfly"; s.textContent = k; s.style.cssText = `left:${22 + i * 9}%;animation-delay:${i * 50}ms;font-size:${24 + (i * 7) % 18}px`; el.appendChild(s); } setTimeout(() => { close(); if (newSnaps().length) void openSnap(); }, 850); return; }
+    close(); if (url && newSnaps().length) void openSnap();
   });
-  paint();
+  try {
+    const r = await fetch(`${API}/snap/${x.id}?t=${encodeURIComponent(getToken() ?? "")}`);
+    if (r.status === 404) { close(); toast("Esa foto ya no está"); void loadSnaps(); return; } if (!r.ok) throw 0;
+    const u = URL.createObjectURL(await r.blob()); if (!el.isConnected) { URL.revokeObjectURL(u); return; } url = u;
+    el.innerHTML = `<div class="sncard"><img src="${url}" alt="Foto de ${esc(S.partner?.name ?? "la otra persona")}"></div><div class="snre">${REACTS.map((e) => `<button data-k="${e}">${e}</button>`).join("")}<button class="snb" data-k="cam" aria-label="Responder con otra foto">${SVG.plus}</button></div>`;
+    void markSeen(x.id); paintSnap();
+  } catch { if (el.isConnected) { close(); toast("Sin internet. La foto sigue ahí."); } }
 }
 function plansOverlay() {
   const pl = S.plans ?? []; const places = S.places ?? [];
@@ -1734,7 +1743,7 @@ function nosotrosScreen() {
     <button class="pettop" data-act="open-hist"><span>Tú y ${esc(ptName)}</span><b>${t ? (t.days_total != null ? dayTxt(t.days_total) : segToHM(t.total_seconds)) + " juntos" : "…"}</b>${t && t.days_total != null ? `<span>${segToHM(t.total_seconds)} en total ›</span>` : ""}</button>
     <div class="petbot"><b>${esc(mood === "together" ? line : b ? `${ptName}: ${line.charAt(0).toLowerCase() + line.slice(1)}` : line)}</b>${far}${pend}</div></div>`;
   const ups = (S.dates ?? []).filter(ours).map((d) => ({ d, o: nextOccur(d) })).filter((x) => x.o).sort((x, y) => x.o!.getTime() - y.o!.getTime())[0];
-  return `<div class="screen scroll">${hero}<div class="duos">${snapCard()}${plansCard()}</div>${ups ? nextDateCard(ups.d, ups.o!) : ""}<div style="height:26px"></div></div>`;
+  return `<div class="screen scroll">${hero}${plansCard()}${ups ? nextDateCard(ups.d, ups.o!) : ""}<div style="height:26px"></div></div>`;
 }
 
 // ---------- SALIDAS ----------
@@ -2084,7 +2093,7 @@ function inboxOverlay() {
   const av = S.who === "mari" ? "leon" : "terrier";
   const emo = S.emojiOpen ? `<div class="emopan">${EMOJIS.map((e) => `<button type="button" data-act="chat-emo" data-e="${e}">${e}</button>`).join("")}</div>` : "";
   const hearts = Array.from({ length: 16 }, (_, i) => `<i class="fh" style="left:${(i * 37 + 8) % 96}%;font-size:${12 + (i * 7) % 16}px;animation-delay:${-(i * 1.7) % 14}s;animation-duration:${11 + (i * 3) % 9}s">${i % 3 === 0 ? "🧡" : i % 3 === 1 ? "❤️" : "🩷"}</i>`).join("");
-  return `<div class="ovl" data-act="close-inbox"><div class="psheet full sfull chatbg"><div class="fhearts" aria-hidden="true">${hearts}</div><div class="chead"><button class="sback" data-act="close-inbox" aria-label="Volver">‹</button><div class="cav"><img src="icons/${av}.png" alt=""></div><div class="cnm">${chatName()}</div></div><div class="inlist" style="max-height:none;flex:1">${list}</div>${emo}<div class="chatbar"><button type="button" class="cib" data-act="chat-emoji" aria-label="Emojis"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M8 14.2c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4"/><circle cx="9" cy="9.8" r=".6" fill="currentColor"/><circle cx="15" cy="9.8" r=".6" fill="currentColor"/></svg></button><input id="chatIn" maxlength="500" placeholder="Mensaje" autocomplete="off"><button type="button" class="cib" data-act="chat-attach" aria-label="Enviar foto"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.4 8.4a1.8 1.8 0 0 1-2.5-2.5l7.6-7.6"/></svg></button><button type="button" class="cib" data-act="chat-cam" aria-label="Sacar foto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.4" r="3.6"/></svg></button><button class="chsend" data-act="chat-send" aria-label="Enviar">➤</button></div><input type="file" id="chatFile" accept="image/*" style="display:none"><input type="file" id="chatCam" accept="image/*" capture="environment" style="display:none"></div></div>`;
+  return `<div class="ovl" data-act="close-inbox"><div class="psheet full sfull chatbg"><div class="fhearts" aria-hidden="true">${hearts}</div><div class="chead"><button class="sback" data-act="close-inbox" aria-label="Volver">‹</button><div class="cav"><img src="icons/${av}.png" alt=""></div><div class="cnm">${chatName()}</div>${snapChip()}</div><div class="inlist" style="max-height:none;flex:1">${list}</div>${emo}<div class="chatbar"><button type="button" class="cib" data-act="chat-emoji" aria-label="Emojis"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M8 14.2c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4"/><circle cx="9" cy="9.8" r=".6" fill="currentColor"/><circle cx="15" cy="9.8" r=".6" fill="currentColor"/></svg></button><input id="chatIn" maxlength="500" placeholder="Mensaje" autocomplete="off"><button type="button" class="cib" data-act="chat-attach" aria-label="Enviar foto"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.4 8.4a1.8 1.8 0 0 1-2.5-2.5l7.6-7.6"/></svg></button><button type="button" class="cib" data-act="chat-cam" aria-label="Sacar foto"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.4" r="3.6"/></svg></button><button class="chsend" data-act="chat-send" aria-label="Enviar">➤</button></div><input type="file" id="chatFile" accept="image/*" style="display:none"><input type="file" id="chatCam" accept="image/*" capture="environment" style="display:none"></div></div>`;
 }
 function avisosOverlay() {
   const it = S.inboxItems;
@@ -2388,7 +2397,7 @@ document.addEventListener("click", (e) => {
   // El fondo del overlay cierra solo si se toca el fondo mismo, no un campo o botón de adentro.
   if (t.classList.contains("ovl") && e.target !== t) return;
   const tab = t.getAttribute("data-tab");
-  if (tab) { if (tab !== S.tab) { tabHist.push(S.tab); if (tabHist.length > 12) tabHist.shift(); } S.tab = tab as any; renderTab(); if (tab === "fechas") loadDates(); if (tab === "nosotros") { loadTogether(); loadSnaps(); } if (tab === "salidas") loadOutings(); if (tab === "lugares") loadPlaces(); return; }
+  if (tab) { if (tab !== S.tab) { tabHist.push(S.tab); if (tabHist.length > 12) tabHist.shift(); } S.tab = tab as any; renderTab(); if (tab === "fechas") loadDates(); if (tab === "nosotros") loadTogether(); if (tab === "salidas") loadOutings(); if (tab === "lugares") loadPlaces(); return; }
   const mood = t.getAttribute("data-mood"); if (mood !== null) { S.myMood = mood || null; call("PUT", "/api/mood", { mood: mood || null }).catch(() => {}); if (S.map) refreshMarkers(false); renderTab(); toast(mood ? "Estado cambiado" : "Estado normal", myAnimal() + (mood ? "_" + mood : "")); return; }
   const view = t.getAttribute("data-view"); if (view) { S.salidasView = view as any; renderTab(); return; }
   const oo = t.getAttribute("data-open-outing"); if (oo) { openOuting(oo, t); return; }
@@ -2418,14 +2427,14 @@ document.addEventListener("click", (e) => {
   const act = t.getAttribute("data-act");
   if (act === "send-msg") { const i = $("qmsg") as HTMLInputElement | null; if (i) sendQuick(i.value); return; }
   if (act === "ota-now") { otaCheck(true); return; }
-  if (act === "open-inbox") { S.inbox = true; S.inboxItems = null; renderTab(); loadInbox(true, "chat"); return; }
+  if (act === "open-inbox") { S.inbox = true; S.inboxItems = null; renderTab(); loadInbox(true, "chat"); loadSnaps(); return; }
   if (act === "close-inbox") { S.inbox = false; renderTab(); loadInbox(false); return; }
   if (act === "chat-emoji") { S.emojiOpen = !S.emojiOpen; const v = ($("chatIn") as HTMLInputElement | null)?.value ?? ""; renderTab(); const i = $("chatIn") as HTMLInputElement | null; if (i) i.value = v; return; }
   if (act === "chat-emo") { const i = $("chatIn") as HTMLInputElement | null; if (i) { i.value += (t as HTMLElement).dataset.e ?? ""; i.focus(); } return; }
   if (act === "chat-attach") { ($("chatFile") as HTMLInputElement | null)?.click(); return; }
   if (act === "chat-cam") { ($("chatCam") as HTMLInputElement | null)?.click(); return; }
   if (act === "snap-cam") { $("snapCam")?.click(); return; }
-  if (act === "snap-open") { openSnaps(); return; }
+  if (act === "snap-open") { void openSnap(); return; }
   if (act === "open-plans") { S.plansOpen = true; S.planPick = ""; renderTab(); loadPlans(); return; }
   if (act === "close-plans") { S.plansOpen = false; renderTab(); return; }
   if (act === "plan-new") { const d = new Date(); S.planForm = { title: "", cat: "salir", place: "", date: "", time: "", note: "" }; void d; renderTab(); return; }

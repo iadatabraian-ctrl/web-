@@ -434,9 +434,11 @@ app.post("/api/msg/photo", async (c) => {
   c.executionCtx.waitUntil(saveInbox(c.env, id, "my_msg", "Tú", body, 1).catch(() => {}));
   return c.json({ ok: true, id: pid });
 });
-// ---------- INSTANTÁNEAS: una foto del momento que se borra a las 24 h ----------
-// Cada una deja una fila en la bandeja de cada persona (snap / my_snap; el cuerpo es el id). read = ya la vio quien la recibió.
-const SNAP_MS = 24 * 3600_000;
+// ---------- INSTANTÁNEAS: una foto que se ve una sola vez ----------
+// Cada una deja una fila en la bandeja de cada persona (snap / my_snap; el cuerpo es el id). read = ya la vio quien la recibió;
+// al verla se borra la foto. En la fila de quien la mandó, el título guarda la reacción. Sin abrir, vence a los 7 días.
+const SNAP_MS = 24 * 3600_000, SNAP_WAIT = 7 * SNAP_MS;
+const REACTS = ["❤️", "😂", "😍", "😮", "🔥"];
 const snapKey = (pid: string) => `snap/${pid}.jpg`;
 app.post("/api/snap", async (c) => {
   if (!c.env.PHOTOS) return c.json({ error: "las fotos no están habilitadas" }, 503);
@@ -449,17 +451,25 @@ app.post("/api/snap", async (c) => {
   const q = "INSERT INTO inbox (user_id,kind,title,body,ts,read) VALUES (?,?,?,?,?,0)";
   await c.env.DB.batch([c.env.DB.prepare(q).bind(other, "snap", n, pid, t), c.env.DB.prepare(q).bind(id, "my_snap", "Tú", pid, t)]);
   c.executionCtx.waitUntil(notifyPartner(c, id, { type: "snap", from: n }));
-  c.executionCtx.waitUntil(pushToPartner(c, id, "msg", `${animalOf(id)} ${n}`, "Te mandó una instantánea", false));
+  c.executionCtx.waitUntil(pushToPartner(c, id, "msg", `${animalOf(id)} ${n}`, "Te mandó una foto para ver una vez", false));
   return c.json({ id: pid, ts: t });
 });
-app.get("/api/snaps", async (c) => {
-  const r = await c.env.DB.prepare("SELECT body AS id, ts, kind, read FROM inbox WHERE user_id = ? AND kind IN ('snap','my_snap') AND ts > ? ORDER BY ts").bind(c.get("userId"), now() - SNAP_MS).all<{ id: string; ts: number; kind: string; read: number }>();
-  return c.json({ snaps: (r.results ?? []).map((x) => ({ id: x.id, ts: x.ts, mine: x.kind === "my_snap", seen: x.read === 1 })) });
+app.get("/api/snaps", async (c) => { // recibidas sin abrir + enviadas en el último día (con su estado)
+  const r = await c.env.DB.prepare("SELECT body AS id, ts, kind, read, title FROM inbox WHERE user_id = ? AND ((kind = 'snap' AND read = 0 AND ts > ?) OR (kind = 'my_snap' AND ts > ?)) ORDER BY ts").bind(c.get("userId"), now() - SNAP_WAIT, now() - SNAP_MS).all<{ id: string; ts: number; kind: string; read: number; title: string }>();
+  return c.json({ snaps: (r.results ?? []).map((x) => ({ id: x.id, ts: x.ts, mine: x.kind === "my_snap", seen: x.read === 1, react: x.kind === "my_snap" && REACTS.includes(x.title) ? x.title : "" })) });
 });
 app.post("/api/snap/:id/seen", async (c) => {
   const pid = c.req.param("id"), id = c.get("userId");
   const r = await c.env.DB.prepare("UPDATE inbox SET read = 1 WHERE user_id = ? AND kind = 'snap' AND body = ? AND read = 0").bind(id, pid).run();
-  if (r.meta.changes) { await c.env.DB.prepare("UPDATE inbox SET read = 1 WHERE kind = 'my_snap' AND body = ?").bind(pid).run(); c.executionCtx.waitUntil(notifyPartner(c, id, { type: "snapseen" })); }
+  if (r.meta.changes) { await c.env.PHOTOS?.delete(snapKey(pid)); await c.env.DB.prepare("UPDATE inbox SET read = 1 WHERE kind = 'my_snap' AND body = ?").bind(pid).run(); c.executionCtx.waitUntil(notifyPartner(c, id, { type: "snapseen" })); }
+  return c.json({ ok: true });
+});
+app.post("/api/snap/:id/react", async (c) => { // una reacción por foto, solo de quien la recibió
+  const pid = c.req.param("id"), id = c.get("userId"); const b = await c.req.json<{ e?: string }>().catch(() => ({} as { e?: string }));
+  if (!b.e || !REACTS.includes(b.e)) return c.json({ error: "reacción inválida" }, 400);
+  const got = await c.env.DB.prepare("SELECT 1 FROM inbox WHERE user_id = ? AND kind = 'snap' AND body = ?").bind(id, pid).first(); if (!got) return c.json({ error: "no encontrada" }, 404);
+  const r = await c.env.DB.prepare("UPDATE inbox SET title = ? WHERE kind = 'my_snap' AND body = ? AND title = 'Tú'").bind(b.e, pid).run();
+  if (r.meta.changes) { const n = await nameOf(c, id); c.executionCtx.waitUntil(notifyPartner(c, id, { type: "snapreact", e: b.e, from: n })); c.executionCtx.waitUntil(pushToPartner(c, id, "msg", `${animalOf(id)} ${n}`, `Reaccionó ${b.e} a tu foto`, false)); }
   return c.json({ ok: true });
 });
 app.delete("/api/snap/:id", async (c) => { // solo quien la mandó
@@ -473,12 +483,12 @@ app.get("/snap/:id", async (c) => {
   if (!c.env.PHOTOS) return c.text("sin almacenamiento", 503);
   const p = await verifyJwt(c.req.query("t") ?? "", c.env.JWT_SECRET); if (!p?.sub) return c.text("no autorizado", 401);
   const pid = c.req.param("id");
-  const ok = await c.env.DB.prepare("SELECT 1 FROM inbox WHERE user_id = ? AND kind IN ('snap','my_snap') AND body = ? AND ts > ?").bind(p.sub, pid, now() - SNAP_MS).first();
+  const ok = await c.env.DB.prepare("SELECT 1 FROM inbox WHERE user_id = ? AND kind IN ('snap','my_snap') AND read = 0 AND body = ? AND ts > ?").bind(p.sub, pid, now() - SNAP_WAIT).first();
   const obj = ok ? await c.env.PHOTOS.get(snapKey(pid)) : null; if (!obj) return c.text("no encontrada", 404);
   return new Response(obj.body, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" } });
 });
 async function cleanSnaps(env: Env) {
-  const r = await env.DB.prepare("SELECT DISTINCT body FROM inbox WHERE kind IN ('snap','my_snap') AND ts <= ? LIMIT 50").bind(now() - SNAP_MS).all<{ body: string }>();
+  const r = await env.DB.prepare("SELECT DISTINCT body FROM inbox WHERE kind IN ('snap','my_snap') AND (ts <= ? OR (read = 1 AND ts <= ?)) LIMIT 50").bind(now() - SNAP_WAIT, now() - SNAP_MS).all<{ body: string }>();
   for (const x of r.results ?? []) { await env.PHOTOS?.delete(snapKey(x.body)); await env.DB.prepare("DELETE FROM inbox WHERE kind IN ('snap','my_snap') AND body = ?").bind(x.body).run(); }
 }
 app.get("/chatphoto/:id", async (c) => {
