@@ -2,13 +2,12 @@ import Image from "next/image";
 import { ShoppingBag } from "lucide-react";
 
 /* Imagen de cada servicio. Llena su contenedor, que debe ser relativo y con alto definido.
-   La de tiendas se dibuja con HTML y CSS (medidas en cqw, escala sola); las demás son renders. */
+   Las de tiendas y páginas web se dibujan con HTML y CSS (medidas en cqw, escalan solas); las demás son renders. */
 
 export type Arte = "tienda" | "web" | "software" | "automatizacion" | "agentes";
 
-const IMAGENES: Record<Exclude<Arte, "tienda">, string> = {
+const IMAGENES: Record<Exclude<Arte, "tienda" | "web">, string> = {
   software: "/img/servicios/card-software-2.webp",
-  web: "/img/servicios/card-web.webp",
   automatizacion: "/img/servicios/card-automatizacion.webp",
   agentes: "/img/servicios/card-agentes.webp",
 };
@@ -22,11 +21,11 @@ const DESCRIPCION: Record<Arte, string> = {
 };
 
 export function ArteServicio({ tipo }: { tipo: Arte }) {
-  if (tipo !== "tienda") return <Image src={IMAGENES[tipo]} alt={DESCRIPCION[tipo]} fill sizes="(min-width: 1024px) 40vw, 90vw" className="object-cover" />;
+  if (tipo !== "tienda" && tipo !== "web") return <Image src={IMAGENES[tipo]} alt={DESCRIPCION[tipo]} fill sizes="(min-width: 1024px) 40vw, 90vw" className="object-cover" />;
   return (
-    <div role="img" aria-label={DESCRIPCION.tienda} className="@container absolute inset-0 overflow-hidden font-body">
+    <div role="img" aria-label={DESCRIPCION[tipo]} className="@container absolute inset-0 overflow-hidden font-body">
       <div aria-hidden="true" className="absolute inset-0">
-        <Tienda />
+        {tipo === "tienda" ? <Tienda /> : <Web />}
       </div>
     </div>
   );
@@ -64,6 +63,29 @@ function Tienda() {
           ))}
         </div>
         <p className="mt-[3cqw] rounded-full bg-brand-accent py-[2.4cqw] text-center text-[3.2cqw] font-bold">Finalizar compra</p>
+      </div>
+    </div>
+  );
+}
+
+function Web() {
+  return (
+    <div className="absolute inset-0 bg-white">
+      <div className="absolute left-[7cqw] top-1/2 w-[98cqw] -translate-y-[54%] rotate-[-3deg] overflow-hidden rounded-[2.6cqw] bg-brand-accent text-white shadow-[0_6cqw_14cqw_-4cqw_rgba(26,23,18,0.45)]">
+        <div className="flex h-[6cqw] items-center gap-[1.2cqw] bg-[#0a0a0a] px-[2.4cqw]">
+          <i className="size-[1.5cqw] rounded-full bg-white/30" />
+          <i className="size-[1.5cqw] rounded-full bg-white/30" />
+          <span className="ml-[2cqw] rounded-full bg-white/15 px-[3cqw] py-[0.5cqw] text-[2.2cqw] text-white/80">tunegocio.com.uy</span>
+        </div>
+        <div className="relative h-[60cqw] overflow-hidden">
+          <span className={`absolute left-[4cqw] top-[5cqw] text-[25cqw] leading-[0.82] text-white ${GROT}`}>TU<br />MARCA</span>
+          <Image src="/img/hero/hero-recorte.webp" alt="" width={865} height={1128} sizes="(min-width: 1024px) 24rem, 55vw" className="arte-flota absolute -bottom-[8cqw] left-[38cqw] h-auto w-[48cqw]" />
+        </div>
+      </div>
+      <div className="arte-flota-2 absolute bottom-[5cqw] left-[7cqw] h-[50cqw] w-[25cqw] rotate-[5deg] overflow-hidden rounded-[4cqw] border-[1cqw] border-[#0a0a0a] bg-white text-[#0a0a0a] shadow-[0_5cqw_10cqw_-3cqw_rgba(26,23,18,0.6)]">
+        <span className={`absolute left-[2cqw] top-[3.5cqw] text-[7.4cqw] leading-[0.85] text-brand-accent ${GROT}`}>TU<br />MARCA</span>
+        <Image src="/img/hero/hero-recorte.webp" alt="" width={865} height={1128} sizes="10rem" className="absolute left-[1cqw] top-[12cqw] h-auto w-[25cqw]" />
+        <span className="absolute inset-x-[2cqw] bottom-[2cqw] rounded-full bg-brand-accent py-[1.6cqw] text-center text-[2.5cqw] font-bold text-[#0a0a0a]">Escribinos</span>
       </div>
     </div>
   );

@@ -9,7 +9,7 @@ import { motion } from "framer-motion";
 const ease = [0.16, 1, 0.3, 1] as const;
 const view = { once: true, margin: "-10% 0px" } as const;
 
-export function NotasPaso({ pasos }: { pasos: { t: string; d: string }[] }) {
+export function NotasPaso({ pasos, blancas = false }: { pasos: { t: string; d: string }[]; blancas?: boolean }) {
   return (
     <ol className="mx-auto mt-5 max-w-4xl sm:mt-20">
           {pasos.map((st, i) => (
@@ -22,7 +22,7 @@ export function NotasPaso({ pasos }: { pasos: { t: string; d: string }[] }) {
                   viewport={view}
                   transition={{ duration: 0.8, ease }}
                   className={`relative w-[72%] max-w-[26rem] rounded-[1.4rem] shadow-[0_30px_50px_-20px_rgba(0,0,0,0.9)] sm:w-[60%] sm:rounded-[1.8rem] ${
-                    i % 2 === 0 ? "bg-brand-cream text-[#0a0a0a]" : "bg-[#0a0a0a] text-white"
+                    blancas || i % 2 === 0 ? "bg-brand-cream text-[#0a0a0a]" : "bg-[#0a0a0a] text-white"
                   }`}
                 >
                   <span
@@ -38,7 +38,7 @@ export function NotasPaso({ pasos }: { pasos: { t: string; d: string }[] }) {
                     <h3 className="mt-1.5 font-body text-[0.95rem] font-extrabold uppercase leading-[1.05] tracking-[-0.01em] sm:text-[1.6rem]">
                       {st.t}
                     </h3>
-                    <p className={`mt-1 font-body text-[12px] leading-snug sm:mt-3 sm:text-base ${i % 2 === 0 ? "text-brand-ink-on-cream-soft" : "text-white/75"}`}>{st.d}</p>
+                    <p className={`mt-1 font-body text-[12px] leading-snug sm:mt-3 sm:text-base ${blancas || i % 2 === 0 ? "text-brand-ink-on-cream-soft" : "text-white/75"}`}>{st.d}</p>
                   </div>
                 </motion.div>
               </div>

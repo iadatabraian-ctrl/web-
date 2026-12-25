@@ -428,4 +428,8 @@ body:has(.demo-dialog[open]) { overflow: hidden; }
 @keyframes arte-flota { 50% { translate: 0 -1.8cqw; } }
 @media (prefers-reduced-motion: no-preference) {
   .arte-flota { animation: arte-flota 6s ease-in-out infinite; }
+  .arte-flota-2 { animation: arte-flota 7.5s ease-in-out -3s infinite; }
 }
+
+/* Página de tiendas online: solo blanco y naranja, sin los fondos crema del resto del sitio. */
+.tema-blanco { --brand-cream: #ffffff; --brand-cream-2: #ffffff; --color-brand-cream: #ffffff; --color-brand-cream-2: #ffffff; }

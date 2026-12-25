@@ -10,7 +10,7 @@ import { OtrosServicios } from "@/components/servicios/OtrosServicios";
 import { ArteServicio } from "@/components/servicios/ArteServicio";
 import { NotasPaso } from "@/components/NotasPaso";
 import { CasoCard } from "@/components/casos/CasoCard";
-import { CASOS, casosDe } from "@/lib/casos";
+import { CASOS, casosDe, type TemaCaso } from "@/lib/casos";
 import { Niveles } from "@/components/servicios/Niveles";
 import { SERVICIOS, getServicio, type ServicioSlug } from "@/lib/servicios";
 
@@ -32,8 +32,12 @@ const GUIAS: Partial<Record<ServicioSlug, { slug: string; titulo: string }[]>> =
   ],
 };
 
+const TEMA_NARANJA: TemaCaso = { fondo: "#ff5c1a", tinta: "#ffffff", suave: "#ffffff", acento: "#ffffff", sobreAcento: "#c2410c", pastilla: "#ffffff", sobrePastilla: "#c2410c" };
+
 export function ServicePage({ slug }: { slug: ServicioSlug }) {
   const s = getServicio(slug);
+  // La página de tiendas va solo en blanco y naranja.
+  const blanco = slug === "tiendas-online";
   const url = `${SITE}/${s.slug}`;
   const otros = SERVICIOS.filter((o) => o.slug !== s.slug);
 
@@ -83,7 +87,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
     "font-body text-[1.65rem] font-extrabold uppercase leading-[1.05] tracking-[-0.02em] sm:text-[3.2rem]";
 
   return (
-    <>
+    <div className={blanco ? "tema-blanco" : undefined}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -154,7 +158,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
             <FadeIn>
               <h2 className={H2}>Cómo se trabaja</h2>
             </FadeIn>
-            <NotasPaso pasos={s.proceso} />
+            <NotasPaso pasos={s.proceso} blancas={blanco} />
           </div>
         </section>
 
@@ -204,7 +208,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
         </section>
 
         {casosDe(s.slug).map((c) => (
-          <CasoCard key={c.slug} href={`/casos/${c.slug}`} etiqueta={c.etiqueta} titulo={c.titulo} destacado={c.destacado} texto={c.texto} imagen={c.imagen} alt={c.alt} tema={c.tema} />
+          <CasoCard key={c.slug} href={`/casos/${c.slug}`} etiqueta={c.etiqueta} titulo={c.titulo} destacado={c.destacado} texto={c.texto} imagen={c.imagen} alt={c.alt} tema={blanco ? TEMA_NARANJA : c.tema} />
         ))}
         {casosDe(s.slug).length > 0 && CASOS.length > casosDe(s.slug).length && (
           <div className="bg-brand-cream px-5 pt-4 text-[#0a0a0a] sm:px-8 lg:px-[6vw]">
@@ -241,7 +245,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
         </section>
       </main>
       <CtaFooter />
-    </>
+    </div>
   );
 }
 

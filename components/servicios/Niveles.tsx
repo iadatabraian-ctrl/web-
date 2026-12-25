@@ -47,7 +47,7 @@ export function Niveles({ niveles, servicio }: { niveles: Nivel[]; servicio: str
             key={n.nombre}
             className={`relative flex flex-col rounded-[1.3rem] p-5 max-lg:w-[78%] max-lg:shrink-0 max-lg:snap-center max-sm:max-w-[19rem] sm:rounded-[1.6rem] sm:p-8 max-lg:sm:w-[24rem] ${
               dest
-                ? "bg-[#0a0a0a] text-brand-cream shadow-[0_40px_60px_-30px_rgba(0,0,0,0.6)] lg:-my-4 lg:py-12"
+                ? `${unico ? "bg-[#d9480f] text-white shadow-[0_40px_60px_-30px_rgba(194,71,14,0.7)]" : "bg-[#0a0a0a] text-brand-cream shadow-[0_40px_60px_-30px_rgba(0,0,0,0.6)]"} lg:-my-4 lg:py-12`
                 : "border border-brand-ink-on-cream/15 bg-[#fffdf9] text-brand-ink-on-cream"
             }`}
           >
@@ -55,21 +55,21 @@ export function Niveles({ niveles, servicio }: { niveles: Nivel[]; servicio: str
               <h3 className="font-body text-lg font-extrabold uppercase tracking-wide">{n.nombre}</h3>
               {dest && !unico && <span className="rounded-full bg-brand-accent px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-white">Más elegido</span>}
             </div>
-            <p className={`mt-1.5 font-body text-[13px] sm:mt-2 sm:min-h-[2.6em] sm:text-sm ${dest ? "text-brand-ink-on-black-soft" : "text-brand-ink-on-cream-soft"}`}>{n.resumen}</p>
+            <p className={`mt-1.5 font-body text-[13px] sm:mt-2 sm:min-h-[2.6em] sm:text-sm ${unico ? "text-white" : dest ? "text-brand-ink-on-black-soft" : "text-brand-ink-on-cream-soft"}`}>{n.resumen}</p>
 
             <div className="mt-4 sm:mt-6">
-              <p className={`h-4 font-mono text-[11px] uppercase tracking-[0.15em] ${dest ? "text-brand-ink-on-black-soft" : "text-brand-ink-on-cream-soft"}`}>{n.etiqueta}</p>
+              <p className={`h-4 font-mono text-[11px] uppercase tracking-[0.15em] ${unico ? "text-white" : dest ? "text-brand-ink-on-black-soft" : "text-brand-ink-on-cream-soft"}`}>{n.etiqueta}</p>
               <p className="mt-1 font-body text-[2rem] font-extrabold leading-none tracking-[-0.02em] sm:text-5xl">
                 {n.precio}
-                {n.sufijo && <span className={`ml-2 text-xs font-semibold uppercase tracking-wide ${dest ? "text-brand-ink-on-black-soft" : "text-brand-ink-on-cream-soft"}`}>{n.sufijo}</span>}
+                {n.sufijo && <span className={`ml-2 text-xs font-semibold uppercase tracking-wide ${unico ? "text-white" : dest ? "text-brand-ink-on-black-soft" : "text-brand-ink-on-cream-soft"}`}>{n.sufijo}</span>}
               </p>
-              <p className={`mt-3 font-mono text-xs uppercase tracking-wide ${dest ? "text-brand-accent" : "text-brand-accent"}`}>Plazo {n.plazo}</p>
+              <p className={`mt-3 font-mono text-xs uppercase tracking-wide ${unico ? "text-white" : "text-brand-accent"}`}>Plazo {n.plazo}</p>
             </div>
 
-            <ul className={`mt-4 flex flex-1 flex-col gap-2 border-t pt-4 font-body text-[13px] sm:mt-6 sm:gap-3 sm:pt-6 sm:text-[15px] ${dest ? "border-white/15" : "border-brand-ink-on-cream/15"}`}>
+            <ul className={`mt-4 flex flex-1 flex-col gap-2 border-t pt-4 font-body text-[13px] sm:mt-6 sm:gap-3 sm:pt-6 sm:text-[15px] ${unico ? "border-white/40" : dest ? "border-white/15" : "border-brand-ink-on-cream/15"}`}>
               {n.incluye.map((x) => (
                 <li key={x} className="flex gap-3">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-accent" strokeWidth={3} />
+                  <Check className={`mt-0.5 h-4 w-4 shrink-0 ${unico ? "text-white" : "text-brand-accent"}`} strokeWidth={3} />
                   {x}
                 </li>
               ))}
