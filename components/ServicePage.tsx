@@ -7,6 +7,7 @@ import { Bar } from "@/components/Bar";
 import { CuandoConviene } from "@/components/servicios/CuandoConviene";
 import { IncluyeLista } from "@/components/servicios/IncluyeLista";
 import { OtrosServicios } from "@/components/servicios/OtrosServicios";
+import { TiendaEscena } from "@/components/TiendaEscena";
 import { ArteServicio } from "@/components/servicios/ArteServicio";
 import { NotasPaso } from "@/components/NotasPaso";
 import { CasoCard } from "@/components/casos/CasoCard";
@@ -137,8 +138,13 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
           </div>
         </section>
 
+        {/* Recorrido animado de una compra, solo en tiendas online */}
+        {blanco && <TiendaEscena />}
+
         {/* Qué incluye (lista desplegable) */}
-        <IncluyeLista items={s.incluye} grupo={`incluye-${s.slug}`} />
+        <div id="incluye" className="scroll-mt-16">
+          <IncluyeLista items={s.incluye} grupo={`incluye-${s.slug}`} />
+        </div>
 
         {/* Cuándo conviene (blanca) */}
         <section className="bg-white px-5 py-14 text-[#0a0a0a] sm:px-8 sm:py-28 lg:px-[6vw]">

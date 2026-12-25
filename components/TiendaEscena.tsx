@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { motion, useMotionValueEvent, useScroll, useSpring, useTransform, type MotionValue } from "framer-motion";
 import { ArrowRight, Check, ShoppingBag } from "lucide-react";
 
@@ -89,7 +88,7 @@ export function TiendaEscena() {
 
   useMotionValueEvent(p, "change", (v) => setPaso(v < 0.2 ? -1 : v < 0.4 ? 0 : v < 0.6 ? 1 : v < 0.79 ? 2 : 3));
 
-  const fondo = useTransform(p, [0.77, 0.86], ["#0a0a0a", "#ff5c1a"]);
+  const fondo = useTransform(p, [0.77, 0.86], ["#ffffff", "#ff5c1a"]);
   const giro = useTransform(p, [0, 0.24, 0.4, 0.5, 0.62, 0.7, 0.77, 0.87], [0, 0, 0, -16, 0, 14, 0, 180]);
   const inclina = useTransform(p, [0.4, 0.5, 0.62, 0.7, 0.77, 0.82, 0.87], [0, 5, 0, 4, 0, 9, 0]);
   const titulo = useTransform(p, [0, 0.1, 0.17], [1, 1, 0]);
@@ -101,13 +100,11 @@ export function TiendaEscena() {
       id="tiendas"
       ref={ref}
       aria-labelledby="tiendas-titulo"
-      className={`relative text-white ${quieto ? "" : "h-[520svh] lg:h-[600svh]"}`}
+      className={`relative text-[#0a0a0a] ${quieto ? "" : "h-[520svh] lg:h-[600svh]"}`}
       style={{
         clipPath: "polygon(0 var(--cut), 100% 0, 100% 100%, 0 100%)",
         marginTop: "calc(-1 * var(--cut))",
-        // la sección siguiente se monta en diagonal: este margen evita que tape el celular
-        paddingBottom: "var(--cut)",
-        backgroundColor: quieto ? "#0a0a0a" : "#ff5c1a",
+        backgroundColor: "#ffffff",
         ["--cut" as string]: "clamp(2.5rem, 8vw, 7rem)",
       }}
     >
@@ -125,7 +122,7 @@ export function TiendaEscena() {
             <span className="block">De fotos sueltas</span>
             <span className="block text-brand-accent">a tienda online.</span>
           </h2>
-          <p className="mt-5 max-w-[19rem] font-body text-sm leading-snug text-white/80 sm:max-w-md sm:text-lg">
+          <p className="mt-5 max-w-[19rem] font-body text-sm leading-snug text-[#0a0a0a]/75 sm:max-w-md sm:text-lg">
             Así es una compra en una tienda hecha por DeployUY. Seguí bajando.
           </p>
         </motion.div>
@@ -140,7 +137,7 @@ export function TiendaEscena() {
             <motion.div className="relative h-full w-full [transform-style:preserve-3d]" style={{ rotateY: giro, rotateX: inclina }}>
               {/* Frente: la tienda */}
               <div className="absolute inset-0 [backface-visibility:hidden]">
-                <motion.div style={{ y: cuerpoY }} className="absolute inset-0 rounded-[46px] bg-[#1c1c1c] p-2 shadow-[0_50px_90px_-30px_rgba(0,0,0,0.9),inset_0_0_0_1.5px_rgba(255,255,255,0.22)]">
+                <motion.div style={{ y: cuerpoY }} className="absolute inset-0 rounded-[46px] bg-[#1c1c1c] p-2 shadow-[0_50px_80px_-34px_rgba(10,10,10,0.55),inset_0_0_0_1.5px_rgba(255,255,255,0.22)]">
                   <div className="relative h-full w-full overflow-hidden rounded-[38px] bg-brand-cream text-brand-ink-on-cream">
                     <Pantallas p={p} />
                   </div>
@@ -170,20 +167,20 @@ export function TiendaEscena() {
         {!quieto && (
           <ol aria-hidden="true" className="absolute bottom-[8vh] right-[14vw] z-30 flex items-end gap-2 max-lg:hidden">
             {PASOS.map((x, i) => (
-              <li key={x.t} className={`h-1 rounded-full transition-[width,background-color] duration-300 ${paso === i ? "w-12 bg-white" : "w-5 bg-white/35"}`} />
+              <li key={x.t} className={`h-1 rounded-full transition-[width,background-color] duration-300 ${paso === i ? "w-12 bg-[#0a0a0a]" : "w-5 bg-[#0a0a0a]/25"}`} />
             ))}
           </ol>
         )}
       </motion.div>
 
       {quieto && (
-        <div className="bg-[#0a0a0a] px-6 pb-16">
+        <div className="bg-white px-6 pb-16">
           <h2 className="font-body font-extrabold uppercase">De fotos sueltas a tienda online.</h2>
           <ol className="mt-6 grid gap-6 sm:grid-cols-2">
             {PASOS.map((x) => (
               <li key={x.t}>
                 <p className="font-body text-lg font-bold">{x.t}</p>
-                <p className="mt-1 font-body text-sm text-white/80">{x.d}</p>
+                <p className="mt-1 font-body text-sm text-[#0a0a0a]/75">{x.d}</p>
               </li>
             ))}
           </ol>
@@ -229,7 +226,7 @@ function Foto({ i, p, m }: { i: number; p: MotionValue<number>; m: Medidas }) {
   const opacity = useTransform(p, heroe ? [0.99, 1] : [0.39, 0.43], heroe ? [1, 1] : [1, 0]);
 
   return (
-    <motion.div style={{ x, y, scale, rotate, opacity, width: W, height: H }} className="absolute left-0 top-0 origin-top-left overflow-hidden rounded-[10px] bg-[#222] will-change-transform">
+    <motion.div style={{ x, y, scale, rotate, opacity, width: W, height: H }} className="absolute left-0 top-0 origin-top-left overflow-hidden rounded-[10px] bg-white shadow-[0_0_0_1px_rgba(10,10,10,0.08),0_10px_24px_-14px_rgba(10,10,10,0.5)] will-change-transform">
       <Image src={`/img/tienda/${f.n}.webp`} alt="" width={630} height={710} sizes={heroe ? "340px" : "260px"} draggable={false} className="h-full w-full object-cover" />
     </motion.div>
   );
@@ -370,8 +367,8 @@ function Paso({ p, tramo, n, ultimo, activo, t, d }: { p: MotionValue<number>; t
   return (
     <motion.div style={{ opacity, y }} className={`absolute inset-x-0 top-0 lg:bottom-0 lg:top-auto ${activo ? "" : "pointer-events-none"}`} inert={ultimo && !activo}>
       <p className={`font-mono text-xs ${ultimo ? "text-[#0a0a0a]" : "text-brand-accent"}`}>0{n} / 04</p>
-      <h3 className={`mt-1.5 !text-[1.45rem] font-body font-extrabold normal-case !leading-[1.05] tracking-[-0.03em] lg:!text-[2.3rem] ${ultimo ? "text-[#0a0a0a]" : ""}`}>{t}</h3>
-      <p className={`mt-1.5 max-w-sm font-body text-[13px] leading-snug lg:mt-3 lg:text-base ${ultimo ? "font-medium text-[#0a0a0a]" : "text-white/80"}`}>{d}</p>
+      <h3 className="mt-1.5 !text-[1.45rem] font-body font-extrabold normal-case !leading-[1.05] tracking-[-0.03em] lg:!text-[2.3rem]">{t}</h3>
+      <p className={`mt-1.5 max-w-sm font-body text-[13px] leading-snug lg:mt-3 lg:text-base ${ultimo ? "font-medium text-[#0a0a0a]" : "text-[#0a0a0a]/75"}`}>{d}</p>
       {ultimo && <Botones />}
     </motion.div>
   );
@@ -384,9 +381,9 @@ function Botones({ oscuro = false }: { oscuro?: boolean }) {
         Quiero mi tienda
         <ArrowRight className="size-4" strokeWidth={2.5} />
       </a>
-      <Link href="/tiendas-online" className="inline-flex items-center rounded-full bg-white px-4 py-2.5 font-body text-xs font-bold text-[#0a0a0a] transition-transform duration-200 active:scale-[0.97] lg:px-6 lg:py-3.5 lg:text-sm">
+      <a href="#incluye" className="inline-flex items-center rounded-full bg-white px-4 py-2.5 font-body text-xs font-bold text-[#0a0a0a] transition-transform duration-200 active:scale-[0.97] lg:px-6 lg:py-3.5 lg:text-sm">
         Qué incluye
-      </Link>
+      </a>
     </div>
   );
 }
