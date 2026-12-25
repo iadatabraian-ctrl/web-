@@ -17,7 +17,7 @@ const NOMBRE: Record<string, string> = {
 };
 
 const DESC: Record<string, string> = {
-  "tiendas-online": "Catálogo, talles, pago y pedidos que llegan armados a tu WhatsApp.",
+  "tiendas-online": "Catálogo, talles, pagos y un panel para gestionar pedidos, productos y stock.",
   "software-a-medida": "Sistemas, paneles y herramientas internas hechas a la medida de tu operación.",
   "paginas-web": "Sitios diseñados desde cero, rápidos y pensados para el celular.",
   automatizacion: "Conectamos las herramientas que ya usás para dejar de copiar y pegar a mano.",

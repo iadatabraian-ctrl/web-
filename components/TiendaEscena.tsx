@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { motion, useMotionValueEvent, useScroll, useSpring, useTransform, type MotionValue } from "framer-motion";
-import { ArrowRight, Check, ShoppingBag } from "lucide-react";
+import { ArrowRight, Boxes, Check, ClipboardList, ShoppingBag, Tag, Truck } from "lucide-react";
 
 /* Escena de tiendas online: queda fija mientras se baja y cuenta el recorrido completo en un solo celular.
-   Fotos sueltas (como en Instagram) → catálogo → producto con talle → pago → el celular gira y llega el pedido a WhatsApp.
+   Fotos sueltas (como en Instagram) → catálogo → producto con talle → pago → el celular gira y el pedido entra al panel del negocio.
    La foto de la remera es siempre el mismo elemento: vuela al catálogo, crece en el producto y se achica en el carrito.
    Todo depende de un solo valor `p` (0 a 1, avance del scroll) y solo mueve transform y opacity.
    El celular se dibuja en 300×620 px y se escala entero según la pantalla.
@@ -32,7 +32,7 @@ const PASOS = [
   { palabra: "CATÁLOGO", vw: 18.5, t: "Tus productos, ordenados", d: "Fotos, precios, talles y stock en un solo lugar, con tu marca." },
   { palabra: "TALLE", vw: 31, t: "El cliente elige", d: "Ve qué talles y colores hay disponibles sin tener que preguntarte." },
   { palabra: "PAGO", vw: 36, t: "Paga como prefiere", d: "Mercado Pago, tarjeta o transferencia, desde el celular." },
-  { palabra: "PEDIDO", vw: 26, t: "Te llega armado a WhatsApp", d: "Producto, talle, envío y datos del cliente, en un solo mensaje." },
+  { palabra: "PANEL", vw: 24, t: "El pedido entra a tu panel", d: "Con las funciones que necesitás, ni más ni menos: pedidos, productos, stock y envíos." },
 ];
 
 // Tramos de `p` en los que se ve cada paso (entra, llega, se queda, sale).
@@ -146,7 +146,7 @@ export function TiendaEscena() {
                   <Foto key={x.n} i={i} p={p} m={m} />
                 ))}
               </div>
-              {/* Dorso: el WhatsApp del negocio */}
+              {/* Dorso: el panel del negocio */}
               <div className="absolute inset-0 rounded-[46px] bg-[#1c1c1c] p-2 shadow-[0_50px_90px_-30px_rgba(60,15,0,0.8),inset_0_0_0_1.5px_rgba(255,255,255,0.22)] [backface-visibility:hidden] [transform:rotateY(180deg)]">
                 <Pedido p={p} />
               </div>
@@ -324,38 +324,83 @@ function Pantallas({ p }: { p: MotionValue<number> }) {
   );
 }
 
+const SECCIONES_PANEL = [
+  { I: ClipboardList, t: "Pedidos" },
+  { I: Tag, t: "Productos" },
+  { I: Boxes, t: "Stock" },
+  { I: Truck, t: "Envíos" },
+];
+
+const ANTERIORES = [
+  ["Vestido midi · S", "Preparando"],
+  ["Campera · L", "Enviado"],
+];
+
+/** Panel de la tienda: entra el pedido, se descuenta el stock y se marca como enviado. */
 function Pedido({ p }: { p: MotionValue<number> }) {
-  const a = useTransform(p, [0.86, 0.89], [0, 1]);
-  const ay = useTransform(p, [0.86, 0.89], [26, 0]);
-  const b = useTransform(p, [0.92, 0.94], [0, 1]);
-  const by = useTransform(p, [0.92, 0.94], [20, 0]);
+  const entra = useTransform(p, [0.86, 0.89], [0, 1]);
+  const entraY = useTransform(p, [0.86, 0.89], [-30, 0]);
+  const toque = useTransform(p, [0.91, 0.925, 0.94, 0.955], [0, 1, 1, 0]);
+  const toqueS = useTransform(p, [0.91, 0.93, 0.955], [1.7, 0.8, 1.5]);
+  const enviado = useTransform(p, [0.935, 0.95], [0, 1]);
   return (
-    <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[38px] bg-[#0b141a] font-body text-white">
-      <div className="flex items-center gap-2.5 bg-[#1f2c33] px-4 pb-3 pt-9">
-        <span className="flex size-9 items-center justify-center rounded-full bg-brand-accent text-[#0a0a0a]">
-          <ShoppingBag className="size-4" strokeWidth={2.25} />
-        </span>
+    <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[38px] bg-white font-body text-[#0a0a0a]">
+      <div className="flex items-end justify-between px-4 pb-3 pt-8">
         <div>
-          <p className="text-[14px] font-bold leading-tight">Pedidos de la tienda</p>
-          <p className="text-[11px] text-white/60">en línea</p>
+          <p className="text-[11px] text-[#0a0a0a]/65">Panel de Tu marca</p>
+          <p className="text-[20px] font-extrabold leading-tight tracking-[-0.03em]">Pedidos</p>
         </div>
+        <motion.span style={{ opacity: entra }} className="rounded-full bg-brand-accent px-2.5 py-1 text-[11px] font-bold">1 nuevo</motion.span>
       </div>
-      <div className="flex flex-1 flex-col gap-2.5 p-3">
-        <motion.div style={{ opacity: a, y: ay }} className="mr-5 rounded-2xl rounded-tl-sm bg-[#1f2c33] p-2 text-[13px] leading-snug">
-          <Image src="/img/tienda/remera.webp" alt="" width={630} height={710} sizes="300px" className="h-[165px] w-full rounded-xl object-cover object-[50%_60%]" />
-          <div className="px-1.5 pb-1 pt-2.5">
-            <p className="font-bold">Nuevo pedido</p>
-            <p className="mt-1.5">Remera lisa · Talle M</p>
-            <p>Envío a domicilio</p>
-            <p>Mercado Pago: aprobado</p>
-            <p className="mt-1.5 font-bold">Total: $ 1.290</p>
-            <p className="mt-1 text-right text-[10px] text-white/50">10:42</p>
+
+      <div className="flex-1 px-3">
+        <motion.div style={{ opacity: entra, y: entraY }} className="rounded-2xl border-2 border-brand-accent p-3">
+          <div className="flex gap-3">
+            <Image src="/img/tienda/remera.webp" alt="" width={630} height={710} sizes="80px" className="h-[84px] w-[74px] rounded-lg object-cover" />
+            <div className="text-[12px] leading-snug">
+              <p className="text-[14px] font-extrabold">Remera lisa</p>
+              <p>Talle M · 1 unidad</p>
+              <p className="mt-1 text-[16px] font-extrabold">$ 1.290</p>
+            </div>
+          </div>
+          <dl className="mt-3 divide-y divide-[#0a0a0a]/10 border-t border-[#0a0a0a]/10 text-[12px]">
+            {[
+              ["Pago", "Mercado Pago, aprobado"],
+              ["Entrega", "Envío a domicilio"],
+              ["Stock talle M", "4 → 3"],
+            ].map(([a, b]) => (
+              <div key={a} className="flex justify-between py-[7px]">
+                <dt className="text-[#0a0a0a]/65">{a}</dt>
+                <dd className="font-semibold">{b}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="relative mt-1.5">
+            <p className="flex h-10 items-center justify-center rounded-full bg-brand-accent text-[12.5px] font-bold">Marcar como enviado</p>
+            <motion.p style={{ opacity: enviado }} className="absolute inset-0 flex items-center justify-center gap-1.5 rounded-full bg-[#0a0a0a] text-[12.5px] font-bold text-white">
+              <Check className="size-4" strokeWidth={3} /> Enviado
+            </motion.p>
+            <motion.span style={{ opacity: toque, scale: toqueS }} className={`${TOQUE} left-1/2 top-0.5 -ml-4`} />
           </div>
         </motion.div>
-        <motion.div style={{ opacity: b, y: by }} className="ml-10 self-end rounded-2xl rounded-tr-sm bg-[#005c4b] px-3 py-2 text-[13px] leading-snug">
-          ¡Gracias por tu compra! Hoy lo despachamos.
-          <span className="mt-0.5 block text-right text-[10px] text-white/60">10:44</span>
-        </motion.div>
+
+        <ul className="mt-3 text-[12px]">
+          {ANTERIORES.map(([a, b]) => (
+            <li key={a} className="flex items-center justify-between border-b border-[#0a0a0a]/10 px-1 py-3">
+              <span className="font-semibold">{a}</span>
+              <span className="rounded-full bg-[#0a0a0a]/[0.07] px-2.5 py-1 text-[11px]">{b}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="grid grid-cols-4 border-t border-[#0a0a0a]/10 px-2 pb-5 pt-2.5 text-[10px]">
+        {SECCIONES_PANEL.map(({ I, t }, i) => (
+          <span key={t} className={`flex flex-col items-center gap-1 ${i === 0 ? "font-bold" : "text-[#0a0a0a]/65"}`}>
+            <I className={`size-[18px] ${i === 0 ? "text-brand-accent" : ""}`} strokeWidth={2} />
+            {t}
+          </span>
+        ))}
       </div>
     </div>
   );

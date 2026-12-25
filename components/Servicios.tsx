@@ -18,7 +18,7 @@ const SERVICES: { kind: Arte; href: string; title: string; description: string }
     kind: "tienda",
     href: "/tiendas-online",
     title: "Tiendas online",
-    description: "Catálogo con talles y stock, pago por Mercado Pago o transferencia y pedidos que llegan armados a tu WhatsApp.",
+    description: "Catálogo, pagos y un panel con las funciones que necesitás, ni más ni menos.",
   },
   {
     kind: "software",
