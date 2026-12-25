@@ -16,7 +16,7 @@ import { Bar } from "@/components/Bar";
 
 
 const T = {
-  fade: "from-[#5a1a00] via-[#7a2606]/80",
+  fade: "from-[#5a1a00]/85 via-[#5a1a00]/40",
   h1a: "text-white",
   h1b: "text-white",
   img: "",
@@ -90,50 +90,58 @@ function Content() {
         aria-hidden="true"
         className={`hero-in-fig pointer-events-none absolute inset-x-0 top-[52vw] z-[2] mx-auto w-[min(86vw,54svh)] lg:inset-x-auto lg:left-auto lg:right-[3vw] lg:top-auto lg:bottom-[-1.2vw] lg:mx-0 lg:w-[min(41vw,72svh)] [mask-image:linear-gradient(to_bottom,#000_66%,transparent_97%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_66%,transparent_97%)] lg:[mask-image:none] lg:[-webkit-mask-image:none]`}
       >
-        <div className="hero-sale">
-        <div className="relative" style={{ animation: "hero-float 7s ease-in-out 1.6s infinite" }}>
+        <div style={{ animation: "hero-float 7s ease-in-out 1.6s infinite" }}>
           <Image
             src="/img/hero/hero-recorte.webp"
             alt=""
             width={865}
             height={1128}
-            preload
+            priority
             sizes="(min-width: 1024px) 44vw, 86vw"
             className={`h-auto w-full ${t.img}`}
           />
-          {/* Reflejo que recorre la figura: una banda de luz recortada con su propia silueta */}
-          <span className="absolute inset-0 overflow-hidden mix-blend-soft-light [mask-image:url(/img/hero/hero-mascara.webp)] [mask-size:100%_100%] [-webkit-mask-image:url(/img/hero/hero-mascara.webp)] [-webkit-mask-size:100%_100%]">
-            <span className="hero-reflejo absolute inset-y-[-20%] left-0 w-[34%] bg-[linear-gradient(to_right,transparent,#fff_45%,#fff_55%,transparent)]" />
-          </span>
-        </div>
         </div>
       </div>
 
+      {/* Año en negro, detrás de la figura y partido en dos pares ("20" · "26") que flanquean la estatua,
+          así los cuatro números se leen. Sale del reloj al generar la página: se renueva solo con cada despliegue. */}
+      <div
+        aria-hidden="true"
+        className="hero-in-fig pointer-events-none absolute inset-x-[1.5vw] top-[106vw] z-[1] flex select-none justify-between whitespace-nowrap [font-family:var(--font-grot),sans-serif] text-[15vw] font-black italic leading-[0.8] tracking-[-0.05em] text-brand-black lg:hidden"
+        style={{ animationDelay: "0.2s" }}
+      >
+        <span className="cortes" style={{ ["--c1" as string]: "22%", ["--c2" as string]: "78%" }}>{String(new Date().getFullYear()).slice(0, 2)}</span>
+        <span className="cortes" style={{ ["--c1" as string]: "22%", ["--c2" as string]: "78%" }}>{String(new Date().getFullYear()).slice(2)}</span>
+      </div>
+
       {/* Fundido al color del fondo, para que el texto se lea sobre el pie de la figura */}
-      <div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-[62svh] bg-gradient-to-t to-transparent lg:hidden ${t.fade}`} />
+      <div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-[40svh] bg-gradient-to-t to-transparent lg:hidden ${t.fade}`} />
 
       {/* Titular, bajada y botones: abajo, sobre el pie difuminado de la figura */}
-      <div className="absolute inset-x-0 bottom-0 z-[3] flex flex-col items-start px-[7vw] pb-[calc(clamp(2.5rem,8vw,7rem)+1.25rem)] sm:px-8 lg:right-auto lg:w-[62vw] lg:flex-col lg:items-start lg:justify-end lg:px-0 lg:pl-[5vw]">
+      <div className="absolute inset-x-0 bottom-0 z-[3] flex flex-col items-start px-[7vw] pb-[calc(clamp(2.5rem,8vw,7rem)+1.25rem)] sm:px-8 lg:right-auto lg:w-[54vw] lg:flex-col lg:items-start lg:justify-end lg:px-0 lg:pl-[5vw]">
         <span aria-hidden="true" className="hero-in-below mb-[1.6vw] hidden h-[3px] w-[4.6vw] bg-white lg:block" style={{ animationDelay: "0.2s" }} />
         <h1 className="text-left normal-case">
-          {["Tiendas online,", "páginas web y", "software a medida."].map((l, i) => (
-            <span
-              key={l}
-              className="hero-in-left block [font-family:var(--font-grot),sans-serif] font-bold leading-[0.98] tracking-[-0.045em] text-white"
-              style={{ animationDelay: `${0.3 + i * 0.12}s` }}
-            >
-              {l}{" "}
-            </span>
-          ))}
+          <span
+            className="hero-in-left block [font-family:var(--font-grot),sans-serif] text-[9vw] font-bold leading-[1.04] tracking-[-0.02em] text-white sm:text-[6vw] lg:text-[4.4vw]"
+            style={{ animationDelay: "0.3s" }}
+          >
+            Software a medida.{" "}
+          </span>
+          <span
+            className="hero-in-left block [font-family:var(--font-grot),sans-serif] text-[9vw] font-bold leading-[1.04] tracking-[-0.02em] text-white sm:text-[6vw] lg:text-[4.4vw]"
+            style={{ animationDelay: "0.45s" }}
+          >
+            Páginas web.
+          </span>
         </h1>
 
         <div className="mt-4 flex flex-col items-start lg:mt-[1.8vw]">
           <span aria-hidden="true" className="hero-in-below mb-4 block h-[2px] w-12 bg-white/80 lg:hidden" style={{ animationDelay: "0.8s" }} />
           <p
             style={{ animationDelay: "0.85s" }}
-            className={`hero-in-below max-w-[22rem] text-left font-mont font-normal ${t.pz} leading-snug ${t.p} lg:max-w-[32rem]`}
+            className={`hero-in-below max-w-[22rem] text-left font-mont font-light ${t.pz} leading-snug ${t.p} lg:max-w-[32rem]`}
           >
-            Diseño y desarrollo en Salto, para negocios de todo Uruguay. Hablás directo con quien lo construye.
+            Consultora de desarrollo en Salto, Uruguay. Sistemas a medida, sitios web, automatizaciones y agentes de WhatsApp.
           </p>
           <div
             style={{ animationDelay: "1s" }}
@@ -147,10 +155,10 @@ function Content() {
               <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
             </a>
             <a
-              href="#tiendas"
+              href="#servicios"
               className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-5 py-3 font-mont ${t.bz} font-bold transition-[transform,border-color] duration-200 ease-out active:scale-[0.97] sm:px-7 sm:py-3.5 ${t.btn2}`}
             >
-              Ver cómo funciona
+              Ver servicios
               <ArrowUpRight className="h-4 w-4" strokeWidth={2.5} />
             </a>
           </div>

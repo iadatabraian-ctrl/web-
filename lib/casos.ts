@@ -21,7 +21,7 @@ export type Caso = {
 export const CASOS: Caso[] = [
   {
     slug: "emy",
-    servicios: ["tiendas-online", "paginas-web"],
+    servicios: ["tiendas-online"],
     etiqueta: "Caso real",
     titulo: "EMY Indumentaria,",
     destacado: "tienda online.",

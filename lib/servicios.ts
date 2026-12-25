@@ -197,10 +197,10 @@ export const SERVICIOS: Servicio[] = [
     eyebrow: "PÁGINAS WEB",
     metaTitle: "Diseño de páginas web | DeployUY · Salto",
     metaDescription:
-      "Diseño y desarrollo de páginas web profesionales en Uruguay. Sitios a medida, rápidos y orientados a generar contactos. Desde Salto, con atención directa.",
+      "Diseño y desarrollo de páginas web profesionales en Uruguay. Sitios informativos a medida, rápidos y orientados a generar contactos. Desde Salto, con atención directa.",
     h1: "Diseño de páginas web en Uruguay",
     intro: [
-      "Diseñamos y desarrollamos sitios web a medida, rápidos y claros, pensados para transmitir confianza y convertir visitas en contactos. Cada sitio se construye desde cero, sin plantillas.",
+      "Diseñamos y desarrollamos sitios informativos: quién sos, qué hacés, dónde estás y cómo contactarte. Rápidos, claros y pensados para convertir visitas en contactos. Cada sitio se construye desde cero, sin plantillas.",
       "Trabajamos desde Salto, Uruguay, con atención directa durante todo el proyecto. Quien diseña y programa el sitio es también quien lo conversa con el cliente.",
     ],
     incluye: [
@@ -210,12 +210,11 @@ export const SERVICIOS: Servicio[] = [
       },
       {
         t: "Estructura y textos orientados a la conversión",
-        d: "Se ordena el contenido para que quien llega entienda en pocos segundos qué ofrecés y tenga un camino claro para escribirte o comprar.",
+        d: "Se ordena el contenido para que quien llega entienda en pocos segundos qué ofrecés y tenga un camino claro para escribirte.",
       },
       {
-        t: "Tienda online (e-commerce)",
-        d: "Catálogo de productos, carrito y compra online con los medios de pago que uses. Control de stock y de pedidos, con aviso cuando entra una venta. Se desarrolla a medida o sobre la plataforma que mejor convenga a tu caso.",
-        con: ["Mercado Pago", "Transferencia bancaria", "Envíos y couriers", "WhatsApp para pedidos"],
+        t: "Información del negocio",
+        d: "Servicios, trabajos realizados, equipo, horarios, ubicación con mapa y preguntas frecuentes. Lo que hoy respondés por mensaje queda a la vista.",
       },
       {
         t: "Velocidad y SEO on-page",
@@ -250,14 +249,14 @@ export const SERVICIOS: Servicio[] = [
       detalle: "Según la complejidad",
       desde: "$8.000",
       hasta: "$25.000",
-      factores: ["Cantidad de secciones y páginas", "Si vendés online o solo mostrás tu negocio", "Si necesita textos, fotos o diseño nuevo"],
+      factores: ["Cantidad de secciones y páginas", "Si necesita reservas, mapa u otras funciones", "Si necesita textos, fotos o diseño nuevo"],
       plazo: "7 a 20 días",
       nota: "El valor final depende del alcance. Cada proyecto se cotiza de forma individual, sin paquetes cerrados.",
     },
     niveles: [
       { nombre: "Básico", etiqueta: "Desde", precio: "$8.000", sufijo: "UYU", plazo: "7 días", resumen: "Presencia clara y profesional.", incluye: ["Hasta 5 secciones", "Diseño a medida con tu marca", "Adaptada a celulares", "Botón de WhatsApp y formulario"] },
       { nombre: "Medio", etiqueta: "Aprox.", precio: "$16.500", sufijo: "UYU", plazo: "14 días", resumen: "Pensada para generar contactos.", incluye: ["Hasta 10 secciones o páginas", "Textos orientados a la conversión", "Velocidad y SEO on-page", "Redes, mapa y reservas"] },
-      { nombre: "Amplio", etiqueta: "Hasta", precio: "$25.000", sufijo: "UYU", plazo: "20 días", resumen: "Para vender online.", incluye: ["Tienda online completa", "Medios de pago", "Todas las páginas necesarias", "Capacitación para cargar productos"] },
+      { nombre: "Amplio", etiqueta: "Hasta", precio: "$25.000", sufijo: "UYU", plazo: "20 días", resumen: "Para mostrar todo tu negocio.", incluye: ["Todas las páginas necesarias", "Funciones a medida", "Blog o novedades", "Capacitación para editar el contenido"] },
     ],
     faq: [
       {
@@ -273,8 +272,8 @@ export const SERVICIOS: Servicio[] = [
         a: "No. Cada sitio se diseña y programa a medida, de modo que refleje la identidad de la marca y se diferencie de la competencia.",
       },
       {
-        q: "¿Hacen tiendas online?",
-        a: "Sí. Catálogo, carrito, medios de pago como Mercado Pago o transferencia, control de stock y pedidos. El valor depende de la cantidad de productos, los medios de pago y los envíos, y se cotiza según el alcance.",
+        q: "¿Y si quiero vender desde la página?",
+        a: "Para eso está el servicio de tiendas online, con catálogo, carrito, medios de pago y control de stock. La página web es para mostrar tu negocio y recibir consultas.",
       },
       {
         q: "¿La página aparecerá en Google?",

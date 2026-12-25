@@ -23,7 +23,6 @@ const GUIAS: Partial<Record<ServicioSlug, { slug: string; titulo: string }[]>> =
   ],
   "paginas-web": [
     { slug: "cuanto-cuesta-una-pagina-web-en-uruguay", titulo: "Cuánto cuesta una página web en Uruguay en 2026" },
-    { slug: "cuanto-cuesta-una-tienda-online-en-uruguay", titulo: "Cuánto cuesta una tienda online en Uruguay en 2026" },
   ],
   "software-a-medida": [
     { slug: "cuanto-cuesta-un-software-a-medida-en-uruguay", titulo: "Cuánto cuesta un software a medida en Uruguay en 2026" },
