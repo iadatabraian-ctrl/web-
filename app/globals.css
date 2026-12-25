@@ -389,14 +389,14 @@ html.no-splash .seccion-indice { animation-delay: 0.4s; }
 }
 .home-suave h3 { font-size: 1.05rem; }
 @media (min-width: 640px) { .home-suave h3 { font-size: 1.4rem; } }
-.home-suave h1 > span:first-child { font-size: clamp(1.5rem, 6.2vw, 1.9rem); }
+.home-suave h1 > span:not(:last-child) { font-size: clamp(1.5rem, 6.2vw, 1.9rem); }
 .home-suave h1 > span:last-child { font-size: clamp(1.5rem, 6.6vw, 2.5rem); }
 @media (min-width: 640px) {
-  .home-suave h1 > span:first-child { font-size: 4.4vw; }
+  .home-suave h1 > span:not(:last-child) { font-size: 4.4vw; }
   .home-suave h1 > span:last-child { font-size: 6.2vw; }
 }
 @media (min-width: 1024px) {
-  .home-suave h1 > span:first-child { font-size: 3.1vw; }
+  .home-suave h1 > span:not(:last-child) { font-size: 3.1vw; }
   .home-suave h1 > span:last-child { font-size: 4.4vw; }
 }
 .home-suave p.font-impact { font-size: 1.15rem; }

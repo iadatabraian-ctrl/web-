@@ -107,7 +107,7 @@ function Content() {
           así los cuatro números se leen. Sale del reloj al generar la página: se renueva solo con cada despliegue. */}
       <div
         aria-hidden="true"
-        className="hero-in-fig pointer-events-none absolute inset-x-[1.5vw] top-[106vw] z-[1] flex select-none justify-between whitespace-nowrap [font-family:var(--font-grot),sans-serif] text-[15vw] font-black italic leading-[0.8] tracking-[-0.05em] text-brand-black lg:hidden"
+        className="hero-in-fig pointer-events-none absolute inset-x-[1.5vw] top-[106vw] z-[1] flex select-none justify-between whitespace-nowrap [font-family:var(--font-grot),sans-serif] text-[15vw] font-black italic leading-[0.8] tracking-[-0.05em] text-brand-black lg:hidden [@media(max-height:765px)]:hidden"
         style={{ animationDelay: "0.2s" }}
       >
         <span className="cortes" style={{ ["--c1" as string]: "22%", ["--c2" as string]: "78%" }}>{String(new Date().getFullYear()).slice(0, 2)}</span>
@@ -131,7 +131,13 @@ function Content() {
             className="hero-in-left block [font-family:var(--font-grot),sans-serif] text-[9vw] font-bold leading-[1.04] tracking-[-0.02em] text-white sm:text-[6vw] lg:text-[4.4vw]"
             style={{ animationDelay: "0.45s" }}
           >
-            Páginas web.
+            Páginas web.{" "}
+          </span>
+          <span
+            className="hero-in-left block [font-family:var(--font-grot),sans-serif] text-[9vw] font-bold leading-[1.04] tracking-[-0.02em] text-white sm:text-[6vw] lg:text-[4.4vw]"
+            style={{ animationDelay: "0.6s" }}
+          >
+            Tiendas online.
           </span>
         </h1>
 
@@ -141,7 +147,7 @@ function Content() {
             style={{ animationDelay: "0.85s" }}
             className={`hero-in-below max-w-[22rem] text-left font-mont font-light ${t.pz} leading-snug ${t.p} lg:max-w-[32rem]`}
           >
-            Consultora de desarrollo en Salto, Uruguay. Sistemas a medida, sitios web, automatizaciones y agentes de WhatsApp.
+            Consultora de desarrollo en Salto, Uruguay. Tiendas, sitios web, sistemas a medida, automatizaciones y agentes de WhatsApp.
           </p>
           <div
             style={{ animationDelay: "1s" }}
