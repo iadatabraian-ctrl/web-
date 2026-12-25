@@ -424,16 +424,8 @@ body:has(.demo-dialog[open]) { overflow: hidden; }
 .demo-recto .rounded-2xl, .demo-recto .rounded-3xl { border-radius: 0.375rem; }
 .demo-recto .rounded-xl { border-radius: 0.25rem; }
 
-/* ---- Ilustraciones de servicios (components/servicios/ArteServicio.tsx) ---- */
+/* ---- Ilustración de tiendas (components/servicios/ArteServicio.tsx) ---- */
 @keyframes arte-flota { 50% { translate: 0 -1.8cqw; } }
-@keyframes arte-barra { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.78); } }
-@keyframes arte-pulso { 0% { stroke-dashoffset: 14; opacity: 1; } 26% { stroke-dashoffset: -100; opacity: 1; } 27%, 100% { stroke-dashoffset: -100; opacity: 0; } }
-@keyframes arte-globo { 0% { opacity: 0; transform: translateY(3cqw) scale(0.96); } 5%, 88% { opacity: 1; transform: none; } 94%, 100% { opacity: 0; transform: none; } }
-.arte-pulso { stroke-dasharray: 14 200; stroke-dashoffset: 14; }
 @media (prefers-reduced-motion: no-preference) {
   .arte-flota { animation: arte-flota 6s ease-in-out infinite; }
-  .arte-flota-2 { animation: arte-flota 7.5s ease-in-out -3s infinite; }
-  .arte-barra { transform-origin: bottom; animation: arte-barra 3.4s ease-in-out infinite; }
-  .arte-pulso { animation: arte-pulso 2.8s linear infinite both; }
-  .arte-globo { animation: arte-globo 9s cubic-bezier(0.16, 1, 0.3, 1) infinite both; }
 }

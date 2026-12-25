@@ -11,7 +11,7 @@ import { ArteServicio, type Arte } from "@/components/servicios/ArteServicio";
    Abre con la frase de la ex sección Diagnóstico y muestra los 5 servicios como un carrusel en
    rueda: la tarjeta activa al centro y las vecinas asomadas (más chicas y desenfocadas) a cada
    lado. Se arrastra, se toca una tarjeta vecina, o se usan las flechas / el teclado. No avanza solo.
-   Las ilustraciones (ArteServicio) van en blanco y naranja, los colores de la marca. */
+   La imagen de cada tarjeta sale de ArteServicio. */
 
 const SERVICES: { kind: Arte; href: string; title: string; description: string }[] = [
   {
