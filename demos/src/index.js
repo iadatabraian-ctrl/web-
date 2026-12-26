@@ -17,7 +17,7 @@ const paginaHtml = (activos) => (cuerpo, origen, status = 200, privada = false) 
       ...FIJAS,
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": privada ? "no-store" : "public, max-age=0, must-revalidate",
-      "Content-Security-Policy": `default-src 'none'; script-src ${activos}/; style-src ${activos}/ 'unsafe-inline'; font-src ${activos}/; img-src ${origen} data: blob:; connect-src ${origen}; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
+      "Content-Security-Policy": `default-src 'none'; script-src ${activos}/; style-src ${activos}/ 'unsafe-inline'; font-src ${activos}/; img-src ${origen} ${activos}/ data: blob:; manifest-src ${activos}/; connect-src ${origen}; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
     },
   });
 const datos = (v, status = 200) => Response.json(v, { status, headers: { ...FIJAS, "Cache-Control": "no-store" } });

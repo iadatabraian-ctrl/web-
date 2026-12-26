@@ -119,6 +119,13 @@ const guardar = () => { if (F) localStorage.setItem("borrador", JSON.stringify(F
 function borrador() { try { const b = JSON.parse(localStorage.getItem("borrador")); return b && Date.now() - b.desde < 6 * 86400000 ? b : null; } catch { return null; } }
 const tirar = () => { localStorage.removeItem("borrador"); F = null; };
 
+/* ---- Instalar como aplicación ---- */
+let instalador = null;
+const instalar = boton("Instalar en el celular", async () => { instalador?.prompt(); await instalador?.userChoice; instalador = null; instalar.hidden = true; }, "b2 grande");
+instalar.hidden = true;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); instalador = e; instalar.hidden = false; });
+addEventListener("appinstalled", () => { instalar.hidden = true; avisar("Instalada: buscá el ícono Demos"); });
+
 /* ---- Lista ---- */
 const dia = (ms) => new Date(ms).toLocaleDateString("es-UY", { day: "numeric", month: "short" });
 async function copiar(texto) {
@@ -132,12 +139,12 @@ async function lista() {
   app.replaceChildren(boton("Nueva demo", async () => {
     if (borrador() && !(await confirmar("¿Empezar de cero?", "Tenés una demo sin terminar. Si empezás otra, se pierde."))) return;
     F = vacia(); guardar(); formulario();
-  }, "b1 grande"), b && el("button", { type: "button", className: "seguir", on: { click: () => { F = b; formulario(); } } }, el("b", { textContent: b.slug ? "Seguir editando" : "Seguir con la que empezaste" }), el("span", { textContent: `${b.nombre || "Sin nombre"} · ${b.productos.length} productos` })) || "", cuerpo);
+  }, "b1 grande"), b && el("button", { type: "button", className: "seguir", on: { click: () => { F = b; formulario(); } } }, el("b", { textContent: b.slug ? "Seguir editando" : "Seguir con la que empezaste" }), el("span", { textContent: `${b.nombre || "Sin nombre"} · ${b.productos.length} productos` })) || "", cuerpo, instalar);
   try {
     const demos = await api("demos");
     if (!demos.length) return cuerpo.replaceChildren(el("p", { className: "cargando", textContent: "Todavía no creaste ninguna demo." }));
     cuerpo.replaceChildren(...demos.map(tarjeta));
-  } catch (e) { cuerpo.replaceChildren(el("p", { className: "cargando", textContent: e.message }), boton("Reintentar", lista)); }
+  } catch (e) { cuerpo.replaceChildren(el("p", { className: "cargando", textContent: e.message }), boton("Reintentar", () => location.reload())); }
 }
 function tarjeta(d) {
   const link = `${SITIO}/${d.slug}`, venc = d.vence < Date.now();
