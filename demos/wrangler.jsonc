@@ -9,6 +9,6 @@
   "r2_buckets": [{ "binding": "R2", "bucket_name": "demos-tiendas" }],
   "triggers": { "crons": ["17 7 * * *"] },
   // Cloudflare Access protege /panel; el Worker vuelve a verificar la firma. Vacío = panel cerrado.
-  "vars": { "ACCESS_TEAM": "broad-wildflower-a8e0.cloudflareaccess.com", "ACCESS_AUD": "", "ACTIVOS": "https://deployuy.com/demo-app" },
+  "vars": { "ACCESS_TEAM": "broad-wildflower-a8e0.cloudflareaccess.com", "ACCESS_AUD": "25ffcea5aa5c6e86540e6a218dd9977f540572e4f1e6a6587985cb6e07801f8a", "ACTIVOS": "https://deployuy.com/demo-app" },
   "observability": { "enabled": true }
 }
