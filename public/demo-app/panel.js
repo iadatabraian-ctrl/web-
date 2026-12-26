@@ -6,8 +6,37 @@ const app = $("#app");
 const el = (t, p = {}, ...h) => { const { on = {}, attr = {}, ...r } = p; const e = Object.assign(document.createElement(t), r); for (const k in on) e.addEventListener(k, on[k]); for (const k in attr) e.setAttribute(k, attr[k]); e.append(...h.flat().filter((x) => x != null && x !== false)); return e; };
 const boton = (texto, f, clase = "b2") => el("button", { type: "button", className: clase, textContent: texto, on: { click: f } });
 const src = (f) => `/f/${f}`;
+const ICONOS = { mas: "M12 5v14M5 12h14", copiar: "M9 9h10v11H9zM5 15V4h10", ver: "M14 5h5v5M19 5l-9 9M17 14v5H5V7h5", compartir: "M12 15V4M8 8l4-4 4 4M5 13v7h14v-7", editar: "M5 19l1-4L16 5l3 3L9 18zM14 7l3 3", renovar: "M19 12a7 7 0 1 1-2-5M19 4v4h-4", borrar: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13", panel: "M4 5h16v14H4zM4 10h16M10 10v9", atras: "M15 5l-7 7 7 7", sigue: "M9 5l7 7-7 7", foto: "M4 6h16v13H4zM4 16l5-5 4 4 3-3 4 4M15 10h.01", recortar: "M7 3v14h14M3 7h14v14", primero: "M12 20V9M7 13l5-5 5 5M5 4h14", listo: "M5 12l5 5L19 7", cerrar: "M6 6l12 12M18 6L6 18", bajar: "M12 4v11M8 11l4 4 4-4M5 20h14" };
+function icono(n) { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.setAttribute("class", "ic"); p.setAttribute("d", ICONOS[n]); s.append(p); return s; }
+const tecla = (ic, texto, f, clase = "") => el("button", { type: "button", className: clase, on: { click: f } }, icono(ic), el("span", { textContent: texto }));
 let t;
-function avisar(m, mal = false) { const a = $("#aviso"); a.textContent = m; a.className = mal ? "ver mal" : "ver"; clearTimeout(t); t = setTimeout(() => { a.className = ""; }, mal ? 6000 : 2600); }
+const aviso = $("#aviso"); aviso.popover = "manual";
+function avisar(m, mal = false) {
+  aviso.textContent = m; aviso.className = mal ? "mal" : "";
+  if (aviso.matches(":popover-open")) aviso.hidePopover();
+  aviso.showPopover(); clearTimeout(t); t = setTimeout(() => aviso.hidePopover(), mal ? 6000 : 2400);
+}
+const quieto = matchMedia("(prefers-reduced-motion: reduce)");
+/** Cambia de pantalla deslizando: hacia adelante o hacia atrás. */
+function mostrar(sentido, ...nodos) {
+  if (aviso.matches(".mal:popover-open")) aviso.hidePopover();
+  const cambio = () => { app.replaceChildren(...nodos.flat().filter(Boolean)); scrollTo(0, 0); };
+  if (!sentido || !document.startViewTransition || quieto.matches) return cambio();
+  document.documentElement.dataset.va = sentido;
+  document.startViewTransition(cambio);
+}
+/** Hoja que sube desde abajo. El botón atrás del celular la cierra. */
+function hoja(clase, ...nodos) {
+  const d = el("dialog", { className: `hoja ${clase}` }, el("i", { className: "tirador" }), ...nodos);
+  d.addEventListener("close", () => d.remove());
+  d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+  let y0 = null;
+  d.addEventListener("touchstart", (e) => { y0 = d.scrollTop <= 0 && !e.target.closest("input") ? e.touches[0].clientY : null; }, { passive: true });
+  d.addEventListener("touchmove", (e) => { if (y0 === null) return; const dy = e.touches[0].clientY - y0; d.style.translate = dy > 0 ? `0 ${dy}px` : ""; }, { passive: true });
+  d.addEventListener("touchend", (e) => { if (y0 === null) return; const dy = e.changedTouches[0].clientY - y0; d.style.translate = ""; if (dy > 110) d.close(); });
+  document.body.append(d); d.showModal();
+  return d;
+}
 
 async function api(ruta, op = {}) {
   let r;
@@ -17,8 +46,8 @@ async function api(ruta, op = {}) {
   if (!r.ok) throw new Error(d.error ?? "Algo falló. Probá otra vez.");
   return d;
 }
-function confirmar(titulo, texto) {
-  const q = $("#confirmar"); $("#q-t").textContent = titulo; $("#q-p").textContent = texto; q.showModal();
+function confirmar(titulo, texto, accion) {
+  const q = $("#confirmar"); $("#q-t").textContent = titulo; $("#q-p").textContent = texto; $("#q-si").textContent = accion; $("#q-si").className = accion === "Borrar" ? "b1 peligro" : "b1"; q.showModal();
   return new Promise((ok) => { const fin = (v) => () => { q.close(); ok(v); }; $("#q-si").onclick = fin(true); $("#q-no").onclick = fin(false); q.oncancel = () => ok(false); });
 }
 
@@ -119,133 +148,209 @@ const guardar = () => { if (F) localStorage.setItem("borrador", JSON.stringify(F
 function borrador() { try { const b = JSON.parse(localStorage.getItem("borrador")); return b && Date.now() - b.desde < 6 * 86400000 ? b : null; } catch { return null; } }
 const tirar = () => { localStorage.removeItem("borrador"); F = null; };
 
-/* ---- Instalar como aplicación ---- */
+/* ---- Pantallas ---- */
+// Cada pantalla es una entrada del historial: { paso: 0 } es la lista y 1 a 3 los pasos de la demo.
+const paso = () => history.state?.paso ?? 0;
+// Agrega todos los pasos intermedios: así el paso siempre coincide con lo que hay que retroceder.
+function ir(n) { for (let i = paso() + 1; i <= n; i++) history.pushState({ paso: i }, ""); pintar("va"); }
+const volver = () => history.back();
+let alVolver = null;
+addEventListener("popstate", () => { const f = alVolver; alVolver = null; if (f) return f(); pintar("vuelve"); });
+/** Sale de la creación de una vez, sin dejar los pasos en el botón atrás. */
+function salir(f) { const n = paso(); if (!n) return f(); alVolver = f; history.go(-n); }
+function pintar(sentido) {
+  if (paso() && !F) F = borrador();
+  if (!paso() || !F) { if (paso()) history.replaceState({ paso: 0 }, ""); return lista(sentido); }
+  [tienda, portada, productos][paso() - 1](sentido);
+}
+
 let instalador = null;
-const instalar = boton("Instalar en el celular", async () => { instalador?.prompt(); await instalador?.userChoice; instalador = null; instalar.hidden = true; }, "b2 grande");
+const instalar = tecla("bajar", "Instalar en el celular", async () => { instalador?.prompt(); await instalador?.userChoice; instalador = null; instalar.hidden = true; }, "instalar");
 instalar.hidden = true;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); instalador = e; instalar.hidden = false; });
 addEventListener("appinstalled", () => { instalar.hidden = true; avisar("Instalada: buscá el ícono Demos"); });
 
 /* ---- Lista ---- */
-const dia = (ms) => new Date(ms).toLocaleDateString("es-UY", { day: "numeric", month: "short" });
+const DIA = 86400000;
+const dia = (ms) => new Date(ms).toLocaleDateString("es-UY", { day: "numeric", month: "short" }).replace(".", "");
+const linkDe = (d) => `${SITIO}/${d.slug}`;
+const portadaDe = (d) => (d.fija ? `https://deployuy.com/demo-app/mini-${d.mini}.webp` : src(d.portada));
+const faltan = (d) => Math.ceil((d.vence - Date.now()) / DIA);
+const colores = (k) => { const p = PALETAS[k] ?? { p: "#0a0a0a", sp: "#ffffff", s: "#d9d6d1", f: "#fff", t: "#0a0a0a" }; return `--p:${p.p};--sp:${p.sp};--s:${p.s};--f:${p.f};--t:${p.t}`; };
 async function copiar(texto) {
-  try { await navigator.clipboard.writeText(texto); avisar("Link copiado"); }
+  try { await navigator.clipboard.writeText(texto); navigator.vibrate?.(12); avisar("Link copiado"); }
   catch { avisar("No pude copiarlo. Mantené apretado el link para copiarlo.", true); }
 }
-async function lista() {
-  F = null; scrollTo(0, 0);
-  const b = borrador();
-  const cuerpo = el("div", { className: "lista" }, el("p", { className: "cargando", textContent: "Cargando…" }));
-  app.replaceChildren(boton("Nueva demo", async () => {
-    if (borrador() && !(await confirmar("¿Empezar de cero?", "Tenés una demo sin terminar. Si empezás otra, se pierde."))) return;
-    F = vacia(); guardar(); formulario();
-  }, "b1 grande"), b && el("button", { type: "button", className: "seguir", on: { click: () => { F = b; formulario(); } } }, el("b", { textContent: b.slug ? "Seguir editando" : "Seguir con la que empezaste" }), el("span", { textContent: `${b.nombre || "Sin nombre"} · ${b.productos.length} productos` })) || "", cuerpo, instalar);
-  try {
-    const demos = await api("demos");
-    if (!demos.length) return cuerpo.replaceChildren(el("p", { className: "cargando", textContent: "Todavía no creaste ninguna demo." }));
-    cuerpo.replaceChildren(...demos.map(tarjeta));
-  } catch (e) { cuerpo.replaceChildren(el("p", { className: "cargando", textContent: e.message }), boton("Reintentar", () => location.reload())); }
+function estadoDe(d) {
+  if (d.fija) return ["", "Diseño anterior"];
+  const f = faltan(d), n = d.visitas?.n;
+  if (f <= 0) return ["vencida", "Vencida"];
+  if (f <= 3) return ["pronto", f === 1 ? "Vence mañana" : `Vence en ${f} días`];
+  return n ? ["vista", n === 1 ? "Abierta 1 vez" : `Abierta ${n} veces`] : ["", "Sin abrir"];
 }
-function tarjeta(d) {
-  const link = `${SITIO}/${d.slug}`, venc = d.vence < Date.now();
-  const v = d.visitas;
-  return el("article", { className: "demo" }, el("img", { src: src(d.portada), alt: "", loading: "lazy" }), el("div", {},
-    el("h2", { textContent: d.nombre }), el("p", { className: "link", textContent: link.replace("https://", "") }),
-    el("p", { textContent: v?.n ? `Abierta ${v.n === 1 ? "1 vez" : `${v.n} veces`}, la última el ${dia(v.ultima)}` : "Todavía no la abrieron" }),
-    el("p", { className: venc ? "mal" : "", textContent: `${venc ? "Venció" : "Vence"} el ${dia(d.vence)}` })),
-    el("div", { className: "acciones" }, boton("Copiar link", () => copiar(link), "b1"), el("a", { className: "b2", href: `${link}#yo`, target: "_blank", textContent: "Ver" }),
-      boton("Editar", async () => {
+async function empezar() {
+  if (borrador() && !(await confirmar("¿Empezar de cero?", "Tenés una demo sin terminar. Si empezás otra, se pierde.", "Empezar"))) return;
+  F = vacia(); guardar(); ir(1);
+}
+let filtro = "todas", memoria = null;
+async function lista(sentido) {
+  F = null;
+  const b = borrador(), cuerpo = el("div", { className: "afiches" }), filtros = el("div", { className: "filtros", attr: { role: "group", "aria-label": "Filtrar demos" } }), cuenta = el("span", { className: "cuenta" });
+  const armar = () => {
+    const demos = memoria, vista = (d) => !d.fija && d.visitas?.n > 0, porVencer = (d) => !d.fija && faltan(d) <= 3;
+    const grupos = { todas: ["Todas", demos], abiertas: ["Abiertas", demos.filter(vista)], vencen: ["Por vencer", demos.filter(porVencer)] };
+    if (!grupos[filtro][1].length) filtro = "todas";
+    cuenta.textContent = demos.length || "";
+    filtros.replaceChildren(...(grupos.abiertas[1].length || grupos.vencen[1].length ? Object.entries(grupos).filter(([, g]) => g[1].length).map(([k, g]) => el("button", { type: "button", attr: { "aria-pressed": String(k === filtro) }, on: { click: () => { filtro = k; armar(); } } }, g[0], el("b", { textContent: g[1].length }))) : []));
+    cuerpo.replaceChildren(...(demos.length ? grupos[filtro][1].map(afiche) : [el("div", { className: "estreno" }, el("img", { src: "https://deployuy.com/demo-app/estatua.webp", alt: "" }), el("h2", { textContent: "Armá la primera" }), el("p", { textContent: "Fotos, precios y un link para mandar." }))]));
+  };
+  mostrar(sentido, el("div", { className: "cabeza" }, el("h1", {}, "Demos"), cuenta),
+    b && el("button", { type: "button", className: "seguir", on: { click: () => { F = b; ir(b.productos.length ? 3 : 1); } } }, b.portada ? el("img", { src: src(b.portada), alt: "" }) : el("i", { className: "muestra", style: `background:${PALETAS[b.paleta].p}` }), el("span", {}, el("small", { textContent: "Sin terminar" }), el("b", { textContent: b.nombre || "Sin nombre" })), icono("sigue")),
+    instalar, filtros, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva demo", empezar, "b1 grande")));
+  if (memoria) armar(); else cuerpo.replaceChildren(...[0, 1, 2].map(() => el("i", { className: "afiche hueso" })));
+  try { memoria = await api("demos"); if (cuerpo.isConnected || document.startViewTransition) armar(); }
+  catch (e) { if (!memoria) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
+}
+function afiche(d) {
+  const [clase, texto] = estadoDe(d);
+  return el("button", { type: "button", className: "afiche", style: colores(d.paleta), on: { click: () => detalle(d) } }, el("img", { src: portadaDe(d), alt: "", loading: "lazy", style: d.fija ? "" : `object-position:${d.foco[0]}% ${d.foco[1]}%` }), el("span", { className: "pie-afiche" }, el("b", { textContent: d.nombre }), el("small", { className: clase, textContent: texto })));
+}
+function detalle(d) {
+  const link = linkDe(d), v = d.visitas, f = faltan(d);
+  const fila = (ic, titulo, sub, accion, clase = "") => el("button", { type: "button", className: `fila-accion ${clase}`, on: { click: accion } }, icono(ic), el("span", {}, el("b", { textContent: titulo }), sub && el("small", { textContent: sub })), icono("sigue"));
+  const h = hoja("detalle", el("div", { className: "tapa", style: colores(d.paleta) }, el("img", { src: portadaDe(d), alt: "", style: d.fija ? "" : `object-position:${d.foco[0]}% ${d.foco[1]}%` }), el("h2", { textContent: d.nombre })),
+    el("p", { className: "link", textContent: link.replace("https://", "") }),
+    !d.fija && el("dl", {}, el("div", {}, el("dt", { textContent: "Aperturas" }), el("dd", { textContent: v?.n ?? 0 })), el("div", {}, el("dt", { textContent: "Última" }), el("dd", { textContent: v?.n ? dia(v.ultima) : "Ninguna" })), el("div", { className: f <= 3 ? "ojo" : "" }, el("dt", { textContent: f > 0 ? "Vence" : "Venció" }), el("dd", { textContent: dia(d.vence) }))),
+    tecla("copiar", "Copiar link", () => copiar(link), "b1 grande"),
+    el("div", { className: "par" }, el("a", { className: "b2", href: d.fija ? link : `${link}#yo`, target: "_blank" }, icono("ver"), "Ver"), navigator.share ? tecla("compartir", "Compartir", () => navigator.share({ url: link }).catch(() => {}), "b2") : d.panel && el("a", { className: "b2", href: `${link}/panel`, target: "_blank" }, icono("panel"), "Ver panel")),
+    el("div", { className: "acciones" }, ...(d.fija ? [d.panel && navigator.share && fila("panel", "Ver el panel de ejemplo", "", () => open(`${link}/panel`, "_blank")), el("p", { className: "ayuda", textContent: "Hecha antes de esta app: no vence y no se edita desde acá." })] : [
+      fila("editar", "Editar", "Fotos, precios y colores", async () => {
         const b = borrador();
-        if (b && b.id !== d.id && !(await confirmar("¿Editar esta?", "Tenés otra demo sin terminar. Si seguís, se pierde."))) return;
-        F = { ...vacia(), ...d, datos: d.datos.join(", "), productos: d.productos.map((p) => ({ foto: p.foto, sinFondo: p.sinFondo, nombre: p.nombre, precio: p.precio, talles: p.talles.join(", ") })) }; guardar(); formulario();
+        if (b && b.id !== d.id && !(await confirmar("¿Editar esta?", "Tenés otra demo sin terminar. Si seguís, se pierde.", "Editar"))) return;
+        F = { ...vacia(), ...d, datos: d.datos.join(", "), productos: d.productos.map((p) => ({ foto: p.foto, sinFondo: p.sinFondo, nombre: p.nombre, precio: p.precio, talles: p.talles.join(", ") })) }; guardar(); h.close(); ir(1);
       }),
-      boton("Renovar 15 días", async () => { try { await api(`demo/${d.slug}/renovar`, { method: "POST" }); avisar("Renovada"); lista(); } catch (e) { avisar(e.message, true); } }),
-      boton("Borrar", async () => { if (!(await confirmar(`¿Borrar la demo de ${d.nombre}?`, "El link deja de funcionar y se borran las fotos. No se puede deshacer."))) return; try { await api(`demo/${d.slug}`, { method: "DELETE" }); if (borrador()?.id === d.id) tirar(); avisar("Demo borrada"); lista(); } catch (e) { avisar(e.message, true); } }, "b2 rojo")));
+      fila("renovar", "Renovar", "El mismo link sigue abierto 15 días más", async () => { try { await api(`demo/${d.slug}/renovar`, { method: "POST" }); h.close(); avisar("Renovada por 15 días"); lista(); } catch (e) { avisar(e.message, true); } }),
+      fila("borrar", "Borrar", "Se borran el link y las fotos", async () => { if (!(await confirmar(`¿Borrar ${d.nombre}?`, "El link deja de funcionar y se borran las fotos. No se puede deshacer.", "Borrar"))) return; try { await api(`demo/${d.slug}`, { method: "DELETE" }); if (borrador()?.id === d.id) tirar(); h.close(); avisar("Demo borrada"); memoria = memoria.filter((x) => x.slug !== d.slug); lista(); } catch (e) { avisar(e.message, true); } }, "rojo")])));
 }
 
-/* ---- Formulario ---- */
+/* ---- Crear en 3 pasos ---- */
 let subiendo = 0;
-const elegirFotos = (texto, multiple, f, clase = "b2") => el("label", { className: `${clase} archivo` }, texto, el("input", { type: "file", accept: "image/*", multiple, on: { change: (e) => { const a = [...e.target.files]; e.target.value = ""; if (a.length) f(a); } } }));
-const campo = (etiqueta, clave, extra = {}, ayuda) => el("label", { className: "campo" }, el("span", { textContent: etiqueta }), el("input", { value: F[clave], ...extra, on: { input: (e) => { F[clave] = e.target.value; guardar(); } } }), ayuda && el("small", { textContent: ayuda }));
-
-function formulario() {
-  scrollTo(0, 0);
-  const logo = el("div", { className: "fila-foto" }), portada = el("div"), productos = el("div", { className: "productos" }), cuenta = el("p", { className: "ayuda" }), estado = el("p", { className: "ayuda", attr: { role: "status" } });
-  const crear = boton(F.slug ? "Guardar cambios" : "Crear demo", enviar, "b1 grande");
-  const bloquear = () => { crear.disabled = subiendo > 0; estado.textContent = subiendo ? `Subiendo ${subiendo} ${subiendo === 1 ? "foto" : "fotos"}…` : ""; };
-
-  async function cargar(archivos, listo, opciones = []) {
-    subiendo += archivos.length; bloquear();
-    for (const a of archivos) {
-      try { const img = await abrirArchivo(a); const blob = await achicar(img, null, ...opciones); const foto = await subir(blob); img.close?.(); listo(foto, !!blob.sinFondo); guardar(); }
-      catch (e) { avisar(e.message, true); }
-      subiendo--; bloquear();
-    }
+const elegirFotos = (ic, texto, multiple, f, clase = "b2") => el("label", { className: `${clase} archivo` }, icono(ic), el("span", { textContent: texto }), el("input", { type: "file", accept: "image/*", multiple, on: { change: (e) => { const a = [...e.target.files]; e.target.value = ""; if (a.length) f(a); } } }));
+const campo = (obj, etiqueta, clave, extra = {}, ayuda, luego) => el("label", { className: "campo" }, el("span", { textContent: etiqueta }), el("input", { value: obj[clave] ?? "", autocomplete: "off", ...extra, on: { input: (e) => { obj[clave] = e.target.value; guardar(); luego?.(); } } }), ayuda && el("small", { textContent: ayuda }));
+let alSubir = () => {};
+async function cargar(archivos, listo, opciones = []) {
+  subiendo += archivos.length; alSubir();
+  for (const a of archivos) {
+    try { const img = await abrirArchivo(a); const blob = await achicar(img, null, ...opciones); const foto = await subir(blob); img.close?.(); listo(foto, !!blob.sinFondo); guardar(); }
+    catch (e) { avisar(e.message, true); }
+    subiendo--; alSubir();
   }
-  const verLogo = () => logo.replaceChildren(F.logo ? el("img", { src: src(F.logo), alt: "Logo", className: "redonda" }) : "", elegirFotos(F.logo ? "Cambiar logo" : "Subir logo", false, (a) => cargar(a, (f) => { F.logo = f; verLogo(); }, [400, 400])), F.logo && boton("Recortar", async () => { await recorteDe(F.logo, (f) => { F.logo = f; }); verLogo(); }), F.logo && boton("Quitar", () => { F.logo = ""; guardar(); verLogo(); }));
+}
+async function recorteDe(foto, poner, maxW) {
+  const r = await recortar(foto, false); if (!r) return;
+  try { avisar("Recortando…"); poner(await subir(await achicar(await abrirSubida(foto), r.caja, maxW))); guardar(); avisar("Listo"); } catch (e) { avisar(e.message, true); }
+}
+/** Marco común de los pasos: avance arriba, contenido y botón al alcance del pulgar. */
+function marco(sentido, n, titulo, sigue, ...nodos) {
+  mostrar(sentido, el("div", { className: "arriba" }, el("button", { type: "button", className: "redondo", attr: { "aria-label": "Volver" }, on: { click: volver } }, icono("atras")), el("div", { className: "avance", attr: { role: "img", "aria-label": `Paso ${n} de 3` } }, ...[1, 2, 3].map((i) => el("i", { className: i <= n ? "ya" : "" }))), el("button", { type: "button", className: "redondo", attr: { "aria-label": "Cerrar y seguir después" }, on: { click: () => salir(() => { lista("vuelve"); avisar("Guardada para seguir después"); }) } }, icono("cerrar"))),
+    el("h1", { textContent: titulo }), ...nodos, el("div", { className: "dedo" }, sigue));
+}
+/** Vista previa con la misma composición que la portada real de la tienda. */
+function previa(alta) {
+  const v = el("div", { className: `previa ${alta ? "alta" : ""}` });
+  v.pintar = () => {
+    const precios = F.productos.map((p) => Number(p.precio)).filter((n) => n > 0);
+    v.style.cssText = colores(F.paleta);
+    v.replaceChildren(F.portada ? el("img", { src: src(F.portada), alt: "", style: `object-position:${F.foco[0]}% ${F.foco[1]}%` }) : "", el("div", { className: "velo" }), el("div", { className: "texto" }, el("b", { textContent: F.nombre.trim() || "Nombre de la tienda" }), el("span", { textContent: F.frase.trim() || "Lo nuevo ya está en la tienda" })), precios.length ? el("small", { className: "desde", textContent: `$ ${Math.min(...precios).toLocaleString("es-UY")}` }) : "");
+  };
+  v.pintar();
+  return v;
+}
 
-  function verPortada() {
-    const punto = el("i"), ubicar = () => { punto.style.left = `${F.foco[0]}%`; punto.style.top = `${F.foco[1]}%`; }; ubicar();
-    portada.replaceChildren(F.portada ? el("div", { className: "portada", on: { click: (e) => { const r = e.currentTarget.getBoundingClientRect(); F.foco = [Math.round(((e.clientX - r.left) / r.width) * 100), Math.round(((e.clientY - r.top) / r.height) * 100)]; ubicar(); guardar(); } } }, el("img", { src: src(F.portada), alt: "Portada" }), punto) : "",
-      F.portada ? el("p", { className: "ayuda", textContent: "Tocá la cara o la prenda: esa parte siempre queda a la vista." }) : "",
-      el("div", { className: "fila" }, elegirFotos(F.portada ? "Cambiar portada" : "Subir portada", false, (a) => cargar(a, (f) => { F.portada = f; F.foco = [50, 30]; verPortada(); }, [1440, 2400])), F.portada && boton("Recortar", async () => { await recorteDe(F.portada, (f) => { F.portada = f; }, 1440); verPortada(); })));
+function tienda(sentido) {
+  const v = previa(), logo = el("div", { className: "logo-fila" });
+  const verLogo = () => logo.replaceChildren(F.logo ? el("img", { src: src(F.logo), alt: "Logo" }) : el("i", { className: "sin-logo", textContent: (F.nombre.trim()[0] ?? "?").toUpperCase() }), el("div", { className: "fila" }, elegirFotos("foto", F.logo ? "Cambiar logo" : "Subir logo", false, (a) => cargar(a, (f) => { F.logo = f; verLogo(); }, [400, 400])), F.logo && boton("Recortar", async () => { await recorteDe(F.logo, (f) => { F.logo = f; }); verLogo(); }), F.logo && boton("Quitar", () => { F.logo = ""; guardar(); verLogo(); })));
+  const nombre = campo(F, "Nombre", "nombre", { maxLength: 40, enterKeyHint: "done", className: "enorme", placeholder: "Nina Showroom" }, F.slug ? `El link no cambia: deployuy.com/demo/${F.slug}` : "Con este nombre se arma el link.", () => { v.pintar(); if (!F.logo) verLogo(); });
+  const paletas = el("fieldset", { className: "paletas" }, el("legend", { textContent: "Colores" }), el("div", {}, ...Object.entries(PALETAS).map(([k, p]) => el("label", {}, el("input", { type: "radio", name: "paleta", value: k, checked: F.paleta === k, on: { change: () => { F.paleta = k; guardar(); v.pintar(); } } }), el("span", { className: "muestra", style: `background:linear-gradient(160deg,${p.p} 62%,${p.s} 62.5%)` }), el("span", { textContent: p.nombre })))));
+  verLogo(); alSubir = () => {};
+  marco(sentido, 1, F.slug ? "Editar tienda" : "La tienda", tecla("sigue", "Seguir con la portada", () => { if (F.nombre.trim().length < 2) { avisar("Falta el nombre de la tienda.", true); return $("input", nombre).focus(); } ir(2); }, "b1 grande al-final"),
+    v, nombre, paletas, logo, el("details", {}, el("summary", {}, "Frase y datos", icono("sigue")), campo(F, "Frase de portada", "frase", { maxLength: 60, placeholder: "Lo nuevo ya está en la tienda" }, "", v.pintar), campo(F, "Datos de la cinta", "datos", { maxLength: 160 }, "Separados por coma. Poné solo lo que la tienda dice en su Instagram.")));
+}
+
+function portada(sentido) {
+  const zona = el("div", { className: "zona" }), sigue = tecla("sigue", "Seguir con los productos", () => ir(3), "b1 grande al-final");
+  const ver = () => {
+    const v = previa(true);
+    if (!F.portada) return zona.replaceChildren(el("label", { className: "soltar archivo", style: colores(F.paleta) }, icono("foto"), el("b", { textContent: "Elegí la mejor foto" }), el("span", { textContent: "Vertical y con una persona, si hay. Si la salteás, va la del primer producto." }), el("input", { type: "file", accept: "image/*", on: { change: (e) => { const a = [...e.target.files]; if (a.length) cargar(a, poner, [1440, 2400]); } } })));
+    const punto = el("i", { className: "punto" }), ubicar = () => { punto.style.left = `${F.foco[0]}%`; punto.style.top = `${F.foco[1]}%`; };
+    ubicar(); v.append(punto);
+    v.addEventListener("click", (e) => { const r = v.getBoundingClientRect(); F.foco = [Math.round(((e.clientX - r.left) / r.width) * 100), Math.round(((e.clientY - r.top) / r.height) * 100)]; $("img", v).style.objectPosition = `${F.foco[0]}% ${F.foco[1]}%`; ubicar(); guardar(); });
+    zona.replaceChildren(v, el("p", { className: "ayuda", textContent: "Tocá la cara o la prenda: esa parte siempre queda a la vista." }), el("div", { className: "par" }, elegirFotos("foto", "Cambiar", false, (a) => cargar(a, poner, [1440, 2400])), tecla("recortar", "Recortar", async () => { await recorteDe(F.portada, (f) => { F.portada = f; }, 1440); ver(); }, "b2")));
+  };
+  const poner = (f) => { F.portada = f; F.foco = [50, 30]; ver(); };
+  alSubir = () => { sigue.disabled = subiendo > 0; $("span", sigue).textContent = subiendo ? "Subiendo la foto…" : "Seguir con los productos"; };
+  ver(); alSubir(); marco(sentido, 2, "La portada", sigue, zona);
+}
+
+function productos(sentido) {
+  const grilla = el("div", { className: "grilla" }), cuenta = el("p", { className: "ayuda" }), todos = { precio: "", talles: "" };
+  const crear = tecla("listo", F.slug ? "Guardar cambios" : "Crear demo", enviar, "b1 grande"), decir = (x) => { $("span", crear).textContent = x; };
+  const agregar = (a) => {
+    const lugar = 24 - F.productos.length; if (a.length > lugar) avisar(`Entran ${lugar} más. El resto no se subió.`, true);
+    cargar(a.slice(0, lugar), (foto, sinFondo) => { F.productos.push({ foto, sinFondo, nombre: "", precio: "", talles: "" }); ver(); });
+  };
+  const masivo = el("div", { className: "masivo" }, el("label", { className: "campo" }, el("span", { textContent: "Precio" }), el("input", { type: "number", inputMode: "numeric", min: 1, placeholder: "1890", attr: { "aria-label": "Precio para todos" }, on: { input: (e) => { todos.precio = e.target.value; } } })), el("label", { className: "campo" }, el("span", { textContent: "Talles" }), el("input", { placeholder: "S, M, L o 38, 39", attr: { "aria-label": "Talles para todos" }, on: { input: (e) => { todos.talles = e.target.value; } } })), boton("Completar los vacíos", () => { for (const p of F.productos) for (const k of ["precio", "talles"]) if (!p[k] && todos[k]) p[k] = todos[k]; guardar(); ver(); avisar("Completados"); }));
+  const masivoFila = el("div", { className: "bloque" }, el("h2", { textContent: "Para todos a la vez" }), masivo);
+  function ver() {
+    const n = F.productos.length;
+    cuenta.textContent = n ? `${n} de 24. Los 4 primeros van en grande. Tocá uno para editarlo.` : "Entre 6 y 12 queda mejor. Ropa: la foto normal. Championes y bolsos: también podés subirlos sin fondo.";
+    masivoFila.hidden = !n;
+    grilla.replaceChildren(...F.productos.map((p, i) => el("button", { type: "button", className: `ficha ${p.sinFondo ? "suelta" : ""}`, on: { click: () => editar(i) } }, el("img", { src: src(p.foto), alt: `Producto ${i + 1}`, loading: "lazy" }), i < 4 && el("i", { className: "orden", textContent: i + 1 }), el("span", {}, el("b", { textContent: p.nombre || `Producto ${i + 1}` }), Number(p.precio) > 0 ? el("small", { textContent: `$ ${Number(p.precio).toLocaleString("es-UY")}` }) : el("small", { className: "falta", textContent: "Falta el precio" })))),
+      ...Array.from({ length: subiendo }, () => el("i", { className: "ficha hueso" })), n + subiendo < 24 ? elegirFotos("mas", n ? "Agregar" : "Subir fotos", true, agregar, `sumar ${n || subiendo ? "" : "sola"}`) : "");
   }
-  async function recorteDe(foto, poner, maxW) {
-    const r = await recortar(foto, false); if (!r) return;
-    try { avisar("Recortando…"); poner(await subir(await achicar(await abrirSubida(foto), r.caja, maxW))); guardar(); avisar("Listo"); } catch (e) { avisar(e.message, true); }
+  function editar(i) {
+    const p = F.productos[i], foto = el("img", { src: src(p.foto), alt: "", className: p.sinFondo ? "suelta" : "" });
+    const otro = (n) => { h.close(); h.remove(); editar(n); };
+    const h = hoja("editar", foto, campo(p, "Nombre", "nombre", { maxLength: 50, placeholder: `Producto ${i + 1}` }, "", ver), el("div", { className: "par" }, campo(p, "Precio", "precio", { type: "number", inputMode: "numeric", min: 1 }, "", ver), campo(p, "Talles", "talles", { placeholder: "S, M, L" }, "", ver)),
+      el("div", { className: "tres" }, tecla("recortar", "Recortar", async () => { if (await recortarProducto(p)) { foto.src = src(p.foto); foto.className = p.sinFondo ? "suelta" : ""; } }), i > 0 && tecla("primero", "Al principio", () => { F.productos.splice(i, 1); F.productos.unshift(p); guardar(); ver(); h.close(); }), tecla("borrar", "Quitar", () => { F.productos.splice(i, 1); guardar(); ver(); h.close(); }, "rojo")),
+      i < F.productos.length - 1 ? el("div", { className: "par" }, boton("Listo", () => h.close()), boton("Siguiente", () => otro(i + 1), "b1")) : boton("Listo", () => h.close(), "b1"));
   }
   async function recortarProducto(p) {
-    const r = await recortar(p.foto, F.productos.length > 1); if (!r) return;
+    const r = await recortar(p.foto, F.productos.length > 1); if (!r) return false;
+    let bien = true;
     try {
       avisar("Recortando…");
       const base = await abrirSubida(p.foto), { width: w, height: h } = base;
       const tarea = async (q) => { const i = q === p ? base : await abrirSubida(q.foto); if (i.width === w && i.height === h) { const b = await achicar(i, r.caja); q.foto = await subir(b); q.sinFondo = !!b.sinFondo; } };
       await tarea(p);
       if (r.todas) for (const q of F.productos) if (q !== p) await tarea(q);
-      guardar(); avisar("Listo");
-    } catch (e) { guardar(); avisar(e.message, true); }
-    verProductos();
+      avisar("Listo");
+    } catch (e) { bien = false; avisar(e.message, true); }
+    guardar(); ver(); return bien;
   }
-  function verProductos() {
-    cuenta.textContent = `${F.productos.length} de 24. Mínimo 3; entre 6 y 12 queda mejor. Los 4 primeros van en grande.`;
-    productos.replaceChildren(...F.productos.map((p, i) => {
-      const entrada = (etiqueta, clave, extra) => el("label", { className: "campo" }, el("span", { textContent: etiqueta }), el("input", { value: p[clave], ...extra, on: { input: (e) => { p[clave] = e.target.value; guardar(); } } }));
-      return el("article", { className: "prod" }, el("img", { src: src(p.foto), alt: `Producto ${i + 1}`, className: p.sinFondo ? "suelta" : "", loading: "lazy" }), el("div", {},
-        entrada("Nombre", "nombre", { maxLength: 50, placeholder: `Producto ${i + 1}` }), el("div", { className: "dos" }, entrada("Precio $", "precio", { type: "number", inputMode: "numeric", min: 1 }), entrada("Talles", "talles", { placeholder: "S, M, L o 38, 39" })),
-        el("div", { className: "fila" }, boton("Recortar", () => recortarProducto(p)), i > 0 && boton("Primero", () => { F.productos.splice(i, 1); F.productos.unshift(p); guardar(); verProductos(); }), boton("Quitar", () => { F.productos.splice(i, 1); guardar(); verProductos(); }, "b2 rojo"))));
-    }));
-  }
-  const todos = { precio: "", talles: "" };
-  const paraTodos = (etiqueta, clave, extra) => el("label", { className: "campo" }, el("span", { textContent: etiqueta }), el("input", { ...extra, on: { input: (e) => { todos[clave] = e.target.value; } } }));
-
   async function enviar() {
     if (subiendo) return;
-    const faltan = F.productos.findIndex((p) => !(Number(p.precio) > 0));
-    if (F.nombre.trim().length < 2) { avisar("Falta el nombre de la tienda.", true); return $("#f-nombre input").focus(); }
+    if (F.nombre.trim().length < 2) return avisar("Falta el nombre de la tienda: volvé al primer paso.", true);
     if (F.productos.length < 3) return avisar("Subí al menos 3 fotos de productos.", true);
-    if (faltan >= 0) { avisar(`Falta el precio del producto ${faltan + 1}.`, true); return productos.children[faltan].querySelector("input[type=number]").focus(); }
-    crear.disabled = true; crear.textContent = "Guardando…";
+    const sin = F.productos.findIndex((p) => !(Number(p.precio) > 0));
+    if (sin >= 0) { avisar(`Falta el precio del producto ${sin + 1}.`, true); return grilla.children[sin].scrollIntoView({ block: "center", behavior: quieto.matches ? "auto" : "smooth" }); }
+    crear.disabled = true; decir("Guardando…");
     try {
       const og = await imagenLink();
       const r = await api("demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...F, og, datos: F.datos.split(",") }) });
-      tirar(); creada(r);
-    } catch (e) { avisar(e.message, true); crear.disabled = false; crear.textContent = F.slug ? "Guardar cambios" : "Crear demo"; }
+      const hecha = F, nueva = !F.slug; tirar(); salir(() => creada(r, hecha, nueva));
+    } catch (e) { avisar(e.message, true); crear.disabled = false; decir(F.slug ? "Guardar cambios" : "Crear demo"); }
   }
+  alSubir = () => { crear.disabled = subiendo > 0; decir(subiendo ? `Subiendo ${subiendo} ${subiendo === 1 ? "foto" : "fotos"}…` : F.slug ? "Guardar cambios" : "Crear demo"); ver(); };
+  alSubir(); marco(sentido, 3, "Los productos", crear, cuenta, grilla, masivoFila);
+}
+function creada({ link }, hecha, nueva) {
+  memoria = null; navigator.vibrate?.([15, 60, 25]);
+  F = hecha; if (!F.portada) F.portada = F.productos[0].foto; const v = previa(true); F = null;
+  mostrar("va", el("div", { className: "hecha" }, el("h1", { textContent: nueva ? "Demo lista" : "Cambios guardados" }), v, el("p", { className: "link", textContent: link.replace("https://", "") }), el("p", { className: "ayuda", textContent: "Revisala antes de mandarla. Los precios se muestran como ejemplo." }), el("div", { className: "par" }, el("a", { className: "b2", href: `${link}#yo`, target: "_blank" }, icono("ver"), "Ver"), boton("Mis demos", () => lista("vuelve")))), el("div", { className: "dedo" }, tecla("copiar", "Copiar link", () => copiar(link), "b1 grande")));
+}
 
-  const paletas = el("fieldset", { className: "paletas" }, el("legend", { textContent: "Colores" }), ...Object.entries(PALETAS).map(([k, p]) => el("label", {}, el("input", { type: "radio", name: "paleta", value: k, checked: F.paleta === k, on: { change: () => { F.paleta = k; guardar(); } } }), el("span", { className: "muestra", style: `background:linear-gradient(90deg,${p.p} 60%,${p.s} 60%)` }), el("span", { textContent: p.nombre }))));
-  const nombre = campo("Nombre de la tienda", "nombre", { maxLength: 40, autocomplete: "off" }, F.slug ? `El link no cambia: ${SITIO.replace("https://", "")}/${F.slug}` : "Con este nombre se arma el link."); nombre.id = "f-nombre";
-  app.replaceChildren(boton("Volver", () => { guardar(); lista(); }, "b2 volver"), el("h1", { textContent: F.slug ? `Editar ${F.nombre}` : "Nueva demo" }),
-    el("section", {}, el("h2", { textContent: "La tienda" }), nombre, campo("Frase de portada (opcional)", "frase", { maxLength: 60, placeholder: "Lo nuevo ya está en la tienda" }), campo("Datos de la cinta", "datos", { maxLength: 160 }, "Separados por coma. Poné solo lo que la tienda dice en su Instagram."), paletas, logo),
-    el("section", {}, el("h2", { textContent: "Portada" }), el("p", { className: "ayuda", textContent: "La mejor foto, vertical y con una persona si hay. Si no subís ninguna, va la del primer producto." }), portada),
-    el("section", {}, el("h2", { textContent: "Productos" }), cuenta, elegirFotos("Subir fotos de productos", true, (a) => {
-      const lugar = 24 - F.productos.length; if (a.length > lugar) avisar(`Entran ${lugar} más. El resto no se subió.`, true);
-      cargar(a.slice(0, lugar), (foto, sinFondo) => { F.productos.push({ foto, sinFondo, nombre: "", precio: "", talles: "" }); verProductos(); });
-    }, "b1"), el("p", { className: "ayuda", textContent: "Ropa: subí la foto normal. Championes y bolsos: si los recortás del fondo en la galería del celular y subís esa imagen, salen sueltos sobre el color." }), el("div", { className: "todos" }, paraTodos("Precio para todos", "precio", { type: "number", inputMode: "numeric", min: 1 }), paraTodos("Talles para todos", "talles", { placeholder: "S, M, L o 38, 39" }), boton("Completar los vacíos", () => { for (const p of F.productos) for (const k of ["precio", "talles"]) if (!p[k] && todos[k]) p[k] = todos[k]; guardar(); verProductos(); })), productos),
-    el("div", { className: "pie" }, estado, crear));
-  verLogo(); verPortada(); verProductos(); bloquear();
-}
-function creada({ link }) {
-  scrollTo(0, 0);
-  app.replaceChildren(el("div", { className: "listo" }, el("h1", { textContent: "Demo lista" }), el("p", { className: "link", textContent: link.replace("https://", "") }), boton("Copiar link", () => copiar(link), "b1 grande"), el("a", { className: "b2", href: `${link}#yo`, target: "_blank", textContent: "Ver cómo quedó" }), el("p", { className: "ayuda", textContent: "Revisala antes de mandarla. Los precios que cargaste se muestran como ejemplo." }), boton("Volver a mis demos", lista)));
-}
-lista();
+document.querySelector("body > header")?.remove();
+document.querySelector("meta[name=theme-color]").content = "#ffffff";
+if (!history.state) history.replaceState({ paso: 0 }, "");
+pintar();

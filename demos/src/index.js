@@ -146,6 +146,7 @@ const servicio = {
     const m = ruta.match(/^\/d\/([a-z0-9-]+)(\/panel)?\/?$/);
     if (m && slugValido(m[1])) {
       const d = await leer(env, demoKey(m[1]));
+      if (d?.fija) return Response.redirect(`${SITIO}/${d.slug}${m[2] ?? ""}`, 302);
       if (d && !vencida(d)) return html((m[2] ? gestionHtml : tiendaHtml)(d, origin, env.ACTIVOS), origin);
       return html(avisoHtml(d ? "Esta demo venció" : "No encontramos esta demo", d ? "Escribinos y la volvemos a activar." : "Revisá que el link esté completo, o escribinos.", origin, env.ACTIVOS, true), origin, d ? 410 : 404);
     }
