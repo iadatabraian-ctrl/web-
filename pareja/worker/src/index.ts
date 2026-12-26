@@ -13,6 +13,7 @@ const now = () => Date.now();
 const NEAR_M = 100;        // cercanía para contar "juntos"
 const MIN_TOGETHER = 300_000; // 5 min en ms
 const KEEP_TOGETHER_M = 250;  // ya estando juntos, siguen "juntos" hasta separarse más de esto (moto: los teléfonos reportan con segundos de diferencia)
+const APART_MS = 4 * 60_000; // …pero si llevan más de esto sin estar a menos de 100 m, ya se separaron (las dos casas quedan a menos de 250 m)
 const DWELL_MS = 40_000;      // para avisar una llegada hay que estar dentro del lugar al menos 40 s
 const FRESH_MS = 6 * 60_000;  // ubicación del otro válida si es de los últimos 6 min
 
@@ -717,12 +718,21 @@ async function processLocation(c: { env: Env; executionCtx: { waitUntil(p: Promi
   const st = await c.env.DB.prepare("SELECT together,since FROM together_state WHERE couple_id = ?").bind(cid).first<{ together: number; since: number | null }>();
   if (near && !(st?.together)) {
     await c.env.DB.prepare("INSERT INTO together_state (couple_id,together,since,lat,lng) VALUES (?,1,?,?,?) ON CONFLICT(couple_id) DO UPDATE SET together=1,since=excluded.since,lat=excluded.lat,lng=excluded.lng").bind(cid, now(), lat, lng).run();
-  } else if (!near && st?.together) {
-    await closeTogetherCouple(c, cid, st.since);
+  } else if (st?.together) {
+    if (!near) await closeTogetherCouple(c, cid, st.since);
+    else if (distM(lat, lng, pl.lat, pl.lng) > NEAR_M) { const e = await lastNear(c, cid, st.since); if (e && now() - e > APART_MS) await closeTogetherCouple(c, cid, st.since); }
   }
 }
+// Último momento en que los dos recorridos estuvieron a menos de 100 m (puntos con hasta 3 min de diferencia).
+async function lastNear(c: { env: Env }, cid: string, since: number | null): Promise<number | null> {
+  const from = Math.max(since ?? 0, now() - 86400_000) - 180_000;
+  const r = ((await c.env.DB.prepare("SELECT user_id,ts,lat,lng FROM trail_points WHERE user_id IN (SELECT id FROM users WHERE couple_id = ?) AND ts >= ? ORDER BY ts DESC").bind(cid, from).all<{ user_id: string; ts: number; lat: number; lng: number }>()).results ?? []);
+  for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length && r[i].ts - r[j].ts <= 180_000; j++) if (r[i].user_id !== r[j].user_id && distM(r[i].lat, r[i].lng, r[j].lat, r[j].lng) <= NEAR_M) return r[i].ts;
+  return null;
+}
 async function closeTogetherCouple(c: { env: Env }, cid: string, since: number | null) {
-  const end = now();
+  // El tramo termina cuando de verdad se separaron, no cuando el servidor se dio cuenta.
+  const end = Math.min(now(), (await lastNear(c, cid, since)) ?? (since ?? 0) + FRESH_MS);
   if (since && end - since >= MIN_TOGETHER) {
     const ps = await c.env.DB.prepare("SELECT lat,lng FROM together_state WHERE couple_id = ?").bind(cid).first<{ lat: number | null; lng: number | null }>();
     await c.env.DB.prepare("INSERT INTO together_sessions (id,couple_id,start,end,seconds,lat,lng) VALUES (?,?,?,?,?,?,?)")
