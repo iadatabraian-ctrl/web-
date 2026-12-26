@@ -1,6 +1,19 @@
 import type { NextConfig } from "next";
 
+// Demos creadas desde el panel (carpeta demos/). Las hechas a mano en app/demo tienen prioridad.
+const DEMOS = process.env.DEMOS_ORIGEN ?? "https://demos.deployuy.com";
+
 const nextConfig: NextConfig = {
+  async rewrites() {
+    return {
+      beforeFiles: [],
+      afterFiles: [],
+      fallback: [
+        { source: "/demo/:slug", destination: `${DEMOS}/d/:slug` },
+        { source: "/demo/:slug/panel", destination: `${DEMOS}/d/:slug/panel` },
+      ],
+    };
+  },
   async headers() {
     return [
       {

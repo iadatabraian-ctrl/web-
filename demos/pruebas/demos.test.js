@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { verificar } from "../src/access.js";
+import { esc, hacerSlug, json, limpiar, paraBorrar, slugLibre, vencida } from "../src/datos.js";
+
+const id = "0123456789abcdef";
+const foto = (n) => `${id}/${String(n).padStart(12, "0")}.webp`;
+const base = () => ({ id, nombre: "Tienda Ñandú & Co", productos: [1, 2, 3].map((n) => ({ foto: foto(n), nombre: "x", precio: 990, talles: "S, M, M" })) });
+
+test("el link sale del nombre y no pisa demos existentes", () => {
+  assert.equal(hacerSlug("Tienda Ñandú & Co."), "tienda-nandu-y-co");
+  assert.equal(slugLibre("shoka"), false);
+  assert.equal(slugLibre("../x"), false);
+});
+test("limpia y completa los datos", () => {
+  const { demo } = limpiar(base());
+  assert.deepEqual(demo.productos[0].talles, ["S", "M"]);
+  assert.equal(demo.portada, foto(1));
+  assert.equal(limpiar({ ...base(), paleta: "constructor" }).demo.paleta, "bordo");
+});
+test("rechaza lo que falta y las fotos de otra demo", () => {
+  assert.ok(limpiar(null).error);
+  assert.ok(limpiar({ ...base(), nombre: "" }).error);
+  assert.ok(limpiar({ ...base(), productos: base().productos.map((p) => ({ ...p, precio: "" })) }).error);
+  assert.ok(limpiar({ ...base(), productos: base().productos.map((p) => ({ ...p, foto: p.foto.replace("0123", "ffff") })) }).error);
+});
+test("vence y se borra a los 30 días de vencida", () => {
+  const d = { vence: 1000 };
+  assert.equal(vencida(d, 1001), true);
+  assert.equal(paraBorrar(d, 1001), false);
+  assert.equal(paraBorrar(d, 1001 + 30 * 86400000), true);
+});
+test("el texto no puede inyectar código", () => {
+  assert.equal(esc(`<img src=x onerror="a">`).includes("<"), false);
+  assert.equal(json({ a: "</script>" }).includes("</"), false);
+});
+test("Access: solo pasa un token firmado, vigente y de esta aplicación", async () => {
+  const alg = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
+  const par = () => crypto.subtle.generateKey({ ...alg, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, true, ["sign", "verify"]);
+  const [a, b] = [await par(), await par()];
+  const claves = { keys: [{ ...(await crypto.subtle.exportKey("jwk", a.publicKey)), kid: "k" }] };
+  const u = (x) => Buffer.from(typeof x === "string" ? x : JSON.stringify(x)).toString("base64url");
+  const token = async (p, k = a.privateKey, h = { alg: "RS256", kid: "k" }) => { const t = `${u(h)}.${u({ iss: "https://t", aud: ["aud"], exp: 2000, ...p })}`; return `${t}.${Buffer.from(await crypto.subtle.sign(alg.name, k, new TextEncoder().encode(t))).toString("base64url")}`; };
+  const v = (t, aud = "aud") => verificar(t, "t", aud, { claves, ahora: 1e6 });
+  assert.equal(await v(await token({})), true);
+  assert.equal(await v(await token({ exp: 10 })), false);
+  assert.equal(await v(await token({ aud: ["otra"] })), false);
+  assert.equal(await v(await token({ iss: "https://otro" })), false);
+  assert.equal(await v(await token({}, b.privateKey)), false);
+  assert.equal(await v(await token({}, a.privateKey, { alg: "none", kid: "k" })), false);
+  assert.equal(await v(await token({}), ""), false);
+  assert.equal(await v(undefined), false);
+});

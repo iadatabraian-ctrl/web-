@@ -1,0 +1,13 @@
+{
+  "name": "demos-tiendas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 3700 --local-upstream localhost:3700 --var DEV_SIN_LOGIN:1",
+    "test": "node --test pruebas/*.test.js",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

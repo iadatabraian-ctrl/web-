@@ -1,0 +1,77 @@
+import { esc, json, PALETAS, pesos, SITIO } from "./datos.js";
+
+const WA = "59898648853"; // WhatsApp público de DeployUY
+const wa = (texto) => `https://wa.me/${WA}?text=${encodeURIComponent(texto)}`;
+
+const flecha = '<svg aria-hidden="true" viewBox="0 0 20 20" class="ic"><path d="M4 10h12M11 5l5 5-5 5"/></svg>';
+const carro = '<svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="M5 9h14l-1.2 11H6.2zM8.5 9C8.5 3 15.5 3 15.5 9"/></svg>';
+const equis = '<svg aria-hidden="true" viewBox="0 0 20 20" class="ic"><path d="M5 5l10 10M15 5L5 15"/></svg>';
+
+const cabeza = (o, v, { titulo, descripcion = "", css, js, og = "", url = "", color = "#ffffff", extra = "" }) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(titulo)}</title><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="${color}">${descripcion ? `<meta name="description" content="${esc(descripcion)}"><meta property="og:description" content="${esc(descripcion)}">` : ""}<meta property="og:title" content="${esc(titulo)}"><meta property="og:type" content="website">${url ? `<meta property="og:url" content="${esc(url)}">` : ""}${og ? `<meta property="og:image" content="${esc(og)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">` : ""}<link rel="icon" href="data:,"><link rel="preload" href="${o}/a/titulo.woff2" as="font" type="font/woff2" crossorigin>${extra}<style>@font-face{font-family:T;src:url(${o}/a/titulo.woff2) format("woff2");font-weight:700;font-display:swap}@font-face{font-family:C;src:url(${o}/a/medio.woff2) format("woff2");font-weight:600 700;font-display:swap}@font-face{font-family:C;src:url(${o}/a/cuerpo.woff2) format("woff2");font-weight:400;font-display:swap}</style><link rel="stylesheet" href="${o}/a/${css}?v=${v}">${js ? `<script defer src="${o}/a/${js}?v=${v}"></script>` : ""}</head>`;
+
+const vars = (d) => {
+  const c = PALETAS[d.paleta];
+  return `--p:${c.p};--sp:${c.sp};--s:${c.s};--f:${c.f};--t:${c.t}`;
+};
+
+/** Ancho real de cada letra de la tipografía de títulos, en cincuentavos de em (a-z, A-Z, 0-9). */
+const LETRAS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+const ANCHOS = [35,35,35,35,36,21,35,35,14,14,33,14,54,35,36,35,35,22,32,22,35,32,48,34,32,30,43,43,44,44,41,37,48,46,17,34,43,35,53,46,48,40,48,44,40,39,45,41,57,43,42,40,36,33,36,36,36,36,36,34,37,36];
+const ancho = (palabra) => [...palabra.normalize("NFD").replace(/[\u0300-\u036f]/g, "")].reduce((t, l) => t + (ANCHOS[LETRAS.indexOf(l)] ?? 45) / 50 - 0.04, 0);
+/** Tamaño de letra para que la palabra más ancha entre en la pantalla, sea cual sea el nombre. */
+const talla = (nombre, tope) => `${Math.min(tope, 88 / Math.max(...nombre.split(/\s+/).map(ancho))).toFixed(1)}cqw`;
+/** Nombre corto para las letras gigantes: hasta tres palabras. */
+const corto = (n) => n.split(/\s+/).slice(0, 3).join(" ").replace(/(\s+(de|del|con|y|en|la|el|para|sin|a))+$/i, "");
+
+const logo = (d, o) => (d.logo ? `<img src="${o}/f/${d.logo}" alt="" width="44" height="44" class="logo">` : `<span aria-hidden="true" class="logo inicial">${esc(d.nombre[0].toUpperCase())}</span>`);
+
+export function tiendaHtml(d, o, v) {
+  const desde = Math.min(...d.productos.map((p) => p.precio));
+  const url = `${SITIO}/${d.slug}`;
+  const foto = (f) => `${o}/f/${f}`;
+  const pasarela = d.productos.slice(0, Math.min(4, d.productos.length));
+  const datos = d.datos.length ? d.datos : ["Comprá online", "Pedí desde tu celular"];
+  const tira = [0, 1].map(() => `<div class="tira">${[...datos, ...datos, ...datos, ...datos].map((x) => `<span>${esc(x)}</span>`).join("")}</div>`).join("");
+  const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, productos: d.productos };
+  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${d.frase}. Desde ${pesos(desde)}. Demostración hecha por DeployUY.`, css: "tienda.css", js: "tienda.js", og: d.og ? foto(d.og) : "", url, color: PALETAS[d.paleta].p, extra: `<link rel="preload" as="image" href="${foto(d.portada)}" fetchpriority="high">` })}
+<body style="${vars(d)}" data-origen="${o}">
+<header class="barra"><a href="#inicio" class="marca">${logo(d, o)}<span>${esc(d.nombre)}</span></a><span class="demo">Demo</span><button type="button" class="abrir-carrito" data-abrir="carrito" aria-label="Ver carrito">${carro}<b data-cuenta hidden>0</b></button></header>
+<main>
+<section class="hero" id="inicio"><img class="hero-foto" src="${foto(d.portada)}" alt="" style="object-position:${d.foco[0]}% ${d.foco[1]}%" fetchpriority="high"><div class="hero-velo"></div>
+<div class="hero-texto"><h1 style="--n:${talla(corto(d.nombre), 19)}">${corto(d.nombre).split(/\s+/).map((w, i) => `<span class="r"><span style="animation-delay:${0.05 + i * 0.08}s">${esc(w)}</span></span>`).join(" ")}</h1><p class="hero-frase">${esc(d.frase)}</p><div class="hero-pie"><a class="boton claro" href="#coleccion">Ver la colección ${flecha}</a><p class="etiqueta"><small>Desde</small>${pesos(desde)}</p></div></div></section>
+<div class="cinta" aria-label="${esc(datos.join(", "))}"><div aria-hidden="true" class="correa">${tira}</div></div>
+<section class="pasarela" aria-label="Destacados">${pasarela.map((p, i) => `<article class="panel tono-${i % 3}" style="z-index:${i + 1}"><p aria-hidden="true" class="gigante" style="--n:${talla(corto(p.nombre), 24)}">${corto(p.nombre).split(/\s+/).map((w) => `<span>${esc(w)}</span>`).join(" ")}</p><button type="button" class="panel-foto giro-${i % 2}${p.sinFondo ? " suelta" : ""}" data-ver="${p.id}" aria-label="Ver ${esc(p.nombre)}"><img src="${foto(p.foto)}" alt="" loading="lazy"></button><div class="ficha"><div><h2>${esc(p.nombre)}</h2><p data-precio="${p.id}">${pesos(p.precio)}</p></div><button type="button" class="boton" data-ver="${p.id}">Ver ${flecha}</button></div></article>`).join("")}</section>
+<section id="coleccion" class="coleccion"><div class="titulo"><h2>Colección</h2><p>${d.productos.length} productos</p></div><ul class="grilla">${d.productos.map((p, i) => `<li class="${i % 5 === 0 ? "ancha" : ""}"><button type="button" data-ver="${p.id}"><span class="marco${p.sinFondo ? " suelto" : ""}"><img src="${foto(p.foto)}" alt="" loading="lazy"></span><span class="nombre">${esc(p.nombre)}</span><span class="precio" data-precio="${p.id}">${pesos(p.precio)}</span></button></li>`).join("")}</ul></section>
+<section class="cierre"><p class="chico">Demostración para ${esc(d.nombre)}</p><h2>Así se vería tu tienda.</h2><p>Los precios, los talles y el stock son de ejemplo. Probá comprar: no se cobra nada y tus datos no salen de este teléfono.</p><div class="botones"><a class="boton claro" href="${esc(wa(`Hola, vi la demo de la tienda para ${d.nombre} y la quiero.`))}" target="_blank" rel="noopener">Quiero esta tienda ${flecha}</a><a class="boton linea" data-panel href="#">Ver el panel del negocio</a></div></section>
+</main>
+<footer><p aria-hidden="true" class="pie-nombre" style="--n:${talla(d.nombre.split(/\s+/)[0], 34)}">${esc(d.nombre.split(/\s+/)[0])}</p><p>Demostración de <a href="https://deployuy.com" target="_blank" rel="noopener">DeployUY</a></p></footer>
+<dialog id="producto" class="hoja producto" aria-labelledby="p-nombre"><button type="button" class="cerrar" data-cerrar aria-label="Cerrar">${equis}</button><div class="p-rollo"><div class="p-foto"><button type="button" id="p-zoom" aria-label="Acercar la foto"><img id="p-foto" alt=""></button><p id="p-lugar" class="p-lugar"></p></div><div class="p-datos"><h2 id="p-nombre"></h2><p id="p-precio" class="p-precio"></p><fieldset id="p-talles"><legend>Talle</legend><div class="talles"></div></fieldset><p id="p-stock" class="chico"></p><div class="p-pasar"><button type="button" class="boton linea" data-pasar="-1">Anterior</button><button type="button" class="boton linea" data-pasar="1">Siguiente</button></div><h3>También te puede gustar</h3><div id="p-otros" class="otros"></div></div></div><div class="p-comprar"><p id="p-error" class="error" role="alert"></p><button type="button" class="boton lleno" id="p-agregar">Agregar al carrito</button></div></dialog>
+<dialog id="carrito" class="hoja lateral" aria-labelledby="c-titulo"><button type="button" class="cerrar" data-cerrar aria-label="Cerrar">${equis}</button><div id="c-cuerpo"></div></dialog>
+<p id="aviso" role="status" class="aviso"></p>
+<script type="application/json" id="datos">${json(publicos)}</script></body></html>`;
+}
+
+/** Panel de ejemplo que vería el dueño. Los pedidos y los cambios viven solo en el teléfono de quien prueba. */
+export function gestionHtml(d, o, v) {
+  const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, productos: d.productos };
+  return `${cabeza(o, v, { titulo: `Panel de ${d.nombre} | Demostración`, css: "tienda.css", js: "gestion.js", color: PALETAS[d.paleta].f })}
+<body class="gestion" style="${vars(d)}">
+<header class="g-barra"><a href="#" data-tienda class="marca">${logo(d, o)}<span>Panel de ${esc(d.nombre)}</span></a><a class="boton chico-b" data-tienda href="#">Ver tienda</a></header>
+<main class="g-main"><p class="g-nota">Panel de demostración: así recibirías los pedidos y manejarías precios y stock.</p>
+<div role="tablist" class="solapas"><button type="button" role="tab" aria-selected="true" aria-controls="pedidos" id="t-pedidos">Pedidos</button><button type="button" role="tab" aria-selected="false" aria-controls="productos" id="t-productos">Productos</button></div>
+<section id="pedidos" role="tabpanel" aria-labelledby="t-pedidos"></section><section id="productos" role="tabpanel" aria-labelledby="t-productos" hidden></section>
+<a class="boton lleno" href="${esc(wa(`Hola, vi la demo de la tienda para ${d.nombre} y la quiero.`))}" target="_blank" rel="noopener">Quiero esta tienda</a></main>
+<p id="aviso" role="status" class="aviso"></p><script type="application/json" id="datos">${json(publicos)}</script></body></html>`;
+}
+
+export function panelHtml(o, v) {
+  return `${cabeza(o, v, { titulo: "Demos | DeployUY", css: "panel.css", js: "panel.js", color: "#0a0a0a" })}
+<body><header><a href="/panel" class="marca">Deploy<b>UY</b></a><span>Demos</span></header><main id="app"><p class="cargando">Cargando…</p></main>
+<dialog id="recorte"><h2>Recortar</h2><p>Arrastrá las esquinas hasta dejar solo la foto.</p><div class="lienzo"><img alt="" id="r-img"><div id="r-caja"><i data-e="nw"></i><i data-e="ne"></i><i data-e="sw"></i><i data-e="se"></i></div></div><label class="tilde" id="r-todas-l"><input type="checkbox" id="r-todas"> Usar el mismo recorte en todas las capturas del mismo tamaño</label><div class="fila"><button type="button" class="b2" id="r-no">Cancelar</button><button type="button" class="b1" id="r-si">Recortar</button></div></dialog>
+<dialog id="confirmar"><h2 id="q-t"></h2><p id="q-p"></p><div class="fila"><button type="button" class="b2" id="q-no">Cancelar</button><button type="button" class="b1 peligro" id="q-si">Borrar</button></div></dialog>
+<p id="aviso" role="status"></p><script type="application/json" id="paletas">${json(PALETAS)}</script></body></html>`;
+}
+
+export function avisoHtml(titulo, texto, o, v, contacto = false) {
+  return `${cabeza(o, v, { titulo: `${titulo} | DeployUY`, css: "panel.css" })}<body><main class="solo"><h1>${esc(titulo)}</h1><p>${esc(texto)}</p>${contacto ? `<a class="b1" href="${esc(wa("Hola, quiero ver la demo de mi tienda."))}">Escribir a DeployUY</a>` : ""}</main></body></html>`;
+}
