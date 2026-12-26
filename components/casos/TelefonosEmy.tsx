@@ -14,10 +14,10 @@ export function TelefonosEmy() {
         <path d="M-30 78 L130 40" fill="none" stroke="#FF6A1F" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
       </svg>
       <div className="absolute left-[6%] top-[22%] w-[42%] -rotate-[5deg] overflow-hidden rounded-[1.5rem] border-[3px] border-[#2a2a2a] bg-[#161616] shadow-[0_30px_50px_-16px_rgba(0,0,0,0.4)] sm:rounded-[1.8rem]">
-        <Image src="/img/emy-movil-home.webp" alt="Portada de la tienda online de EMY Indumentaria en celular" width={780} height={1688} sizes="(min-width: 1024px) 15rem, 50vw" className="h-auto w-full" />
+        <Image src="/img/emy-tienda-portada.webp" alt="Portada de la tienda online de EMY Indumentaria en celular" width={780} height={1688} sizes="(min-width: 1024px) 15rem, 50vw" className="h-auto w-full" />
       </div>
       <div className="absolute right-[4%] top-[31%] w-[42%] rotate-[4deg] overflow-hidden rounded-[1.5rem] border-[3px] border-[#2a2a2a] bg-[#161616] shadow-[0_30px_50px_-16px_rgba(0,0,0,0.4)] sm:rounded-[1.8rem]">
-        <Image src="/img/emy-movil.webp" alt="Página de producto de la tienda de EMY Indumentaria en celular" width={780} height={1688} sizes="(min-width: 1024px) 15rem, 50vw" className="h-auto w-full" />
+        <Image src="/img/emy-tienda-producto.webp" alt="Página de producto de la tienda de EMY Indumentaria en celular" width={780} height={1688} sizes="(min-width: 1024px) 15rem, 50vw" className="h-auto w-full" />
       </div>
     </div>
   );

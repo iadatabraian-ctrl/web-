@@ -26,10 +26,10 @@ export const CASOS: Caso[] = [
     titulo: "EMY Indumentaria,",
     destacado: "tienda online.",
     texto: "Catálogo con pago por Mercado Pago y un panel donde la dueña carga stock, fotos y pedidos sola.",
-    imagen: "/img/emy-movil-home.webp",
+    imagen: "/img/emy-tienda-portada.webp",
     alt: "Tienda online de EMY Indumentaria en celular",
-    // Coral y crema de la marca EMY.
-    tema: { fondo: "#f58174", tinta: "#2a1e1b", suave: "rgba(42,30,27,0.78)", acento: "#c13b35", sobreAcento: "#faf6f1", pastilla: "#2a1e1b", sobrePastilla: "#faf6f1" },
+    // Bordó y crema de la tienda de EMY.
+    tema: { fondo: "#5c0f24", tinta: "#faf6f1", suave: "rgba(250,246,241,0.8)", acento: "#faf6f1", sobreAcento: "#5c0f24", pastilla: "#faf6f1", sobrePastilla: "#5c0f24" },
   },
   {
     slug: "riofit",
