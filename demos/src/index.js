@@ -1,11 +1,3 @@
-import cuerpo from "./fuentes/archivo-cuerpo.woff2";
-import medio from "./fuentes/archivo-texto.woff2";
-import titulo from "./fuentes/archivo-titulo.woff2";
-import gestionJs from "./cliente/gestion.js";
-import panelCss from "./cliente/panel.css";
-import panelJs from "./cliente/panel.js";
-import tiendaCss from "./cliente/tienda.css";
-import tiendaJs from "./cliente/tienda.js";
 import { verificar } from "./access.js";
 import { hacerSlug, idValido, limpiar, nuevoVencimiento, paraBorrar, SITIO, slugLibre, slugValido, vencida } from "./datos.js";
 import { avisoHtml, gestionHtml, panelHtml, tiendaHtml } from "./paginas.js";
@@ -13,28 +5,19 @@ import { avisoHtml, gestionHtml, panelHtml, tiendaHtml } from "./paginas.js";
 /* Rutas:
    /d/<slug>          tienda de demostración (se ve como deployuy.com/demo/<slug>)
    /d/<slug>/panel    panel de ejemplo de esa tienda, sin datos en el servidor
-   /f/<id>/<foto>     fotos · /a/<archivo> estilos, código y letras · /v/<slug> cuenta una visita
-   /panel             panel privado para crear demos (Cloudflare Access) */
-
-const TEXTO = { "tienda.css": [tiendaCss, "text/css"], "panel.css": [panelCss, "text/css"], "tienda.js": [tiendaJs, "text/javascript"], "gestion.js": [gestionJs, "text/javascript"], "panel.js": [panelJs, "text/javascript"], "titulo.woff2": [titulo, "font/woff2"], "medio.woff2": [medio, "font/woff2"], "cuerpo.woff2": [cuerpo, "font/woff2"] };
-
-/** Versión de los archivos según su contenido: el teléfono los guarda y solo vuelve a pedirlos si cambian. */
-let version;
-async function laVersion() {
-  if (version) return version;
-  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(tiendaCss + tiendaJs + gestionJs + panelCss + panelJs));
-  return (version = [...new Uint8Array(h)].slice(0, 5).map((b) => b.toString(16).padStart(2, "0")).join(""));
-}
+   /f/<id>/<foto>     fotos · /v/<slug> cuenta una visita
+   /panel             panel privado para crear demos (Cloudflare Access)
+   Los estilos, el código del navegador y las letras están en deployuy.com/demo-app (variable ACTIVOS). */
 
 const FIJAS = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Robots-Tag": "noindex, nofollow" };
-const html = (cuerpo, origen, status = 200, privada = false) =>
+const paginaHtml = (activos) => (cuerpo, origen, status = 200, privada = false) =>
   new Response(cuerpo, {
     status,
     headers: {
       ...FIJAS,
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": privada ? "no-store" : "public, max-age=0, must-revalidate",
-      "Content-Security-Policy": `default-src 'none'; script-src ${origen}; style-src ${origen} 'unsafe-inline'; font-src ${origen}; img-src ${origen} data: blob:; connect-src ${origen}; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
+      "Content-Security-Policy": `default-src 'none'; script-src ${activos}/; style-src ${activos}/ 'unsafe-inline'; font-src ${activos}/; img-src ${origen} data: blob:; connect-src ${origen}; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
     },
   });
 const datos = (v, status = 200) => Response.json(v, { status, headers: { ...FIJAS, "Cache-Control": "no-store" } });
@@ -133,13 +116,14 @@ const servicio = {
   async fetch(req, env) {
     const url = new URL(req.url);
     const { pathname: ruta, origin } = url;
+    const html = paginaHtml(env.ACTIVOS);
     const lee = req.method === "GET" || req.method === "HEAD";
 
     if (ruta === "/panel" || ruta.startsWith("/panel/")) {
       const local = env.DEV_SIN_LOGIN === "1" && url.hostname === "localhost";
-      if (!local && !(await verificar(req.headers.get("Cf-Access-Jwt-Assertion"), env.ACCESS_TEAM, env.ACCESS_AUD))) return html(avisoHtml("Entrada privada", "Ingresá con tu correo para usar el panel.", origin, await laVersion()), origin, 403, true);
+      if (!local && !(await verificar(req.headers.get("Cf-Access-Jwt-Assertion"), env.ACCESS_TEAM, env.ACCESS_AUD))) return html(avisoHtml("Entrada privada", "Ingresá con tu correo para usar el panel.", origin, env.ACTIVOS), origin, 403, true);
       if (ruta.startsWith("/panel/api/")) return api(req, env, url);
-      return lee ? html(panelHtml(origin, await laVersion()), origin, 200, true) : new Response(null, { status: 405 });
+      return lee ? html(panelHtml(origin, env.ACTIVOS), origin, 200, true) : new Response(null, { status: 405 });
     }
 
     if (ruta.startsWith("/v/") && req.method === "POST") {
@@ -153,12 +137,6 @@ const servicio = {
     }
     if (!lee) return new Response(null, { status: 405 });
 
-    if (ruta.startsWith("/a/")) {
-      const a = TEXTO[ruta.slice(3)];
-      if (!a) return new Response("No existe", { status: 404 });
-      return new Response(a[0], { headers: { ...FIJAS, "Content-Type": a[1].startsWith("text") ? `${a[1]}; charset=utf-8` : a[1], "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*" } });
-    }
-
     if (ruta.startsWith("/f/")) {
       const o = /^\/f\/[a-f0-9]{16}\/[a-f0-9]{12}\.(webp|jpg)$/.test(ruta) && (await env.R2.get(ruta.slice(1)));
       if (!o) return new Response("No existe", { status: 404 });
@@ -168,11 +146,11 @@ const servicio = {
     const m = ruta.match(/^\/d\/([a-z0-9-]+)(\/panel)?\/?$/);
     if (m && slugValido(m[1])) {
       const d = await leer(env, demoKey(m[1]));
-      if (d && !vencida(d)) return html((m[2] ? gestionHtml : tiendaHtml)(d, origin, await laVersion()), origin);
-      return html(avisoHtml(d ? "Esta demo venció" : "No encontramos esta demo", d ? "Escribinos y la volvemos a activar." : "Revisá que el link esté completo, o escribinos.", origin, await laVersion(), true), origin, d ? 410 : 404);
+      if (d && !vencida(d)) return html((m[2] ? gestionHtml : tiendaHtml)(d, origin, env.ACTIVOS), origin);
+      return html(avisoHtml(d ? "Esta demo venció" : "No encontramos esta demo", d ? "Escribinos y la volvemos a activar." : "Revisá que el link esté completo, o escribinos.", origin, env.ACTIVOS, true), origin, d ? 410 : 404);
     }
     if (ruta === "/") return Response.redirect("https://deployuy.com/", 302);
-    return html(avisoHtml("Página no encontrada", "Revisá que el link esté completo.", origin, await laVersion(), true), origin, 404);
+    return html(avisoHtml("Página no encontrada", "Revisá que el link esté completo.", origin, env.ACTIVOS, true), origin, 404);
   },
 
   /** Todos los días: borra las demos vencidas hace más de 30 días y las fotos que quedaron sin demo. */

@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      { source: "/demo-app/:archivo*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Cache-Control", value: "public, max-age=600, stale-while-revalidate=86400" }] },
       {
         source: "/:path*",
         headers: [

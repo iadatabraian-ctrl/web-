@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --port 3700 --local-upstream localhost:3700 --var DEV_SIN_LOGIN:1",
+    "dev": "wrangler dev --port 3700 --local-upstream localhost:3700 --var DEV_SIN_LOGIN:1 --var ACTIVOS:http://localhost:3701/demo-app",
     "test": "node --test pruebas/*.test.js",
     "deploy": "wrangler deploy"
   },
