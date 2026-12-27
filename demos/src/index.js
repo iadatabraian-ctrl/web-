@@ -1,6 +1,7 @@
 import { verificar } from "./access.js";
 import { hacerSlug, idValido, limpiar, nuevoVencimiento, paraBorrar, SITIO, slugLibre, slugValido, vencida } from "./datos.js";
 import { cliente } from "./clientes.js";
+import { consulta, entender, MODELO, precioDe, tallesDe, TOPE } from "./leer.js";
 import { cambiar, usuario } from "./prospectos.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
@@ -28,6 +29,7 @@ const leer = async (env, clave) => (await env.R2.get(clave))?.json() ?? null;
 const demoKey = (slug) => `d/${slug}.json`;
 const CRM = "crm/prospectos.json";
 const CLIENTES = "crm/clientes.json";
+const USO = "crm/uso-nombres.json";
 
 async function listar(env, prefix, extra = {}) {
   const todo = [];
@@ -125,6 +127,29 @@ async function api(req, env, url) {
       console.error("recorte", e.code, e.message);
       return e.code === 9422 ? datos({ error: "Se usaron los 5.000 recortes gratis del mes. La foto queda con fondo." }, 429) : datos({ error: "No pude quitar el fondo de esa foto." }, 502);
     }
+  }
+
+  // Nombre sugerido para un producto. El teléfono manda la foto ya achicada.
+  if (ruta === "nombre" && req.method === "POST") {
+    if (Number(req.headers.get("Content-Length")) > 4e5) return datos({ error: "La foto pesa demasiado." }, 413);
+    const b = await req.arrayBuffer();
+    if (!(b.byteLength > 12 && b.byteLength <= 4e5 && tipoDeFoto(b))) return datos({ error: "Ese archivo no es una foto válida." }, 400);
+    if (!env.AI) return datos({ error: "Los nombres desde la foto todavía no están activados." }, 503);
+    const hoy = new Date().toISOString().slice(0, 10), o = await env.R2.get(USO), uso = o ? await o.json() : {}, n = uso.dia === hoy ? uso.n : 0;
+    if (n >= TOPE) return datos({ error: "Se llegó al tope gratis de nombres por hoy. Escribilos a mano." }, 429);
+    await env.R2.put(USO, JSON.stringify({ dia: hoy, n: n + 1 }), { httpMetadata: { contentType: "application/json" } });
+    try {
+      const r = entender(await env.AI.run(MODELO, consulta(`data:${tipoDeFoto(b)[1]};base64,${btoa(new Uint8Array(b).reduce((s, x) => s + String.fromCharCode(x), ""))}`)));
+      return r ? datos(r) : datos({ error: "No reconocí el producto de esa foto. Escribí el nombre." }, 422);
+    } catch (e) {
+      console.error("nombre", e.message);
+      return datos({ error: "No pude leer esa foto. Escribí el nombre." }, 502);
+    }
+  }
+
+  if (ruta === "texto" && req.method === "POST") {
+    const t = (await req.text()).slice(0, 3000);
+    return datos({ precio: precioDe(t), talles: tallesDe(t) });
   }
 
   if (ruta === "demo" && req.method === "POST") {

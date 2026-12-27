@@ -48,6 +48,7 @@ export function limpiar(x) {
       sinFondo: p.sinFondo === true,
       nombre: texto(p.nombre, 50) || `Producto ${i + 1}`,
       precio: precio > 0 && precio < 10000000 ? precio : 0,
+      ejemplo: p.ejemplo === true,
       talles: [...new Set((Array.isArray(p.talles) ? p.talles : String(p.talles ?? "").split(",")).map((t) => texto(t, 8)).filter(Boolean))].slice(0, 10),
       zona: ZONAS.includes(p.zona) ? p.zona : "arriba",
       genero: ["m", "h"].includes(p.genero) ? p.genero : "mh",

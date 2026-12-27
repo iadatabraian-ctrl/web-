@@ -31,7 +31,7 @@ function hoja(clase, ...nodos) {
   d.addEventListener("close", () => d.remove());
   d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
   let y0 = null;
-  d.addEventListener("touchstart", (e) => { y0 = d.scrollTop <= 0 && !e.target.closest("input") ? e.touches[0].clientY : null; }, { passive: true });
+  d.addEventListener("touchstart", (e) => { y0 = d.scrollTop <= 0 && !e.target.closest("input,textarea") ? e.touches[0].clientY : null; }, { passive: true });
   d.addEventListener("touchmove", (e) => { if (y0 === null) return; const dy = e.touches[0].clientY - y0; d.style.translate = dy > 0 ? `0 ${dy}px` : ""; }, { passive: true });
   d.addEventListener("touchend", (e) => { if (y0 === null) return; const dy = e.changedTouches[0].clientY - y0; d.style.translate = ""; if (dy > 110) d.close(); });
   document.body.append(d); d.showModal();
@@ -122,6 +122,20 @@ async function quitarFondo(p) {
   if (!p.sinFondo || p.original) b = await (await pedir("recorte", { method: "POST", body: b })).blob();
   Object.assign(p, await vestir(await createImageBitmap(b)), { original: de, sinFondo: true });
 }
+/** Nombre a partir de la foto, sin pisar lo que se haya escrito mientras tanto. Va de a uno. */
+const nombrando = new Map();
+let turno = Promise.resolve();
+function nombrar(p) {
+  if (nombrando.has(p)) return nombrando.get(p);
+  const tarea = turno.then(async () => {
+    if (p.nombre.trim()) return;
+    const img = await abrirSubida(p.foto), k = Math.min(1, 512 / Math.max(img.width, img.height)), l = lienzo(img.width * k, img.height * k), x = l.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, l.width, l.height); x.drawImage(img, 0, 0, l.width, l.height);
+    const r = await api("nombre", { method: "POST", body: await new Promise((ok) => l.toBlob(ok, "image/jpeg", 0.8)) });
+    if (!p.nombre.trim()) { p.nombre = r.nombre; p.zona ||= r.zona; }
+  }).finally(() => nombrando.delete(p));
+  turno = tarea.catch(() => {}); nombrando.set(p, tarea); return tarea;
+}
 const subir = async (blob) => (await api(`foto?id=${F.id}`, { method: "POST", body: blob })).foto;
 async function abrirArchivo(a) { try { return await createImageBitmap(a, { imageOrientation: "from-image" }); } catch { throw new Error(`No pude abrir "${a.name}". Probá con una captura de pantalla de esa foto.`); } }
 async function abrirSubida(f) { const r = await fetch(src(f)); if (!r.ok) throw new Error("Esa foto ya no está. Subila de nuevo."); return createImageBitmap(await r.blob()); }
@@ -209,6 +223,9 @@ const esProbador = () => F?.modelo === "probador";
 /** Tipo de producto según el nombre, hasta que se elige a mano. */
 const ADIVINA = [["entera", /vestido|conjunto|enterito|enterizo|mono\b|malla|bikini|pijama|outfit|look/i], ["calzado", /champi|zapat|bota\b|botas|sandalia|ojota|zueco|mocas/i], ["abajo", /jean|pantal|short|bermuda|pollera|falda|calza|palazo|jogg|babucha/i], ["extra", /cartera|bols[oa]|mochila|gorr|cintur|lente|reloj|collar|pañuelo|billetera|riñonera/i]];
 const zonaDe = (p) => p.zona || ADIVINA.find(([, r]) => r.test(p.nombre))?.[0] || "arriba";
+/** Precio de ejemplo según el tipo de producto. Se usa solo si no hay uno real, y la tienda lo aclara. */
+const PRECIOS = [[/conjunto|look|outfit|enter|mono\b/i, 2290], [/vestido/i, 1990], [/campera|saco|tapado|chaqueta/i, 2990], [/buzo|canguro|sweater|suéter/i, 1690], [/camisa/i, 1590], [/blusa/i, 1290], [/musculosa/i, 690], [/\btop\b|body/i, 790], [/remera|polo/i, 890], [/jean/i, 1990], [/pantal|palazo|calza|jogg|babucha/i, 1890], [/short|bermuda/i, 1090], [/pollera|falda/i, 1190], [/champi|zapat|bota/i, 2990], [/sandalia|ojota|zueco/i, 1690], [/cartera|bols[oa]|mochila|riñonera/i, 1790], [/reloj/i, 1990], [/perfume|fragancia/i, 2490], [/lente|gafa/i, 990], [/collar|aro|anillo|pulsera|cadena/i, 690]];
+const precioEjemplo = (p, i) => (PRECIOS.find(([r]) => r.test(p.nombre))?.[1] ?? { arriba: 990, abajo: 1690, entera: 2190, calzado: 2990, extra: 890 }[zonaDe(p)]) + [0, 300, -100, 500][i % 4];
 const guardar = () => { if (F) localStorage.setItem("borrador", JSON.stringify(F)); };
 function borrador() { try { const b = JSON.parse(localStorage.getItem("borrador")); return b && Date.now() - b.desde < 6 * 86400000 ? b : null; } catch { return null; } }
 const tirar = () => { localStorage.removeItem("borrador"); F = null; };
@@ -292,7 +309,7 @@ function detalle(d) {
       fila("editar", "Editar", "Fotos, precios y colores", async () => {
         const b = borrador();
         if (b && b.id !== d.id && !(await confirmar("¿Editar esta?", "Tenés otra demo sin terminar. Si seguís, se pierde.", "Editar"))) return;
-        F = { ...vacia(), ...d, rubro: RUBROS[d.rubro] ? d.rubro : "mujer", propio: true, datos: d.datos.join(", "), productos: d.productos.map((p) => ({ foto: p.foto, sinFondo: p.sinFondo, nombre: p.nombre, precio: p.precio, talles: p.talles.join(", "), zona: p.zona, genero: p.genero, tono: p.tono, original: p.original })) }; guardar(); h.close(); ir(1);
+        F = { ...vacia(), ...d, rubro: RUBROS[d.rubro] ? d.rubro : "mujer", propio: true, datos: d.datos.join(", "), productos: d.productos.map((p) => ({ foto: p.foto, sinFondo: p.sinFondo, nombre: p.nombre, precio: p.precio, ejemplo: p.ejemplo, talles: p.talles.join(", "), zona: p.zona, genero: p.genero, tono: p.tono, original: p.original })) }; guardar(); h.close(); ir(1);
       }),
       fila("renovar", "Renovar", "El mismo link sigue abierto 15 días más", async () => { try { await api(`demo/${d.slug}/renovar`, { method: "POST" }); h.close(); avisar("Renovada por 15 días"); lista(); } catch (e) { avisar(e.message, true); } }),
       fila("borrar", "Borrar", "Se borran el link y las fotos", async () => { if (!(await confirmar(`¿Borrar ${d.nombre}?`, "El link deja de funcionar y se borran las fotos. No se puede deshacer.", "Borrar"))) return; try { await api(`demo/${d.slug}`, { method: "DELETE" }); if (borrador()?.id === d.id) tirar(); h.close(); avisar("Demo borrada"); memoria = memoria.filter((x) => x.slug !== d.slug); lista(); } catch (e) { avisar(e.message, true); } }, "rojo")])));
@@ -393,35 +410,40 @@ function productos(sentido) {
       F.productos.push(p); guardar();
       // Si el recorte falla, el producto queda igual, con su fondo, y se avisa.
       if (esProbador()) await quitarFondo(p).catch((e) => avisar(e.message, true));
-      ver();
+      ver(); if (!sinNombres) ponerNombre(p);
     });
   };
-  // La demo aclara que los precios son de ejemplo: sin escribir nada, un toque alcanza para completar todos.
-  const EJEMPLO = "1890";
+  // Si falla uno (tope del día, sin conexión), se avisa una vez y no se insiste con el resto.
+  let sinNombres = false;
+  const ponerNombre = async (p) => { const tarea = nombrar(p); ver(); try { await tarea; guardar(); } catch (e) { if (!sinNombres) avisar(e.message, true); sinNombres = true; } ver(); };
   const vacios = (k) => F.productos.filter((p) => (k === "precio" ? !(Number(p.precio) > 0) : !p[k]?.trim()));
   const completar = () => {
-    const precio = Number(todos.precio) > 0 ? todos.precio : EJEMPLO, sinPrecio = vacios("precio"), nombre = todos.nombre.trim(), talles = todos.talles.trim();
+    const precio = Number(todos.precio) > 0 ? todos.precio : "", sinPrecio = vacios("precio"), nombre = todos.nombre.trim(), talles = todos.talles.trim();
     let n = sinPrecio.length;
-    for (const p of sinPrecio) p.precio = precio;
     if (nombre) { const faltan = vacios("nombre"); n += faltan.length; for (const p of faltan) p.nombre = `${nombre} ${F.productos.indexOf(p) + 1}`; }
     if (talles) { const faltan = vacios("talles"); n += faltan.length; for (const p of faltan) p.talles = talles; }
+    // Al final, porque el precio de ejemplo sale del nombre.
+    for (const p of sinPrecio) { p.precio = precio || String(precioEjemplo(p, F.productos.indexOf(p))); p.ejemplo = !precio; }
     guardar(); ver();
-    avisar(!n ? "No había nada vacío" : sinPrecio.length ? `Listo: ${sinPrecio.length} con $ ${Number(precio).toLocaleString("es-UY")}` : "Listo, vacíos completados");
+    avisar(!n ? "No había nada vacío" : sinPrecio.length ? `Listo: ${sinPrecio.length} ${precio ? `con $ ${Number(precio).toLocaleString("es-UY")}` : "con precio de ejemplo"}` : "Listo, vacíos completados");
   };
   const paraTodos = (t, k, extra) => el("label", { className: "campo" }, el("span", { textContent: t }), el("input", { autocomplete: "off", ...extra, attr: { "aria-label": `${t} para todos` }, on: { input: (e) => { if (k === "precio") e.target.value = e.target.value.replace(/\D/g, ""); todos[k] = e.target.value; } } }));
-  const masivo = el("div", { className: "masivo" }, paraTodos("Nombre", "nombre", { maxLength: 40, placeholder: "Ej.: Championes" }), paraTodos("Precio", "precio", { inputMode: "numeric", maxLength: 7, placeholder: "Ej.: 1890" }), paraTodos("Talles", "talles", { placeholder: "Ej.: 38, 39, 40" }), boton("Completar los vacíos", completar), el("p", { className: "ayuda", textContent: "No cambia lo que ya cargaste. Sin precio escrito, pone $ 1.890 de ejemplo." }));
+  const masivo = el("div", { className: "masivo" }, paraTodos("Nombre", "nombre", { maxLength: 40, placeholder: "Ej.: Championes" }), paraTodos("Precio", "precio", { inputMode: "numeric", maxLength: 7, placeholder: "Ej.: 1890" }), paraTodos("Talles", "talles", { placeholder: "Ej.: 38, 39, 40" }), boton("Completar los vacíos", completar), el("p", { className: "ayuda", textContent: "No cambia lo que ya cargaste. Sin precio escrito, pone uno de ejemplo según el producto, y la tienda lo aclara." }));
   const masivoFila = el("div", { className: "bloque" }, el("h2", { textContent: "Para todos a la vez" }), masivo);
   const faltaFondo = tecla("recortar", "", async () => {
     const lista = F.productos.filter((p) => !p.original); subiendo += lista.length; alSubir();
     for (const p of lista) { try { await quitarFondo(p); guardar(); } catch (e) { avisar(e.message, true); } subiendo--; alSubir(); }
   }, "b2");
+  const faltaNombre = tecla("editar", "", () => { sinNombres = false; for (const p of vacios("nombre")) ponerNombre(p); }, "b2");
   function ver() {
     const n = F.productos.length;
+    const anonimos = vacios("nombre").filter((p) => !nombrando.has(p));
+    faltaNombre.hidden = !anonimos.length || subiendo > 0; $("span", faltaNombre).textContent = `Poner nombre desde la foto a ${anonimos.length}`;
     cuenta.textContent = n ? `${n} de 24. Los 4 primeros van en grande. Tocá uno para editarlo.` : esProbador() ? "Entre 8 y 12 queda mejor, con partes de arriba y de abajo. El fondo se quita al subirlas: revisá cada una." : "Entre 6 y 12 queda mejor. Ropa: la foto normal. Championes y bolsos: también podés subirlos sin fondo.";
     masivoFila.hidden = !n;
     const conFondo = esProbador() ? F.productos.filter((p) => !p.original) : [];
     faltaFondo.hidden = !conFondo.length || subiendo > 0; $("span", faltaFondo).textContent = `Quitar el fondo a ${conFondo.length === 1 ? "1 foto" : `${conFondo.length} fotos`}`;
-    grilla.replaceChildren(...F.productos.map((p, i) => el("button", { type: "button", className: `ficha ${p.sinFondo ? "suelta" : ""}`, on: { click: () => editar(i) } }, el("img", { src: src(p.foto), alt: `Producto ${i + 1}`, loading: "lazy" }), i < 4 && el("i", { className: "orden", textContent: i + 1 }), el("span", {}, el("b", { textContent: p.nombre || `Producto ${i + 1}` }), Number(p.precio) > 0 ? el("small", { textContent: `$ ${Number(p.precio).toLocaleString("es-UY")}${esProbador() ? ` · ${TIPOS[zonaDe(p)]}` : ""}` }) : el("small", { className: "falta", textContent: "Falta el precio" })))),
+    grilla.replaceChildren(...F.productos.map((p, i) => el("button", { type: "button", className: `ficha ${p.sinFondo ? "suelta" : ""}`, on: { click: () => editar(i) } }, el("img", { src: src(p.foto), alt: `Producto ${i + 1}`, loading: "lazy" }), i < 4 && el("i", { className: "orden", textContent: i + 1 }), el("span", {}, el("b", { textContent: p.nombre || (nombrando.has(p) ? "Mirando la foto…" : `Producto ${i + 1}`) }), Number(p.precio) > 0 ? el("small", { textContent: `$ ${Number(p.precio).toLocaleString("es-UY")}${p.ejemplo ? " · ejemplo" : ""}${esProbador() ? ` · ${TIPOS[zonaDe(p)]}` : ""}` }) : el("small", { className: "falta", textContent: "Falta el precio" })))),
       ...Array.from({ length: subiendo }, () => el("i", { className: "ficha hueso" })), n + subiendo < 24 ? elegirFotos("mas", n ? "Agregar" : "Subir fotos", true, agregar, `sumar ${n || subiendo ? "" : "sola"}`) : "");
   }
   function editar(i) {
@@ -435,8 +457,21 @@ function productos(sentido) {
     const elegir = (titulo, opciones, valor, poner) => { const f = el("fieldset", { className: "estados" }, el("legend", { textContent: titulo }), ...Object.entries(opciones).map(([k, t]) => el("button", { type: "button", textContent: t, attr: { "aria-pressed": String(valor() === k) }, on: { click: () => { poner(k); guardar(); marcar(); ver(); } } }))); const marcar = () => Object.keys(opciones).forEach((k, j) => f.querySelectorAll("button")[j].setAttribute("aria-pressed", String(valor() === k))); return Object.assign(f, { marcar }); };
     const tipo = elegir("Qué es", TIPOS, () => zonaDe(p), (k) => { p.zona = k; }), quien = elegir("Para quién", { mh: "Los dos", m: "Mujer", h: "Hombre" }, () => p.genero || "mh", (k) => { p.genero = k; });
     mirar();
+    const cNombre = campo(p, "Nombre", "nombre", { maxLength: 50, placeholder: `Producto ${i + 1}` }, "", () => { tipo.marcar(); ver(); });
+    const cPrecio = campo(p, "Precio", "precio", { type: "number", inputMode: "numeric", min: 1 }, "", () => { p.ejemplo = false; ver(); }), cTalles = campo(p, "Talles", "talles", { placeholder: "S, M, L" }, "", ver);
+    nombrando.get(p)?.then(() => { const e = $("input", cNombre); if (!e.value) { e.value = p.nombre; tipo.marcar(); } }).catch(() => {});
+    let espera;
+    const leido = el("small", { textContent: "Completa el precio y los talles con lo que diga la publicación." });
+    const pegado = el("label", { className: "campo" }, el("span", { textContent: "Texto de Instagram" }), el("textarea", { rows: 2, placeholder: "Pegalo acá", on: { input: (e) => { clearTimeout(espera); const t = e.target.value; if (t.trim()) espera = setTimeout(async () => {
+      try {
+        const r = await api("texto", { method: "POST", body: t });
+        if (r.precio) { p.precio = $("input", cPrecio).value = String(r.precio); p.ejemplo = false; }
+        if (r.talles) p.talles = $("input", cTalles).value = r.talles;
+        guardar(); ver(); leido.textContent = `${r.precio ? `Precio: $ ${r.precio.toLocaleString("es-UY")}.` : "Ese texto no tiene un precio claro: escribilo a mano."}${r.talles ? ` Talles: ${r.talles}.` : ""}`;
+      } catch (x) { avisar(x.message, true); }
+    }, 350); } } }), leido);
     const otro = (n) => { h.close(); h.remove(); editar(n); };
-    const h = hoja("editar", foto, fondo, campo(p, "Nombre", "nombre", { maxLength: 50, placeholder: `Producto ${i + 1}` }, "", () => { tipo.marcar(); ver(); }), tipo, esProbador() && el("p", { className: "ayuda", textContent: "¿Dos prendas en una foto? Dejala como conjunto, o subila dos veces y recortá una en cada una." }), esProbador() && quien, el("div", { className: "par" }, campo(p, "Precio", "precio", { type: "number", inputMode: "numeric", min: 1 }, "", ver), campo(p, "Talles", "talles", { placeholder: "S, M, L" }, "", ver)),
+    const h = hoja("editar", foto, fondo, cNombre, tipo, esProbador() && el("p", { className: "ayuda", textContent: "¿Dos prendas en una foto? Dejala como conjunto, o subila dos veces y recortá una en cada una." }), esProbador() && quien, pegado, el("div", { className: "par" }, cPrecio, cTalles),
       el("div", { className: "tres" }, tecla("recortar", "Recortar", async () => { if (await recortarProducto(p)) mirar(); }), i > 0 && tecla("primero", "Al principio", () => { F.productos.splice(i, 1); F.productos.unshift(p); guardar(); ver(); h.close(); }), tecla("borrar", "Quitar", () => { F.productos.splice(i, 1); guardar(); ver(); h.close(); }, "rojo")),
       i < F.productos.length - 1 ? el("div", { className: "par" }, boton("Listo", () => h.close()), boton("Siguiente", () => otro(i + 1), "b1")) : boton("Listo", () => h.close(), "b1"));
   }
@@ -459,15 +494,17 @@ function productos(sentido) {
     if (F.productos.length < 3) return avisar("Subí al menos 3 fotos de productos.", true);
     const sin = F.productos.findIndex((p) => !(Number(p.precio) > 0));
     if (sin >= 0) { avisar("Faltan precios. Tocá «Completar los vacíos».", true); return masivoFila.scrollIntoView({ block: "center", behavior: quieto.matches ? "auto" : "smooth" }); }
-    crear.disabled = true; decir("Guardando…");
+    crear.disabled = true;
     try {
+      if (nombrando.size) { decir("Poniendo nombres…"); await Promise.allSettled([...nombrando.values()]); }
+      decir("Guardando…");
       const og = await imagenLink();
       const r = await api("demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...F, og, datos: F.datos.split(","), productos: F.productos.map((p) => ({ ...p, zona: zonaDe(p) })) }) });
       const hecha = F, nueva = !F.slug; tirar(); salir(() => creada(r, hecha, nueva));
     } catch (e) { avisar(e.message, true); crear.disabled = false; decir(F.slug ? "Guardar cambios" : "Crear demo"); }
   }
   alSubir = () => { crear.disabled = subiendo > 0; decir(subiendo ? `Subiendo ${subiendo} ${subiendo === 1 ? "foto" : "fotos"}…` : F.slug ? "Guardar cambios" : "Crear demo"); ver(); };
-  alSubir(); marco(sentido, 3, "Los productos", crear, cuenta, faltaFondo, grilla, masivoFila);
+  alSubir(); marco(sentido, 3, "Los productos", crear, cuenta, faltaFondo, faltaNombre, grilla, masivoFila);
 }
 function creada({ link }, hecha, nueva) {
   memoria = null; navigator.vibrate?.([15, 60, 25]);
