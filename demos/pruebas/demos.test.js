@@ -96,6 +96,8 @@ test("portada con frase: guarda título, texto y rubro, y escapa lo escrito", ()
   const base = { id, nombre: "Nina", productos: [1, 2, 3].map((n) => ({ foto: foto(n), precio: 100 })) };
   const { demo } = limpiar({ ...base, titulo: "Tu <b>estilo</b>", frase: "x".repeat(200), rubro: "calzado" });
   assert.equal(demo.rubro, "calzado");
+  assert.equal(limpiar({ ...base, video: "deporte" }).demo.video, "deporte");
+  assert.equal(limpiar({ ...base, video: "../x" }).demo.video, "");
   assert.equal(demo.frase.length, 160);
   const html = tiendaHtml({ ...demo, slug: "nina" }, "https://o", "https://v");
   assert.ok(html.includes('class="hero lema"') && html.includes("Lo nuevo de Nina") && !html.includes("<b>estilo"));

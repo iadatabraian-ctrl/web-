@@ -189,13 +189,15 @@ const RUBROS = {
   perfumes: ["Perfumería", 6, [["Que te recuerden.", "Perfumes para todos los días y para momentos especiales. Elegí el tuyo en {t}."], ["Encontrá tu aroma.", "Frescos, dulces o intensos: mirá las opciones de {t} y elegí desde el celular."], ["Tu perfume dice quién sos.", "Para vos o para regalar. Elegí el aroma y el tamaño en {t}."]]],
   infantil: ["Niños", 3, [["Listos para jugar.", "Ropa cómoda para correr, ensuciarse y volver a empezar. Elegí el talle desde el celular."], ["Crecen rápido. Que sea con estilo.", "Lo nuevo de {t}, ordenado por talle para encontrarlo en un minuto."], ["Su ropa favorita está acá.", "Prendas para la escuela, el cumpleaños y el fin de semana. Elegilas en {t}."]]],
 };
+/** Videos de portada (videos/LEEME.md), solo para el modelo Clásica. El primer cuadro queda como foto de portada, para el link y la vista previa. */
+const VIDEOS = { mujer: "mujer", noche: "mujer", deportivo: "deporte", calzado: "deporte", hombre: "deporte" };
 const conNombre = (x) => x.replaceAll("{t}", F.nombre.trim() || "la tienda");
 const igualTexto = ([a, b]) => F.titulo === a && F.frase === conNombre(b);
 function ponerTexto([a, b]) { F.titulo = a; F.frase = conNombre(b); F.propio = false; guardar(); }
 /** Cada tienda arranca en una foto distinta de su rubro, para que las demos no salgan todas iguales. */
 const sugeridas = (k) => { const n = RUBROS[k][1], d = parseInt(F.id.slice(0, 4), 16); return Array.from({ length: n }, (_, i) => `${k}-${((i + d) % n) + 1}`); };
 async function imagenDe(nombre) {
-  const i = new Image(); i.crossOrigin = "anonymous"; i.src = `${BASE}portadas/${nombre}.webp`;
+  const i = new Image(); i.crossOrigin = "anonymous"; i.src = `${BASE}${nombre}.webp`;
   try { await i.decode(); return await createImageBitmap(i); } catch { throw new Error("No se pudo abrir esa foto. Revisá tu conexión y probá de nuevo."); }
 }
 
@@ -351,31 +353,32 @@ function portada(sentido) {
   const propios = el("details", {});
   const pintarFoto = () => { v.pintar(); if (F.portada) { punto.style.left = `${F.foco[0]}%`; punto.style.top = `${F.foco[1] * (F.titulo ? 0.68 : 1)}%`; v.append(punto); } };
   v.addEventListener("click", (e) => { if (!F.portada) return; const m = $("img", v).getBoundingClientRect(), pct = (x) => Math.min(100, Math.max(0, Math.round(x * 100))); F.foco = [pct((e.clientX - m.left) / m.width), pct((e.clientY - m.top) / m.height)]; guardar(); pintarFoto(); });
-  const poner = (f) => { F.portada = f; F.foco = [50, 30]; F.sugerida = ""; ver(); };
+  const poner = (f) => { F.portada = f; F.video = ""; F.foco = [50, 30]; F.sugerida = ""; ver(); };
   let turno = 0;
   /** Copia la foto sugerida a la tienda. Si se tocan varias seguidas, queda la última. */
-  async function elegir(nombre) {
+  async function elegir(nombre, video = "") {
     const de = F, yo = ++turno; subiendo++; alSubir(); F.sugerida = nombre; verFotos();
     try {
-      const f = await subir(await achicar(await imagenDe(nombre), null, 1080, 2400));
-      if (yo === turno && F === de) { F.portada = f; F.foco = [50, 25]; }
+      const f = await subir(await achicar(await imagenDe(video ? `videos/${video}` : `portadas/${nombre}`), null, 1080, 2400));
+      if (yo === turno && F === de) { F.portada = f; F.video = video; F.foco = [50, 25]; }
     } catch (e) { if (yo === turno && F === de) F.sugerida = ""; avisar(e.message, true); }
     subiendo--; if (F !== de) return; guardar(); if (yo === turno) ver(); alSubir();
   }
   const verRubros = () => rubros.replaceChildren(...Object.entries(RUBROS).map(([k, [nombre]]) => el("button", { type: "button", textContent: nombre, attr: { "aria-pressed": F.rubro === k }, on: { click: () => { F.rubro = k; if (!F.propio) ponerTexto(RUBROS[k][2][0]); guardar(); ver(); } } })));
-  const verFotos = () => fotos.replaceChildren(...sugeridas(F.rubro).map((n, i) => el("button", { type: "button", attr: { "aria-pressed": F.sugerida === n, "aria-label": `Foto ${i + 1} de ${RUBROS[F.rubro][0]}` }, on: { click: () => elegir(n) } }, el("img", { src: `${BASE}portadas/${n}-m.webp`, alt: "", loading: "lazy" }))));
+  const filmada = () => (F.modelo !== "probador" && VIDEOS[F.rubro]) || "";
+  const verFotos = () => fotos.replaceChildren(...(filmada() ? [el("button", { type: "button", className: "video", attr: { "aria-pressed": F.sugerida === `video-${filmada()}`, "aria-label": `Video de ${RUBROS[F.rubro][0]}` }, on: { click: () => elegir(`video-${filmada()}`, filmada()) } }, el("img", { src: `${BASE}videos/${filmada()}-m.webp`, alt: "" }), el("span", { textContent: "Video" }))] : []), ...sugeridas(F.rubro).map((n, i) => el("button", { type: "button", attr: { "aria-pressed": F.sugerida === n, "aria-label": `Foto ${i + 1} de ${RUBROS[F.rubro][0]}` }, on: { click: () => elegir(n) } }, el("img", { src: `${BASE}portadas/${n}-m.webp`, alt: "", loading: "lazy" }))));
   const verTextos = () => textos.replaceChildren(...RUBROS[F.rubro][2].map((x) => el("button", { type: "button", attr: { "aria-pressed": igualTexto(x) }, on: { click: () => { ponerTexto(x); ver(); } } }, el("b", { textContent: x[0] }), el("span", { textContent: conNombre(x[1]) }))));
   const escrito = () => { F.propio = true; guardar(); pintarFoto(); verTextos(); };
   const ver = () => {
     pintarFoto(); verRubros(); verFotos(); verTextos();
-    pie.replaceChildren(...[elegirFotos("foto", "Subir foto", false, (a) => { turno++; cargar(a, poner, [1440, 2400]); }), F.portada && tecla("recortar", "Recortar", async () => { await recorteDe(F.portada, (f) => { F.portada = f; }, 1440); ver(); }, "b2")].filter(Boolean));
+    pie.replaceChildren(...[elegirFotos("foto", "Subir foto", false, (a) => { turno++; cargar(a, poner, [1440, 2400]); }), F.portada && !F.video && tecla("recortar", "Recortar", async () => { await recorteDe(F.portada, (f) => { F.portada = f; }, 1440); ver(); }, "b2")].filter(Boolean));
     if (!propios.contains(document.activeElement)) { const abierto = propios.open; propios.replaceChildren(el("summary", {}, "Escribir otro texto", icono("sigue")), campo(F, "Título", "titulo", { maxLength: 40 }, "", escrito), campo(F, "Texto", "frase", { maxLength: 160 }, "", escrito)); propios.open = abierto; }
   };
   alSubir = () => { sigue.disabled = subiendo > 0; $("span", sigue).textContent = subiendo ? "Preparando la foto…" : "Seguir con los productos"; };
   // El nombre pudo cambiar en el paso anterior: el texto sugerido se vuelve a armar.
   if (!F.propio) ponerTexto(RUBROS[F.rubro][2].find(([a]) => a === F.titulo) ?? RUBROS[F.rubro][2][0]);
   ver(); alSubir();
-  marco(sentido, 2, "La portada", sigue, v, rubros, el("section", {}, el("h2", { textContent: "Fotos sugeridas" }), el("p", { className: "ayuda", textContent: "Tocá una para usarla. Si la tienda tiene una buena foto con una persona, subí esa." }), fotos), pie, el("section", {}, el("h2", { textContent: "Texto" }), textos, propios));
+  marco(sentido, 2, "La portada", sigue, v, rubros, el("section", {}, el("h2", { textContent: filmada() ? "Video y fotos sugeridas" : "Fotos sugeridas" }), el("p", { className: "ayuda", textContent: "Tocá una para usarla. Si la tienda tiene una buena foto con una persona, subí esa." }), fotos), pie, el("section", {}, el("h2", { textContent: "Texto" }), textos, propios));
   if (!F.portada) elegir(sugeridas(F.rubro)[0]);
 }
 

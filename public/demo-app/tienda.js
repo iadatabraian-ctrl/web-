@@ -108,7 +108,7 @@ function pintarListo(n) {
 const rutaPanel = `${location.pathname.replace(/\/$/, "")}/panel`;
 document.querySelectorAll("[data-panel]").forEach((a) => { a.href = rutaPanel; });
 document.addEventListener("click", (e) => {
-  const v = e.target.closest("[data-ver]"); if (v) return verProducto(v.dataset.ver);
+  const v = e.target.closest("[data-ver]"); if (v) return abrirDesde(v);
   if (e.target.closest("[data-abrir]")) return verCarrito();
   if (e.target.closest("[data-cerrar]")) return e.target.closest("dialog").close();
   if (e.target.tagName === "DIALOG") { const r = e.target.getBoundingClientRect(); if (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right || e.clientY > r.bottom) e.target.close(); }
@@ -116,37 +116,95 @@ document.addEventListener("click", (e) => {
 addEventListener("pageshow", () => { cambios = leer("cambios", {}); pintarPrecios(); });
 pintarPrecios(); contar();
 
-// Destacados: pasan solos, de a uno, y también con el dedo. La foto llega girando y se acomoda.
+// Destacados: un escenario de una pantalla. El dedo (o el reloj) mueve la pista transparente y su posición dirige todo:
+// el color del producto que entra se abre en círculo, su nombre sube letra por letra detrás y la foto cruza girando por delante.
 const TRAZO = (d) => `<svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="${d}"/></svg>`, PAUSA = TRAZO("M9 6v12M15 6v12"), SEGUIR = TRAZO("M8 5l11 7-11 7z");
+const limitar = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), suave = (x) => 1 - (1 - limitar(x)) ** 3;
+/** Tono del fondo: baja la luz hasta que el texto blanco se lea bien encima (los verdes y amarillos son los que más brillan). */
+function fondoDe(h, s, l) {
+  for (;; l--) {
+    const a = (s / 100) * Math.min(l, 100 - l) / 100, f = (n) => { const k = (n + h / 30) % 12, v = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    if (l < 12 || 0.2126 * f(0) + 0.7152 * f(8) + 0.0722 * f(4) < 0.25) return `hsl(${h} ${s}% ${l}%)`;
+  }
+}
+/** Matiz del producto, solo en fotos sin fondo. Si es blanco, negro o gris no hay matiz y queda el color de la marca. */
+async function matizDe(url) {
+  const i = new Image(); i.crossOrigin = "anonymous"; i.src = url; await i.decode();
+  const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = c.height = 48; x.drawImage(i, 0, 0, 48, 48);
+  const p = x.getImageData(0, 0, 48, 48).data, h = new Array(36).fill(0); let vistos = 0;
+  for (let k = 0; k < p.length; k += 4) {
+    if (p[k + 3] < 200) continue; vistos++;
+    const [r, g, b] = [p[k], p[k + 1], p[k + 2]], M = Math.max(r, g, b), d = M - Math.min(r, g, b); if (M < 50 || d / M < 0.4) continue;
+    const m = M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; h[Math.floor(m * 6) % 36] += d / 255;
+  }
+  const mejor = h.indexOf(Math.max(...h)); return h[mejor] > vistos * 0.05 ? mejor * 10 + 5 : null;
+}
 function destacados() {
-  const pista = $(".pista"), pausa = $(".pausa"), puntos = [...document.querySelectorAll(".puntos i")], n = puntos.length, quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (n < 2) { $(".mando").hidden = true; return; }
-  let reloj, visible = false, parado = quieto, cuadro = 0;
-  if (!quieto) { // el primero se repite al final, así la vuelta no retrocede
-    const copia = pista.firstElementChild.cloneNode(true); copia.inert = true; pista.append(copia);
+  const zona = $(".pasarela"), escena = $(".escena"), pista = $(".pista"), pausa = $(".mando .pausa"), puntos = [...document.querySelectorAll(".puntos i")], n = puntos.length, quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let reloj, visible = false, parado = quieto, cuadro = 0, viaje = 0;
+  escena.querySelectorAll(".gigante span").forEach((w) => w.replaceChildren(...[...w.textContent].map((l) => el("i", { textContent: l }))));
+  if (n > 1 && !quieto) { // el primero se repite al final, así la vuelta no retrocede
+    const capas = escena.querySelectorAll(".capa"), copia = pista.firstElementChild.cloneNode(true); copia.inert = true;
+    capas[n - 1].after(capas[0].cloneNode(true)); escena.append($(".vuelo").cloneNode(true)); pista.append(copia);
     pausa.hidden = false; pausa.innerHTML = PAUSA;
   }
-  const paneles = [...pista.children].map((e, i) => ({ e, foto: $(".panel-foto", e), nombre: $(".gigante", e), base: i % 2 ? 2.5 : -2.5, fuerza: $(".suelta", e) ? 26 : 10 }));
+  $(".mando").hidden = n < 2;
+  const capas = [...escena.querySelectorAll(".capa")].map((e) => ({ e, letras: [...e.querySelectorAll("i")], ficha: $(".ficha", e) }));
+  const vuelos = [...escena.querySelectorAll(".vuelo")].map((e) => ({ e, giro: e.classList.contains("suelta") ? 1 : 0.22 }));
+  D.productos.slice(0, n).forEach((p, i) => { if (p.sinFondo) matizDe(D.base + p.foto).then((m) => { if (m !== null) [i, ...(i ? [] : [n])].forEach((k) => { if (capas[k]) { capas[k].e.classList.add("propio"); capas[k].e.style.setProperty("--a", fondoDe(m, 80, 46)); capas[k].e.style.setProperty("--b", fondoDe(m, 82, 22)); } }); }).catch(() => {}); });
   const pintar = () => {
-    cuadro = 0; const w = pista.clientWidth;
-    if (!quieto && pista.scrollLeft >= n * w - 1) pista.scrollTo({ left: 0, behavior: "instant" });
-    const x = pista.scrollLeft / w;
+    cuadro = 0; const w = pista.clientWidth, r = zona.getBoundingClientRect(), alto = innerHeight;
+    if (!quieto && n > 1 && pista.scrollLeft >= n * w - 1) pista.scrollLeft = 0;
+    const x = quieto ? Math.round(pista.scrollLeft / w) : pista.scrollLeft / w, llega = quieto ? 0 : limitar(r.top / alto, 0, 1), sale = quieto ? 0 : limitar(-r.top / alto, 0, 1);
     puntos.forEach((p, i) => p.classList.toggle("va", i === Math.round(x) % n));
-    if (!quieto) paneles.forEach(({ foto, nombre, base, fuerza }, i) => {
-      const d = Math.max(-1, Math.min(1, i - x));
-      foto.style.transform = `translate3d(${(d * 16).toFixed(2)}%,0,0) rotate(${(base + d * fuerza).toFixed(2)}deg) scale(${(1 - Math.abs(d) * 0.16).toFixed(3)})`;
-      nombre.style.transform = `translate3d(${(d * 42).toFixed(2)}%,0,0)`;
+    capas.forEach(({ e, letras, ficha }, i) => {
+      const p = i ? limitar(x - i + 1) : 1; e.style.visibility = p > 0 && x < i + 1 ? "" : "hidden"; if (p <= 0 || x >= i + 1) return;
+      e.style.clipPath = p < 1 ? `circle(${(p * 128).toFixed(1)}% at 88% 58%)` : "";
+      const t = i ? p : 1 - llega * 1.25; letras.forEach((l, j) => { l.style.transform = `translate3d(0,${((1 - suave(t * 1.9 - 0.45 - j * 0.045)) * 115).toFixed(1)}%,0)`; });
+      ficha.style.opacity = limitar(t * 3 - 2);
+    });
+    vuelos.forEach(({ e, giro }, i) => {
+      const d = i - x; e.style.visibility = Math.abs(d) < 1 ? "" : "hidden"; if (Math.abs(d) >= 1) return;
+      const a = Math.abs(d), v = d > 0 ? 1 : 0.62;
+      e.style.transform = `translate3d(${(d * 104).toFixed(2)}cqw,${((d > 0 ? a * 9 : -a * 20) + llega * 26 - sale * 12).toFixed(2)}svh,0) rotate(${(giro * (-14 + d * 95 * v - llega * 75 + sale * 34)).toFixed(2)}deg) scale(${(1 + (d > 0 ? a * 0.55 : -a * 0.5) - llega * 0.25).toFixed(4)})`;
     });
   };
-  const seguir = (espera = 3600) => { clearTimeout(reloj); if (visible && !parado) reloj = setTimeout(() => { pista.scrollTo({ left: (Math.round(pista.scrollLeft / pista.clientWidth) + 1) * pista.clientWidth, behavior: "smooth" }); seguir(); }, espera); };
-  pista.addEventListener("scroll", () => { cuadro ||= requestAnimationFrame(pintar); }, { passive: true });
-  pista.addEventListener("pointerdown", () => clearTimeout(reloj)); // si lo mueve la persona, espera más antes de seguir
+  const mover = () => { cuadro ||= requestAnimationFrame(pintar); };
+  const frenar = () => { clearTimeout(reloj); if (viaje) { cancelAnimationFrame(viaje); viaje = 0; pista.style.scrollSnapType = ""; } };
+  function avanzar() { // más lento que un desplazamiento del navegador, para que se vea el giro
+    const a = pista.scrollLeft, w = pista.clientWidth, b = (Math.round(a / w) + 1) * w, t0 = performance.now(); pista.style.scrollSnapType = "none";
+    const paso = (t) => { const k = limitar((t - t0) / 1150); pista.scrollLeft = a + (b - a) * (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2); if (k < 1) viaje = requestAnimationFrame(paso); else { viaje = 0; pista.style.scrollSnapType = ""; seguir(); } };
+    viaje = requestAnimationFrame(paso);
+  }
+  const seguir = (espera = 3400) => { clearTimeout(reloj); if (visible && !parado && n > 1) reloj = setTimeout(avanzar, espera); };
+  pista.addEventListener("scroll", mover, { passive: true }); addEventListener("resize", mover);
+  pista.addEventListener("pointerdown", frenar); // si lo mueve la persona, espera más antes de seguir
   for (const ev of ["pointerup", "pointercancel", "touchend"]) pista.addEventListener(ev, () => seguir(7000), { passive: true });
-  pausa.addEventListener("click", () => { parado = !parado; pausa.innerHTML = parado ? SEGUIR : PAUSA; pausa.setAttribute("aria-label", parado ? "Seguir" : "Pausar"); seguir(900); });
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; seguir(); }, { threshold: 0.5 }).observe(pista);
-  addEventListener("resize", pintar); pintar();
+  pausa.addEventListener("click", () => { parado = !parado; frenar(); if (parado) pista.scrollTo({ left: Math.round(pista.scrollLeft / pista.clientWidth) * pista.clientWidth }); pausa.innerHTML = parado ? SEGUIR : PAUSA; pausa.setAttribute("aria-label", parado ? "Seguir" : "Pausar"); seguir(700); });
+  new IntersectionObserver(([e]) => { removeEventListener("scroll", mover); if (e.isIntersecting) addEventListener("scroll", mover, { passive: true }); mover(); }, { rootMargin: "20% 0px" }).observe(zona);
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) seguir(); else clearTimeout(reloj); }, { threshold: 0.6 }).observe(zona);
+  pintar();
 }
 destacados();
+
+/** Video de portada: arranca si el teléfono no pide ahorrar datos ni reducir movimiento, y frena cuando no se ve. */
+function filmar() {
+  const video = $("video.hero-foto"), b = $(".pausa-video"); if (!video) return;
+  let parado = navigator.connection?.saveData === true || matchMedia("(prefers-reduced-motion: reduce)").matches, visible = false;
+  const ver = () => { if (visible && !parado) video.play().catch(() => {}); else video.pause(); b.innerHTML = parado ? SEGUIR : PAUSA; b.setAttribute("aria-label", parado ? "Reproducir video" : "Pausar video"); };
+  b.hidden = false; b.addEventListener("click", () => { parado = !parado; ver(); });
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; ver(); }, { threshold: 0.15 }).observe(video);
+}
+filmar();
+
+/** La foto que se toca viaja hasta la ficha del producto. */
+function abrirDesde(b) {
+  const foto = b.closest(".pista") ? [...document.querySelectorAll(".vuelo")].filter((v) => v.style.visibility !== "hidden").at(0)?.firstElementChild : $("img", b), abrir = () => verProducto(b.dataset.ver);
+  if (!foto || !document.startViewTransition || $("dialog[open]") || matchMedia("(prefers-reduced-motion: reduce)").matches) return abrir();
+  foto.style.viewTransitionName = "producto"; document.documentElement.classList.add("viaja");
+  const t = document.startViewTransition(() => { foto.style.viewTransitionName = ""; abrir(); $("#p-foto").style.viewTransitionName = "producto"; return $("#p-foto").decode().catch(() => {}); });
+  t.ready.catch(() => {}); t.finished.finally(() => { $("#p-foto").style.viewTransitionName = ""; document.documentElement.classList.remove("viaja"); });
+}
 
 // Colección: primero 6 productos, el resto con un toque. Los filtros muestran todos los de ese tipo.
 const TOPE = 6, items = [...document.querySelectorAll(".grilla li")], mas = $(".mas");

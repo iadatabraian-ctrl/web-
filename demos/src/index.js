@@ -19,7 +19,7 @@ const paginaHtml = (activos) => (cuerpo, origen, status = 200, privada = false) 
       ...FIJAS,
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": privada ? "no-store" : "public, max-age=0, must-revalidate",
-      "Content-Security-Policy": `default-src 'none'; script-src ${activos}/; style-src ${activos}/ 'unsafe-inline'; font-src ${activos}/; img-src ${origen} ${activos}/ data: blob:; manifest-src ${activos}/; connect-src ${origen}; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
+      "Content-Security-Policy": `default-src 'none'; script-src ${activos}/; style-src ${activos}/ 'unsafe-inline'; font-src ${activos}/; img-src ${origen} ${activos}/ data: blob:; media-src ${activos}/; manifest-src ${activos}/; connect-src ${origen}; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
     },
   });
 const datos = (v, status = 200) => Response.json(v, { status, headers: { ...FIJAS, "Cache-Control": "no-store" } });
@@ -193,7 +193,7 @@ const servicio = {
     if (ruta.startsWith("/f/")) {
       const o = /^\/f\/[a-f0-9]{16}\/[a-f0-9]{12}\.(webp|jpg)$/.test(ruta) && (await env.R2.get(ruta.slice(1)));
       if (!o) return new Response("No existe", { status: 404 });
-      return new Response(o.body, { headers: { ...FIJAS, "Content-Type": o.httpMetadata.contentType, "Cache-Control": "public, max-age=1296000, immutable", ETag: o.httpEtag } });
+      return new Response(o.body, { headers: { ...FIJAS, "Content-Type": o.httpMetadata.contentType, "Cache-Control": "public, max-age=1296000, immutable", "Access-Control-Allow-Origin": "*", ETag: o.httpEtag } });
     }
 
     const m = ruta.match(/^\/d\/([a-z0-9-]+)(\/panel)?\/?$/);

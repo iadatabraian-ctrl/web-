@@ -65,6 +65,8 @@ export function limpiar(x) {
       // Título de portada. Las demos anteriores no tienen: muestran el nombre de la tienda.
       titulo: texto(x.titulo, 40),
       rubro: /^[a-z]{2,12}$/.test(x.rubro) ? x.rubro : "",
+      // Video de portada: nombre de un archivo de demo-app/videos. La foto de portada queda para el panel y las vistas previas.
+      video: /^[a-z]{2,12}$/.test(x.video) ? x.video : "",
       frase: texto(x.frase, 160) || "Lo nuevo ya está en la tienda",
       datos: (Array.isArray(x.datos) ? x.datos : []).map((d) => texto(d, 40)).filter(Boolean).slice(0, 4),
       paleta: Object.hasOwn(PALETAS, x.paleta) ? x.paleta : "bordo",
