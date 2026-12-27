@@ -1,5 +1,6 @@
 import { verificar } from "./access.js";
 import { hacerSlug, idValido, limpiar, nuevoVencimiento, paraBorrar, SITIO, slugLibre, slugValido, vencida } from "./datos.js";
+import { cliente } from "./clientes.js";
 import { cambiar, usuario } from "./prospectos.js";
 import { avisoHtml, gestionHtml, panelHtml, tiendaHtml } from "./paginas.js";
 
@@ -26,6 +27,7 @@ const datos = (v, status = 200) => Response.json(v, { status, headers: { ...FIJA
 const leer = async (env, clave) => (await env.R2.get(clave))?.json() ?? null;
 const demoKey = (slug) => `d/${slug}.json`;
 const CRM = "crm/prospectos.json";
+const CLIENTES = "crm/clientes.json";
 
 async function listar(env, prefix, extra = {}) {
   const todo = [];
@@ -79,6 +81,21 @@ async function api(req, env, url) {
     const ok = await env.R2.put(CRM, JSON.stringify(todos), { httpMetadata: { contentType: "application/json" }, onlyIf: o ? { etagMatches: o.etag } : undefined });
     if (!ok) return datos({ error: "Se guardó otro cambio al mismo tiempo. Probá otra vez." }, 409);
     return datos(todos[cuenta]);
+  }
+
+  if (ruta === "clientes" && req.method === "GET") return datos(Object.values((await leer(env, CLIENTES)) ?? {}));
+
+  if (ruta === "cliente" && req.method === "POST") {
+    const x = await req.json().catch(() => null);
+    const id = String(x?.id ?? "");
+    if (!/^[a-z0-9._-]{1,40}$/.test(id)) return datos({ error: "Cliente no válido." }, 400);
+    const o = await env.R2.get(CLIENTES);
+    const todos = o ? await o.json() : {};
+    todos[id] = cliente(Object.hasOwn(todos, id) ? todos[id] : null, { ...x, id });
+    if (!todos[id].nombre) return datos({ error: "Falta el nombre." }, 400);
+    const ok = await env.R2.put(CLIENTES, JSON.stringify(todos), { httpMetadata: { contentType: "application/json" }, onlyIf: o ? { etagMatches: o.etag } : undefined });
+    if (!ok) return datos({ error: "Se guardó otro cambio al mismo tiempo. Probá otra vez." }, 409);
+    return datos(todos[id]);
   }
 
   if (ruta === "foto" && req.method === "POST") {

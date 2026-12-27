@@ -160,7 +160,7 @@ addEventListener("popstate", () => { const f = alVolver; alVolver = null; if (f)
 function salir(f) { const n = paso(); if (!n) return f(); alVolver = f; history.go(-n); }
 function pintar(sentido) {
   if (paso() && !F) F = borrador();
-  if (!paso() || !F) { if (paso()) history.replaceState({ paso: 0, vista: "demos" }, ""); return history.state?.vista === "demos" ? lista(sentido) : prospectos(sentido); }
+  if (!paso() || !F) { if (paso()) history.replaceState({ paso: 0, vista: "demos" }, ""); return (PANTALLAS()[history.state?.vista] ?? prospectos)(sentido); }
   [tienda, portada, productos][paso() - 1](sentido);
 }
 
@@ -352,11 +352,16 @@ function creada({ link }, hecha, nueva) {
 
 /* ---- Prospectos: cuentas contactadas y sus métricas ---- */
 const ESTADOS = ["Por contactar", "Contactado", "Respondió", "Demo enviada", "Precio enviado", "Cerrado", "Descartado"];
-const enDemos = () => history.state?.vista === "demos";
-/** Prospectos es el inicio; Demos es una subpágina, así el botón atrás vuelve al inicio. */
+/** Prospectos es el inicio; lo demás son subpáginas, así el botón atrás vuelve al inicio. */
+const PANTALLAS = () => ({ clientes, demos: lista });
 function secciones(actual) {
-  const boton_ = (id, texto, f) => el("button", { type: "button", textContent: texto, attr: { "aria-current": id === actual ? "page" : "false" }, on: { click: () => { if (id !== actual) f(); } } });
-  return el("nav", { className: "secciones" }, boton_("prospectos", "Prospectos", () => history.back()), boton_("demos", "Demos", () => { history.pushState({ paso: 0, vista: "demos" }, ""); lista("va"); }));
+  const ir_ = (id) => {
+    if (id === actual) return;
+    if (id === "prospectos") return history.back();
+    history[history.state?.vista ? "replaceState" : "pushState"]({ paso: 0, vista: id }, "");
+    PANTALLAS()[id]("va");
+  };
+  return el("nav", { className: "secciones" }, ...[["prospectos", "Prospectos"], ["clientes", "Clientes"], ["demos", "Demos"]].map(([id, t]) => el("button", { type: "button", textContent: t, attr: { "aria-current": id === actual ? "page" : "false" }, on: { click: () => ir_(id) } })));
 }
 const cerrada = (p) => p.estado === "Cerrado" || p.estado === "Descartado" || p.estado === "Por contactar";
 const teToca = (p) => !cerrada(p) && p.quien === "ellos";
@@ -419,7 +424,7 @@ async function prospectos(sentido) {
   };
   mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos")), instalar, panel, solapas, el("div", { className: "buscar" }, busca, boton_), puestos, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva cuenta", () => nueva(armar), "b1 grande")));
   if (fichas) armar(); else cuerpo.replaceChildren(...[0, 1, 2, 3].map(() => el("i", { className: "cuenta-fila hueso" })));
-  try { fichas = await api("prospectos"); if (!enDemos()) armar(); }
+  try { fichas = await api("prospectos"); if (!history.state?.vista) armar(); }
   catch (e) { if (!fichas) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
 }
 const inicial = (p) => el("i", { className: "inicial", textContent: p.cuenta.replace(/[^a-z0-9]/g, "")[0]?.toUpperCase() ?? "?", attr: { "aria-hidden": "true" } });
@@ -464,6 +469,55 @@ function nueva(armar) {
     catch (err) { avisar(err.message, true); }
   };
   const h = hoja("nueva", el("h2", { textContent: "Nueva cuenta" }), el("form", { className: "ficha-cuerpo", on: { submit: crear } }, el("label", { className: "campo" }, el("span", { textContent: "Usuario o link de Instagram" }), el("input", { autocomplete: "off", autocapitalize: "none", required: true, placeholder: "@tienda", on: { input: (e) => { d.cuenta = e.target.value; } } })), el("button", { type: "submit", className: "b1 grande", textContent: "Sumar a la lista" })));
+}
+
+/* Clientes: lo que ya está funcionando. Una cuenta marcada como Cerrado aparece sola. */
+let clientela = null;
+const deudor = (c) => Math.max((c.total || 0) - (c.cobrado || 0), 0);
+const corta = (f) => new Date(`${f}T12:00:00`).toLocaleDateString("es-UY", { day: "numeric", month: "short", year: "2-digit" }).replace(".", "");
+const enDias = (f) => Math.ceil((new Date(`${f}T12:00:00`) - Date.now()) / DIA);
+async function clientes(sentido) {
+  const panel = el("div", { className: "resumen" }), cuerpo = el("div", { className: "cuentas" });
+  const armar = () => {
+    const suyos = new Set(clientela.map((c) => c.id));
+    const todos = [...clientela, ...(fichas ?? []).filter((p) => p.estado === "Cerrado" && !suyos.has(p.cuenta)).map((p) => ({ id: p.cuenta, nombre: p.cuenta }))];
+    const prox = todos.map((c) => c.renueva).filter(Boolean).sort()[0];
+    const cifra = (t, v) => el("div", {}, el("dd", { textContent: v }), el("dt", { textContent: t }));
+    panel.replaceChildren(el("dl", { className: "dos" }, cifra("Por cobrar", `$${todos.reduce((n, c) => n + deudor(c), 0).toLocaleString("es-UY")}`), cifra("Próxima renovación", prox ? corta(prox) : "Sin fecha")));
+    cuerpo.replaceChildren(...(todos.length ? todos.map((c) => {
+      const marca = deudor(c) ? ["contestar", `Debe $${deudor(c).toLocaleString("es-UY")}`] : c.renueva && enDias(c.renueva) <= 30 ? ["seguir", `Renueva en ${enDias(c.renueva)} días`] : ["", ""];
+      return el("button", { type: "button", className: "cuenta-fila", on: { click: () => fichaCliente(c, armar) } }, inicial({ cuenta: c.nombre.toLowerCase() }), el("span", {}, el("b", { textContent: c.nombre }), el("small", { textContent: [c.persona, c.sitio?.replace("https://", "")].filter(Boolean).join(" · ") })), el("em", { className: marca[0], textContent: marca[1] }));
+    }) : [el("p", { className: "ayuda", textContent: "Todavía no hay clientes. Al marcar una cuenta como Cerrado, aparece acá." })]));
+  };
+  mostrar(sentido, secciones("clientes"), el("div", { className: "cabeza" }, el("h1", {}, "Clientes")), panel, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nuevo cliente", () => fichaCliente({ id: `c-${Date.now().toString(36)}`, nombre: "" }, armar), "b1 grande")));
+  if (clientela) armar(); else cuerpo.replaceChildren(el("i", { className: "cuenta-fila hueso" }));
+  try { [clientela, fichas] = await Promise.all([api("clientes"), api("prospectos")]); if (history.state?.vista === "clientes") armar(); }
+  catch (e) { avisar(e.message, true); }
+}
+function fichaCliente(c, armar) {
+  const cuerpo = el("div", { className: "ficha-cuerpo" });
+  const h = hoja("prospecto", cuerpo);
+  const abrir = (t, href) => href && el("a", { className: "b2", href, target: "_blank", rel: "noopener" }, icono("ver"), t);
+  const pintarCliente = (editar) => {
+    const dato = (t, v) => v && el("div", {}, el("dt", { textContent: t }), el("dd", { textContent: v }));
+    if (!editar) return cuerpo.replaceChildren(...[el("h2", { textContent: c.nombre }),
+      el("div", { className: "toques" }, abrir("Ver tienda", c.sitio), abrir("Su panel", c.panel)),
+      el("dl", { className: "datos" }, ...[dato("Contacto", c.persona), dato("Renovación", c.renueva && corta(c.renueva)), dato("Entrega", c.entrega && corta(c.entrega)), dato("Precio", c.total && `$${c.total.toLocaleString("es-UY")}`), dato("Cobrado", c.total && `$${(c.cobrado || 0).toLocaleString("es-UY")}`)].filter(Boolean)),
+      c.nota && el("p", { className: "ojo-aviso", textContent: c.nota }),
+      c.enlaces?.length && el("div", { className: "enlaces" }, ...c.enlaces.filter(([, u]) => u.startsWith("https://")).map(([t, u]) => abrir(t, u))),
+      boton("Editar datos", () => pintarCliente(true))].filter(Boolean));
+    const campos = [["nombre", "Nombre", "text"], ["persona", "Contacto", "text"], ["sitio", "Link de la tienda", "url"], ["panel", "Link de su panel", "url"], ["renueva", "Renovación", "date"], ["entrega", "Entrega prometida", "date"], ["total", "Precio ($)", "number"], ["cobrado", "Cobrado ($)", "number"], ["nota", "Nota (sin contraseñas)", "text"]];
+    const entradas = campos.map(([k, , type]) => [k, el("input", { type, value: c[k] || "" })]);
+    cuerpo.replaceChildren(el("h2", { textContent: c.nombre || "Nuevo cliente" }), ...campos.map(([, t], i) => el("label", { className: "campo" }, el("span", { textContent: t }), entradas[i][1])),
+      boton("Guardar", async () => {
+        try {
+          const nuevo = await api("cliente", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id, ...Object.fromEntries(entradas.map(([k, e]) => [k, e.value])) }) });
+          c = nuevo; clientela = [...clientela.filter((x) => x.id !== c.id), c]; avisar("Guardado"); armar(); pintarCliente(false);
+        } catch (e) { avisar(e.message, true); }
+      }, "b1 grande"));
+  };
+  pintarCliente(!c.nombre);
+  return h;
 }
 
 document.querySelector("body > header")?.remove();

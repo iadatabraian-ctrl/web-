@@ -1,3 +1,4 @@
+import { cliente } from "../src/clientes.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { verificar } from "../src/access.js";
@@ -64,4 +65,10 @@ test("prospectos: limpia el usuario y registra los cambios de estado", () => {
   assert.deepEqual([cambiar(r, { visto: true }, 4).quien, cambiar({ ...r, visto: true }, { estado: "Cerrado" }, 4).visto], ["yo", false]);
   assert.equal(cambiar(r, { estado: "inventado" }, 4).estado, "Respondió");
   assert.deepEqual([cambiar(r, { seguimiento: true }, 5).quien, cambiar(r, { estado: "Por contactar" }, 6).respondio], ["yo", false]);
+});
+
+test("cliente: limpia links, fechas y montos", () => {
+  const c = cliente(null, { id: "emy", nombre: " EMY ", sitio: "https://emy.com", panel: "javascript:alert(1)", renueva: "25/11", total: "-5", cobrado: "2000" });
+  assert.deepEqual(c, { id: "emy", nombre: "EMY", sitio: "https://emy.com", panel: "", renueva: "", total: 0, cobrado: 2000 });
+  assert.equal(cliente(c, { id: "emy", nota: "x" }).sitio, "https://emy.com");
 });
