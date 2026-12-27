@@ -52,7 +52,7 @@ const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const flecha = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
 const ruta = (id, grande) => D ? D.base + de(id).foto : `/demo-app/probador/img/${id}${grande ? "-g" : ""}.webp`;
 const foto = (p, extra = "") => `<img class="ropa${p.sinFondo ? "" : " con-fondo"}" src="${ruta(p.id)}" alt="" draggable="false" ${extra}>`;
-const tenir = (id) => document.documentElement.style.setProperty("--f", D ? de(id)?.tono || D.fondo : TONOS[id] || "#cdd7d5");
+const tenir = (id) => document.documentElement.style.setProperty("--f", D ? de(id)?.tono || D.fondo : TONOS[id] || "#f3ece4");
 const toque = () => { try { navigator.vibrate?.(8); } catch { /* sin vibración */ } };
 
 const MEMORIA = D ? `probador-${SLUG}` : "probador";
@@ -195,6 +195,40 @@ function portada() {
 /* Sobre la portada la barra va sin fondo y con letra clara. */
 const barra = () => document.body.classList.toggle("en-portada", E.vista === "inicio" && scrollY < ($(".portada")?.offsetHeight ?? 0) - 110);
 addEventListener("scroll", barra, { passive: true });
+/* Los conjuntos se arman solos, uno atrás del otro, mientras la sección está en pantalla.
+   Si una prenda se repite en el conjunto siguiente, se queda en su lugar. */
+const PAUSA = '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>', SEGUIR = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>';
+const ENTRA = { arriba: [-75, -10, -30], abajo: [-80, 9, 24], extra: [70, -14, 36], calzado: [75, 16, -40] };
+let cortar = () => {};
+function desfile() {
+  cortar();
+  const caja = $(".junta"), pausa = $(".pausa");
+  if (!caja || quieto) return;
+  const looks = CONJUNTOS[E.genero].filter((c, i, t) => t.findIndex((x) => x.join() === c.join()) === i), prendas = () => [...caja.querySelectorAll(".ropa:not(.sale)")];
+  let n = 0, reloj, visible = false, parado = false, armado = false;
+  looks.flat().forEach((id) => { new Image().src = ruta(id); });
+  const lejos = (o) => { const [x, y, g] = ENTRA[o.dataset.p]; return `translate(${x}vw,${y}vh) rotate(${g}deg) scale(1.2)`; };
+  const entrar = (l) => l.forEach((o, i) => { const g = ENTRA[o.dataset.p][2]; o.animate([{ transform: lejos(o), easing: "cubic-bezier(.2,.8,.3,1)" }, { transform: `rotate(${g * -0.08}deg) scale(1.03)`, offset: 0.78, easing: "ease-out" }, { transform: "none" }], { duration: 780, delay: i * 130, fill: "backwards" }); });
+  const seguir = () => { clearTimeout(reloj); if (visible && !parado && looks.length > 1) reloj = setTimeout(cambiar, 2900); };
+  function cambiar() {
+    n = (n + 1) % looks.length; const ids = looks[n], nuevas = ids.filter((id) => !prendas().some((o) => o.dataset.i === id));
+    prendas().filter((o) => !ids.includes(o.dataset.i)).forEach((o, i) => { o.classList.add("sale"); o.animate([{ transform: "none" }, { transform: lejos(o) }], { duration: 420, delay: i * 50, easing: "cubic-bezier(.6,0,.9,.4)", fill: "forwards" }).finished.then(() => o.remove(), () => o.remove()); });
+    caja.insertAdjacentHTML("beforeend", nuevas.map((id) => foto(de(id), `data-p="${de(id).zona}" data-i="${id}"`)).join(""));
+    const l = prendas().filter((o) => nuevas.includes(o.dataset.i)); l.forEach((o) => { o.style.visibility = "hidden"; });
+    Promise.all(l.map((o) => o.decode().catch(() => {}))).then(() => setTimeout(() => { l.forEach((o) => { o.style.visibility = ""; }); entrar(l); }, 260));
+    if (!E.puesto) E.n = CONJUNTOS[E.genero].indexOf(ids); // "Combinar prendas" abre el conjunto que se está viendo
+    seguir();
+  }
+  prendas().forEach((o) => { o.style.visibility = "hidden"; });
+  const ojo = new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    if (visible && !armado) { armado = true; prendas().forEach((o) => { o.style.visibility = ""; }); entrar(prendas()); }
+    seguir();
+  }, { threshold: 0.45 });
+  ojo.observe(caja); pausa.hidden = looks.length < 2;
+  pausa.onclick = () => { parado = !parado; pausa.innerHTML = parado ? SEGUIR : PAUSA; pausa.setAttribute("aria-label", parado ? "Seguir" : "Pausar"); seguir(); };
+  cortar = () => { clearTimeout(reloj); ojo.disconnect(); cortar = () => {}; };
+}
 /* Cierre para el dueño de la tienda que está mirando su demo. */
 const quiero = () => `<a class="boton" href="https://wa.me/${D.wa}?text=${encodeURIComponent(`Hola, vi la demo de la tienda para ${D.nombre} y la quiero.`)}" target="_blank" rel="noopener">Quiero esta tienda</a>`;
 const cierre = () => `<section class="cierre"><p>Demostración para ${TIENDA}</p><h2>Así se vería tu tienda.</h2><p>Los precios, los talles y el stock son de ejemplo. Probá comprar: no se cobra nada y tus datos no salen de este teléfono.</p><div class="pila">${quiero()}<a class="boton claro" href="${location.pathname.replace(/\/$/, "")}/panel">Ver el panel del negocio</a></div><p class="pie">Demostración de DeployUY</p></section>`;
@@ -202,7 +236,7 @@ const cierre = () => `<section class="cierre"><p>Demostración para ${TIENDA}</p
 const VISTAS = {
   inicio: () => `${portada()}<div class="ancho inicio">
     <section class="seccion"><h2>Destacados</h2><ul class="grilla">${(D ? PRODUCTOS.slice(0, 4) : ["camisa", "botas", "cartera", "remera"].map(de)).map(prenda).join("")}</ul></section>
-    ${COMBINA ? `<section class="arma"><div class="fijo"><h2>¿No sabés con qué combinarlo?</h2><div class="junta${DOS}" aria-hidden="true">${CONJUNTOS[E.genero][0].map((i) => foto(de(i), `data-p="${de(i).zona}" loading="lazy"`)).join("")}</div><p>Probá prendas juntas y llevate solo las que te gusten.</p><button type="button" class="boton" data-ir="conjunto">Combinar prendas</button></div></section>` : ""}${D ? cierre() : `<p class="pie">Tienda de demostración de DeployUY. Productos y precios inventados.</p>`}</div>`,
+    ${COMBINA ? `<section class="arma"><div class="fijo"><h2>¿No sabés con qué combinarlo?</h2><div class="junta${DOS}" aria-hidden="true">${CONJUNTOS[E.genero][0].map((i) => foto(de(i), `data-p="${de(i).zona}" data-i="${i}"`)).join("")}</div><button type="button" class="pausa" aria-label="Pausar" hidden>${PAUSA}</button><p>Probá prendas juntas y llevate solo las que te gusten.</p><button type="button" class="boton" data-ir="conjunto">Combinar prendas</button></div></section>` : ""}${D ? cierre() : `<p class="pie">Tienda de demostración de DeployUY. Productos y precios inventados.</p>`}</div>`,
 
   tienda: () => `<div class="ancho">${generos()}
     <div class="saltos" ${conProductos().length > 1 ? "" : "hidden"}>${conProductos().map(([z, t]) => `<button type="button" class="pastilla" data-salto="${z}">${t}</button>`).join("")}</div>
@@ -368,6 +402,7 @@ let profundidad = 0;
 function pintar(arriba = true) {
   $("#vista").innerHTML = VISTAS[E.vista]();
   if (E.vista !== "conjunto") tenir(E.vista === "producto" ? E.id : "");
+  if (E.vista === "inicio") desfile(); else cortar();
   if (E.vista === "conjunto") { pintarMesa(); pista(); }
   if (E.vista === "producto") { const id = E.id, g = new Image(); g.src = ruta(id, true); g.decode().then(() => { if (E.id === id && $("#grande")) $("#grande").src = g.src; }, () => {}); }
   $("#talle-actual").textContent = GRUPOS.length > 2 ? "Talles" : `Talle ${GRUPOS.map((g) => E[g]).join(" · ")}`;

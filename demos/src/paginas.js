@@ -37,7 +37,7 @@ export function tiendaHtml(d, o, v) {
   const datos = d.datos.length ? d.datos : ["Comprá online", "Pedí desde tu celular"];
   const tira = [0, 1].map(() => `<div class="tira">${[...datos, ...datos, ...datos, ...datos].map((x) => `<span>${esc(x)}</span>`).join("")}</div>`).join("");
   const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, productos: d.productos };
-  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${oracion(d.frase)} Desde ${pesos(desde)}. Demostración hecha por DeployUY.`, css: "tienda.css?v=3", js: "tienda.js?v=3", og: d.og ? foto(d.og) : "", url, color: PALETAS[d.paleta].p, extra: `<link rel="preload" as="image" href="${foto(d.portada)}" fetchpriority="high">` })}
+  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${oracion(d.frase)} Desde ${pesos(desde)}. Demostración hecha por DeployUY.`, css: "tienda.css?v=4", js: "tienda.js?v=4", og: d.og ? foto(d.og) : "", url, color: PALETAS[d.paleta].p, extra: `<link rel="preload" as="image" href="${foto(d.portada)}" fetchpriority="high">` })}
 <body style="${vars(d)}" data-origen="${o}">
 <header class="barra"><a href="#inicio" class="marca">${logo(d, o)}<span>${esc(d.nombre)}</span></a><span class="demo">Demo</span><button type="button" class="abrir-carrito" data-abrir="carrito" aria-label="Ver carrito">${carro}<b data-cuenta hidden>0</b></button></header>
 <main>
@@ -73,7 +73,7 @@ export function probadorHtml(d, o, v) {
 /** Panel de ejemplo que vería el dueño. Los pedidos y los cambios viven solo en el teléfono de quien prueba. */
 export function gestionHtml(d, o, v) {
   const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, productos: d.productos };
-  return `${cabeza(o, v, { titulo: `Panel de ${d.nombre} | Demostración`, css: "tienda.css?v=3", js: "gestion.js?v=3", color: PALETAS[d.paleta].f })}
+  return `${cabeza(o, v, { titulo: `Panel de ${d.nombre} | Demostración`, css: "tienda.css?v=4", js: "gestion.js?v=4", color: PALETAS[d.paleta].f })}
 <body class="gestion" style="${vars(d)}">
 <header class="g-barra"><a href="#" data-tienda class="marca">${logo(d, o)}<span>Panel de ${esc(d.nombre)}</span></a><a class="boton chico-b" data-tienda href="#">Ver tienda</a></header>
 <main class="g-main"><p class="g-nota">Panel de demostración: así recibirías los pedidos y manejarías precios y stock.</p>
@@ -84,7 +84,7 @@ export function gestionHtml(d, o, v) {
 }
 
 export function panelHtml(o, v) {
-  return `${cabeza(o, v, { titulo: "Demos | DeployUY", css: "panel.css?v=3", js: "panel.js?v=3", color: "#0a0a0a", extra: `<link rel="manifest" href="${v}/panel.webmanifest"><link rel="apple-touch-icon" href="${v}/icono-192.png">` })}
+  return `${cabeza(o, v, { titulo: "Demos | DeployUY", css: "panel.css?v=4", js: "panel.js?v=4", color: "#0a0a0a", extra: `<link rel="manifest" href="${v}/panel.webmanifest"><link rel="apple-touch-icon" href="${v}/icono-192.png">` })}
 <body><header><a href="/panel" class="marca">Deploy<b>UY</b></a><span>Demos</span></header><main id="app"><p class="cargando">Cargando…</p></main>
 <dialog id="recorte"><h2>Recortar</h2><p>Arrastrá las esquinas hasta dejar solo la foto.</p><div class="lienzo"><img alt="" id="r-img"><div id="r-caja"><i data-e="nw"></i><i data-e="ne"></i><i data-e="sw"></i><i data-e="se"></i></div></div><label class="tilde" id="r-todas-l"><input type="checkbox" id="r-todas"> Usar el mismo recorte en todas las capturas del mismo tamaño</label><div class="fila"><button type="button" class="b2" id="r-no">Cancelar</button><button type="button" class="b1" id="r-si">Recortar</button></div></dialog>
 <dialog id="confirmar"><h2 id="q-t"></h2><p id="q-p"></p><div class="fila"><button type="button" class="b2" id="q-no">Cancelar</button><button type="button" class="b1 peligro" id="q-si">Borrar</button></div></dialog>
