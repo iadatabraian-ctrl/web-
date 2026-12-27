@@ -120,7 +120,7 @@ async function api(req, env, url) {
     if (!(b.byteLength > 12 && b.byteLength <= 4e6 && tipoDeFoto(b))) return datos({ error: "Ese archivo no es una foto válida." }, 400);
     try {
       const r = await env.IMAGES.input(new Blob([b]).stream()).transform({ segment: "foreground" }).output({ format: "image/webp" });
-      return new Response(r.image(), { headers: { ...FIJAS, "Content-Type": "image/webp", "Cache-Control": "no-store" } });
+      return new Response(r.response().body, { headers: { ...FIJAS, "Content-Type": "image/webp", "Cache-Control": "no-store" } });
     } catch (e) {
       console.error("recorte", e.code, e.message);
       return e.code === 9422 ? datos({ error: "Se usaron los 5.000 recortes gratis del mes. La foto queda con fondo." }, 429) : datos({ error: "No pude quitar el fondo de esa foto." }, 502);
