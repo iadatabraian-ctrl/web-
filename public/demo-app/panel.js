@@ -182,7 +182,7 @@ async function copiar(texto) {
   catch { avisar("No pude copiarlo. Mantené apretado el link para copiarlo.", true); }
 }
 function estadoDe(d) {
-  if (d.fija) return ["", "Diseño anterior"];
+  if (d.fija) return ["", d.modelo ? `Modelo ${d.modelo}` : "Diseño anterior"];
   const f = faltan(d), n = d.visitas?.n;
   if (f <= 0) return ["vencida", "Vencida"];
   if (f <= 3) return ["pronto", f === 1 ? "Vence mañana" : `Vence en ${f} días`];
@@ -223,7 +223,7 @@ function detalle(d) {
     !d.fija && el("dl", {}, el("div", {}, el("dt", { textContent: "Aperturas" }), el("dd", { textContent: v?.n ?? 0 })), el("div", {}, el("dt", { textContent: "Última" }), el("dd", { textContent: v?.n ? dia(v.ultima) : "Ninguna" })), el("div", { className: f <= 3 ? "ojo" : "" }, el("dt", { textContent: f > 0 ? "Vence" : "Venció" }), el("dd", { textContent: dia(d.vence) }))),
     tecla("copiar", "Copiar link", () => copiar(link), "b1 grande"),
     el("div", { className: "par" }, el("a", { className: "b2", href: d.fija ? link : `${link}#yo`, target: "_blank" }, icono("ver"), "Ver"), navigator.share ? tecla("compartir", "Compartir", () => navigator.share({ url: link }).catch(() => {}), "b2") : d.panel && el("a", { className: "b2", href: `${link}/panel`, target: "_blank" }, icono("panel"), "Ver panel")),
-    el("div", { className: "acciones" }, ...(d.fija ? [d.panel && navigator.share && fila("panel", "Ver el panel de ejemplo", "", () => open(`${link}/panel`, "_blank")), el("p", { className: "ayuda", textContent: "Hecha antes de esta app: no vence y no se edita desde acá." })] : [
+    el("div", { className: "acciones" }, ...(d.fija ? [d.panel && navigator.share && fila("panel", "Ver el panel de ejemplo", "", () => open(`${link}/panel`, "_blank")), el("p", { className: "ayuda", textContent: d.modelo ? "Tienda de muestra con productos inventados. No vence y no se edita desde acá." : "Hecha antes de esta app: no vence y no se edita desde acá." })] : [
       fila("editar", "Editar", "Fotos, precios y colores", async () => {
         const b = borrador();
         if (b && b.id !== d.id && !(await confirmar("¿Editar esta?", "Tenés otra demo sin terminar. Si seguís, se pierde.", "Editar"))) return;
