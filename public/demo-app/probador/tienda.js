@@ -55,6 +55,58 @@ function avisar(t) {
 const total = () => E.bolsa.reduce((s, x) => s + de(x.id).precio * x.cant, 0);
 const unidades = () => E.bolsa.reduce((s, x) => s + x.cant, 0);
 
+/* Movimiento. Cada gesto muestra qué pasó con la prenda; nada tapa ni demora un botón. */
+const SALE = "cubic-bezier(.23,1,.32,1)", CAE = "cubic-bezier(.3,1.35,.5,1)";
+const mover = (el, cuadros, ms, extra) => (quieto || !el ? null : el.animate(cuadros, { duration: ms, easing: SALE, fill: "backwards", ...extra }));
+const PESO = { arriba: [0, -150, -14, 0], abajo: [0, 130, 9, 60], extra: [120, -70, 20, 130], calzado: [130, 60, -24, 180] }; // de dónde viene, giro y turno
+function apoyar(zonas = Object.keys(ZONAS)) {
+  zonas.forEach((z) => { const [x, y, g, t] = PESO[z]; mover($(`.hueco[data-s=${z}] .ropa`), [{ transform: `translate(${x}px,${y}px) rotate(${g}deg) scale(1.3)`, opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: "none", opacity: 1 }], 560, { delay: t, easing: CAE }); });
+  document.querySelectorAll(".cartel").forEach((c) => mover(c, [{ opacity: 0, transform: "scale(.7)" }, { opacity: 1, transform: "none" }], 240, { delay: 260 }));
+}
+/* Deja una copia de la prenda en el aire para que se vaya mientras la nueva ya está entrando. */
+function copiaDe(img, clase = "") {
+  const c = img.getBoundingClientRect(), v = img.cloneNode(), a = { width: img.offsetWidth, height: img.offsetHeight }; // medida sin el giro
+  a.left = c.left + (c.width - a.width) / 2; a.top = c.top + (c.height - a.height) / 2;
+  v.removeAttribute("id"); v.className = `ropa vuela ${clase}`; v.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`;
+  document.body.append(v); return v;
+}
+const irse = (v, cuadros, ms, extra) => v.animate(cuadros, { duration: ms, easing: "cubic-bezier(.5,0,.75,.4)", fill: "forwards", ...extra }).finished.then(() => v.remove(), () => v.remove());
+function despejar(z) {
+  const img = !quieto && $(`.hueco[data-s=${z}] .ropa`); if (!img) return;
+  const [x, y, g] = PESO[z];
+  irse(copiaDe(img), [{ transform: "none", opacity: 1 }, { transform: `translate(${(x || -190) * 1.7}px,${y * 0.8}px) rotate(${g * 2}deg)`, opacity: 0 }], 260);
+}
+function rodar(el, de0, a) {
+  if (quieto || !el || de0 === a) return;
+  const t0 = performance.now();
+  const paso = (t) => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, (t - t0) / 380)); el.textContent = plata(Math.round((de0 + (a - de0) * (1 - (1 - k) ** 3)) / 10) * 10); if (k < 1) requestAnimationFrame(paso); else el.textContent = plata(a); };
+  paso(t0); requestAnimationFrame(paso);
+}
+/* La puerta se abre: su color crece hasta llenar la pantalla y detrás aparecen los productos. */
+let abriendo = false;
+function abrir(puerta, entrar) {
+  if (quieto || !puerta) return entrar();
+  if (abriendo) return; abriendo = true;
+  const r = puerta.getBoundingClientRect(), t = document.createElement("div"), color = getComputedStyle(puerta).backgroundColor;
+  t.className = "telon"; t.style.background = color; document.body.append(t);
+  puerta.querySelectorAll(".ropa").forEach((o, i) => irse(copiaDe(o, "alto"), [{ transform: `rotate(${i ? -8 : 7}deg)`, opacity: 1 }, { transform: `translate(${i ? -60 : 40}px,${i ? -90 : 30}px) rotate(${i ? -22 : 16}deg) scale(1.9)`, opacity: 0 }], 430, { easing: "cubic-bezier(.4,0,.6,1)" }));
+  t.animate([{ clipPath: `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round 16px)` }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], { duration: 320, easing: "cubic-bezier(.77,0,.175,1)", fill: "forwards" }).finished.then(() => {
+    abriendo = false;
+    if (E.vista !== "inicio") return t.remove(); // tocó otra sección mientras se abría
+    entrar();
+    [...document.querySelectorAll(".grilla li")].slice(0, 6).forEach((l, i) => mover(l, [{ transform: `translateY(${90 + i * 14}px) rotate(${i % 2 ? 7 : -7}deg)`, opacity: 0 }, { transform: "none", opacity: 1 }], 560, { delay: [0, 45, 100, 135, 165, 185][i] }));
+    t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-out", fill: "forwards" }).finished.then(() => t.remove());
+  });
+}
+/* Las prendas acompañan apenas la inclinación del teléfono, o el mouse. */
+if (!quieto) {
+  let ix = 0, iy = 0, base = null, pide = 0;
+  const poner = () => { pide = 0; const r = document.documentElement.style; r.setProperty("--ix", ix.toFixed(2)); r.setProperty("--iy", iy.toFixed(2)); };
+  const cap = (v) => Math.max(-1, Math.min(1, v)), pedir = () => { if (!pide) pide = requestAnimationFrame(poner); };
+  addEventListener("deviceorientation", (e) => { if (e.gamma === null) return; base ??= e.beta; base += (e.beta - base) * 0.02; ix = cap(e.gamma / 28); iy = cap((e.beta - base) / 22); pedir(); });
+  if (matchMedia("(hover:hover) and (pointer:fine)").matches) addEventListener("pointermove", (e) => { ix = cap(e.clientX / innerWidth * 2 - 1); iy = cap(e.clientY / innerHeight * 2 - 1); pedir(); });
+}
+
 /* Vistas */
 const prenda = (p) => {
   const n = quedan(p);
@@ -67,7 +119,7 @@ const VISTAS = {
     <div class="puertas"><button type="button" class="puerta m" data-entrar="m">${foto(de("poncho"))}${foto(de("roja"))}<span>Mujer<small>Ver productos</small></span></button>
     <button type="button" class="puerta h" data-entrar="h">${foto(de("campera"))}${foto(de("mochila"))}<span>Hombre<small>Ver productos</small></span></button></div>
     <section class="seccion"><h2>Destacados</h2><ul class="grilla">${["camisa", "botas", "cartera", "remera"].map((i) => prenda(de(i))).join("")}</ul></section>
-    <section class="banda"><h2>¿No sabés con qué combinarlo?</h2><p>Probá prendas juntas y llevate solo las que te gusten.</p><button type="button" class="boton claro" data-ir="conjunto">Combinar prendas</button></section><p class="pie">Tienda de demostración de DeployUY. Productos y precios inventados.</p></div>`,
+    <section class="arma"><div class="fijo"><h2>¿No sabés con qué combinarlo?</h2><div class="junta" aria-hidden="true">${["campera", "jean", "cartera", "zapa"].map((i) => foto(de(i), `data-p="${de(i).zona}" loading="lazy"`)).join("")}</div><p>Probá prendas juntas y llevate solo las que te gusten.</p><button type="button" class="boton" data-ir="conjunto">Combinar prendas</button></div></section><p class="pie">Tienda de demostración de DeployUY. Productos y precios inventados.</p></div>`,
 
   tienda: () => `<div class="ancho">${generos()}
     <div class="saltos">${Object.entries(ZONAS).map(([z, t]) => `<button type="button" class="pastilla" data-salto="${z}">${t}</button>`).join("")}</div>
@@ -105,9 +157,9 @@ const VISTAS = {
 
   listo: () => {
     const p = E.pedido; if (!p) return VISTAS.inicio();
-    return `<div class="ancho bolsa"><div class="pila-ropa" aria-hidden="true">${p.items.slice(0, 5).map((x, i) => `<img class="ropa" src="${ruta(x.id)}" alt="" style="--i:${i};--g:${[-9, 7, -4, 11, -12][i]}deg;--x:${[-26, 24, 2, -38, 38][i]}%">`).join("")}</div>
+    return `<div class="ancho bolsa"><div class="paquete" aria-hidden="true"><i class="fondo"></i>${p.items.slice(0, 4).map((x, i) => `<img class="ropa" src="${ruta(x.id)}" alt="" style="--i:${i};--g:${[-10, 9, -3, 14][i]}deg;--x:${[-20, 21, 2, -14][i]}%">`).join("")}<div class="frente" style="--n:${Math.min(4, p.items.length)}">Casa Lima</div></div>
       <h1>¡Pedido listo!</h1><p>Es una demostración: no se cobró nada.</p>
-      <section class="recibo"><h2>Así le llega a la tienda</h2>${p.items.map((x) => `<p><span>${x.cant > 1 ? `${x.cant} × ` : ""}${de(x.id).nombre}${x.talle === "Único" ? "" : `, talle ${x.talle}`}</span><span>${plata(de(x.id).precio * x.cant)}</span></p>`).join("")}<p><span>Entrega</span><span>${p.entrega === "casa" ? "A domicilio" : "En agencia"}</span></p><p class="fin"><span>Total</span><span>${plata(p.total)}</span></p></section>
+      <section class="recibo" style="--n:${Math.min(4, p.items.length)}"><h2>Así le llega a la tienda</h2>${p.items.map((x) => `<p><span>${x.cant > 1 ? `${x.cant} × ` : ""}${de(x.id).nombre}${x.talle === "Único" ? "" : `, talle ${x.talle}`}</span><span>${plata(de(x.id).precio * x.cant)}</span></p>`).join("")}<p><span>Entrega</span><span>${p.entrega === "casa" ? "A domicilio" : "En agencia"}</span></p><p class="fin"><span>Total</span><span>${plata(p.total)}</span></p></section>
       <button type="button" class="boton" data-ir="inicio">Volver a la tienda</button></div>`;
   },
 };
@@ -138,9 +190,11 @@ function pintarMesa() {
 function pintarPanel() {
   const lista = puestas(), p = E.puesto[E.activa] && de(E.puesto[E.activa]), varias = opciones(E.activa).length > 1;
   document.querySelectorAll(".cartel").forEach((c) => c.setAttribute("aria-pressed", c.dataset.s === E.activa));
+  const suma = lista.reduce((s, x) => s + x.precio, 0), antes = Number($(".total")?.dataset.v ?? suma);
   $(".panel").innerHTML = `${p ? `<div class="elegida">${varias ? `<button type="button" class="flecha" data-pasar="-1" aria-label="Anterior">${flecha}</button>` : ""}<p><b>${p.nombre}</b>${notaStock(quedan(p)) ? `<small>${quedan(p) > 0 ? "Queda 1" : "Ya está en tu bolsa"}</small>` : ""}</p>${varias ? `<button type="button" class="flecha der" data-pasar="1" aria-label="Siguiente">${flecha}</button>` : ""}</div>
     <div class="acciones"><button type="button" class="enlace" data-sacar>No la quiero</button><button type="button" class="enlace" data-producto="${p.id}">Ver detalle</button><button type="button" class="enlace" data-mandar>Mandar</button></div>` : `<p style="text-align:center;padding:.6rem 0 1rem">Tocá una prenda para cambiarla.</p>`}
-    <div class="total"><strong>${plata(lista.reduce((s, x) => s + x.precio, 0))}</strong><button type="button" class="boton" data-llevar ${lista.length ? "" : "disabled"}>${lista.length === 1 ? "Agregar esta prenda" : lista.length ? `Agregar las ${lista.length}` : "Elegí una prenda"}</button></div>`;
+    <div class="total" data-v="${suma}"><strong>${plata(suma)}</strong><button type="button" class="boton" data-llevar ${lista.length ? "" : "disabled"}>${lista.length === 1 ? "Agregar esta prenda" : lista.length ? `Agregar las ${lista.length}` : "Elegí una prenda"}</button></div>`;
+  rodar($(".total strong"), antes, suma);
 }
 const vecina = (z, paso) => { const o = opciones(z); return o[(o.findIndex((p) => p.id === E.puesto[z]) + paso + o.length) % o.length]; };
 /* Cambia la prenda: la vieja sale para un lado y la nueva entra pegada atrás, desde donde la dejó el dedo. */
@@ -213,17 +267,21 @@ function contar() {
   const n = unidades(), c = $("#cuenta");
   c.textContent = n; c.hidden = !n;
 }
-function meter(p, desde) {
+/* La bolsa del menú salta cuando la prenda llega. */
+function recibir() {
+  mover($('nav [data-ir="bolsa"] svg'), [{ transform: "none" }, { transform: "translateY(3px) scale(1.25,.8)" }, { transform: "translateY(-7px) scale(.92,1.12)" }, { transform: "none" }], 380);
+  mover($("#cuenta"), [{ transform: "scale(.4)" }, { transform: "scale(1.35)" }, { transform: "none" }], 320); toque();
+}
+function meter(p, desde, turno = 0) {
   const talle = talleDe(p); if (quedan(p) <= 0) return false;
   const ya = E.bolsa.find((x) => x.id === p.id && x.talle === talle);
   if (ya) ya.cant++; else E.bolsa.push({ id: p.id, talle, cant: 1 });
   guardar(); contar();
   if (desde && !quieto) {
-    const a = desde.getBoundingClientRect(), b = $('nav [data-ir="bolsa"] svg').getBoundingClientRect(), v = desde.cloneNode();
-    v.removeAttribute("id"); v.className = "ropa vuela"; v.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`;
-    document.body.append(v);
+    const v = copiaDe(desde), a = v.getBoundingClientRect(), b = $('nav [data-ir="bolsa"] svg').getBoundingClientRect();
     const x = b.left + b.width / 2 - a.left - a.width / 2, y = b.top + b.height / 2 - a.top - a.height / 2;
-    v.animate([{ transform: "none" }, { transform: `translate(${x * 0.45}px,${y * 0.35 - 40}px) scale(.6) rotate(-6deg)`, offset: 0.45 }, { transform: `translate(${x}px,${y}px) scale(.06)`, opacity: 0.6 }], { duration: 620, easing: "cubic-bezier(.5,0,.3,1)" }).finished.then(() => v.remove(), () => v.remove());
+    // Primero se levanta de la tela, después cae en arco dentro de la bolsa.
+    v.animate([{ transform: "none", easing: "ease-out" }, { transform: `translate(${x * 0.06}px,-34px) scale(1.06) rotate(-4deg)`, offset: 0.28, easing: "cubic-bezier(.55,0,.8,.5)" }, { transform: `translate(${x * 0.72}px,${y * 0.5}px) scale(.42) rotate(10deg)`, offset: 0.76, easing: "linear" }, { transform: `translate(${x}px,${y}px) scale(.05) rotate(24deg)`, opacity: 0.7 }], { duration: 640, delay: turno * 95, fill: "both" }).finished.then(() => { v.remove(); recibir(); }, () => v.remove());
   }
   return true;
 }
@@ -247,7 +305,8 @@ function conPrenda(cambiar, destino) {
   t.ready.catch(() => {}); // si gira el teléfono en el medio, cambia sin animación
   t.finished.finally(() => document.querySelectorAll(".ropa").forEach((g) => { g.style.viewTransitionName = ""; }));
 }
-function ir(vista, id = null, origen) {
+const ORDEN = ["inicio", "tienda", "producto", "conjunto", "bolsa", "pago", "listo"];
+function ir(vista, id = null, origen, desliza = true) {
   if (vista === E.vista && id === E.id) return scrollTo({ top: 0, behavior: quieto ? "auto" : "smooth" });
   if (vista === "conjunto" && E.puesto && !Object.values(E.puesto).some(Boolean)) E.puesto = null;
   try { history.replaceState({ ...history.state, y: scrollY }, ""); history.pushState({ vista, id }, ""); profundidad++; } catch { /* visor sin historial */ }
@@ -256,7 +315,13 @@ function ir(vista, id = null, origen) {
   if (origen && document.startViewTransition && !quieto) {
     origen.style.viewTransitionName = "prenda";
     conPrenda(cambiar, () => $("#grande") || $(`.hueco[data-s=${E.activa}] .ropa`));
-  } else cambiar();
+  } else {
+    const lado = Math.sign(ORDEN.indexOf(vista) - ORDEN.indexOf(E.vista));
+    cambiar();
+    if (vista === "conjunto") apoyar();
+    else if (desliza && vista !== "listo") mover($("#vista > *"), [{ transform: `translateX(${lado * 44}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 260);
+    mover($("nav [aria-current] svg"), [{ transform: "none" }, { transform: "translateY(-5px)" }, { transform: "none" }], 280);
+  }
   $("#vista").focus({ preventScroll: true });
 }
 addEventListener("popstate", (e) => {
@@ -284,19 +349,24 @@ document.addEventListener("click", (e) => {
   const d = b.dataset;
   if (d.ir) ir(d.ir);
   else if ("atras" in d) { if (profundidad) history.back(); else ir("tienda"); }
-  else if (d.entrar) { E.genero = d.entrar; E.puesto = null; E.n = 0; guardar(); ir("tienda"); }
-  else if (d.genero) { E.genero = d.genero; E.puesto = null; E.n = 0; E.activa = "arriba"; guardar(); pintar(E.vista === "tienda"); $(`[data-genero=${d.genero}]`).focus({ preventScroll: true }); }
+  else if (d.entrar) abrir(b, () => { E.genero = d.entrar; E.puesto = null; E.n = 0; guardar(); ir("tienda", null, null, false); });
+  else if (d.genero) { const cambia = d.genero !== E.genero, lado = d.genero === "h" ? 1 : -1; E.genero = d.genero; E.puesto = null; E.n = 0; E.activa = "arriba"; guardar(); pintar(E.vista === "tienda"); $(`[data-genero=${d.genero}]`).focus({ preventScroll: true }); if (cambia) { mover($(".genero"), [{ "--tab": lado > 0 ? "0%" : "100%" }, { "--tab": lado > 0 ? "100%" : "0%" }], 280); if (E.vista === "conjunto") apoyar(); else document.querySelectorAll(".estante").forEach((x) => mover(x, [{ transform: `translateX(${lado * 70}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 340)); } }
   else if (d.salto) $(`#z-${d.salto}`).scrollIntoView({ behavior: quieto ? "auto" : "smooth" });
   else if (d.producto) ir("producto", d.producto, $("img", b.closest(".junto") || b));
-  else if (d.sumar) { const p = de(d.sumar), y = scrollY; if (meter(p, b.closest(".junto") ? $("img", b.closest(".junto")) : $("#grande"))) { avisar(`${p.nombre} en tu bolsa`); pintar(false); scrollTo({ top: y, behavior: "instant" }); $(`[data-sumar=${p.id}]:not([disabled])`)?.focus({ preventScroll: true }); } }
+  else if (d.sumar) { const p = de(d.sumar), y = scrollY; if (meter(p, b.closest(".junto") ? $("img", b.closest(".junto")) : $("#grande"))) { avisar(`${p.nombre} en tu bolsa`); pintar(false); scrollTo({ top: y, behavior: "instant" }); const bb = $(`[data-sumar=${p.id}]`); if (!bb.disabled) bb.focus({ preventScroll: true }); if (bb.matches(".boton")) { const t = bb.textContent; bb.textContent = "Agregada a tu bolsa"; bb.classList.add("listo"); setTimeout(() => { bb.textContent = t; bb.classList.remove("listo"); }, 1300); } } }
   else if (d.probar) { const p = de(d.probar); if (!p.genero.includes(E.genero)) E.genero = p.genero[0]; armar(CONJUNTOS[E.genero].find((c) => c.includes(p.id)) || CONJUNTOS[E.genero][0], p); ir("conjunto", null, $("#grande")); }
-  else if ("otro" in d) { E.n = (E.n + 1) % CONJUNTOS[E.genero].length; armar(CONJUNTOS[E.genero][E.n]); pintarMesa(); if (!quieto) document.querySelectorAll(".hueco img").forEach((m, i) => m.animate([{ transform: `translateY(-60px) rotate(${i % 2 ? 9 : -9}deg) scale(1.12)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 360, delay: i * 50, easing: "cubic-bezier(.23,1,.32,1)", fill: "backwards" })); }
+  else if ("otro" in d) { if (!quieto) Object.keys(ZONAS).forEach(despejar); toque(); E.n = (E.n + 1) % CONJUNTOS[E.genero].length; armar(CONJUNTOS[E.genero][E.n]); pintarMesa(); apoyar(); }
   else if (d.activar) { E.activa = d.activar; pintarPanel(); }
   else if (d.pasar) { const s = d.pasar; pasar(E.activa, Number(s)); $(`[data-pasar="${s}"]`)?.focus({ preventScroll: true }); }
-  else if ("sacar" in d) { E.puesto[E.activa] = null; E.activa = Object.keys(ZONAS).find((z) => E.puesto[z]) || E.activa; pintarMesa(); }
-  else if (d.poner) { E.puesto[d.poner] = opciones(d.poner)[0]?.id || null; if (!E.puesto[d.poner]) return avisar("No hay en tu talle"); E.activa = d.poner; pintarMesa(); }
-  else if ("llevar" in d) { const l = puestas(); l.forEach((p) => meter(p, $(`.hueco[data-s=${p.zona}] img`))); avisar(l.length === 1 ? `${l[0].nombre} en tu bolsa` : `${l.length} prendas en tu bolsa`); pintarMesa(); }
-  else if (d.quitar) { E.bolsa.splice(Number(d.quitar), 1); guardar(); pintar(false); }
+  else if ("sacar" in d) { despejar(E.activa); E.puesto[E.activa] = null; E.activa = Object.keys(ZONAS).find((z) => E.puesto[z]) || E.activa; pintarMesa(); }
+  else if (d.poner) { E.puesto[d.poner] = opciones(d.poner)[0]?.id || null; if (!E.puesto[d.poner]) return avisar("No hay en tu talle"); E.activa = d.poner; pintarMesa(); apoyar([d.poner]); }
+  else if ("llevar" in d) { const l = puestas(); l.forEach((p, i) => meter(p, $(`.hueco[data-s=${p.zona}] img`), i)); avisar(l.length === 1 ? `${l[0].nombre} en tu bolsa` : `${l.length} prendas en tu bolsa`); pintarMesa(); l.forEach((p, i) => mover($(`.hueco[data-s=${p.zona}] .ropa`), [{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: "none" }], 360, { delay: 420 + i * 95 })); }
+  else if (d.quitar) {
+    const antes = total(), fila = b.closest(".junto"), alto = fila.offsetHeight, i = Number(d.quitar);
+    if (!quieto) irse(copiaDe($("img", fila)), [{ transform: "none", opacity: 1 }, { transform: "translate(-120px,30px) rotate(-26deg)", opacity: 0 }], 280);
+    E.bolsa.splice(i, 1); guardar(); pintar(false); rodar($(".suma strong"), antes, total());
+    [...document.querySelectorAll(".junto, .suma")].slice(i).forEach((x) => mover(x, [{ transform: `translateY(${alto}px)` }, { transform: "none" }], 300));
+  }
   else if (d.entrega) { E.entrega = d.entrega; pintar(false); $(`[data-entrega=${d.entrega}]`).focus({ preventScroll: true }); }
   else if ("pagar" in d) { E.pedido = { items: E.bolsa, entrega: E.entrega, total: total() }; E.bolsa = []; guardar(); toque(); ir("listo"); }
   else if ("mandar" in d) mandar();
@@ -304,9 +374,11 @@ document.addEventListener("click", (e) => {
   else if ("talles" in d) { pintarTalles(); $("#talles").showModal(); }
   else if ("cerrar" in d) $("#talles").close();
   else if (d.talle) {
-    const y = scrollY; E[d.de] = d.talle; guardar();
+    const y = scrollY; toque(); E[d.de] = d.talle; guardar();
     if (E.puesto) { const antes = E.puesto; for (const z in antes) if (antes[z] && !opciones(z).some((p) => p.id === antes[z])) antes[z] = opciones(z)[0]?.id || null; }
+    const g = $("#grande"), era = g ? TALLES[d.de].findIndex((t) => t === b.closest(".opciones").querySelector("[aria-pressed=true]")?.dataset.talle) : 0;
     pintarTalles(); pintar(false); scrollTo({ top: y, behavior: "instant" });
+    if (g && $("#grande")) { const va = TALLES[d.de].indexOf(d.talle), k = 1 + (era - va) * 0.05; mover($("#grande"), [{ transform: `scale(${k})` }, { transform: `scale(${1 + (va - era) * 0.018})`, offset: 0.55 }, { transform: "none" }], 460); }
     $(`${$("#talles").open ? "#talles" : "#vista"} [data-talle="${d.talle}"]`)?.focus({ preventScroll: true });
   }
 });
