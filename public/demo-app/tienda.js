@@ -116,6 +116,32 @@ document.addEventListener("click", (e) => {
 addEventListener("pageshow", () => { cambios = leer("cambios", {}); pintarPrecios(); });
 pintarPrecios(); contar();
 
+// Destacados: cada producto llega girando, se acomoda y sigue girando apenas mientras lo tapa el siguiente.
+// Va por código y no con animation-timeline: el panel recorta lo que sobra, y eso deja quieta la animación por CSS.
+function girar() {
+  const zona = $(".pasarela"); if (!zona || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
+  const llegada = (x, a, b) => 1 - (1 - limitar((x - a) / (b - a), 0, 1)) ** 3;
+  const paneles = [...zona.querySelectorAll(".panel")].map((e, i) => ({ foto: $(".panel-foto", e), nombre: $(".gigante", e), lado: i % 2 ? 1 : -1, fuerza: $(".suelta", e) ? 1 : 0.35 }));
+  let cuadro = 0, actual = null;
+  const pintar = () => {
+    const meta = -zona.getBoundingClientRect().top, alto = innerHeight, h = paneles[0].foto.parentElement.offsetHeight, paso = paneles.length > 1 ? (zona.offsetHeight - h) / (paneles.length - 1) : h;
+    actual = actual === null ? meta : actual + (meta - actual) * 0.18;
+    if (Math.abs(meta - actual) < 0.4) actual = meta;
+    paneles.forEach(({ foto, nombre, lado, fuerza }, i) => {
+      const x = (actual - i * paso) / h; if (x < -1.1 || x > 1.4) return;
+      const l = llegada(x, -0.95, 0.1), sigue = limitar(x, 0, 1.25);
+      foto.style.transform = `translate3d(0,${((1 - l) * 0.3 * alto - sigue * 0.06 * alto).toFixed(1)}px,0) rotate(${(lado * fuerza * (l * 36 - 30 + sigue * 13)).toFixed(2)}deg) scale(${(0.74 + l * 0.26 + sigue * 0.05).toFixed(4)})`;
+      nombre.style.transform = `translate3d(${((1 - l) * 34 - sigue * 2).toFixed(2)}cqw,0,0)`;
+    });
+    cuadro = actual === meta ? 0 : requestAnimationFrame(pintar);
+  };
+  const mover = () => { if (!cuadro) cuadro = requestAnimationFrame(pintar); };
+  new IntersectionObserver(([e]) => { removeEventListener("scroll", mover); if (e.isIntersecting) addEventListener("scroll", mover, { passive: true }); mover(); }, { rootMargin: "20% 0px" }).observe(zona);
+  addEventListener("resize", mover);
+}
+girar();
+
 // Cuenta la visita a los 3 segundos, sin guardar quién es. Los links abiertos desde el panel propio llevan #yo y no suman.
 if (location.hash === "#yo") { guardar("yo", 1); history.replaceState(null, "", location.pathname); }
 if (!leer("yo", 0) && !sessionStorage.getItem(`v-${D.slug}`)) setTimeout(() => { if (document.visibilityState !== "visible") return; sessionStorage.setItem(`v-${D.slug}`, "1"); navigator.sendBeacon(`${document.body.dataset.origen}/v/${D.slug}`); }, 3000);
