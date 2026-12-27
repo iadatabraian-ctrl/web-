@@ -14,10 +14,12 @@ export function cambiar(antes, x, ahora = Date.now()) {
   if (typeof x.destacado === "boolean") p.destacado = x.destacado;
   // "Me dejó en visto": leyó y no contestó. Se borra cuando hay un movimiento nuevo.
   if (typeof x.visto === "boolean") return { ...p, visto: x.visto, quien: "yo" };
-  if (x.seguimiento) return { ...p, ultimo: ahora, quien: "yo", visto: false };
+  // Solo cuenta como seguimiento si el último mensaje ya era tuyo; contestarle no suma.
+  if (x.seguimiento) return { ...p, seguimientos: (p.seguimientos || 0) + (p.quien === "yo" ? 1 : 0), ultimo: ahora, quien: "yo", visto: false };
   if (!ESTADOS.includes(x.estado) || x.estado === p.estado) return p;
   p.estado = x.estado;
   p.visto = false;
+  p.seguimientos = 0;
   // Volver a "Por contactar" deshace un toque equivocado.
   if (p.estado === "Por contactar") return { ...p, contacto: 0, ultimo: 0, quien: "", respondio: false, demoEnviada: false, precio: false };
   p.contacto ||= ahora;

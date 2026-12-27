@@ -63,6 +63,7 @@ test("prospectos: limpia el usuario y registra los cambios de estado", () => {
   const r = cambiar(cambiar(nuevo, { estado: "Contactado" }, 2), { estado: "Respondió" }, 3);
   assert.deepEqual([r.contacto, r.ultimo, r.quien, r.respondio], [2, 3, "ellos", true]);
   assert.deepEqual([cambiar(r, { visto: true }, 4).quien, cambiar({ ...r, visto: true }, { estado: "Cerrado" }, 4).visto], ["yo", false]);
+  assert.deepEqual([cambiar({ ...r, quien: "yo" }, { seguimiento: true }, 4).seguimientos, cambiar({ ...r, quien: "ellos" }, { seguimiento: true }, 4).seguimientos], [1, 0]);
   assert.equal(cambiar(r, { estado: "inventado" }, 4).estado, "Respondió");
   assert.deepEqual([cambiar(r, { seguimiento: true }, 5).quien, cambiar(r, { estado: "Por contactar" }, 6).respondio], ["yo", false]);
 });

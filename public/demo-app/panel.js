@@ -437,6 +437,37 @@ async function mandar(cambio) {
   fichas = [...(fichas ?? []).filter((x) => x.cuenta !== p.cuenta), p];
   return p;
 }
+/* Embudo: muestra el mensaje que toca según el estado. Los textos vienen del servidor. */
+let embudo = null;
+/** Qué mensaje toca: [grupo, posición] o nada. */
+function toca(p) {
+  const dias = p.ultimo ? (Date.now() - p.ultimo) / DIA : 0;
+  // El cierre amable (seguimiento 2) solo después de haber hecho el primero.
+  const insistir = ["seguimientos", p.seguimientos ? 1 : 0];
+  if (p.estado === "Por contactar") return ["pasos", 0];
+  // Contestó una consulta pero todavía no recibió la propuesta: va la apertura, no el link.
+  if (p.estado === "Respondió") return ["pasos", p.demo ? 1 : 0];
+  if (p.estado === "Demo enviada") return p.visto || (p.quien === "yo" && dias >= 2) ? insistir : ["pasos", 2];
+  if (p.estado === "Precio enviado" && p.quien !== "ellos") return insistir;
+}
+function mensajes(p) {
+  const zona = el("div", { className: "embudo" });
+  const mensaje = ({ t, m }) => {
+    const texto = p.demo ? m.replace("(link de la demo)", `${SITIO}/${p.demo}`) : m;
+    return el("div", { className: "mensaje" }, el("b", { textContent: t }), el("p", { textContent: texto }), boton("Copiar", async () => {
+      try { await navigator.clipboard.writeText(texto); navigator.vibrate?.(12); avisar("Mensaje copiado"); }
+      catch { avisar("No se pudo copiar. Mantené apretado el texto.", true); }
+    }));
+  };
+  const pintar = () => {
+    if (!embudo.pasos) return;
+    const t = toca(p), sugerido = t && embudo[t[0]][t[1]];
+    zona.replaceChildren(...[sugerido && mensaje(sugerido), el("details", {}, el("summary", { textContent: "Ver todo el embudo" }), ...[...embudo.pasos, ...embudo.seguimientos, ...embudo.objeciones].map((x) => el("details", {}, el("summary", { textContent: x.t }), mensaje(x))))].filter(Boolean));
+  };
+  if (embudo) pintar();
+  else api("embudo").then((e) => { embudo = e; pintar(); }).catch(() => {});
+  return zona;
+}
 function ficha(p, armar) {
   const guardarFicha = async (cambio, dicho) => {
     try { p = await mandar({ cuenta: p.cuenta, ...cambio }); navigator.vibrate?.(12); if (dicho) avisar(dicho); pintarFicha(); armar(); }
@@ -454,6 +485,7 @@ function ficha(p, armar) {
       p.aviso && p.estado === "Por contactar" && el("p", { className: "ojo-aviso", textContent: `Antes de escribir: ${p.aviso}` }),
       !cerrada(p) && p.estado !== "Por contactar" && el("div", { className: "toques" }, toque(teToca(p) ? "Ya le contesté" : "Le escribí hoy", { seguimiento: true }, undefined, "Seguimiento anotado"), toque("Me dejó en visto", { visto: !p.visto }, !!p.visto)),
       p.estado === "Por contactar" && el("div", { className: "toques" }, toque("Ya le escribí", { estado: "Contactado" }, undefined, "Pasó a Contactados")),
+      mensajes(p),
       el("label", { className: "campo" }, el("span", { textContent: "Estado" }), el("select", { on: { change: (e) => guardarFicha({ estado: e.target.value }, e.target.value) } }, ...ESTADOS.map((e) => el("option", { value: e, textContent: e, selected: e === p.estado })))),
       el("label", { className: "campo" }, el("span", { textContent: "Nota" }), el("input", { value: p.nota ?? "", maxLength: 300, placeholder: "Qué dijo, qué le prometiste", enterKeyHint: "done", on: { change: (e) => guardarFicha({ nota: e.target.value }, "Nota guardada") } })),
       p.contacto ? el("p", { className: "ayuda", textContent: `Primer mensaje: ${dia(p.contacto)}. Último movimiento: ${dia(p.ultimo)}.` }) : null,
