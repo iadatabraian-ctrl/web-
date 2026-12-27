@@ -180,7 +180,7 @@ const generos = () => !SEPARA ? "" : `<div class="genero" role="group" aria-labe
 
 const conProductos = () => Object.entries(ZONAS).filter(([z]) => PRODUCTOS.some((p) => p.zona === z && p.genero.includes(E.genero)));
 /* Portada: una persona usando la ropa, la frase y las entradas más buscadas. */
-const PORTADA = D ? { foto: D.base + D.portada, foco: D.foco, titulo: limpio(D.titulo), texto: limpio(D.texto) } : { foto: "/demo-app/portadas/mujer-1.webp", foco: [50, 0], titulo: "Tu estilo empieza acá.", texto: "Prendas para todos los días y para cuando querés que se note. Elegí tu talle y comprá desde el celular." };
+const PORTADA = D ? { foto: D.base + D.portada, foco: D.foco, titulo: limpio(D.titulo), texto: limpio(D.texto) } : { foto: "/demo-app/portadas/mujer-1.webp", foco: [50, 0], titulo: "Armá el look antes de comprarlo.", texto: "Combiná prendas, calzado y cartera en la pantalla, y llevate solo lo que te guste." };
 /** Mujer y Hombre si la tienda vende para los dos; si no, los dos grupos con más productos. */
 function entradas() {
   if (SEPARA) return [['data-entrar="m"', "Mujer"], ['data-entrar="h"', "Hombre"]];

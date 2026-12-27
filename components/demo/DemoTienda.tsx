@@ -183,7 +183,8 @@ export function DemoTienda({ config }: { config: TiendaConfig }) {
             <span aria-hidden className="h-px w-8 bg-[var(--acento)]" />
             {config.eyebrow}
           </p>
-          <h1 id="titulo" className="mt-4 max-w-xl [font-family:var(--font-grot),sans-serif] text-[2.9rem] font-black uppercase leading-[0.96] tracking-tight sm:text-6xl lg:text-7xl">
+          {/* Los títulos largos van más chicos en el teléfono, para que entren en dos renglones y el botón quede a la vista. */}
+          <h1 id="titulo" className={`mt-4 [font-family:var(--font-grot),sans-serif] ${Math.max(config.tituloL1.length, config.tituloL2.length) > 13 ? "max-w-2xl text-[min(2.9rem,8.3vw)] sm:text-5xl lg:text-6xl" : "max-w-xl text-[2.9rem] sm:text-6xl lg:text-7xl"} font-black uppercase leading-[0.96] tracking-tight`}>
             {config.tituloL1}<br />{config.tituloL2}
           </h1>
           <p className={`mt-5 max-w-md text-base ${oscuro ? "text-white/75" : "text-black/70"}`}>
