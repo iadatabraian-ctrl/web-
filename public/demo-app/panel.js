@@ -360,13 +360,28 @@ function secciones(actual) {
 }
 const cerrada = (p) => p.estado === "Cerrado" || p.estado === "Descartado" || p.estado === "Por contactar";
 const teToca = (p) => !cerrada(p) && p.quien === "ellos";
-const seguir = (p) => !cerrada(p) && p.quien === "yo" && Date.now() - p.ultimo > 3 * DIA;
-const GRUPOS = [["contestar", "Te toca contestar", teToca], ["seguir", "Seguimiento", seguir], ["porcontactar", "Por contactar", (p) => p.estado === "Por contactar"], ["curso", "En curso", (p) => !cerrada(p)], ["cerrado", "Cerrados", (p) => p.estado === "Cerrado"], ["no", "Descartados", (p) => p.estado === "Descartado"], ["todas", "Todas", () => true]];
+const seguir = (p) => !cerrada(p) && !p.visto && p.quien === "yo" && Date.now() - p.ultimo > 3 * DIA;
+/** Puntaje para ordenar: primero quien espera respuesta y quien ya vio demo o precio. */
+function puntaje(p) {
+  if (p.estado === "Cerrado" || p.estado === "Descartado") return 0;
+  const base = { "Precio enviado": 60, "Demo enviada": 50, "Respondió": 30, Contactado: 10, "Por contactar": 5 }[p.estado] ?? 0;
+  // Quien dejó en visto baja al fondo, salvo que la marques como importante.
+  return (p.destacado ? 100 : 0) + (p.visto ? 2 : (teToca(p) ? 60 : 0) + base);
+}
+const NIVEL = (p) => (puntaje(p) >= 50 ? "Alta" : puntaje(p) >= 30 ? "Media" : "Baja");
+const TRAMO = (p) => (p.estado === "Descartado" || p.estado === "Cerrado" ? p.estado + "s" : p.visto && !p.destacado ? "Sin interés por ahora" : `Prioridad ${NIVEL(p).toLowerCase()}`);
+const GRUPOS = [["todas", "Todas", () => true], ["importantes", "Importantes", (p) => NIVEL(p) === "Alta"], ["contestar", "Te toca contestar", teToca], ["seguir", "Seguimiento", seguir], ["porcontactar", "Por contactar", (p) => p.estado === "Por contactar"], ["curso", "En curso", (p) => !cerrada(p)], ["cerrado", "Cerrados", (p) => p.estado === "Cerrado"], ["visto", "En visto", (p) => !!p.visto], ["no", "Descartados", (p) => p.estado === "Descartado"]];
 let fichas = null, grupo = "";
+const elegido = { rubro: "", ciudad: "", orden: "prioridad" };
+const ORDEN = { prioridad: (a, b) => puntaje(b) - puntaje(a) || (b.ultimo || 0) - (a.ultimo || 0) || (b.seguidores || 0) - (a.seguidores || 0), recientes: (a, b) => (b.ultimo || 0) - (a.ultimo || 0), antiguas: (a, b) => (a.ultimo || Infinity) - (b.ultimo || Infinity), seguidores: (a, b) => (b.seguidores || 0) - (a.seguidores || 0) };
 async function prospectos(sentido) {
   const panel = el("div", { className: "resumen" }), filtros = el("div", { className: "filtros", attr: { role: "group", "aria-label": "Filtrar cuentas" } }), cuerpo = el("div", { className: "cuentas" });
-  const busca = el("input", { type: "search", className: "busca", placeholder: "Buscar cuenta", autocomplete: "off", attr: { "aria-label": "Buscar cuenta" }, on: { input: () => armar() } });
+  const busca = el("input", { type: "search", className: "busca", placeholder: "Buscar cuenta, nota o ciudad", autocomplete: "off", attr: { "aria-label": "Buscar cuenta" }, on: { input: () => armar() } });
+  const selectores = el("div", { className: "selectores" });
+  const selector = (clave, etiqueta, opciones) => el("select", { attr: { "aria-label": etiqueta }, className: elegido[clave] && clave !== "orden" ? "puesto" : "", on: { change: (e) => { elegido[clave] = e.target.value; armar(); } } }, ...opciones.map(([v, t]) => el("option", { value: v, textContent: t, selected: v === elegido[clave] })));
   const armar = () => {
+    const valores = (k, todos) => [["", todos], ...[...new Set(fichas.map((p) => p[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")).map((v) => [v, v])];
+    selectores.replaceChildren(selector("orden", "Ordenar", [["prioridad", "Prioridad"], ["recientes", "Recientes"], ["antiguas", "Demoradas"], ["seguidores", "Seguidores"]]), selector("rubro", "Rubro", valores("rubro", "Rubro")), selector("ciudad", "Ciudad", valores("ciudad", "Ciudad")));
     const mias = fichas.filter((p) => p.empezo === "yo" && p.contacto), n = mias.length, resp = mias.filter((p) => p.respondio).length;
     const cifra = (t, v) => el("div", {}, el("dt", { textContent: t }), el("dd", { textContent: v }));
     panel.replaceChildren(el("p", { className: "tasa" }, el("b", { textContent: n ? `${Math.round((resp / n) * 100)}%` : "0%" }), el("span", { textContent: `respondieron: ${resp} de ${n} que contactaste` })), el("dl", {}, cifra("Demos", mias.filter((p) => p.demoEnviada).length), cifra("Con precio", mias.filter((p) => p.precio).length), cifra("Cerrados", mias.filter((p) => p.estado === "Cerrado").length)));
@@ -374,19 +389,24 @@ async function prospectos(sentido) {
     if (!con.some((g) => g[0] === grupo)) grupo = con[0]?.[0] ?? "todas";
     filtros.replaceChildren(...con.map(([k, t, l]) => el("button", { type: "button", attr: { "aria-pressed": String(k === grupo) }, on: { click: () => { grupo = k; busca.value = ""; armar(); } } }, t, el("b", { textContent: l.length }))));
     const q = busca.value.trim().toLowerCase().replace(/^@/, "");
-    const ver = q ? fichas.filter((p) => p.cuenta.includes(q)) : (con.find((g) => g[0] === grupo)?.[2] ?? []);
-    ver.sort((a, b) => (b.ultimo || 0) - (a.ultimo || 0) || (b.seguidores || 0) - (a.seguidores || 0));
-    cuerpo.replaceChildren(...(ver.length ? ver.map((p) => fila(p, armar)) : [el("p", { className: "ayuda", textContent: q ? "No hay ninguna cuenta con ese nombre." : "Todavía no hay cuentas. Sumá la primera." })]));
+    // La búsqueda mira todas las cuentas; rubro y ciudad achican lo que se esté viendo.
+    const ver = (q ? fichas.filter((p) => [p.cuenta, p.nota, p.ciudad, p.rubro].join(" ").toLowerCase().includes(q)) : [...(con.find((g) => g[0] === grupo)?.[2] ?? [])])
+      .filter((p) => (!elegido.rubro || p.rubro === elegido.rubro) && (!elegido.ciudad || p.ciudad === elegido.ciudad)).sort(ORDEN[elegido.orden]);
+    cuerpo.replaceChildren(...(ver.length ? ver.flatMap((p, i) => {
+      // Ordenado por prioridad, cada tramo lleva su título: lo urgente arriba, lo frío abajo.
+      const nivel = TRAMO(p);
+      return [elegido.orden === "prioridad" && (!i || TRAMO(ver[i - 1]) !== nivel) ? el("h2", { className: "tramo", textContent: nivel }) : null, fila(p, armar)];
+    }).filter(Boolean) : [el("p", { className: "ayuda", textContent: fichas.length ? "Ninguna cuenta coincide con eso." : "Todavía no hay cuentas. Sumá la primera." })]));
   };
-  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos")), instalar, panel, filtros, busca, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva cuenta", () => nueva(armar), "b1 grande")));
+  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos")), instalar, panel, filtros, busca, selectores, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva cuenta", () => nueva(armar), "b1 grande")));
   if (fichas) armar(); else cuerpo.replaceChildren(...[0, 1, 2, 3].map(() => el("i", { className: "cuenta-fila hueso" })));
   try { fichas = await api("prospectos"); if (!enDemos()) armar(); }
   catch (e) { if (!fichas) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
 }
 const inicial = (p) => el("i", { className: "inicial", textContent: p.cuenta.replace(/[^a-z0-9]/g, "")[0]?.toUpperCase() ?? "?", attr: { "aria-hidden": "true" } });
 function fila(p, armar) {
-  const marca = teToca(p) ? ["contestar", "Contestale"] : seguir(p) ? ["seguir", `Hace ${Math.floor((Date.now() - p.ultimo) / DIA)} días`] : ["", p.ultimo ? dia(p.ultimo) : p.seguidores ? `${Math.round(p.seguidores / 1000)} mil` : ""];
-  return el("button", { type: "button", className: "cuenta-fila", on: { click: () => ficha(p, armar) } }, inicial(p), el("span", {}, el("b", { textContent: p.cuenta }), el("small", { textContent: [p.estado, p.ciudad].filter(Boolean).join(" · ") })), el("em", { className: marca[0], textContent: marca[1] }));
+  const marca = teToca(p) ? ["contestar", "Contestale"] : seguir(p) ? ["seguir", `Hace ${Math.floor((Date.now() - p.ultimo) / DIA)} días`] : p.visto ? ["", "En visto"] : ["", p.ultimo ? dia(p.ultimo) : p.seguidores ? `${Math.round(p.seguidores / 1000)} mil` : ""];
+  return el("button", { type: "button", className: "cuenta-fila", on: { click: () => ficha(p, armar) } }, inicial(p), el("span", {}, el("b", { textContent: `${p.destacado ? "★ " : ""}${p.cuenta}` }), el("small", { textContent: [p.estado, p.ciudad].filter(Boolean).join(" · ") })), el("em", { className: marca[0], textContent: marca[1] }));
 }
 async function mandar(cambio) {
   const p = await api("prospecto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cambio) });
@@ -403,10 +423,12 @@ function ficha(p, armar) {
   function pintarFicha() {
     const datos = [p.rubro, p.ciudad, p.seguidores && `${p.seguidores.toLocaleString("es-UY")} seguidores`].filter(Boolean).join(" · ");
     cuerpo.replaceChildren(...[el("div", { className: "quien" }, inicial(p), el("div", {}, el("h2", { textContent: p.cuenta }), datos && el("small", { textContent: datos }))),
+      el("button", { type: "button", className: "destacar", attr: { "aria-pressed": String(!!p.destacado) }, textContent: p.destacado ? "★ Marcada como importante" : "☆ Marcar como importante", on: { click: () => guardarFicha({ destacado: !p.destacado }) } }),
       el("a", { className: "b1 grande", href: `https://ig.me/m/${p.cuenta}`, target: "_blank", rel: "noopener" }, icono("ver"), "Abrir el chat"),
       p.aviso && p.estado === "Por contactar" && el("p", { className: "ojo-aviso", textContent: `Antes de escribir: ${p.aviso}` }),
       el("fieldset", { className: "estados" }, el("legend", { textContent: "Estado" }), ...ESTADOS.map((e) => el("button", { type: "button", textContent: e, attr: { "aria-pressed": String(e === p.estado) }, on: { click: () => guardarFicha({ estado: e }, e) } }))),
       !cerrada(p) && el("button", { type: "button", className: "b2", on: { click: () => guardarFicha({ seguimiento: true }, "Seguimiento anotado") } }, icono("listo"), teToca(p) ? "Ya le contesté" : "Le escribí hoy"),
+      !cerrada(p) && el("button", { type: "button", className: "destacar", attr: { "aria-pressed": String(!!p.visto) }, textContent: p.visto ? "Me dejó en visto" : "Marcar: me dejó en visto", on: { click: () => guardarFicha({ visto: !p.visto }) } }),
       el("label", { className: "campo" }, el("span", { textContent: "Nota" }), el("input", { value: p.nota ?? "", maxLength: 300, placeholder: "Qué dijo, qué le prometiste", enterKeyHint: "done", on: { change: (e) => guardarFicha({ nota: e.target.value }, "Nota guardada") } })),
       p.contacto ? el("p", { className: "ayuda", textContent: `Primer mensaje: ${dia(p.contacto)}. Último movimiento: ${dia(p.ultimo)}.` }) : null,
       p.demo && el("a", { className: "b2", href: `${SITIO}/${p.demo}#yo`, target: "_blank" }, icono("panel"), "Ver su demo")].filter(Boolean));

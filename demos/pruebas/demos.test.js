@@ -58,8 +58,10 @@ test("prospectos: limpia el usuario y registra los cambios de estado", () => {
   assert.equal(usuario("@a b"), "");
   const nuevo = cambiar(null, { cuenta: "tienda" }, 1);
   assert.equal(nuevo.estado, "Por contactar");
+  assert.equal(cambiar(nuevo, { destacado: true }, 2).destacado, true);
   const r = cambiar(cambiar(nuevo, { estado: "Contactado" }, 2), { estado: "Respondió" }, 3);
   assert.deepEqual([r.contacto, r.ultimo, r.quien, r.respondio], [2, 3, "ellos", true]);
+  assert.deepEqual([cambiar(r, { visto: true }, 4).quien, cambiar({ ...r, visto: true }, { estado: "Cerrado" }, 4).visto], ["yo", false]);
   assert.equal(cambiar(r, { estado: "inventado" }, 4).estado, "Respondió");
   assert.deepEqual([cambiar(r, { seguimiento: true }, 5).quien, cambiar(r, { estado: "Por contactar" }, 6).respondio], ["yo", false]);
 });

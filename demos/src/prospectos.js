@@ -11,9 +11,13 @@ export function usuario(v) {
 export function cambiar(antes, x, ahora = Date.now()) {
   const p = antes ? { ...antes } : { cuenta: x.cuenta, estado: "Por contactar", empezo: "yo", nota: "" };
   if (typeof x.nota === "string") p.nota = x.nota.trim().slice(0, 300);
-  if (x.seguimiento) return { ...p, ultimo: ahora, quien: "yo" };
+  if (typeof x.destacado === "boolean") p.destacado = x.destacado;
+  // "Me dejó en visto": leyó y no contestó. Se borra cuando hay un movimiento nuevo.
+  if (typeof x.visto === "boolean") return { ...p, visto: x.visto, quien: "yo" };
+  if (x.seguimiento) return { ...p, ultimo: ahora, quien: "yo", visto: false };
   if (!ESTADOS.includes(x.estado) || x.estado === p.estado) return p;
   p.estado = x.estado;
+  p.visto = false;
   // Volver a "Por contactar" deshace un toque equivocado.
   if (p.estado === "Por contactar") return { ...p, contacto: 0, ultimo: 0, quien: "", respondio: false, demoEnviada: false, precio: false };
   p.contacto ||= ahora;
