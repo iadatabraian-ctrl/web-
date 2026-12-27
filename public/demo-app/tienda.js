@@ -14,7 +14,7 @@ function pintarPrecios() { document.querySelectorAll("[data-precio]").forEach((n
 let carrito = leer("carrito", []).filter((l) => producto(l.id));
 let t;
 function avisar(m) { const a = $("#aviso"); a.textContent = m; a.classList.remove("fuera"); clearTimeout(t); t = setTimeout(() => a.classList.add("fuera"), 2600); }
-function contar() { const n = carrito.reduce((s, l) => s + l.cant, 0); const b = $("[data-cuenta]"); b.textContent = n; b.hidden = !n; guardar("carrito", carrito); }
+function contar() { const n = carrito.reduce((s, l) => s + l.cant, 0); document.querySelectorAll("[data-cuenta]").forEach((b) => { b.textContent = n; b.hidden = !n; }); guardar("carrito", carrito); }
 const enCarrito = (id) => carrito.filter((l) => l.id === id).reduce((s, l) => s + l.cant, 0);
 const total = () => carrito.reduce((s, l) => s + producto(l.id).precio * l.cant, 0);
 
@@ -116,31 +116,53 @@ document.addEventListener("click", (e) => {
 addEventListener("pageshow", () => { cambios = leer("cambios", {}); pintarPrecios(); });
 pintarPrecios(); contar();
 
-// Destacados: cada producto llega girando, se acomoda y sigue girando apenas mientras lo tapa el siguiente.
-// Va por código y no con animation-timeline: el panel recorta lo que sobra, y eso deja quieta la animación por CSS.
-function girar() {
-  const zona = $(".pasarela"); if (!zona || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
-  const llegada = (x, a, b) => 1 - (1 - limitar((x - a) / (b - a), 0, 1)) ** 3;
-  const paneles = [...zona.querySelectorAll(".panel")].map((e, i) => ({ foto: $(".panel-foto", e), nombre: $(".gigante", e), lado: i % 2 ? 1 : -1, fuerza: $(".suelta", e) ? 1 : 0.35 }));
-  let cuadro = 0, actual = null;
+// Destacados: pasan solos, de a uno, y también con el dedo. La foto llega girando y se acomoda.
+const TRAZO = (d) => `<svg aria-hidden="true" viewBox="0 0 24 24" class="ic"><path d="${d}"/></svg>`, PAUSA = TRAZO("M9 6v12M15 6v12"), SEGUIR = TRAZO("M8 5l11 7-11 7z");
+function destacados() {
+  const pista = $(".pista"), pausa = $(".pausa"), puntos = [...document.querySelectorAll(".puntos i")], n = puntos.length, quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (n < 2) { $(".mando").hidden = true; return; }
+  let reloj, visible = false, parado = quieto, cuadro = 0;
+  if (!quieto) { // el primero se repite al final, así la vuelta no retrocede
+    const copia = pista.firstElementChild.cloneNode(true); copia.inert = true; pista.append(copia);
+    pausa.hidden = false; pausa.innerHTML = PAUSA;
+  }
+  const paneles = [...pista.children].map((e, i) => ({ e, foto: $(".panel-foto", e), nombre: $(".gigante", e), base: i % 2 ? 2.5 : -2.5, fuerza: $(".suelta", e) ? 26 : 10 }));
   const pintar = () => {
-    const meta = -zona.getBoundingClientRect().top, alto = innerHeight, h = paneles[0].foto.parentElement.offsetHeight, paso = paneles.length > 1 ? (zona.offsetHeight - h) / (paneles.length - 1) : h;
-    actual = actual === null ? meta : actual + (meta - actual) * 0.18;
-    if (Math.abs(meta - actual) < 0.4) actual = meta;
-    paneles.forEach(({ foto, nombre, lado, fuerza }, i) => {
-      const x = (actual - i * paso) / h; if (x < -1.1 || x > 1.4) return;
-      const l = llegada(x, -0.95, 0.1), sigue = limitar(x, 0, 1.25);
-      foto.style.transform = `translate3d(0,${((1 - l) * 0.3 * alto - sigue * 0.06 * alto).toFixed(1)}px,0) rotate(${(lado * fuerza * (l * 36 - 30 + sigue * 13)).toFixed(2)}deg) scale(${(0.74 + l * 0.26 + sigue * 0.05).toFixed(4)})`;
-      nombre.style.transform = `translate3d(${((1 - l) * 34 - sigue * 2).toFixed(2)}cqw,0,0)`;
+    cuadro = 0; const w = pista.clientWidth;
+    if (!quieto && pista.scrollLeft >= n * w - 1) pista.scrollTo({ left: 0, behavior: "instant" });
+    const x = pista.scrollLeft / w;
+    puntos.forEach((p, i) => p.classList.toggle("va", i === Math.round(x) % n));
+    if (!quieto) paneles.forEach(({ foto, nombre, base, fuerza }, i) => {
+      const d = Math.max(-1, Math.min(1, i - x));
+      foto.style.transform = `translate3d(${(d * 16).toFixed(2)}%,0,0) rotate(${(base + d * fuerza).toFixed(2)}deg) scale(${(1 - Math.abs(d) * 0.16).toFixed(3)})`;
+      nombre.style.transform = `translate3d(${(d * 42).toFixed(2)}%,0,0)`;
     });
-    cuadro = actual === meta ? 0 : requestAnimationFrame(pintar);
   };
-  const mover = () => { if (!cuadro) cuadro = requestAnimationFrame(pintar); };
-  new IntersectionObserver(([e]) => { removeEventListener("scroll", mover); if (e.isIntersecting) addEventListener("scroll", mover, { passive: true }); mover(); }, { rootMargin: "20% 0px" }).observe(zona);
-  addEventListener("resize", mover);
+  const seguir = (espera = 3600) => { clearTimeout(reloj); if (visible && !parado) reloj = setTimeout(() => { pista.scrollTo({ left: (Math.round(pista.scrollLeft / pista.clientWidth) + 1) * pista.clientWidth, behavior: "smooth" }); seguir(); }, espera); };
+  pista.addEventListener("scroll", () => { cuadro ||= requestAnimationFrame(pintar); }, { passive: true });
+  pista.addEventListener("pointerdown", () => clearTimeout(reloj)); // si lo mueve la persona, espera más antes de seguir
+  for (const ev of ["pointerup", "pointercancel", "touchend"]) pista.addEventListener(ev, () => seguir(7000), { passive: true });
+  pausa.addEventListener("click", () => { parado = !parado; pausa.innerHTML = parado ? SEGUIR : PAUSA; pausa.setAttribute("aria-label", parado ? "Seguir" : "Pausar"); seguir(900); });
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; seguir(); }, { threshold: 0.5 }).observe(pista);
+  addEventListener("resize", pintar); pintar();
 }
-girar();
+destacados();
+
+// Colección: primero 6 productos, el resto con un toque. Los filtros muestran todos los de ese tipo.
+const TOPE = 6, items = [...document.querySelectorAll(".grilla li")], mas = $(".mas");
+let filtro = "", todos = items.length <= TOPE + 2;
+function filtrar() {
+  const van = items.filter((l) => !filtro || l.dataset.zona === filtro), corta = !filtro && !todos;
+  items.forEach((l) => { l.hidden = !van.includes(l) || (corta && van.indexOf(l) >= TOPE); });
+  mas.hidden = !corta; $(".titulo p").textContent = `${van.length} ${van.length === 1 ? "producto" : "productos"}`;
+}
+mas.addEventListener("click", () => { todos = true; filtrar(); $("button", items[TOPE]).focus({ preventScroll: true }); });
+document.querySelectorAll("[data-filtro]").forEach((b) => b.addEventListener("click", () => { filtro = b.dataset.filtro; document.querySelectorAll("[data-filtro]").forEach((x) => x.setAttribute("aria-pressed", x === b)); filtrar(); }));
+filtrar();
+
+// El menú marca dónde está la persona.
+const enlaces = [...document.querySelectorAll(".menu a")];
+new IntersectionObserver(([e]) => { const i = e.isIntersecting || e.boundingClientRect.top < 0 ? 1 : 0; enlaces.forEach((a, j) => (i === j ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"))); }, { rootMargin: "0px 0px -45% 0px" }).observe($("#coleccion"));
 
 // Cuenta la visita a los 3 segundos, sin guardar quién es. Los links abiertos desde el panel propio llevan #yo y no suman.
 if (location.hash === "#yo") { guardar("yo", 1); history.replaceState(null, "", location.pathname); }
