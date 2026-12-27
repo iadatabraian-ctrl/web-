@@ -160,7 +160,7 @@ addEventListener("popstate", () => { const f = alVolver; alVolver = null; if (f)
 function salir(f) { const n = paso(); if (!n) return f(); alVolver = f; history.go(-n); }
 function pintar(sentido) {
   if (paso() && !F) F = borrador();
-  if (!paso() || !F) { if (paso()) history.replaceState({ paso: 0 }, ""); return lista(sentido); }
+  if (!paso() || !F) { if (paso()) history.replaceState({ paso: 0, vista: "demos" }, ""); return history.state?.vista === "demos" ? lista(sentido) : prospectos(sentido); }
   [tienda, portada, productos][paso() - 1](sentido);
 }
 
@@ -204,7 +204,7 @@ async function lista(sentido) {
     filtros.replaceChildren(...(grupos.abiertas[1].length || grupos.vencen[1].length ? Object.entries(grupos).filter(([, g]) => g[1].length).map(([k, g]) => el("button", { type: "button", attr: { "aria-pressed": String(k === filtro) }, on: { click: () => { filtro = k; armar(); } } }, g[0], el("b", { textContent: g[1].length }))) : []));
     cuerpo.replaceChildren(...(demos.length ? grupos[filtro][1].map(afiche) : [el("div", { className: "estreno" }, el("img", { src: "https://deployuy.com/demo-app/estatua.webp", alt: "" }), el("h2", { textContent: "Armá la primera" }), el("p", { textContent: "Fotos, precios y un link para mandar." }))]));
   };
-  mostrar(sentido, el("div", { className: "cabeza" }, el("h1", {}, "Demos"), cuenta),
+  mostrar(sentido, secciones("demos"), el("div", { className: "cabeza" }, el("h1", {}, "Demos"), cuenta),
     b && el("button", { type: "button", className: "seguir", on: { click: () => { F = b; ir(b.productos.length ? 3 : 1); } } }, b.portada ? el("img", { src: src(b.portada), alt: "" }) : el("i", { className: "muestra", style: `background:${PALETAS[b.paleta].p}` }), el("span", {}, el("small", { textContent: "Sin terminar" }), el("b", { textContent: b.nombre || "Sin nombre" })), icono("sigue")),
     instalar, filtros, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva demo", empezar, "b1 grande")));
   if (memoria) armar(); else cuerpo.replaceChildren(...[0, 1, 2].map(() => el("i", { className: "afiche hueso" })));
@@ -348,6 +348,79 @@ function creada({ link }, hecha, nueva) {
   memoria = null; navigator.vibrate?.([15, 60, 25]);
   F = hecha; if (!F.portada) F.portada = F.productos[0].foto; const v = previa(true); F = null;
   mostrar("va", el("div", { className: "hecha" }, el("h1", { textContent: nueva ? "Demo lista" : "Cambios guardados" }), v, el("p", { className: "link", textContent: link.replace("https://", "") }), el("p", { className: "ayuda", textContent: "Revisala antes de mandarla. Los precios se muestran como ejemplo." }), el("div", { className: "par" }, el("a", { className: "b2", href: `${link}#yo`, target: "_blank" }, icono("ver"), "Ver"), boton("Mis demos", () => lista("vuelve")))), el("div", { className: "dedo" }, tecla("copiar", "Copiar link", () => copiar(link), "b1 grande")));
+}
+
+/* ---- Prospectos: cuentas contactadas y sus métricas ---- */
+const ESTADOS = ["Por contactar", "Contactado", "Respondió", "Demo enviada", "Precio enviado", "Cerrado", "Descartado"];
+const enDemos = () => history.state?.vista === "demos";
+/** Prospectos es el inicio; Demos es una subpágina, así el botón atrás vuelve al inicio. */
+function secciones(actual) {
+  const boton_ = (id, texto, f) => el("button", { type: "button", textContent: texto, attr: { "aria-current": id === actual ? "page" : "false" }, on: { click: () => { if (id !== actual) f(); } } });
+  return el("nav", { className: "secciones" }, boton_("prospectos", "Prospectos", () => history.back()), boton_("demos", "Demos", () => { history.pushState({ paso: 0, vista: "demos" }, ""); lista("va"); }));
+}
+const cerrada = (p) => p.estado === "Cerrado" || p.estado === "Descartado" || p.estado === "Por contactar";
+const teToca = (p) => !cerrada(p) && p.quien === "ellos";
+const seguir = (p) => !cerrada(p) && p.quien === "yo" && Date.now() - p.ultimo > 3 * DIA;
+const GRUPOS = [["contestar", "Te toca contestar", teToca], ["seguir", "Seguimiento", seguir], ["porcontactar", "Por contactar", (p) => p.estado === "Por contactar"], ["curso", "En curso", (p) => !cerrada(p)], ["cerrado", "Cerrados", (p) => p.estado === "Cerrado"], ["no", "Descartados", (p) => p.estado === "Descartado"], ["todas", "Todas", () => true]];
+let fichas = null, grupo = "";
+async function prospectos(sentido) {
+  const panel = el("div", { className: "resumen" }), filtros = el("div", { className: "filtros", attr: { role: "group", "aria-label": "Filtrar cuentas" } }), cuerpo = el("div", { className: "cuentas" });
+  const busca = el("input", { type: "search", className: "busca", placeholder: "Buscar cuenta", autocomplete: "off", attr: { "aria-label": "Buscar cuenta" }, on: { input: () => armar() } });
+  const armar = () => {
+    const mias = fichas.filter((p) => p.empezo === "yo" && p.contacto), n = mias.length, resp = mias.filter((p) => p.respondio).length;
+    const cifra = (t, v) => el("div", {}, el("dt", { textContent: t }), el("dd", { textContent: v }));
+    panel.replaceChildren(el("p", { className: "tasa" }, el("b", { textContent: n ? `${Math.round((resp / n) * 100)}%` : "0%" }), el("span", { textContent: `respondieron: ${resp} de ${n} que contactaste` })), el("dl", {}, cifra("Demos", mias.filter((p) => p.demoEnviada).length), cifra("Con precio", mias.filter((p) => p.precio).length), cifra("Cerrados", mias.filter((p) => p.estado === "Cerrado").length)));
+    const con = GRUPOS.map(([k, t, f]) => [k, t, fichas.filter(f)]).filter((g) => g[2].length);
+    if (!con.some((g) => g[0] === grupo)) grupo = con[0]?.[0] ?? "todas";
+    filtros.replaceChildren(...con.map(([k, t, l]) => el("button", { type: "button", attr: { "aria-pressed": String(k === grupo) }, on: { click: () => { grupo = k; busca.value = ""; armar(); } } }, t, el("b", { textContent: l.length }))));
+    const q = busca.value.trim().toLowerCase().replace(/^@/, "");
+    const ver = q ? fichas.filter((p) => p.cuenta.includes(q)) : (con.find((g) => g[0] === grupo)?.[2] ?? []);
+    ver.sort((a, b) => (b.ultimo || 0) - (a.ultimo || 0) || (b.seguidores || 0) - (a.seguidores || 0));
+    cuerpo.replaceChildren(...(ver.length ? ver.map((p) => fila(p, armar)) : [el("p", { className: "ayuda", textContent: q ? "No hay ninguna cuenta con ese nombre." : "Todavía no hay cuentas. Sumá la primera." })]));
+  };
+  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos")), instalar, panel, filtros, busca, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva cuenta", () => nueva(armar), "b1 grande")));
+  if (fichas) armar(); else cuerpo.replaceChildren(...[0, 1, 2, 3].map(() => el("i", { className: "cuenta-fila hueso" })));
+  try { fichas = await api("prospectos"); if (!enDemos()) armar(); }
+  catch (e) { if (!fichas) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
+}
+const inicial = (p) => el("i", { className: "inicial", textContent: p.cuenta.replace(/[^a-z0-9]/g, "")[0]?.toUpperCase() ?? "?", attr: { "aria-hidden": "true" } });
+function fila(p, armar) {
+  const marca = teToca(p) ? ["contestar", "Contestale"] : seguir(p) ? ["seguir", `Hace ${Math.floor((Date.now() - p.ultimo) / DIA)} días`] : ["", p.ultimo ? dia(p.ultimo) : p.seguidores ? `${Math.round(p.seguidores / 1000)} mil` : ""];
+  return el("button", { type: "button", className: "cuenta-fila", on: { click: () => ficha(p, armar) } }, inicial(p), el("span", {}, el("b", { textContent: p.cuenta }), el("small", { textContent: [p.estado, p.ciudad].filter(Boolean).join(" · ") })), el("em", { className: marca[0], textContent: marca[1] }));
+}
+async function mandar(cambio) {
+  const p = await api("prospecto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cambio) });
+  fichas = [...(fichas ?? []).filter((x) => x.cuenta !== p.cuenta), p];
+  return p;
+}
+function ficha(p, armar) {
+  const guardarFicha = async (cambio, dicho) => {
+    try { p = await mandar({ cuenta: p.cuenta, ...cambio }); navigator.vibrate?.(12); if (dicho) avisar(dicho); pintarFicha(); armar(); }
+    catch (e) { avisar(e.message, true); pintarFicha(); }
+  };
+  const cuerpo = el("div", { className: "ficha-cuerpo" });
+  hoja("prospecto", cuerpo);
+  function pintarFicha() {
+    const datos = [p.rubro, p.ciudad, p.seguidores && `${p.seguidores.toLocaleString("es-UY")} seguidores`].filter(Boolean).join(" · ");
+    cuerpo.replaceChildren(...[el("div", { className: "quien" }, inicial(p), el("div", {}, el("h2", { textContent: p.cuenta }), datos && el("small", { textContent: datos }))),
+      el("a", { className: "b1 grande", href: `https://ig.me/m/${p.cuenta}`, target: "_blank", rel: "noopener" }, icono("ver"), "Abrir el chat"),
+      p.aviso && p.estado === "Por contactar" && el("p", { className: "ojo-aviso", textContent: `Antes de escribir: ${p.aviso}` }),
+      el("fieldset", { className: "estados" }, el("legend", { textContent: "Estado" }), ...ESTADOS.map((e) => el("button", { type: "button", textContent: e, attr: { "aria-pressed": String(e === p.estado) }, on: { click: () => guardarFicha({ estado: e }, e) } }))),
+      !cerrada(p) && el("button", { type: "button", className: "b2", on: { click: () => guardarFicha({ seguimiento: true }, "Seguimiento anotado") } }, icono("listo"), teToca(p) ? "Ya le contesté" : "Le escribí hoy"),
+      el("label", { className: "campo" }, el("span", { textContent: "Nota" }), el("input", { value: p.nota ?? "", maxLength: 300, placeholder: "Qué dijo, qué le prometiste", enterKeyHint: "done", on: { change: (e) => guardarFicha({ nota: e.target.value }, "Nota guardada") } })),
+      p.contacto ? el("p", { className: "ayuda", textContent: `Primer mensaje: ${dia(p.contacto)}. Último movimiento: ${dia(p.ultimo)}.` }) : null,
+      p.demo && el("a", { className: "b2", href: `${SITIO}/${p.demo}#yo`, target: "_blank" }, icono("panel"), "Ver su demo")].filter(Boolean));
+  }
+  pintarFicha();
+}
+function nueva(armar) {
+  const d = { cuenta: "" };
+  const crear = async (e) => {
+    e.preventDefault();
+    try { const p = await mandar({ cuenta: d.cuenta, nueva: true }); h.close(); grupo = "porcontactar"; armar(); avisar(`Sumada: ${p.cuenta}`); }
+    catch (err) { avisar(err.message, true); }
+  };
+  const h = hoja("nueva", el("h2", { textContent: "Nueva cuenta" }), el("form", { className: "ficha-cuerpo", on: { submit: crear } }, el("label", { className: "campo" }, el("span", { textContent: "Usuario o link de Instagram" }), el("input", { autocomplete: "off", autocapitalize: "none", required: true, placeholder: "@tienda", on: { input: (e) => { d.cuenta = e.target.value; } } })), el("button", { type: "submit", className: "b1 grande", textContent: "Sumar a la lista" })));
 }
 
 document.querySelector("body > header")?.remove();

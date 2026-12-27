@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { verificar } from "../src/access.js";
+import { cambiar, usuario } from "../src/prospectos.js";
 import { esc, hacerSlug, json, limpiar, paraBorrar, slugLibre, vencida } from "../src/datos.js";
 
 const id = "0123456789abcdef";
@@ -50,4 +51,15 @@ test("Access: solo pasa un token firmado, vigente y de esta aplicación", async 
   assert.equal(await v(await token({}, a.privateKey, { alg: "none", kid: "k" })), false);
   assert.equal(await v(await token({}), ""), false);
   assert.equal(await v(undefined), false);
+});
+
+test("prospectos: limpia el usuario y registra los cambios de estado", () => {
+  assert.equal(usuario("https://www.instagram.com/Tienda.uy/?hl=es"), "tienda.uy");
+  assert.equal(usuario("@a b"), "");
+  const nuevo = cambiar(null, { cuenta: "tienda" }, 1);
+  assert.equal(nuevo.estado, "Por contactar");
+  const r = cambiar(cambiar(nuevo, { estado: "Contactado" }, 2), { estado: "Respondió" }, 3);
+  assert.deepEqual([r.contacto, r.ultimo, r.quien, r.respondio], [2, 3, "ellos", true]);
+  assert.equal(cambiar(r, { estado: "inventado" }, 4).estado, "Respondió");
+  assert.deepEqual([cambiar(r, { seguimiento: true }, 5).quien, cambiar(r, { estado: "Por contactar" }, 6).respondio], ["yo", false]);
 });

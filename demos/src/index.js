@@ -1,5 +1,6 @@
 import { verificar } from "./access.js";
 import { hacerSlug, idValido, limpiar, nuevoVencimiento, paraBorrar, SITIO, slugLibre, slugValido, vencida } from "./datos.js";
+import { cambiar, usuario } from "./prospectos.js";
 import { avisoHtml, gestionHtml, panelHtml, tiendaHtml } from "./paginas.js";
 
 /* Rutas:
@@ -24,6 +25,7 @@ const datos = (v, status = 200) => Response.json(v, { status, headers: { ...FIJA
 
 const leer = async (env, clave) => (await env.R2.get(clave))?.json() ?? null;
 const demoKey = (slug) => `d/${slug}.json`;
+const CRM = "crm/prospectos.json";
 
 async function listar(env, prefix, extra = {}) {
   const todo = [];
@@ -60,6 +62,23 @@ async function api(req, env, url) {
   if (ruta === "demos" && req.method === "GET") {
     const lista = await Promise.all((await todas(env)).map(async (d) => ({ ...d, visitas: await leer(env, `v/${d.slug}.json`) })));
     return datos(lista.sort((a, b) => b.creada - a.creada));
+  }
+
+  if (ruta === "prospectos" && req.method === "GET") return datos(Object.values((await leer(env, CRM)) ?? {}));
+
+  if (ruta === "prospecto" && req.method === "POST") {
+    const x = await req.json().catch(() => null);
+    const cuenta = usuario(x?.cuenta);
+    if (!cuenta) return datos({ error: "Ese usuario de Instagram no es válido." }, 400);
+    const o = await env.R2.get(CRM);
+    const todos = o ? await o.json() : {};
+    const antes = Object.hasOwn(todos, cuenta) ? todos[cuenta] : null;
+    if (x.nueva && antes) return datos({ error: "Esa cuenta ya está en la lista." }, 409);
+    todos[cuenta] = cambiar(antes, { ...x, cuenta });
+    // Si otro guardado entró en el medio no se pisa: se avisa para repetir.
+    const ok = await env.R2.put(CRM, JSON.stringify(todos), { httpMetadata: { contentType: "application/json" }, onlyIf: o ? { etagMatches: o.etag } : undefined });
+    if (!ok) return datos({ error: "Se guardó otro cambio al mismo tiempo. Probá otra vez." }, 409);
+    return datos(todos[cuenta]);
   }
 
   if (ruta === "foto" && req.method === "POST") {
