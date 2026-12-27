@@ -14,6 +14,7 @@ test("cada filtro descarta por su motivo", () => {
   assert.equal(motivo({ latestPosts: [{ timestamp: "2026-12-01T10:00:00Z" }] }), "sin publicar hace poco");
   assert.equal(motivo({ latestPosts: [] }), "sin publicar hace poco");
   assert.equal(motivo({ externalUrl: "https://tienda.com.uy" }), "ya tiene web");
+  assert.equal(motivo({ latestPosts: [{ timestamp: "2026-12-20T10:00:00Z", caption: "Envío gratis en toda la web" }] }), "nombra una web en los posteos");
   assert.equal(motivo({ biography: "Ropa de mujer" }), "no menciona envíos");
   assert.equal(motivo({ biography: "Electrónica. Envíos a todo el país" }), "otro rubro");
 });

@@ -19,6 +19,9 @@ export const RUBROS = {
 const SIN_WEB = /(?:^|\.)(?:wa\.me|whatsapp\.com|wa\.link|walink\.co|instagram\.com|tiktok\.com|facebook\.com|threads\.net|threads\.com|maps\.app\.goo\.gl|maps\.apple|maps\.apple\.com|google\.com|maps\.google\.com|t\.me)$/i;
 const LISTA = /(?:^|\.)(?:linktr\.ee|beacons\.ai|bio\.link|lnk\.bio|linkin\.bio|canva\.com|canva\.site|msha\.ke|taplink\.cc|bit\.ly)$/i;
 
+// Hay tiendas que no ponen la web en el perfil pero la nombran en los posteos.
+const NOMBRA_WEB = /(?:toda la|nuestra|en la) (?:p[aá]gina )?web\b|sitio web/i;
+
 // Muchas bios usan letras decoradas (𝐄𝐧𝐯í𝐨𝐬): se pasan a letras comunes antes de buscar.
 const plano = (t) => String(t ?? "").normalize("NFKC");
 const dominio = (l) => { try { return new URL(l).hostname; } catch { return l; } };
@@ -39,6 +42,7 @@ export function evaluar(p, { minimo, hoy, dias = 14, rubros = ["Indumentaria", "
   if (!ultimo || hoy - Date.parse(ultimo) > dias * 864e5) return { motivo: "sin publicar hace poco" };
   const dominios = [...new Set([p.externalUrl, ...(p.externalUrls ?? []).map((l) => l.url)].filter(Boolean).map(dominio))];
   if (dominios.some((d) => !SIN_WEB.test(d) && !LISTA.test(d))) return { motivo: "ya tiene web", dominios };
+  if (NOMBRA_WEB.test(titulos)) return { motivo: "nombra una web en los posteos" };
   if (!ENVIO.test(bio) && !ENVIO.test(titulos)) return { motivo: "no menciona envíos" };
   return { pasa: true, rubro, ultimo: ultimo.slice(0, 10), envioEnBio: ENVIO.test(bio), revisarLink: dominios.filter((d) => LISTA.test(d)), dudaPais: AFUERA.test(presentacion) };
 }
