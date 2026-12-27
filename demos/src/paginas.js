@@ -34,7 +34,7 @@ export function tiendaHtml(d, o, v) {
   const datos = d.datos.length ? d.datos : ["Comprá online", "Pedí desde tu celular"];
   const tira = [0, 1].map(() => `<div class="tira">${[...datos, ...datos, ...datos, ...datos].map((x) => `<span>${esc(x)}</span>`).join("")}</div>`).join("");
   const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, productos: d.productos };
-  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${d.frase}. Desde ${pesos(desde)}. Demostración hecha por DeployUY.`, css: "tienda.css", js: "tienda.js", og: d.og ? foto(d.og) : "", url, color: PALETAS[d.paleta].p, extra: `<link rel="preload" as="image" href="${foto(d.portada)}" fetchpriority="high">` })}
+  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${d.frase}. Desde ${pesos(desde)}. Demostración hecha por DeployUY.`, css: "tienda.css?v=2", js: "tienda.js?v=2", og: d.og ? foto(d.og) : "", url, color: PALETAS[d.paleta].p, extra: `<link rel="preload" as="image" href="${foto(d.portada)}" fetchpriority="high">` })}
 <body style="${vars(d)}" data-origen="${o}">
 <header class="barra"><a href="#inicio" class="marca">${logo(d, o)}<span>${esc(d.nombre)}</span></a><span class="demo">Demo</span><button type="button" class="abrir-carrito" data-abrir="carrito" aria-label="Ver carrito">${carro}<b data-cuenta hidden>0</b></button></header>
 <main>
@@ -55,7 +55,7 @@ export function tiendaHtml(d, o, v) {
 /** Panel de ejemplo que vería el dueño. Los pedidos y los cambios viven solo en el teléfono de quien prueba. */
 export function gestionHtml(d, o, v) {
   const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, productos: d.productos };
-  return `${cabeza(o, v, { titulo: `Panel de ${d.nombre} | Demostración`, css: "tienda.css", js: "gestion.js", color: PALETAS[d.paleta].f })}
+  return `${cabeza(o, v, { titulo: `Panel de ${d.nombre} | Demostración`, css: "tienda.css?v=2", js: "gestion.js?v=2", color: PALETAS[d.paleta].f })}
 <body class="gestion" style="${vars(d)}">
 <header class="g-barra"><a href="#" data-tienda class="marca">${logo(d, o)}<span>Panel de ${esc(d.nombre)}</span></a><a class="boton chico-b" data-tienda href="#">Ver tienda</a></header>
 <main class="g-main"><p class="g-nota">Panel de demostración: así recibirías los pedidos y manejarías precios y stock.</p>
