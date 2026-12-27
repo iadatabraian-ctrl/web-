@@ -441,13 +441,15 @@ function ficha(p, armar) {
   hoja("prospecto", cuerpo);
   function pintarFicha() {
     const datos = [p.rubro, p.ciudad, p.seguidores && `${p.seguidores.toLocaleString("es-UY")} seguidores`].filter(Boolean).join(" · ");
-    cuerpo.replaceChildren(...[el("div", { className: "quien" }, inicial(p), el("div", {}, el("h2", { textContent: p.cuenta }), datos && el("small", { textContent: datos }))),
-      el("button", { type: "button", className: "destacar", attr: { "aria-pressed": String(!!p.destacado) }, textContent: p.destacado ? "★ Marcada como importante" : "☆ Marcar como importante", on: { click: () => guardarFicha({ destacado: !p.destacado }) } }),
+    // Lo de todos los días son dos toques; el estado, que se cambia poco, va en una sola lista.
+    const toque = (texto, cambio, marcado, dicho) => el("button", { type: "button", textContent: texto, attr: marcado === undefined ? {} : { "aria-pressed": String(marcado) }, on: { click: () => guardarFicha(cambio, dicho) } });
+    cuerpo.replaceChildren(...[el("div", { className: "quien" }, inicial(p), el("div", {}, el("h2", { textContent: p.cuenta }), datos && el("small", { textContent: datos })),
+      el("button", { type: "button", className: "estrella", textContent: p.destacado ? "★" : "☆", attr: { "aria-pressed": String(!!p.destacado), "aria-label": "Importante" }, on: { click: () => guardarFicha({ destacado: !p.destacado }, p.destacado ? "Ya no es importante" : "Marcada como importante") } })),
       el("a", { className: "b1 grande", href: `https://ig.me/m/${p.cuenta}`, target: "_blank", rel: "noopener" }, icono("ver"), "Abrir el chat"),
       p.aviso && p.estado === "Por contactar" && el("p", { className: "ojo-aviso", textContent: `Antes de escribir: ${p.aviso}` }),
-      el("fieldset", { className: "estados" }, el("legend", { textContent: "Estado" }), ...ESTADOS.map((e) => el("button", { type: "button", textContent: e, attr: { "aria-pressed": String(e === p.estado) }, on: { click: () => guardarFicha({ estado: e }, e) } }))),
-      !cerrada(p) && el("button", { type: "button", className: "b2", on: { click: () => guardarFicha({ seguimiento: true }, "Seguimiento anotado") } }, icono("listo"), teToca(p) ? "Ya le contesté" : "Le escribí hoy"),
-      !cerrada(p) && el("button", { type: "button", className: "destacar", attr: { "aria-pressed": String(!!p.visto) }, textContent: p.visto ? "Me dejó en visto" : "Marcar: me dejó en visto", on: { click: () => guardarFicha({ visto: !p.visto }) } }),
+      !cerrada(p) && p.estado !== "Por contactar" && el("div", { className: "toques" }, toque(teToca(p) ? "Ya le contesté" : "Le escribí hoy", { seguimiento: true }, undefined, "Seguimiento anotado"), toque("Me dejó en visto", { visto: !p.visto }, !!p.visto)),
+      p.estado === "Por contactar" && el("div", { className: "toques" }, toque("Ya le escribí", { estado: "Contactado" }, undefined, "Pasó a Contactados")),
+      el("label", { className: "campo" }, el("span", { textContent: "Estado" }), el("select", { on: { change: (e) => guardarFicha({ estado: e.target.value }, e.target.value) } }, ...ESTADOS.map((e) => el("option", { value: e, textContent: e, selected: e === p.estado })))),
       el("label", { className: "campo" }, el("span", { textContent: "Nota" }), el("input", { value: p.nota ?? "", maxLength: 300, placeholder: "Qué dijo, qué le prometiste", enterKeyHint: "done", on: { change: (e) => guardarFicha({ nota: e.target.value }, "Nota guardada") } })),
       p.contacto ? el("p", { className: "ayuda", textContent: `Primer mensaje: ${dia(p.contacto)}. Último movimiento: ${dia(p.ultimo)}.` }) : null,
       p.demo && el("a", { className: "b2", href: `${SITIO}/${p.demo}#yo`, target: "_blank" }, icono("panel"), "Ver su demo")].filter(Boolean));
