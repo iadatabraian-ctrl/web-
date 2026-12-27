@@ -82,7 +82,17 @@ function rodar(el, de0, a) {
   const paso = (t) => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, (t - t0) / 380)); el.textContent = plata(Math.round((de0 + (a - de0) * (1 - (1 - k) ** 3)) / 10) * 10); if (k < 1) requestAnimationFrame(paso); else el.textContent = plata(a); };
   paso(t0); requestAnimationFrame(paso);
 }
-/* Al agregar: la prenda se achica y sube, la bolsa aparece debajo, la prenda se guarda y la bolsa se va al menú.
+/* Recorrido de la prenda, siempre por el medio: sube derecho achicándose, queda un instante arriba y cae en la bolsa. */
+function vuelo(x, y, alto, k) {
+  const CIMA = 0.46, N = 36, cuadros = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, s = Math.min(1, t / CIMA), c = Math.max(0, (t - CIMA) / (1 - CIMA)), m = 1 - (1 - s) ** 3;
+    const py = t < CIMA ? alto * (1 - (1 - s) ** 2.4) : alto + (y - alto) * c ** 2.6;
+    cuadros.push({ transform: `translate(${(x * m).toFixed(1)}px,${py.toFixed(1)}px) scale(${(1 + (k - 1) * m).toFixed(3)}) rotate(${(-5 * Math.sin(Math.PI * s)).toFixed(1)}deg)` });
+  }
+  return cuadros;
+}
+/* Al agregar: la prenda sube y se achica, la bolsa aparece debajo, la prenda se guarda y la bolsa se va al menú.
    No recibe toques: se puede seguir usando la tienda mientras pasa. Las prendas van entre el fondo y la cara. */
 function embolsar(fotos, texto) {
   if (quieto || !fotos.length) return recibir();
@@ -98,11 +108,11 @@ function embolsar(fotos, texto) {
     const o = img.getBoundingClientRect(), v = img.cloneNode(), w = img.offsetWidth, h = img.offsetHeight, k = Math.min((cara.width * 0.72) / w, (cara.height * 0.92) / h);
     v.removeAttribute("id"); v.className = "ropa cayendo"; v.style.cssText = `width:${w}px;height:${h}px;left:${o.left + (o.width - w) / 2 - r.left}px;top:${o.top + (o.height - h) / 2 - r.top}px`;
     $(".atras", c).after(v);
-    const x = cara.left + cara.width / 2 - o.left - o.width / 2, y = cara.top + cara.height / 2 - o.top - o.height / 2, boca = y - cara.height * 0.98;
-    const sube = 320 + i * 40, cae = 540 + i * 120, dura = cae + 260, lado = i - caidas / 2, arriba = `translate(${x + lado * 30}px,${boca - 34}px) scale(${k * 1.12}) rotate(${lado * 9}deg)`;
+    const x = cara.left + cara.width / 2 - o.left - o.width / 2, y = cara.top + cara.height / 2 - o.top - o.height / 2;
     // Es la misma prenda: mientras está en el aire no queda otra en la página, y vuelve cuando la bolsa se va.
-    img.animate([{ opacity: 0 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }], { duration: 1300 + caidas * 120 });
-    return v.animate([{ transform: "none", easing: SALE }, { transform: arriba, offset: sube / dura }, { transform: arriba, offset: cae / dura, easing: "cubic-bezier(.5,0,.9,.6)" }, { transform: `translate(${x}px,${y}px) scale(${k}) rotate(0deg)` }], { duration: dura, fill: "both" }).finished.then(() => {
+    img.animate([{ opacity: 0 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }], { duration: 1450 + caidas * 110 });
+    const alto = 80 + (h * k) / 2 - o.top - o.height / 2; // punto más alto: justo debajo del encabezado
+    return v.animate(vuelo(x, y, alto, k), { duration: 900, delay: i * 110, fill: "both" }).finished.then(() => {
       v.remove(); toque();
       return mover($(".cara", c), [{ transform: "none" }, { transform: "scale(1.05,.9)" }, { transform: i === caidas ? "scale(.98,1.04)" : "none" }, { transform: "none" }], i === caidas ? 260 : 110)?.finished;
     });
