@@ -66,7 +66,7 @@ export function gestionHtml(d, o, v) {
 }
 
 export function panelHtml(o, v) {
-  return `${cabeza(o, v, { titulo: "Demos | DeployUY", css: "panel.css", js: "panel.js", color: "#0a0a0a", extra: `<link rel="manifest" href="${v}/panel.webmanifest"><link rel="apple-touch-icon" href="${v}/icono-192.png">` })}
+  return `${cabeza(o, v, { titulo: "Demos | DeployUY", css: "panel.css?v=2", js: "panel.js?v=2", color: "#0a0a0a", extra: `<link rel="manifest" href="${v}/panel.webmanifest"><link rel="apple-touch-icon" href="${v}/icono-192.png">` })}
 <body><header><a href="/panel" class="marca">Deploy<b>UY</b></a><span>Demos</span></header><main id="app"><p class="cargando">Cargando…</p></main>
 <dialog id="recorte"><h2>Recortar</h2><p>Arrastrá las esquinas hasta dejar solo la foto.</p><div class="lienzo"><img alt="" id="r-img"><div id="r-caja"><i data-e="nw"></i><i data-e="ne"></i><i data-e="sw"></i><i data-e="se"></i></div></div><label class="tilde" id="r-todas-l"><input type="checkbox" id="r-todas"> Usar el mismo recorte en todas las capturas del mismo tamaño</label><div class="fila"><button type="button" class="b2" id="r-no">Cancelar</button><button type="button" class="b1" id="r-si">Recortar</button></div></dialog>
 <dialog id="confirmar"><h2 id="q-t"></h2><p id="q-p"></p><div class="fila"><button type="button" class="b2" id="q-no">Cancelar</button><button type="button" class="b1 peligro" id="q-si">Borrar</button></div></dialog>
