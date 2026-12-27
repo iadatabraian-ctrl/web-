@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 
 const URUGUAY = /urugua|montevideo|\bmvd\b|🇺🇾|(?:\+|\b)598\s?\d|\b09\d[\s.-]?\d{3}[\s.-]?\d{3}\b|maldonado|canelones|paysand|punta del este|tacuaremb|las piedras|ciudad de la costa|\buy\b|uy$|[._]uy\b/i;
 const AFUERA = /argentina|buenos aires|\bcaba\b|c[oó]rdoba|rosario, |chile|paraguay|per[uú]\b|m[eé]xico|venezuela|colombia|espa[ñn]a|brasil(?!\s*\d)|🇦🇷|🇨🇱|🇵🇾|🇲🇽|🇻🇪|🇨🇴/i;
-const ENVIO = /env[ií]os? gratis|env[ií](?:os?|amos)[^.\n]{0,40}(?:todo\s*(?:el\s*)?(?:pa[ií]s|uruguay|uy\b|🇺🇾)|interior)|todo\s*(?:el\s*)?(?:pa[ií]s|uruguay|🇺🇾)|\bdac\b/i;
+const ENVIO = /env[ií]os? gratis|env[ií](?:os?|amos)[^.\n]{0,40}(?:todo\s*(?:el\s*)?(?:pa[ií]s|uruguay|uy\b|🇺🇾)|interior)|todo\s*(?:el\s*)?#?(?:pa[ií]s|uruguay|🇺🇾)|te lo enviamos|\bdac\b/i;
 // El primero que coincide manda, así que van de lo más específico a lo más general.
 export const RUBROS = {
   Joyería: /joy(?:a|er|it)|orfebr|anillos?\b|alianzas|\bplata (?:925|900)|\boro 18|jewel|bijou|\baros\b|\bdijes?\b/i,
@@ -55,7 +55,7 @@ export function filtrar(perfiles, opciones, ya = []) {
     vistos.add(c);
     const r = evaluar(p, opciones), ficha = { cuenta: p.username, seguidores: p.followersCount, nombre: p.fullName, categoria: p.businessCategoryName, bio: (p.biography ?? "").replace(/\s+/g, " "), ...r };
     if (r.pasa) pasan.push(ficha);
-    else { sumar(r.motivo); if (r.motivo === "no menciona envíos" || r.motivo === "sin señal de Uruguay") casi.push(ficha); }
+    else { sumar(r.motivo); if (r.motivo === "no menciona envíos" || (r.motivo === "sin señal de Uruguay" && p.followersCount < 3e5)) casi.push(ficha); }
   }
   const orden = (a, b) => b.seguidores - a.seguidores;
   return { leidos: perfiles.length, motivos, pasan: pasan.sort(orden), casi: casi.sort(orden) };
