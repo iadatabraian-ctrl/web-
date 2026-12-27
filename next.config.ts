@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/demo-app/:archivo*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Cache-Control", value: "public, max-age=600, stale-while-revalidate=86400" }] },
+      // El panel cambia seguido: el teléfono pregunta siempre si hay versión nueva antes de usar la guardada.
+      { source: "/demo-app/panel.:ext(js|css)", headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate" }] },
       {
         source: "/:path*",
         headers: [
