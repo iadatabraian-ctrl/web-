@@ -25,6 +25,9 @@ export const idValido = (s) => /^[a-f0-9]{16}$/.test(s);
 /** Nombre de foto: la carpeta es el id de la demo; así una demo no puede apuntar a fotos de otra. */
 const fotoDe = (id, v) => (typeof v === "string" && new RegExp(`^${id}/[a-f0-9]{12}\\.(webp|jpg)$`).test(v) ? v : "");
 
+/** Dónde va cada producto en el modelo Probador. "entera" es un vestido o un conjunto: se vende, pero no se combina por partes. */
+export const ZONAS = ["arriba", "abajo", "entera", "calzado", "extra"];
+
 const texto = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const pct = (v) => Math.min(100, Math.max(0, Math.round(Number(v)) || 0));
 
@@ -46,6 +49,10 @@ export function limpiar(x) {
       nombre: texto(p.nombre, 50) || `Producto ${i + 1}`,
       precio: precio > 0 && precio < 10000000 ? precio : 0,
       talles: [...new Set((Array.isArray(p.talles) ? p.talles : String(p.talles ?? "").split(",")).map((t) => texto(t, 8)).filter(Boolean))].slice(0, 10),
+      zona: ZONAS.includes(p.zona) ? p.zona : "arriba",
+      genero: ["m", "h"].includes(p.genero) ? p.genero : "mh",
+      tono: /^#[0-9a-f]{6}$/.test(p.tono) ? p.tono : "",
+      original: fotoDe(x.id, p.original),
     }];
   });
   if (productos.length < 3) return { error: "Subí al menos 3 fotos de productos." };
@@ -53,6 +60,7 @@ export function limpiar(x) {
   return {
     demo: {
       id: x.id,
+      modelo: x.modelo === "probador" ? "probador" : "clasica",
       nombre,
       frase: texto(x.frase, 60) || "Lo nuevo ya está en la tienda",
       datos: (Array.isArray(x.datos) ? x.datos : []).map((d) => texto(d, 40)).filter(Boolean).slice(0, 4),

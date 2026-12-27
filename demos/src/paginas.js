@@ -52,6 +52,21 @@ export function tiendaHtml(d, o, v) {
 <script type="application/json" id="datos">${json(publicos)}</script></body></html>`;
 }
 
+/** Modelo Probador: prendas sin fondo que se combinan. Las pantallas las arma probador/tienda.js con estos datos. */
+export function probadorHtml(d, o, v) {
+  const c = PALETAS[d.paleta], url = `${SITIO}/${d.slug}`;
+  const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, logo: d.logo, wa: WA, fondo: c.s, productos: d.productos.map(({ id, foto, sinFondo, nombre, precio, talles, zona, genero, tono }) => ({ id, foto, sinFondo, nombre, precio, talles, zona, genero, tono })) };
+  const seccion = (ir, texto, dibujo, extra = "") => `<button type="button" data-ir="${ir}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${dibujo}"/></svg>${texto}${extra}</button>`;
+  const talles = (g, t) => `<fieldset><legend>${t}</legend><div class="opciones" data-grupo="${g}"></div></fieldset>`;
+  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${d.frase}. Desde ${pesos(Math.min(...d.productos.map((p) => p.precio)))}. Demostración hecha por DeployUY.`, css: "probador/estilo.css", js: "probador/tienda.js", og: d.og ? `${o}/f/${d.og}` : "", url, color: c.s })}
+<body class="de-panel" data-origen="${o}" style="--a:${c.p};--t:${c.t};--asa:${c.s};--asa2:color-mix(in srgb,${c.s} 68%,#000);--hondo:color-mix(in srgb,${c.p} 62%,#000)">
+<header class="barra"><button type="button" class="volver" data-atras aria-label="Volver" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="marca" data-ir="inicio">${esc(d.nombre)}</button><button type="button" class="pastilla" data-talles><span id="talle-actual"></span></button></header>
+<main id="vista" tabindex="-1"></main>
+<nav aria-label="Secciones">${seccion("inicio", "Inicio", "M4 11l8-7 8 7v9h-5v-6H9v6H4z")}${seccion("tienda", "Productos", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z")}${seccion("conjunto", "Combinar", "M9 4l-6 3 2 4 2-1v10h10V10l2 1 2-4-6-3c-1 2-5 2-6 0z")}${seccion("bolsa", "Bolsa", "M5 8h14l-1 12H6zM9 8c0-5 6-5 6 0", '<b id="cuenta" hidden></b>')}</nav>
+<dialog id="talles" aria-labelledby="t-titulo"><h2 id="t-titulo">¿Qué talle usás?</h2><p>Te mostramos primero lo que hay para vos.</p>${talles("ropa", "Ropa")}${talles("pant", "Pantalones")}${talles("pie", "Calzado")}<button type="button" class="boton" data-cerrar>Listo</button></dialog>
+<p id="aviso" role="status"></p><script type="application/json" id="datos">${json(publicos)}</script></body></html>`;
+}
+
 /** Panel de ejemplo que vería el dueño. Los pedidos y los cambios viven solo en el teléfono de quien prueba. */
 export function gestionHtml(d, o, v) {
   const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, productos: d.productos };

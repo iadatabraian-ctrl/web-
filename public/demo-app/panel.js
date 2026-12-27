@@ -38,14 +38,14 @@ function hoja(clase, ...nodos) {
   return d;
 }
 
-async function api(ruta, op = {}) {
+async function pedir(ruta, op = {}) {
   let r;
   try { r = await fetch(`/panel/api/${ruta}`, { ...op, redirect: "error", headers: { "X-Panel": "1", ...op.headers } }); }
   catch { throw new Error(navigator.onLine ? "Se cortó la conexión o venció tu sesión. Recargá la página: lo que cargaste queda guardado." : "No tenés internet. Lo que cargaste queda guardado."); }
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error ?? "Algo falló. Probá otra vez.");
-  return d;
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? "Algo falló. Probá otra vez.");
+  return r;
 }
+const api = async (ruta, op) => (await pedir(ruta, op)).json().catch(() => ({}));
 function confirmar(titulo, texto, accion) {
   const q = $("#confirmar"); $("#q-t").textContent = titulo; $("#q-p").textContent = texto; $("#q-si").textContent = accion; $("#q-si").className = accion === "Borrar" ? "b1 peligro" : "b1"; q.showModal();
   return new Promise((ok) => { const fin = (v) => () => { q.close(); ok(v); }; $("#q-si").onclick = fin(true); $("#q-no").onclick = fin(false); q.oncancel = () => ok(false); });
@@ -88,6 +88,40 @@ function recorteTransparente(x, w, h) {
   const [y0, y1] = [filas.findIndex((c) => c > w * 0.01), filas.findLastIndex((c) => c > w * 0.01)];
   return vacios > w * h * 0.08 && x0 >= 0 && x1 > x0 && y0 >= 0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } : null;
 }
+/** Guarda una prenda sin fondo lista para el modelo Probador: con su sombra y con un tono de fondo que la acompaña. */
+async function vestir(img) {
+  const LADO = 1000, k = Math.min(1, LADO / Math.max(img.width, img.height));
+  const l = lienzo(img.width * k, img.height * k), x = l.getContext("2d", { willReadFrequently: true });
+  x.drawImage(img, 0, 0, l.width, l.height);
+  const caja = recorteTransparente(x, l.width, l.height);
+  if (!caja) throw new Error("No encontré una prenda para separar en esa foto. Queda con fondo.");
+  const pad = Math.round(Math.max(caja.w, caja.h) * 0.06), c = lienzo(caja.w + pad * 2, caja.h + pad * 2), y = c.getContext("2d");
+  for (const [dy, borron, fuerza] of [[0.028, 0.045, 0.34], [0.004, 0.01, 0.3]]) {
+    Object.assign(y, { shadowColor: `rgba(27,36,48,${fuerza})`, shadowBlur: LADO * borron, shadowOffsetX: LADO * dy * 0.5, shadowOffsetY: LADO * dy });
+    y.drawImage(l, caja.x, caja.y, caja.w, caja.h, pad, pad, caja.w, caja.h);
+  }
+  const b = await aBlob(c);
+  if (b.type !== "image/webp") throw new Error("Este navegador no guarda fotos sin fondo. Abrí el panel en Chrome.");
+  return { foto: await subir(b), tono: tonoDe(x.getImageData(caja.x, caja.y, caja.w, caja.h).data) };
+}
+/** Tono claro del color de la prenda. Si es negra, blanca o gris, uno de los tonos de tienda. */
+function tonoDe(d) {
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < d.length; i += 64) if (d[i + 3] > 200) { const p = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) + 4; r += d[i] * p; g += d[i + 1] * p; b += d[i + 2] * p; n += p; }
+  [r, g, b] = [r / n, g / n, b / n];
+  const max = Math.max(r, g, b), dif = max - Math.min(r, g, b);
+  if (!n || dif < 26) return ["#d6dedc", "#dcd6e6", "#dfcda6", "#c8d1dc", "#ecd0bf"][Math.round(r + g + b) % 5 || 0];
+  const h = (max === r ? ((g - b) / dif + 6) % 6 : max === g ? (b - r) / dif + 2 : (r - g) / dif + 4) * 60, L = 0.84, S = Math.min(0.55, 0.25 + (dif / max) * 0.4), a = S * Math.min(L, 1 - L);
+  return "#" + [0, 8, 4].map((j) => { const q = (j + h / 30) % 12; return Math.round(255 * (L - a * Math.max(-1, Math.min(q - 3, 9 - q, 1)))).toString(16).padStart(2, "0"); }).join("");
+}
+/** Separa la prenda del fondo. La foto original queda guardada para poder volver atrás. */
+async function quitarFondo(p) {
+  const de = p.original || p.foto, foto = await fetch(src(de));
+  if (!foto.ok) throw new Error("Esa foto ya no está. Subila de nuevo.");
+  let b = await foto.blob();
+  if (!p.sinFondo || p.original) b = await (await pedir("recorte", { method: "POST", body: b })).blob();
+  Object.assign(p, await vestir(await createImageBitmap(b)), { original: de, sinFondo: true });
+}
 const subir = async (blob) => (await api(`foto?id=${F.id}`, { method: "POST", body: blob })).foto;
 async function abrirArchivo(a) { try { return await createImageBitmap(a, { imageOrientation: "from-image" }); } catch { throw new Error(`No pude abrir "${a.name}". Probá con una captura de pantalla de esa foto.`); } }
 async function abrirSubida(f) { const r = await fetch(src(f)); if (!r.ok) throw new Error("Esa foto ya no está. Subila de nuevo."); return createImageBitmap(await r.blob()); }
@@ -111,6 +145,20 @@ async function imagenLink() {
   r.forEach((z, i) => x.fillText(z, 60, 70 + cuerpo * 0.8 + i * cuerpo));
   x.font = "600 34px C, sans-serif"; x.fillText("Tu tienda online", 60, 565);
   return subir(await new Promise((ok) => l.toBlob(ok, "image/jpeg", 0.85)));
+}
+
+/** Portada del modelo Probador: hasta tres prendas de distinto tipo sobre el tono de la primera. */
+async function portadaArmada() {
+  const l = lienzo(792, 1008), x = l.getContext("2d"), vistos = new Set();
+  const lista = [...F.productos.filter((p) => p.sinFondo && !vistos.has(zonaDe(p)) && vistos.add(zonaDe(p))), ...F.productos.filter((p) => p.sinFondo)].filter((p, i, a) => a.indexOf(p) === i).slice(0, 3);
+  if (!lista.length) return F.productos[0].foto;
+  x.fillStyle = lista[0].tono || PALETAS[F.paleta].s; x.fillRect(0, 0, 792, 1008);
+  const lugares = lista.length === 1 ? [[60, 50, 672, 620, -4]] : [[20, 40, 500, 600, -5], [500, 70, 280, 330, 6], [430, 400, 350, 270, -4]];
+  for (let i = lista.length - 1; i >= 0; i--) {
+    const f = await abrirSubida(lista[i].foto), [a, b, w, h, g] = lugares[i], k = Math.min(w / f.width, h / f.height);
+    x.save(); x.translate(a + w / 2, b + h / 2); x.rotate((g * Math.PI) / 180); x.drawImage(f, (-f.width * k) / 2, (-f.height * k) / 2, f.width * k, f.height * k); x.restore();
+  }
+  return subir(await new Promise((ok) => l.toBlob(ok, "image/jpeg", 0.86)));
 }
 
 /* ---- Recorte ---- */
@@ -143,7 +191,11 @@ function recortar(foto, hayMas) {
 /* ---- Borrador ---- */
 let F = null;
 const nuevoId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
-const vacia = () => ({ id: nuevoId(), slug: "", nombre: "", frase: "", datos: "Envíos a todo el país, Pagá como quieras", paleta: "bordo", logo: "", portada: "", foco: [50, 30], productos: [], desde: Date.now() });
+const vacia = () => ({ id: nuevoId(), slug: "", nombre: "", frase: "", datos: "Envíos a todo el país, Pagá como quieras", paleta: "bordo", logo: "", portada: "", foco: [50, 30], productos: [], desde: Date.now(), modelo: "clasica" });
+const esProbador = () => F?.modelo === "probador";
+/** Tipo de producto según el nombre, hasta que se elige a mano. */
+const ADIVINA = [["entera", /vestido|conjunto|enterito|enterizo|mono\b|malla|bikini|pijama|outfit|look/i], ["calzado", /champi|zapat|bota\b|botas|sandalia|ojota|zueco|mocas/i], ["abajo", /jean|pantal|short|bermuda|pollera|falda|calza|palazo|jogg|babucha/i], ["extra", /cartera|bols[oa]|mochila|gorr|cintur|lente|reloj|collar|pañuelo|billetera|riñonera/i]];
+const zonaDe = (p) => p.zona || ADIVINA.find(([, r]) => r.test(p.nombre))?.[0] || "arriba";
 const guardar = () => { if (F) localStorage.setItem("borrador", JSON.stringify(F)); };
 function borrador() { try { const b = JSON.parse(localStorage.getItem("borrador")); return b && Date.now() - b.desde < 6 * 86400000 ? b : null; } catch { return null; } }
 const tirar = () => { localStorage.removeItem("borrador"); F = null; };
@@ -161,6 +213,8 @@ function salir(f) { const n = paso(); if (!n) return f(); alVolver = f; history.
 function pintar(sentido) {
   if (paso() && !F) F = borrador();
   if (!paso() || !F) { if (paso()) history.replaceState({ paso: 0, vista: "demos" }, ""); return (PANTALLAS()[history.state?.vista] ?? prospectos)(sentido); }
+  // El modelo Probador no lleva foto de portada: el paso 2 se saltea en los dos sentidos.
+  if (paso() === 2 && esProbador()) return sentido === "vuelve" ? history.back() : ir(3);
   [tienda, portada, productos][paso() - 1](sentido);
 }
 
@@ -227,7 +281,7 @@ function detalle(d) {
       fila("editar", "Editar", "Fotos, precios y colores", async () => {
         const b = borrador();
         if (b && b.id !== d.id && !(await confirmar("¿Editar esta?", "Tenés otra demo sin terminar. Si seguís, se pierde.", "Editar"))) return;
-        F = { ...vacia(), ...d, datos: d.datos.join(", "), productos: d.productos.map((p) => ({ foto: p.foto, sinFondo: p.sinFondo, nombre: p.nombre, precio: p.precio, talles: p.talles.join(", ") })) }; guardar(); h.close(); ir(1);
+        F = { ...vacia(), ...d, datos: d.datos.join(", "), productos: d.productos.map((p) => ({ foto: p.foto, sinFondo: p.sinFondo, nombre: p.nombre, precio: p.precio, talles: p.talles.join(", "), zona: p.zona, genero: p.genero, tono: p.tono, original: p.original })) }; guardar(); h.close(); ir(1);
       }),
       fila("renovar", "Renovar", "El mismo link sigue abierto 15 días más", async () => { try { await api(`demo/${d.slug}/renovar`, { method: "POST" }); h.close(); avisar("Renovada por 15 días"); lista(); } catch (e) { avisar(e.message, true); } }),
       fila("borrar", "Borrar", "Se borran el link y las fotos", async () => { if (!(await confirmar(`¿Borrar ${d.nombre}?`, "El link deja de funcionar y se borran las fotos. No se puede deshacer.", "Borrar"))) return; try { await api(`demo/${d.slug}`, { method: "DELETE" }); if (borrador()?.id === d.id) tirar(); h.close(); avisar("Demo borrada"); memoria = memoria.filter((x) => x.slug !== d.slug); lista(); } catch (e) { avisar(e.message, true); } }, "rojo")])));
@@ -241,7 +295,7 @@ let alSubir = () => {};
 async function cargar(archivos, listo, opciones = []) {
   subiendo += archivos.length; alSubir();
   for (const a of archivos) {
-    try { const img = await abrirArchivo(a); const blob = await achicar(img, null, ...opciones); const foto = await subir(blob); img.close?.(); listo(foto, !!blob.sinFondo); guardar(); }
+    try { const img = await abrirArchivo(a); const blob = await achicar(img, null, ...opciones); const foto = await subir(blob); img.close?.(); await listo(foto, !!blob.sinFondo); guardar(); }
     catch (e) { avisar(e.message, true); }
     subiendo--; alSubir();
   }
@@ -252,7 +306,8 @@ async function recorteDe(foto, poner, maxW) {
 }
 /** Marco común de los pasos: avance arriba, contenido y botón al alcance del pulgar. */
 function marco(sentido, n, titulo, sigue, ...nodos) {
-  mostrar(sentido, el("div", { className: "arriba" }, el("button", { type: "button", className: "redondo", attr: { "aria-label": "Volver" }, on: { click: volver } }, icono("atras")), el("div", { className: "avance", attr: { role: "img", "aria-label": `Paso ${n} de 3` } }, ...[1, 2, 3].map((i) => el("i", { className: i <= n ? "ya" : "" }))), el("button", { type: "button", className: "redondo", attr: { "aria-label": "Cerrar y seguir después" }, on: { click: () => salir(() => { lista("vuelve"); avisar("Guardada para seguir después"); }) } }, icono("cerrar"))),
+  const pasos = esProbador() ? [1, 3] : [1, 2, 3];
+  mostrar(sentido, el("div", { className: "arriba" }, el("button", { type: "button", className: "redondo", attr: { "aria-label": "Volver" }, on: { click: volver } }, icono("atras")), el("div", { className: "avance", attr: { role: "img", "aria-label": `Paso ${pasos.indexOf(n) + 1} de ${pasos.length}` } }, ...pasos.map((i) => el("i", { className: i <= n ? "ya" : "" }))), el("button", { type: "button", className: "redondo", attr: { "aria-label": "Cerrar y seguir después" }, on: { click: () => salir(() => { lista("vuelve"); avisar("Guardada para seguir después"); }) } }, icono("cerrar"))),
     el("h1", { textContent: titulo }), ...nodos, el("div", { className: "dedo" }, sigue));
 }
 /** Vista previa con la misma composición que la portada real de la tienda. */
@@ -272,9 +327,13 @@ function tienda(sentido) {
   const verLogo = () => logo.replaceChildren(F.logo ? el("img", { src: src(F.logo), alt: "Logo" }) : el("i", { className: "sin-logo", textContent: (F.nombre.trim()[0] ?? "?").toUpperCase() }), el("div", { className: "fila" }, elegirFotos("foto", F.logo ? "Cambiar logo" : "Subir logo", false, (a) => cargar(a, (f) => { F.logo = f; verLogo(); }, [400, 400])), F.logo && boton("Recortar", async () => { await recorteDe(F.logo, (f) => { F.logo = f; }); verLogo(); }), F.logo && boton("Quitar", () => { F.logo = ""; guardar(); verLogo(); })));
   const nombre = campo(F, "Nombre", "nombre", { maxLength: 40, enterKeyHint: "done", className: "enorme", placeholder: "Nina Showroom" }, F.slug ? `El link no cambia: deployuy.com/demo/${F.slug}` : "Con este nombre se arma el link.", () => { v.pintar(); if (!F.logo) verLogo(); });
   const paletas = el("fieldset", { className: "paletas" }, el("legend", { textContent: "Colores" }), el("div", {}, ...Object.entries(PALETAS).map(([k, p]) => el("label", {}, el("input", { type: "radio", name: "paleta", value: k, checked: F.paleta === k, on: { change: () => { F.paleta = k; guardar(); v.pintar(); } } }), el("span", { className: "muestra", style: `background:linear-gradient(160deg,${p.p} 62%,${p.s} 62.5%)` }), el("span", { textContent: p.nombre })))));
-  verLogo(); alSubir = () => {};
-  marco(sentido, 1, F.slug ? "Editar tienda" : "La tienda", tecla("sigue", "Seguir con la portada", () => { if (F.nombre.trim().length < 2) { avisar("Falta el nombre de la tienda.", true); return $("input", nombre).focus(); } ir(2); }, "b1 grande al-final"),
-    v, nombre, paletas, logo, el("details", {}, el("summary", {}, "Frase y datos", icono("sigue")), campo(F, "Frase de portada", "frase", { maxLength: 60, placeholder: "Lo nuevo ya está en la tienda" }, "", v.pintar), campo(F, "Datos de la cinta", "datos", { maxLength: 160 }, "Separados por coma. Poné solo lo que la tienda dice en su Instagram.")));
+  const MODELOS = [["clasica", "Clásica", "Fotos grandes. Sirve para cualquier tienda.", 5], ["probador", "Probador", "Prendas sin fondo que se combinan. Mejor con ropa apoyada, en percha o maniquí.", 6]];
+  const modelo = el("fieldset", { className: "modelos" }, el("legend", { textContent: "Modelo" }), ...MODELOS.map(([k, titulo, texto, mini]) => el("label", {}, el("input", { type: "radio", name: "modelo", value: k, checked: F.modelo === k || (k === "clasica" && !esProbador()), on: { change: () => { F.modelo = k; guardar(); nombrar(); } } }), el("img", { src: `https://deployuy.com/demo-app/mini-${mini}.webp`, alt: "" }), el("span", {}, el("b", { textContent: titulo }), el("small", { textContent: texto })))));
+  const nombrar = () => { $("span", sigue).textContent = esProbador() ? "Seguir con los productos" : "Seguir con la portada"; v.hidden = esProbador(); };
+  const sigue = tecla("sigue", "", () => { if (F.nombre.trim().length < 2) { avisar("Falta el nombre de la tienda.", true); return $("input", nombre).focus(); } ir(esProbador() ? 3 : 2); }, "b1 grande al-final");
+  nombrar(); verLogo(); alSubir = () => {};
+  marco(sentido, 1, F.slug ? "Editar tienda" : "La tienda", sigue,
+    v, nombre, modelo, paletas, logo, el("details", {}, el("summary", {}, "Frase y datos", icono("sigue")), campo(F, "Frase de portada", "frase", { maxLength: 60, placeholder: "Lo nuevo ya está en la tienda" }, "", v.pintar), campo(F, "Datos de la cinta", "datos", { maxLength: 160 }, "Separados por coma. Poné solo lo que la tienda dice en su Instagram.")));
 }
 
 function portada(sentido) {
@@ -292,12 +351,19 @@ function portada(sentido) {
   ver(); alSubir(); marco(sentido, 2, "La portada", sigue, zona);
 }
 
+const TIPOS = { arriba: "Arriba", abajo: "Abajo", entera: "Entero o conjunto", calzado: "Calzado", extra: "Accesorio" };
 function productos(sentido) {
   const grilla = el("div", { className: "grilla" }), cuenta = el("p", { className: "ayuda" }), todos = { nombre: "", precio: "", talles: "" };
   const crear = tecla("listo", F.slug ? "Guardar cambios" : "Crear demo", enviar, "b1 grande"), decir = (x) => { $("span", crear).textContent = x; };
   const agregar = (a) => {
     const lugar = 24 - F.productos.length; if (a.length > lugar) avisar(`Entran ${lugar} más. El resto no se subió.`, true);
-    cargar(a.slice(0, lugar), (foto, sinFondo) => { F.productos.push({ foto, sinFondo, nombre: "", precio: "", talles: "" }); ver(); });
+    cargar(a.slice(0, lugar), async (foto, sinFondo) => {
+      const p = { foto, sinFondo, nombre: "", precio: "", talles: "" };
+      F.productos.push(p); guardar();
+      // Si el recorte falla, el producto queda igual, con su fondo, y se avisa.
+      if (esProbador()) await quitarFondo(p).catch((e) => avisar(e.message, true));
+      ver();
+    });
   };
   // La demo aclara que los precios son de ejemplo: sin escribir nada, un toque alcanza para completar todos.
   const EJEMPLO = "1890";
@@ -314,27 +380,42 @@ function productos(sentido) {
   const paraTodos = (t, k, extra) => el("label", { className: "campo" }, el("span", { textContent: t }), el("input", { autocomplete: "off", ...extra, attr: { "aria-label": `${t} para todos` }, on: { input: (e) => { if (k === "precio") e.target.value = e.target.value.replace(/\D/g, ""); todos[k] = e.target.value; } } }));
   const masivo = el("div", { className: "masivo" }, paraTodos("Nombre", "nombre", { maxLength: 40, placeholder: "Ej.: Championes" }), paraTodos("Precio", "precio", { inputMode: "numeric", maxLength: 7, placeholder: "Ej.: 1890" }), paraTodos("Talles", "talles", { placeholder: "Ej.: 38, 39, 40" }), boton("Completar los vacíos", completar), el("p", { className: "ayuda", textContent: "No cambia lo que ya cargaste. Sin precio escrito, pone $ 1.890 de ejemplo." }));
   const masivoFila = el("div", { className: "bloque" }, el("h2", { textContent: "Para todos a la vez" }), masivo);
+  const faltaFondo = tecla("recortar", "", async () => {
+    const lista = F.productos.filter((p) => !p.original); subiendo += lista.length; alSubir();
+    for (const p of lista) { try { await quitarFondo(p); guardar(); } catch (e) { avisar(e.message, true); } subiendo--; alSubir(); }
+  }, "b2");
   function ver() {
     const n = F.productos.length;
-    cuenta.textContent = n ? `${n} de 24. Los 4 primeros van en grande. Tocá uno para editarlo.` : "Entre 6 y 12 queda mejor. Ropa: la foto normal. Championes y bolsos: también podés subirlos sin fondo.";
+    cuenta.textContent = n ? `${n} de 24. Los 4 primeros van en grande. Tocá uno para editarlo.` : esProbador() ? "Entre 8 y 12 queda mejor, con partes de arriba y de abajo. El fondo se quita al subirlas: revisá cada una." : "Entre 6 y 12 queda mejor. Ropa: la foto normal. Championes y bolsos: también podés subirlos sin fondo.";
     masivoFila.hidden = !n;
-    grilla.replaceChildren(...F.productos.map((p, i) => el("button", { type: "button", className: `ficha ${p.sinFondo ? "suelta" : ""}`, on: { click: () => editar(i) } }, el("img", { src: src(p.foto), alt: `Producto ${i + 1}`, loading: "lazy" }), i < 4 && el("i", { className: "orden", textContent: i + 1 }), el("span", {}, el("b", { textContent: p.nombre || `Producto ${i + 1}` }), Number(p.precio) > 0 ? el("small", { textContent: `$ ${Number(p.precio).toLocaleString("es-UY")}` }) : el("small", { className: "falta", textContent: "Falta el precio" })))),
+    const conFondo = esProbador() ? F.productos.filter((p) => !p.original) : [];
+    faltaFondo.hidden = !conFondo.length || subiendo > 0; $("span", faltaFondo).textContent = `Quitar el fondo a ${conFondo.length === 1 ? "1 foto" : `${conFondo.length} fotos`}`;
+    grilla.replaceChildren(...F.productos.map((p, i) => el("button", { type: "button", className: `ficha ${p.sinFondo ? "suelta" : ""}`, on: { click: () => editar(i) } }, el("img", { src: src(p.foto), alt: `Producto ${i + 1}`, loading: "lazy" }), i < 4 && el("i", { className: "orden", textContent: i + 1 }), el("span", {}, el("b", { textContent: p.nombre || `Producto ${i + 1}` }), Number(p.precio) > 0 ? el("small", { textContent: `$ ${Number(p.precio).toLocaleString("es-UY")}${esProbador() ? ` · ${TIPOS[zonaDe(p)]}` : ""}` }) : el("small", { className: "falta", textContent: "Falta el precio" })))),
       ...Array.from({ length: subiendo }, () => el("i", { className: "ficha hueso" })), n + subiendo < 24 ? elegirFotos("mas", n ? "Agregar" : "Subir fotos", true, agregar, `sumar ${n || subiendo ? "" : "sola"}`) : "");
   }
   function editar(i) {
     const p = F.productos[i], foto = el("img", { src: src(p.foto), alt: "", className: p.sinFondo ? "suelta" : "" });
+    const mirar = () => { foto.src = src(p.foto); foto.className = p.sinFondo ? "suelta" : ""; $("span", fondo).textContent = p.original ? "Volver a la foto con fondo" : "Quitar el fondo"; };
+    const fondo = tecla("foto", "", async () => {
+      if (p.original) { Object.assign(p, { foto: p.original, original: "", sinFondo: false, tono: "" }); }
+      else { fondo.disabled = true; $("span", fondo).textContent = "Quitando el fondo…"; try { await quitarFondo(p); } catch (e) { avisar(e.message, true); } fondo.disabled = false; }
+      guardar(); mirar(); ver();
+    }, "b2");
+    const elegir = (titulo, opciones, valor, poner) => { const f = el("fieldset", { className: "estados" }, el("legend", { textContent: titulo }), ...Object.entries(opciones).map(([k, t]) => el("button", { type: "button", textContent: t, attr: { "aria-pressed": String(valor() === k) }, on: { click: () => { poner(k); guardar(); marcar(); ver(); } } }))); const marcar = () => Object.keys(opciones).forEach((k, j) => f.querySelectorAll("button")[j].setAttribute("aria-pressed", String(valor() === k))); return Object.assign(f, { marcar }); };
+    const tipo = elegir("Qué es", TIPOS, () => zonaDe(p), (k) => { p.zona = k; }), quien = elegir("Para quién", { mh: "Los dos", m: "Mujer", h: "Hombre" }, () => p.genero || "mh", (k) => { p.genero = k; });
+    mirar();
     const otro = (n) => { h.close(); h.remove(); editar(n); };
-    const h = hoja("editar", foto, campo(p, "Nombre", "nombre", { maxLength: 50, placeholder: `Producto ${i + 1}` }, "", ver), el("div", { className: "par" }, campo(p, "Precio", "precio", { type: "number", inputMode: "numeric", min: 1 }, "", ver), campo(p, "Talles", "talles", { placeholder: "S, M, L" }, "", ver)),
-      el("div", { className: "tres" }, tecla("recortar", "Recortar", async () => { if (await recortarProducto(p)) { foto.src = src(p.foto); foto.className = p.sinFondo ? "suelta" : ""; } }), i > 0 && tecla("primero", "Al principio", () => { F.productos.splice(i, 1); F.productos.unshift(p); guardar(); ver(); h.close(); }), tecla("borrar", "Quitar", () => { F.productos.splice(i, 1); guardar(); ver(); h.close(); }, "rojo")),
+    const h = hoja("editar", foto, fondo, campo(p, "Nombre", "nombre", { maxLength: 50, placeholder: `Producto ${i + 1}` }, "", () => { tipo.marcar(); ver(); }), esProbador() && tipo, esProbador() && el("p", { className: "ayuda", textContent: "¿Dos prendas en una foto? Dejala como conjunto, o subila dos veces y recortá una en cada una." }), esProbador() && quien, el("div", { className: "par" }, campo(p, "Precio", "precio", { type: "number", inputMode: "numeric", min: 1 }, "", ver), campo(p, "Talles", "talles", { placeholder: "S, M, L" }, "", ver)),
+      el("div", { className: "tres" }, tecla("recortar", "Recortar", async () => { if (await recortarProducto(p)) mirar(); }), i > 0 && tecla("primero", "Al principio", () => { F.productos.splice(i, 1); F.productos.unshift(p); guardar(); ver(); h.close(); }), tecla("borrar", "Quitar", () => { F.productos.splice(i, 1); guardar(); ver(); h.close(); }, "rojo")),
       i < F.productos.length - 1 ? el("div", { className: "par" }, boton("Listo", () => h.close()), boton("Siguiente", () => otro(i + 1), "b1")) : boton("Listo", () => h.close(), "b1"));
   }
   async function recortarProducto(p) {
-    const r = await recortar(p.foto, F.productos.length > 1); if (!r) return false;
+    const r = await recortar(p.original || p.foto, F.productos.length > 1); if (!r) return false;
     let bien = true;
     try {
       avisar("Recortando…");
-      const base = await abrirSubida(p.foto), { width: w, height: h } = base;
-      const tarea = async (q) => { const i = q === p ? base : await abrirSubida(q.foto); if (i.width === w && i.height === h) { const b = await achicar(i, r.caja); q.foto = await subir(b); q.sinFondo = !!b.sinFondo; } };
+      const base = await abrirSubida(p.original || p.foto), { width: w, height: h } = base;
+      const tarea = async (q) => { const i = q === p ? base : await abrirSubida(q.original || q.foto), separar = !!q.original; if (i.width === w && i.height === h) { const b = await achicar(i, r.caja); q.foto = await subir(b); q.sinFondo = !!b.sinFondo; q.original = ""; if (separar) await quitarFondo(q); } };
       await tarea(p);
       if (r.todas) for (const q of F.productos) if (q !== p) await tarea(q);
       avisar("Listo");
@@ -349,13 +430,14 @@ function productos(sentido) {
     if (sin >= 0) { avisar("Faltan precios. Tocá «Completar los vacíos».", true); return masivoFila.scrollIntoView({ block: "center", behavior: quieto.matches ? "auto" : "smooth" }); }
     crear.disabled = true; decir("Guardando…");
     try {
+      if (esProbador()) { F.portada = await portadaArmada(); F.foco = [50, 30]; }
       const og = await imagenLink();
-      const r = await api("demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...F, og, datos: F.datos.split(",") }) });
+      const r = await api("demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...F, og, datos: F.datos.split(","), productos: F.productos.map((p) => ({ ...p, zona: zonaDe(p) })) }) });
       const hecha = F, nueva = !F.slug; tirar(); salir(() => creada(r, hecha, nueva));
     } catch (e) { avisar(e.message, true); crear.disabled = false; decir(F.slug ? "Guardar cambios" : "Crear demo"); }
   }
   alSubir = () => { crear.disabled = subiendo > 0; decir(subiendo ? `Subiendo ${subiendo} ${subiendo === 1 ? "foto" : "fotos"}…` : F.slug ? "Guardar cambios" : "Crear demo"); ver(); };
-  alSubir(); marco(sentido, 3, "Los productos", crear, cuenta, grilla, masivoFila);
+  alSubir(); marco(sentido, 3, "Los productos", crear, cuenta, faltaFondo, grilla, masivoFila);
 }
 function creada({ link }, hecha, nueva) {
   memoria = null; navigator.vibrate?.([15, 60, 25]);

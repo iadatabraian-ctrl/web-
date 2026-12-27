@@ -2,7 +2,7 @@ import { verificar } from "./access.js";
 import { hacerSlug, idValido, limpiar, nuevoVencimiento, paraBorrar, SITIO, slugLibre, slugValido, vencida } from "./datos.js";
 import { cliente } from "./clientes.js";
 import { cambiar, usuario } from "./prospectos.js";
-import { avisoHtml, gestionHtml, panelHtml, tiendaHtml } from "./paginas.js";
+import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
 /* Rutas:
    /d/<slug>          tienda de demostración (se ve como deployuy.com/demo/<slug>)
@@ -113,6 +113,20 @@ async function api(req, env, url) {
     return datos({ foto: nombre });
   }
 
+  // Devuelve la foto sin fondo; el teléfono la termina de preparar y la sube como cualquier otra.
+  if (ruta === "recorte" && req.method === "POST") {
+    if (Number(req.headers.get("Content-Length")) > 4e6) return datos({ error: "La foto pesa demasiado." }, 413);
+    const b = await req.arrayBuffer();
+    if (!(b.byteLength > 12 && b.byteLength <= 4e6 && tipoDeFoto(b))) return datos({ error: "Ese archivo no es una foto válida." }, 400);
+    try {
+      const r = await env.IMAGES.input(new Blob([b]).stream()).transform({ segment: "foreground" }).output({ format: "image/webp" });
+      return new Response(r.image(), { headers: { ...FIJAS, "Content-Type": "image/webp", "Cache-Control": "no-store" } });
+    } catch (e) {
+      console.error("recorte", e.code, e.message);
+      return e.code === 9422 ? datos({ error: "Se usaron los 5.000 recortes gratis del mes. La foto queda con fondo." }, 429) : datos({ error: "No pude quitar el fondo de esa foto." }, 502);
+    }
+  }
+
   if (ruta === "demo" && req.method === "POST") {
     const entrada = await req.json().catch(() => null);
     const r = limpiar(entrada);
@@ -186,7 +200,7 @@ const servicio = {
     if (m && slugValido(m[1])) {
       const d = await leer(env, demoKey(m[1]));
       if (d?.fija) return Response.redirect(`${SITIO}/${d.slug}${m[2] ?? ""}`, 302);
-      if (d && !vencida(d)) return html((m[2] ? gestionHtml : tiendaHtml)(d, origin, env.ACTIVOS), origin);
+      if (d && !vencida(d)) return html((m[2] ? gestionHtml : d.modelo === "probador" ? probadorHtml : tiendaHtml)(d, origin, env.ACTIVOS), origin);
       return html(avisoHtml(d ? "Esta demo venció" : "No encontramos esta demo", d ? "Escribinos y la volvemos a activar." : "Revisá que el link esté completo, o escribinos.", origin, env.ACTIVOS, true), origin, d ? 410 : 404);
     }
     if (ruta === "/") return Response.redirect("https://deployuy.com/", 302);

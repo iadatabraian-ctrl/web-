@@ -73,3 +73,19 @@ test("cliente: limpia links, fechas y montos", () => {
   assert.deepEqual(c, { id: "emy", nombre: "EMY", sitio: "https://emy.com", panel: "", renueva: "", total: 0, cobrado: 2000 });
   assert.equal(cliente(c, { id: "emy", nota: "x" }).sitio, "https://emy.com");
 });
+
+test("modelo Probador: guarda tipo, público y tono, y descarta lo inválido", async () => {
+  const { probadorHtml } = await import("../src/paginas.js");
+  const productos = base().productos;
+  Object.assign(productos[0], { zona: "calzado", genero: "h", tono: "#aabbcc", original: foto(9), nombre: "</script><b>" });
+  Object.assign(productos[1], { zona: "otra", genero: "x", tono: "red;}", original: "ffff456789abcdef/000000000009.webp" });
+  const { demo } = limpiar({ ...base(), modelo: "probador", productos });
+  assert.equal(demo.modelo, "probador");
+  const datos = ({ zona, genero, tono, original }) => [zona, genero, tono, original];
+  assert.deepEqual(datos(demo.productos[0]), ["calzado", "h", "#aabbcc", foto(9)]);
+  assert.deepEqual(datos(demo.productos[1]), ["arriba", "mh", "", ""]);
+  assert.equal(limpiar({ ...base(), modelo: "x" }).demo.modelo, "clasica");
+  const pagina = probadorHtml({ ...demo, slug: "x" }, "https://o", "https://v");
+  assert.equal(pagina.match(/<\/script>/g).length, 2);
+  assert.equal(pagina.includes(foto(9)), false);
+});
