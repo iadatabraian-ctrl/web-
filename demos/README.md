@@ -17,4 +17,4 @@ Primera publicación: crear el bucket, crear la aplicación de Access para `demo
 1. Correr en Apify `apify/instagram-search-scraper` con `searchType: "user"`, los términos en `search` (rubro y ciudad, separados por coma) y un tope de gasto. Cada perfil cuesta US$0,0027 y llega completo, no hace falta leerlo aparte.
 2. Bajar el resultado en JSON fuera de este repositorio: tiene datos de tiendas y el repositorio es público.
 3. `node herramientas/filtrar-tiendas.mjs perfiles.json --minimo 7000 --ya cuentas.json`, donde `cuentas.json` es la lista de usuarios que ya están en el panel.
-4. Revisar a mano `pasan` y `casi`: el filtro no detecta una tienda online que la bio no muestra.
+4. `--rubros` elige qué buscar (por defecto, ropa y carteras; `todos` incluye joyería, relojes, lentes y perfumería). Revisar a mano `pasan` y `casi`: el filtro no detecta una tienda online que la bio no muestra.

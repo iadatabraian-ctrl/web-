@@ -30,3 +30,8 @@ test("no repite cuentas del panel ni de la misma búsqueda", () => {
   const r = filtrar([tienda(), tienda({ username: "Otra.uy" }), tienda({ username: "otra.uy" })], op, ["TIENDA.uy"]);
   assert.deepEqual([r.pasan.length, r.motivos.repetida], [1, 2]);
 });
+
+test("reconoce los rubros pedidos y descarta los demás", () => {
+  const de = (biography) => { const r = evaluar(tienda({ biography: `${biography}. Envíos a todo el país` }), { ...op, rubros: ["Joyería", "Relojes", "Lentes", "Perfumería", "Carteras"] }); return r.rubro ?? r.motivo; };
+  assert.deepEqual(["Joyas en plata 925", "Relojes originales", "Lentes de sol", "Perfumes árabes", "Carteras de cuero", "Muebles a medida"].map(de), ["Joyería", "Relojes", "Lentes", "Perfumería", "Carteras", "otro rubro"]);
+});
