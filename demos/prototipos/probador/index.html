@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Casa Lima | Demo El probador</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="barra">
+  <button type="button" class="volver" data-atras aria-label="Volver" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button type="button" class="marca" data-ir="inicio">Casa Lima</button>
+  <button type="button" class="pastilla" data-talles><span id="talle-actual"></span></button>
+</header>
+<main id="vista" tabindex="-1"></main>
+<nav aria-label="Secciones">
+  <button type="button" data-ir="inicio"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Inicio</button>
+  <button type="button" data-ir="tienda"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Productos</button>
+  <button type="button" data-ir="conjunto"><svg viewBox="0 0 24 24"><path d="M9 4l-6 3 2 4 2-1v10h10V10l2 1 2-4-6-3c-1 2-5 2-6 0z"/></svg>Combinar</button>
+  <button type="button" data-ir="bolsa"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 8c0-5 6-5 6 0"/></svg>Bolsa<b id="cuenta" hidden></b></button>
+</nav>
+<dialog id="talles" aria-labelledby="t-titulo">
+  <h2 id="t-titulo">¿Qué talle usás?</h2>
+  <p>Te mostramos primero lo que hay para vos.</p>
+  <fieldset><legend>Ropa</legend><div class="opciones" data-grupo="ropa"></div></fieldset>
+  <fieldset><legend>Calzado</legend><div class="opciones" data-grupo="pie"></div></fieldset>
+  <button type="button" class="boton" data-cerrar>Listo</button>
+</dialog>
+<p id="aviso" role="status"></p>
+<script src="tienda.js"></script>
+</body>
+</html>
