@@ -17,15 +17,14 @@ nav{position:fixed;z-index:20;inset:auto 0 0;display:grid;grid-template-columns:
 nav button{position:relative;display:grid;justify-items:center;align-content:center;gap:.15rem;height:var(--nav);font-size:.8rem;color:#56606b}nav button[aria-current]{color:var(--a);font-family:M}nav button[aria-current] svg{fill:color-mix(in srgb,var(--a) 14%,transparent)}
 #cuenta{position:absolute;top:.35rem;left:calc(50% + .45rem);min-width:1.25rem;height:1.25rem;padding:0 .3rem;border-radius:99px;background:var(--a);color:#fff;font:.75rem/1.25rem M;text-align:center}
 .ancho{max-width:70rem;margin:0 auto;padding:0 1.1rem}
-.boton{display:flex;align-items:center;justify-content:center;width:100%;min-height:3.4rem;padding:.6rem 1.2rem;border-radius:.75rem;background:var(--a);color:#fff;font-family:M;font-size:1.05rem;transition:transform .16s var(--sale)}.boton:active,.pastilla:active,.puerta:active,.prenda:active{transform:scale(.975)}
+.boton{display:flex;align-items:center;justify-content:center;width:100%;min-height:3.4rem;padding:.6rem 1.2rem;border-radius:.75rem;background:var(--a);color:#fff;font-family:M;font-size:1.05rem;transition:transform .16s var(--sale)}.boton:active,.pastilla:active,.prenda:active{transform:scale(.975)}
 .boton.claro{background:#fff;color:var(--t)}.boton[disabled]{opacity:.5;cursor:default}
 .enlace{display:block;margin:0 auto;min-height:2.75rem;padding:0 .8rem;font-family:M;text-decoration:underline;text-underline-offset:.25em}
 /* Inicio */
-.puertas{display:grid;gap:.75rem;margin-top:1.1rem}
-.puerta{position:relative;display:block;width:100%;height:clamp(11rem,27svh,18rem);border-radius:1rem;overflow:hidden;text-align:left;transition:transform .16s var(--sale)}
-.puerta.m{background:#e4b9a0}.puerta.h{background:#9fb1bd}.puerta span{position:absolute;left:1.1rem;bottom:1rem;font:2.3rem/1 T;letter-spacing:-.045em}.puerta small{display:block;font:.95rem C;letter-spacing:0;margin-top:.35rem}
-.puerta .ropa{position:absolute;max-width:none;max-height:none}.puerta.m .ropa:nth-child(1){height:112%;right:-3%;top:4%;transform:rotate(8deg)}.puerta.m .ropa:nth-child(2){height:48%;right:39%;top:8%;transform:rotate(-9deg)}
-.puerta.h .ropa:nth-child(1){height:104%;right:-9%;top:7%;transform:rotate(7deg)}.puerta.h .ropa:nth-child(2){height:42%;right:44%;top:9%;transform:rotate(-8deg)}
+.portada{position:relative;height:calc(100svh - var(--nav) - env(safe-area-inset-bottom));min-height:29rem;max-height:56rem;margin-top:-4.4rem;overflow:hidden;background:var(--a);color:#fff}
+.portada>img{position:absolute;inset:0;width:100%;height:68%;object-fit:cover}.portada::before{content:"";position:absolute;z-index:1;inset:0;background:linear-gradient(to top,var(--a) 33%,color-mix(in srgb,var(--a) 80%,transparent) 44%,transparent 64%),linear-gradient(color-mix(in srgb,var(--a) 62%,transparent),transparent 20%)}
+.portada .lema{position:absolute;z-index:2;inset:auto 1.1rem 1.1rem}.portada h1{font-size:clamp(2.6rem,13.2vw,4.6rem);line-height:.93;margin:.35rem 0 .7rem}.portada .nuevo{font-family:M}.portada p{max-width:36ch}.entradas{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.6rem;margin-top:1.1rem}.entradas .boton{padding:.6rem .5rem;line-height:1.15}
+.barra{transition:color .25s}.en-portada .barra{background:none;color:#fff}.en-portada .barra .pastilla{color:var(--t)}
 .inicio h1{font-size:clamp(2.5rem,11.5vw,5rem);margin-top:.4rem}.seccion{margin-top:2.6rem}.seccion h2{font-size:1.75rem}
 /* El conjunto se arma con el dedo: cada prenda llega desde su lado mientras se baja */
 .arma{margin:2.4rem -1.1rem 1.6rem}.fijo{display:flex;flex-direction:column;gap:.7rem;padding:.6rem 1.1rem 1rem;max-width:32rem;margin:auto;height:calc(100svh - 4.2rem - var(--nav));min-height:26rem;max-height:46rem}.fijo h2{font-size:clamp(1.9rem,8.6vw,2.8rem)}.junta{position:relative;flex:1;min-height:0}.fijo p,.fijo .boton{position:relative;z-index:5}.junta .ropa{position:absolute;object-fit:contain;max-width:none;max-height:none}
@@ -56,7 +55,7 @@ nav button{position:relative;display:grid;justify-items:center;align-content:cen
 .acciones{display:flex;justify-content:center;gap:.3rem}.acciones .enlace{margin:0;font-size:.95rem}.total{display:flex;gap:.8rem;align-items:center;margin-top:.1rem}.total strong{font:1.55rem T;letter-spacing:-.04em;white-space:nowrap}.total .boton{flex:1;min-height:3.1rem;padding:.4rem;font-size:1rem}
 .enlace{white-space:nowrap}
 /* Movimiento: las prendas se apoyan sobre la tela al entrar */
-.puerta .ropa{animation:cae .7s var(--sale) backwards}.puerta .ropa:nth-child(2){animation-delay:.12s}.puerta.h .ropa{animation-delay:.18s}.puerta.h .ropa:nth-child(2){animation-delay:.3s}
+.estreno>img{animation:acerca 1.5s var(--sale) both}.estreno .lema>*{animation:sube-lema .7s var(--sale) backwards}.estreno h1{animation-delay:.08s}.estreno h1~p{animation-delay:.16s}.estreno .entradas{animation-delay:.24s}@keyframes acerca{from{transform:scale(1.09)}}@keyframes sube-lema{from{opacity:0;transform:translateY(1.3rem)}}
 @keyframes cae{from{opacity:0;translate:0 -46px;rotate:9deg;scale:1.12}}
 @supports(animation-timeline:view()){.grilla .marco .ropa{animation:apoya linear both;animation-timeline:view();animation-range:entry 0% entry 95%}.grilla li:nth-child(even) .ropa{--v:-1}@keyframes apoya{from{translate:0 34px;rotate:calc(var(--v,1)*7deg);scale:.92}}}
 /* Compra */
@@ -85,15 +84,17 @@ dialog{border:0;padding:1.5rem 1.2rem calc(1.2rem + env(safe-area-inset-bottom))
 /* Profundidad: lo que está más arriba en la pila se mueve más */
 @property --ix{syntax:"<number>";inherits:true;initial-value:0}@property --iy{syntax:"<number>";inherits:true;initial-value:0}
 .hueco:not(.vacio){translate:calc(var(--ix)*var(--h)*1px) calc(var(--iy)*var(--h)*1px);--h:5}.hueco[data-s=arriba]{--h:9}.hueco[data-s=extra]{--h:15}.hueco[data-s=calzado]{--h:12}
-@media(min-width:760px){nav{inset:0 1.1rem auto auto;width:26rem;background:none;z-index:21}.barra .pastilla{margin:0 27rem 0 auto}body{padding-bottom:2rem}:root{--nav:4.2rem}.combinar{height:calc(100dvh - 5rem)}.puertas{grid-template-columns:1fr 1fr}.puerta{height:52svh;max-height:none}.ficha{grid-template-columns:1.1fr 1fr;align-items:center}.ficha .foto,.ficha .foto .ropa{height:auto;max-height:66svh}.prenda .marco{height:15rem}.panel{border-radius:1rem}dialog{margin:auto;border-radius:1.2rem}}
+@media(min-width:760px){nav{inset:0 1.1rem auto auto;width:26rem;background:none;z-index:21}.barra .pastilla{margin:0 27rem 0 auto}body{padding-bottom:2rem}:root{--nav:4.2rem}.combinar{height:calc(100dvh - 5rem)}.portada{height:86svh}.portada>img{left:42%;width:58%;height:100%}.portada::before{background:linear-gradient(to right,var(--a) 42%,transparent 70%)}.portada .lema{inset:auto auto 4rem max(1.1rem,calc((100vw - 68rem)/2));width:min(36rem,48%)}.ficha{grid-template-columns:1.1fr 1fr;align-items:center}.ficha .foto,.ficha .foto .ropa{height:auto;max-height:66svh}.prenda .marco{height:15rem}.panel{border-radius:1rem}dialog{margin:auto;border-radius:1.2rem}}
 @media(prefers-reduced-motion:reduce){*,::before,::after,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}}
 @media(max-height:660px) and (max-width:759px){.ficha{gap:.7rem}.ficha .foto,.ficha .foto .ropa{height:25svh;max-height:25svh}.ficha h1{font-size:1.8rem}}
 /* Tiendas creadas desde el panel: fotos de cualquier proporción, nombres largos y sin alguna sección */
 .con-fondo{border-radius:.9rem}nav:has([data-ir=conjunto][hidden]){grid-template-columns:repeat(3,1fr)}
-.de-panel .puerta .ropa{max-width:58%}.de-panel .puerta .ropa:nth-child(2){max-width:36%}.de-panel{color:var(--t)}.de-panel .puerta .con-fondo{height:100%!important;width:50%;top:0!important;right:0!important;border-radius:0;transform:none!important;object-fit:cover}.de-panel .puerta .con-fondo~.ropa,.de-panel .puerta .ropa~.con-fondo{display:none}
-.de-panel .puerta span{max-width:9ch;font-size:1.9rem}.de-panel .puerta small{max-width:none;white-space:nowrap}
+.de-panel{color:var(--t)}
+
 .cierre{margin-top:2.6rem}.cierre h2{font-size:clamp(2.1rem,9.4vw,3.4rem);margin:.5rem 0 .7rem}.cierre .pila{margin:1.2rem 0 1.4rem}
-.de-panel .volver:not([hidden])+.marca,.marca.larga{font-size:1.1rem}.de-panel .puerta.h .ropa:nth-child(1){right:1%}
+.de-panel .volver:not([hidden])+.marca,.marca.larga{font-size:1.1rem}
 /* Sin calzado ni accesorios, las dos prendas van al centro */
 .mesa.dos .hueco[data-s=arriba]{left:19%}.mesa.dos .hueco[data-s=abajo]{left:22%}.mesa.dos .cartel[data-s=arriba]{right:4%}.mesa.dos .hueco.vacio[data-s]{left:28%}
 .junta.dos [data-p=arriba]{left:20%}.junta.dos [data-p=abajo]{left:23%}
+/* Teléfono bajo: el texto tapa más foto y necesita más fondo */
+@media(max-height:660px) and (max-width:759px){.portada::before{background:linear-gradient(to top,var(--a) 46%,color-mix(in srgb,var(--a) 72%,transparent) 62%,transparent 82%),linear-gradient(color-mix(in srgb,var(--a) 62%,transparent),transparent 20%)}.portada h1{font-size:2.35rem}.entradas{margin-top:.8rem}}

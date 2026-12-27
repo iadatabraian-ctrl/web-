@@ -62,7 +62,10 @@ export function limpiar(x) {
       id: x.id,
       modelo: x.modelo === "probador" ? "probador" : "clasica",
       nombre,
-      frase: texto(x.frase, 60) || "Lo nuevo ya está en la tienda",
+      // Título de portada. Las demos anteriores no tienen: muestran el nombre de la tienda.
+      titulo: texto(x.titulo, 40),
+      rubro: /^[a-z]{2,12}$/.test(x.rubro) ? x.rubro : "",
+      frase: texto(x.frase, 160) || "Lo nuevo ya está en la tienda",
       datos: (Array.isArray(x.datos) ? x.datos : []).map((d) => texto(d, 40)).filter(Boolean).slice(0, 4),
       paleta: Object.hasOwn(PALETAS, x.paleta) ? x.paleta : "bordo",
       logo: fotoDe(x.id, x.logo),

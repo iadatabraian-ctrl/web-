@@ -179,21 +179,28 @@ const prenda = (p) => {
 const generos = () => !SEPARA ? "" : `<div class="genero" role="group" aria-label="Para quién"><button type="button" data-genero="m" aria-pressed="${E.genero === "m"}">Mujer</button><button type="button" data-genero="h" aria-pressed="${E.genero === "h"}">Hombre</button></div>`;
 
 const conProductos = () => Object.entries(ZONAS).filter(([z]) => PRODUCTOS.some((p) => p.zona === z && p.genero.includes(E.genero)));
-/* Entradas del inicio: Mujer y Hombre si la tienda vende para los dos; si no, los grupos con más productos. */
-function puertas() {
-  const puerta = (clase, dato, fotos, titulo) => `<button type="button" class="puerta ${clase}" ${dato} ${D ? `style="background:color-mix(in srgb,${fotos[0].tono || D.fondo} 86%,#1b2430)"` : ""}>${fotos.map((p) => foto(p)).join("")}<span>${titulo}<small>Ver productos</small></span></button>`;
-  if (!D) return puerta("m", 'data-entrar="m"', [de("poncho"), de("roja")], "Mujer") + puerta("h", 'data-entrar="h"', [de("campera"), de("mochila")], "Hombre");
-  if (SEPARA) return ["m", "h"].map((g) => { const l = PRODUCTOS.filter((p) => p.genero.includes(g)), propio = l.find((p) => p.genero === g) || l[0]; return puerta(g, `data-entrar="${g}"`, [propio, l.find((p) => p.zona !== propio.zona)].filter(Boolean), g === "m" ? "Mujer" : "Hombre"); }).join("");
-  const z = Object.keys(ZONAS).map((k) => [k, PRODUCTOS.filter((p) => p.zona === k)]).sort((a, b) => b[1].length - a[1].length).slice(0, 2);
-  return z.map(([k, l], i) => puerta(i ? "h" : "m", `data-entrar="${E.genero}" data-zona="${k}"`, l.slice(0, 2), z.length < 2 ? "Todo" : { extra: "Accesorios", entera: "Conjuntos" }[k] ?? ZONAS[k])).join("");
+/* Portada: una persona usando la ropa, la frase y las entradas más buscadas. */
+const PORTADA = D ? { foto: D.base + D.portada, foco: D.foco, titulo: limpio(D.titulo), texto: limpio(D.texto) } : { foto: "/demo-app/portadas/mujer-1.webp", foco: [50, 0], titulo: "Tu estilo empieza acá.", texto: "Prendas para todos los días y para cuando querés que se note. Elegí tu talle y comprá desde el celular." };
+/** Mujer y Hombre si la tienda vende para los dos; si no, los dos grupos con más productos. */
+function entradas() {
+  if (SEPARA) return [['data-entrar="m"', "Mujer"], ['data-entrar="h"', "Hombre"]];
+  const cuantos = (z) => PRODUCTOS.filter((p) => p.zona === z).length, z = Object.keys(ZONAS).sort((a, b) => cuantos(b) - cuantos(a)).slice(0, 2);
+  return z.length < 2 ? [['data-ir="tienda"', "Ver productos"]] : z.map((k) => [`data-entrar="${E.genero}" data-zona="${k}"`, { arriba: "Partes de arriba", abajo: "Partes de abajo", extra: "Accesorios", entera: "Conjuntos" }[k] ?? ZONAS[k]]);
 }
+let estreno = true; // la animación de entrada se ve una sola vez
+function portada() {
+  const nueva = estreno; estreno = false;
+  return `<section class="portada${nueva ? " estreno" : ""}"><img src="${PORTADA.foto}" alt="" style="object-position:${PORTADA.foco[0]}% ${PORTADA.foco[1]}%" fetchpriority="high"><div class="lema"><p class="nuevo">Lo nuevo de ${TIENDA}</p><h1>${PORTADA.titulo}</h1>${PORTADA.texto ? `<p>${PORTADA.texto}</p>` : ""}<div class="entradas">${entradas().map(([d, t]) => `<button type="button" class="boton claro" ${d}>${t}</button>`).join("")}</div></div></section>`;
+}
+/* Sobre la portada la barra va sin fondo y con letra clara. */
+const barra = () => document.body.classList.toggle("en-portada", E.vista === "inicio" && scrollY < ($(".portada")?.offsetHeight ?? 0) - 110);
+addEventListener("scroll", barra, { passive: true });
 /* Cierre para el dueño de la tienda que está mirando su demo. */
 const quiero = () => `<a class="boton" href="https://wa.me/${D.wa}?text=${encodeURIComponent(`Hola, vi la demo de la tienda para ${D.nombre} y la quiero.`)}" target="_blank" rel="noopener">Quiero esta tienda</a>`;
 const cierre = () => `<section class="cierre"><p>Demostración para ${TIENDA}</p><h2>Así se vería tu tienda.</h2><p>Los precios, los talles y el stock son de ejemplo. Probá comprar: no se cobra nada y tus datos no salen de este teléfono.</p><div class="pila">${quiero()}<a class="boton claro" href="${location.pathname.replace(/\/$/, "")}/panel">Ver el panel del negocio</a></div><p class="pie">Demostración de DeployUY</p></section>`;
 
 const VISTAS = {
-  inicio: () => `<div class="ancho inicio"><h1>¿Qué estás buscando?</h1>
-    <div class="puertas">${puertas()}</div>
+  inicio: () => `${portada()}<div class="ancho inicio">
     <section class="seccion"><h2>Destacados</h2><ul class="grilla">${(D ? PRODUCTOS.slice(0, 4) : ["camisa", "botas", "cartera", "remera"].map(de)).map(prenda).join("")}</ul></section>
     ${COMBINA ? `<section class="arma"><div class="fijo"><h2>¿No sabés con qué combinarlo?</h2><div class="junta${DOS}" aria-hidden="true">${CONJUNTOS[E.genero][0].map((i) => foto(de(i), `data-p="${de(i).zona}" loading="lazy"`)).join("")}</div><p>Probá prendas juntas y llevate solo las que te gusten.</p><button type="button" class="boton" data-ir="conjunto">Combinar prendas</button></div></section>` : ""}${D ? cierre() : `<p class="pie">Tienda de demostración de DeployUY. Productos y precios inventados.</p>`}</div>`,
 
@@ -368,6 +375,7 @@ function pintar(arriba = true) {
   document.querySelectorAll("nav button").forEach((b) => (b.dataset.ir === E.vista || (E.vista === "producto" && b.dataset.ir === "tienda") || (["pago", "listo"].includes(E.vista) && b.dataset.ir === "bolsa") ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   contar();
   if (arriba) scrollTo({ top: 0, behavior: "instant" });
+  barra();
 }
 /* Cambia la vista llevando la prenda de un lugar al otro. */
 function conPrenda(cambiar, destino) {

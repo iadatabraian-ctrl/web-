@@ -26,6 +26,9 @@ const corto = (n) => n.split(/\s+/).slice(0, 3).join(" ").replace(/(\s+(de|del|c
 
 const logo = (d, o) => (d.logo ? `<img src="${o}/f/${d.logo}" alt="" width="44" height="44" class="logo">` : `<span aria-hidden="true" class="logo inicial">${esc(d.nombre[0].toUpperCase())}</span>`);
 
+/** La frase como oración, para la descripción del link. */
+const oracion = (t) => t.replace(/[.\s]+$/, "") + ".";
+
 export function tiendaHtml(d, o, v) {
   const desde = Math.min(...d.productos.map((p) => p.precio));
   const url = `${SITIO}/${d.slug}`;
@@ -34,12 +37,12 @@ export function tiendaHtml(d, o, v) {
   const datos = d.datos.length ? d.datos : ["Comprá online", "Pedí desde tu celular"];
   const tira = [0, 1].map(() => `<div class="tira">${[...datos, ...datos, ...datos, ...datos].map((x) => `<span>${esc(x)}</span>`).join("")}</div>`).join("");
   const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, productos: d.productos };
-  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${d.frase}. Desde ${pesos(desde)}. Demostración hecha por DeployUY.`, css: "tienda.css?v=2", js: "tienda.js?v=2", og: d.og ? foto(d.og) : "", url, color: PALETAS[d.paleta].p, extra: `<link rel="preload" as="image" href="${foto(d.portada)}" fetchpriority="high">` })}
+  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${oracion(d.frase)} Desde ${pesos(desde)}. Demostración hecha por DeployUY.`, css: "tienda.css?v=3", js: "tienda.js?v=3", og: d.og ? foto(d.og) : "", url, color: PALETAS[d.paleta].p, extra: `<link rel="preload" as="image" href="${foto(d.portada)}" fetchpriority="high">` })}
 <body style="${vars(d)}" data-origen="${o}">
 <header class="barra"><a href="#inicio" class="marca">${logo(d, o)}<span>${esc(d.nombre)}</span></a><span class="demo">Demo</span><button type="button" class="abrir-carrito" data-abrir="carrito" aria-label="Ver carrito">${carro}<b data-cuenta hidden>0</b></button></header>
 <main>
-<section class="hero" id="inicio"><img class="hero-foto" src="${foto(d.portada)}" alt="" style="object-position:${d.foco[0]}% ${d.foco[1]}%" fetchpriority="high"><div class="hero-velo"></div>
-<div class="hero-texto"><h1 style="--n:${talla(corto(d.nombre), 19)}">${corto(d.nombre).split(/\s+/).map((w, i) => `<span class="r"><span style="animation-delay:${0.05 + i * 0.08}s">${esc(w)}</span></span>`).join(" ")}</h1><p class="hero-frase">${esc(d.frase)}</p><div class="hero-pie"><a class="boton claro" href="#coleccion">Ver la colección ${flecha}</a><p class="etiqueta"><small>Desde</small>${pesos(desde)}</p></div></div></section>
+<section class="hero${d.titulo ? " lema" : ""}" id="inicio"><img class="hero-foto" src="${foto(d.portada)}" alt="" style="object-position:${d.foco[0]}% ${d.foco[1]}%" fetchpriority="high"><div class="hero-velo"></div>
+<div class="hero-texto">${d.titulo ? `<p class="hero-nuevo">Lo nuevo de ${esc(d.nombre)}</p>` : ""}<h1 style="--n:${d.titulo ? talla(d.titulo, 14.4) : talla(corto(d.nombre), 19)}">${(d.titulo || corto(d.nombre)).split(/\s+/).map((w, i) => `<span class="r"><span style="animation-delay:${0.05 + i * 0.08}s">${esc(w)}</span></span>`).join(" ")}</h1><p class="hero-frase">${esc(d.frase)}</p><div class="hero-pie"><a class="boton claro" href="#coleccion">Ver la colección ${flecha}</a><p class="etiqueta"><small>Desde</small>${pesos(desde)}</p></div></div></section>
 <div class="cinta" aria-label="${esc(datos.join(", "))}"><div aria-hidden="true" class="correa">${tira}</div></div>
 <section class="pasarela" aria-label="Destacados">${pasarela.map((p, i) => `<article class="panel tono-${i % 3}" style="z-index:${i + 1}"><p aria-hidden="true" class="gigante" style="--n:${talla(corto(p.nombre), 24)}">${corto(p.nombre).split(/\s+/).map((w) => `<span>${esc(w)}</span>`).join(" ")}</p><button type="button" class="panel-foto giro-${i % 2}${p.sinFondo ? " suelta" : ""}" data-ver="${p.id}" aria-label="Ver ${esc(p.nombre)}"><img src="${foto(p.foto)}" alt="" loading="lazy"></button><div class="ficha"><div><h2>${esc(p.nombre)}</h2><p data-precio="${p.id}">${pesos(p.precio)}</p></div><button type="button" class="boton" data-ver="${p.id}">Ver ${flecha}</button></div></article>`).join("")}</section>
 <section id="coleccion" class="coleccion"><div class="titulo"><h2>Colección</h2><p>${d.productos.length} productos</p></div><ul class="grilla">${d.productos.map((p, i) => `<li class="${i % 5 === 0 ? "ancha" : ""}"><button type="button" data-ver="${p.id}"><span class="marco${p.sinFondo ? " suelto" : ""}"><img src="${foto(p.foto)}" alt="" loading="lazy"></span><span class="nombre">${esc(p.nombre)}</span><span class="precio" data-precio="${p.id}">${pesos(p.precio)}</span></button></li>`).join("")}</ul></section>
@@ -55,10 +58,10 @@ export function tiendaHtml(d, o, v) {
 /** Modelo Probador: prendas sin fondo que se combinan. Las pantallas las arma probador/tienda.js con estos datos. */
 export function probadorHtml(d, o, v) {
   const c = PALETAS[d.paleta], url = `${SITIO}/${d.slug}`;
-  const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, logo: d.logo, wa: WA, fondo: c.s, productos: d.productos.map(({ id, foto, sinFondo, nombre, precio, talles, zona, genero, tono }) => ({ id, foto, sinFondo, nombre, precio, talles, zona, genero, tono })) };
+  const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, logo: d.logo, wa: WA, fondo: c.s, portada: d.portada, foco: d.foco, titulo: d.titulo || "Tu estilo empieza acá.", texto: d.titulo ? d.frase : "", productos: d.productos.map(({ id, foto, sinFondo, nombre, precio, talles, zona, genero, tono }) => ({ id, foto, sinFondo, nombre, precio, talles, zona, genero, tono })) };
   const seccion = (ir, texto, dibujo, extra = "") => `<button type="button" data-ir="${ir}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${dibujo}"/></svg>${texto}${extra}</button>`;
   const talles = (g, t) => `<fieldset><legend>${t}</legend><div class="opciones" data-grupo="${g}"></div></fieldset>`;
-  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${d.frase}. Desde ${pesos(Math.min(...d.productos.map((p) => p.precio)))}. Demostración hecha por DeployUY.`, css: "probador/estilo.css", js: "probador/tienda.js", og: d.og ? `${o}/f/${d.og}` : "", url, color: c.s })}
+  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${oracion(d.frase)} Desde ${pesos(Math.min(...d.productos.map((p) => p.precio)))}. Demostración hecha por DeployUY.`, css: "probador/estilo.css", js: "probador/tienda.js", og: d.og ? `${o}/f/${d.og}` : "", url, color: c.s })}
 <body class="de-panel" data-origen="${o}" style="--a:${c.p};--t:${c.t};--asa:${c.s};--asa2:color-mix(in srgb,${c.s} 68%,#000);--hondo:color-mix(in srgb,${c.p} 62%,#000)">
 <header class="barra"><button type="button" class="volver" data-atras aria-label="Volver" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="marca" data-ir="inicio">${esc(d.nombre)}</button><button type="button" class="pastilla" data-talles><span id="talle-actual"></span></button></header>
 <main id="vista" tabindex="-1"></main>
@@ -70,7 +73,7 @@ export function probadorHtml(d, o, v) {
 /** Panel de ejemplo que vería el dueño. Los pedidos y los cambios viven solo en el teléfono de quien prueba. */
 export function gestionHtml(d, o, v) {
   const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, productos: d.productos };
-  return `${cabeza(o, v, { titulo: `Panel de ${d.nombre} | Demostración`, css: "tienda.css?v=2", js: "gestion.js?v=2", color: PALETAS[d.paleta].f })}
+  return `${cabeza(o, v, { titulo: `Panel de ${d.nombre} | Demostración`, css: "tienda.css?v=3", js: "gestion.js?v=3", color: PALETAS[d.paleta].f })}
 <body class="gestion" style="${vars(d)}">
 <header class="g-barra"><a href="#" data-tienda class="marca">${logo(d, o)}<span>Panel de ${esc(d.nombre)}</span></a><a class="boton chico-b" data-tienda href="#">Ver tienda</a></header>
 <main class="g-main"><p class="g-nota">Panel de demostración: así recibirías los pedidos y manejarías precios y stock.</p>
@@ -81,7 +84,7 @@ export function gestionHtml(d, o, v) {
 }
 
 export function panelHtml(o, v) {
-  return `${cabeza(o, v, { titulo: "Demos | DeployUY", css: "panel.css?v=2", js: "panel.js?v=2", color: "#0a0a0a", extra: `<link rel="manifest" href="${v}/panel.webmanifest"><link rel="apple-touch-icon" href="${v}/icono-192.png">` })}
+  return `${cabeza(o, v, { titulo: "Demos | DeployUY", css: "panel.css?v=3", js: "panel.js?v=3", color: "#0a0a0a", extra: `<link rel="manifest" href="${v}/panel.webmanifest"><link rel="apple-touch-icon" href="${v}/icono-192.png">` })}
 <body><header><a href="/panel" class="marca">Deploy<b>UY</b></a><span>Demos</span></header><main id="app"><p class="cargando">Cargando…</p></main>
 <dialog id="recorte"><h2>Recortar</h2><p>Arrastrá las esquinas hasta dejar solo la foto.</p><div class="lienzo"><img alt="" id="r-img"><div id="r-caja"><i data-e="nw"></i><i data-e="ne"></i><i data-e="sw"></i><i data-e="se"></i></div></div><label class="tilde" id="r-todas-l"><input type="checkbox" id="r-todas"> Usar el mismo recorte en todas las capturas del mismo tamaño</label><div class="fila"><button type="button" class="b2" id="r-no">Cancelar</button><button type="button" class="b1" id="r-si">Recortar</button></div></dialog>
 <dialog id="confirmar"><h2 id="q-t"></h2><p id="q-p"></p><div class="fila"><button type="button" class="b2" id="q-no">Cancelar</button><button type="button" class="b1 peligro" id="q-si">Borrar</button></div></dialog>

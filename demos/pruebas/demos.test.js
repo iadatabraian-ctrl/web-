@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { verificar } from "../src/access.js";
 import { cambiar, usuario } from "../src/prospectos.js";
 import { esc, hacerSlug, json, limpiar, paraBorrar, slugLibre, vencida } from "../src/datos.js";
+import { tiendaHtml } from "../src/paginas.js";
 
 const id = "0123456789abcdef";
 const foto = (n) => `${id}/${String(n).padStart(12, "0")}.webp`;
@@ -88,4 +89,18 @@ test("modelo Probador: guarda tipo, público y tono, y descarta lo inválido", a
   const pagina = probadorHtml({ ...demo, slug: "x" }, "https://o", "https://v");
   assert.equal(pagina.match(/<\/script>/g).length, 2);
   assert.equal(pagina.includes(foto(9)), false);
+});
+
+test("portada con frase: guarda título, texto y rubro, y escapa lo escrito", () => {
+  const id = "a".repeat(16), foto = (n) => `${id}/${String(n).repeat(12)}.webp`;
+  const base = { id, nombre: "Nina", productos: [1, 2, 3].map((n) => ({ foto: foto(n), precio: 100 })) };
+  const { demo } = limpiar({ ...base, titulo: "Tu <b>estilo</b>", frase: "x".repeat(200), rubro: "calzado" });
+  assert.equal(demo.rubro, "calzado");
+  assert.equal(demo.frase.length, 160);
+  const html = tiendaHtml({ ...demo, slug: "nina" }, "https://o", "https://v");
+  assert.ok(html.includes('class="hero lema"') && html.includes("Lo nuevo de Nina") && !html.includes("<b>estilo"));
+  // Las demos anteriores no tienen título: siguen mostrando el nombre de la tienda.
+  const vieja = limpiar(base).demo;
+  assert.equal(limpiar({ ...base, rubro: "<x>" }).demo.rubro, "");
+  assert.ok(tiendaHtml({ ...vieja, slug: "nina" }, "https://o", "https://v").includes('class="hero" id="inicio"'));
 });

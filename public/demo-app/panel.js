@@ -1,6 +1,6 @@
 /* Panel privado para crear demos desde el celular. Las fotos se achican en el teléfono antes de subir. */
 const PALETAS = JSON.parse(document.getElementById("paletas").textContent);
-const SITIO = "https://deployuy.com/demo";
+const SITIO = "https://deployuy.com/demo", BASE = new URL(".", document.currentScript.src).href;
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app");
 const el = (t, p = {}, ...h) => { const { on = {}, attr = {}, ...r } = p; const e = Object.assign(document.createElement(t), r); for (const k in on) e.addEventListener(k, on[k]); for (const k in attr) e.setAttribute(k, attr[k]); e.append(...h.flat().filter((x) => x != null && x !== false)); return e; };
@@ -147,20 +147,6 @@ async function imagenLink() {
   return subir(await new Promise((ok) => l.toBlob(ok, "image/jpeg", 0.85)));
 }
 
-/** Portada del modelo Probador: hasta tres prendas de distinto tipo sobre el tono de la primera. */
-async function portadaArmada() {
-  const l = lienzo(792, 1008), x = l.getContext("2d"), vistos = new Set();
-  const lista = [...F.productos.filter((p) => p.sinFondo && !vistos.has(zonaDe(p)) && vistos.add(zonaDe(p))), ...F.productos.filter((p) => p.sinFondo)].filter((p, i, a) => a.indexOf(p) === i).slice(0, 3);
-  if (!lista.length) return F.productos[0].foto;
-  x.fillStyle = lista[0].tono || PALETAS[F.paleta].s; x.fillRect(0, 0, 792, 1008);
-  const lugares = lista.length === 1 ? [[60, 50, 672, 620, -4]] : [[20, 40, 500, 600, -5], [500, 70, 280, 330, 6], [430, 400, 350, 270, -4]];
-  for (let i = lista.length - 1; i >= 0; i--) {
-    const f = await abrirSubida(lista[i].foto), [a, b, w, h, g] = lugares[i], k = Math.min(w / f.width, h / f.height);
-    x.save(); x.translate(a + w / 2, b + h / 2); x.rotate((g * Math.PI) / 180); x.drawImage(f, (-f.width * k) / 2, (-f.height * k) / 2, f.width * k, f.height * k); x.restore();
-  }
-  return subir(await new Promise((ok) => l.toBlob(ok, "image/jpeg", 0.86)));
-}
-
 /* ---- Recorte ---- */
 function recortar(foto, hayMas) {
   return new Promise((ok) => {
@@ -188,10 +174,35 @@ function recortar(foto, hayMas) {
   });
 }
 
+/* ---- Portadas sugeridas, por rubro. Las fotos están en portadas/ (ver LEEME.md) ---- */
+// {t} es el nombre de la tienda. Los textos no prometen envíos, precios ni descuentos: eso lo define cada tienda.
+const RUBROS = {
+  mujer: ["Mujer", 6, [["Tu estilo empieza acá.", "Prendas para todos los días y para cuando querés que se note. Elegí tu talle y comprá desde el celular."], ["Descubrí tu nuevo estilo.", "Lo último que entró a {t}, con precios y talles a la vista. Mirá, combiná y elegí con calma."], ["Vestite como te sentís.", "En {t} hay una prenda para cada plan. Encontrá la tuya en tu talle."]]],
+  hombre: ["Hombre", 6, [["Tu estilo, sin vueltas.", "Prendas que combinan entre sí y se usan todos los días. Elegí tu talle y comprá desde el celular."], ["Vestite a tu manera.", "Lo último que entró a {t}, con precios y talles a la vista. Encontrá lo tuyo en pocos toques."], ["Tu estilo empieza acá.", "Básicos, abrigos y algo distinto para salir. Armá tu look en {t}."]]],
+  calzado: ["Calzado", 6, [["Tu próximo paso empieza acá.", "Los modelos nuevos de {t}, con los números disponibles a la vista. Elegí el tuyo y comprá desde el celular."], ["Pisá con tu estilo.", "Para caminar todo el día o para salir de noche. Encontrá tu par en tu número."], ["El par que te cambia el look.", "Mirá cada modelo de cerca, elegí tu número y reservalo en {t}."]]],
+  deportivo: ["Deportivo", 6, [["Movete a tu ritmo.", "Ropa cómoda para entrenar y para seguir el día. Elegí tu talle y comprá desde el celular."], ["Tu próxima marca empieza acá.", "Lo nuevo de {t} para correr, entrenar o salir a caminar."], ["Entrená con ganas.", "Prendas que acompañan cada movimiento. Encontrá las tuyas en tu talle."]]],
+  noche: ["Noche y fiesta", 6, [["Que la noche empiece con vos.", "Vestidos y conjuntos para esa salida que estás esperando. Elegí tu talle en {t}."], ["Tu look para esa noche.", "Mirá lo nuevo de {t}, elegí tu talle y llegá con todo resuelto."], ["Llegá y que se note.", "Prendas con brillo, caída y actitud. Encontrá la tuya para la próxima fiesta."]]],
+  carteras: ["Carteras y cuero", 6, [["Tu día entra acá.", "Carteras y accesorios para llevar lo tuyo con estilo. Elegí el color y comprá desde el celular."], ["La que va con todo.", "Lo nuevo de {t}, con cada detalle a la vista. Mirala de cerca y elegí la tuya."], ["Llevá tu estilo con vos.", "Para el trabajo, el fin de semana o una salida. Encontrá tu cartera en {t}."]]],
+  joyas: ["Joyería", 6, [["Brillá a tu manera.", "Aros, collares y anillos para todos los días o para regalar. Elegí el tuyo en {t}."], ["El detalle que habla de vos.", "Piezas para usar siempre y para recordar un momento. Miralas de cerca y elegí."], ["Un regalo que se queda.", "Encontrá en {t} esa pieza que se usa todos los días y no se olvida."]]],
+  relojes: ["Relojes", 6, [["Tu tiempo, tu estilo.", "Relojes para el trabajo, la salida y todos los días. Mirá cada modelo y elegí tu malla."], ["Hecho para tu ritmo.", "Lo nuevo de {t}, con precio y detalles a la vista. Encontrá el que va con vos."], ["El detalle que se nota.", "Un buen reloj completa el look. Elegí el tuyo en {t} desde el celular."]]],
+  lentes: ["Lentes", 6, [["Mirá distinto.", "Lentes de sol para tu cara y tu estilo. Elegí el marco y comprá desde el celular."], ["Tu look empieza en la mirada.", "Los modelos nuevos de {t}, con cada color a la vista."], ["Salí al sol con estilo.", "Encontrá en {t} los lentes que van con vos y con todo lo que usás."]]],
+  perfumes: ["Perfumería", 6, [["Que te recuerden.", "Perfumes para todos los días y para momentos especiales. Elegí el tuyo en {t}."], ["Encontrá tu aroma.", "Frescos, dulces o intensos: mirá las opciones de {t} y elegí desde el celular."], ["Tu perfume dice quién sos.", "Para vos o para regalar. Elegí el aroma y el tamaño en {t}."]]],
+  infantil: ["Niños", 3, [["Listos para jugar.", "Ropa cómoda para correr, ensuciarse y volver a empezar. Elegí el talle desde el celular."], ["Crecen rápido. Que sea con estilo.", "Lo nuevo de {t}, ordenado por talle para encontrarlo en un minuto."], ["Su ropa favorita está acá.", "Prendas para la escuela, el cumpleaños y el fin de semana. Elegilas en {t}."]]],
+};
+const conNombre = (x) => x.replaceAll("{t}", F.nombre.trim() || "la tienda");
+const igualTexto = ([a, b]) => F.titulo === a && F.frase === conNombre(b);
+function ponerTexto([a, b]) { F.titulo = a; F.frase = conNombre(b); F.propio = false; guardar(); }
+/** Cada tienda arranca en una foto distinta de su rubro, para que las demos no salgan todas iguales. */
+const sugeridas = (k) => { const n = RUBROS[k][1], d = parseInt(F.id.slice(0, 4), 16); return Array.from({ length: n }, (_, i) => `${k}-${((i + d) % n) + 1}`); };
+async function imagenDe(nombre) {
+  const i = new Image(); i.crossOrigin = "anonymous"; i.src = `${BASE}portadas/${nombre}.webp`;
+  try { await i.decode(); return await createImageBitmap(i); } catch { throw new Error("No se pudo abrir esa foto. Revisá tu conexión y probá de nuevo."); }
+}
+
 /* ---- Borrador ---- */
 let F = null;
 const nuevoId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
-const vacia = () => ({ id: nuevoId(), slug: "", nombre: "", frase: "", datos: "Envíos a todo el país, Pagá como quieras", paleta: "bordo", logo: "", portada: "", foco: [50, 30], productos: [], desde: Date.now(), modelo: "clasica" });
+const vacia = () => ({ id: nuevoId(), slug: "", nombre: "", frase: "", datos: "Envíos a todo el país, Pagá como quieras", paleta: "bordo", logo: "", portada: "", foco: [50, 30], productos: [], desde: Date.now(), modelo: "clasica", rubro: "mujer", titulo: "", propio: false, sugerida: "" });
 const esProbador = () => F?.modelo === "probador";
 /** Tipo de producto según el nombre, hasta que se elige a mano. */
 const ADIVINA = [["entera", /vestido|conjunto|enterito|enterizo|mono\b|malla|bikini|pijama|outfit|look/i], ["calzado", /champi|zapat|bota\b|botas|sandalia|ojota|zueco|mocas/i], ["abajo", /jean|pantal|short|bermuda|pollera|falda|calza|palazo|jogg|babucha/i], ["extra", /cartera|bols[oa]|mochila|gorr|cintur|lente|reloj|collar|pañuelo|billetera|riñonera/i]];
@@ -213,8 +224,6 @@ function salir(f) { const n = paso(); if (!n) return f(); alVolver = f; history.
 function pintar(sentido) {
   if (paso() && !F) F = borrador();
   if (!paso() || !F) { if (paso()) history.replaceState({ paso: 0, vista: "demos" }, ""); return (PANTALLAS()[history.state?.vista] ?? prospectos)(sentido); }
-  // El modelo Probador no lleva foto de portada: el paso 2 se saltea en los dos sentidos.
-  if (paso() === 2 && esProbador()) return sentido === "vuelve" ? history.back() : ir(3);
   [tienda, portada, productos][paso() - 1](sentido);
 }
 
@@ -281,7 +290,7 @@ function detalle(d) {
       fila("editar", "Editar", "Fotos, precios y colores", async () => {
         const b = borrador();
         if (b && b.id !== d.id && !(await confirmar("¿Editar esta?", "Tenés otra demo sin terminar. Si seguís, se pierde.", "Editar"))) return;
-        F = { ...vacia(), ...d, datos: d.datos.join(", "), productos: d.productos.map((p) => ({ foto: p.foto, sinFondo: p.sinFondo, nombre: p.nombre, precio: p.precio, talles: p.talles.join(", "), zona: p.zona, genero: p.genero, tono: p.tono, original: p.original })) }; guardar(); h.close(); ir(1);
+        F = { ...vacia(), ...d, rubro: RUBROS[d.rubro] ? d.rubro : "mujer", propio: true, datos: d.datos.join(", "), productos: d.productos.map((p) => ({ foto: p.foto, sinFondo: p.sinFondo, nombre: p.nombre, precio: p.precio, talles: p.talles.join(", "), zona: p.zona, genero: p.genero, tono: p.tono, original: p.original })) }; guardar(); h.close(); ir(1);
       }),
       fila("renovar", "Renovar", "El mismo link sigue abierto 15 días más", async () => { try { await api(`demo/${d.slug}/renovar`, { method: "POST" }); h.close(); avisar("Renovada por 15 días"); lista(); } catch (e) { avisar(e.message, true); } }),
       fila("borrar", "Borrar", "Se borran el link y las fotos", async () => { if (!(await confirmar(`¿Borrar ${d.nombre}?`, "El link deja de funcionar y se borran las fotos. No se puede deshacer.", "Borrar"))) return; try { await api(`demo/${d.slug}`, { method: "DELETE" }); if (borrador()?.id === d.id) tirar(); h.close(); avisar("Demo borrada"); memoria = memoria.filter((x) => x.slug !== d.slug); lista(); } catch (e) { avisar(e.message, true); } }, "rojo")])));
@@ -306,7 +315,7 @@ async function recorteDe(foto, poner, maxW) {
 }
 /** Marco común de los pasos: avance arriba, contenido y botón al alcance del pulgar. */
 function marco(sentido, n, titulo, sigue, ...nodos) {
-  const pasos = esProbador() ? [1, 3] : [1, 2, 3];
+  const pasos = [1, 2, 3];
   mostrar(sentido, el("div", { className: "arriba" }, el("button", { type: "button", className: "redondo", attr: { "aria-label": "Volver" }, on: { click: volver } }, icono("atras")), el("div", { className: "avance", attr: { role: "img", "aria-label": `Paso ${pasos.indexOf(n) + 1} de ${pasos.length}` } }, ...pasos.map((i) => el("i", { className: i <= n ? "ya" : "" }))), el("button", { type: "button", className: "redondo", attr: { "aria-label": "Cerrar y seguir después" }, on: { click: () => salir(() => { lista("vuelve"); avisar("Guardada para seguir después"); }) } }, icono("cerrar"))),
     el("h1", { textContent: titulo }), ...nodos, el("div", { className: "dedo" }, sigue));
 }
@@ -314,9 +323,10 @@ function marco(sentido, n, titulo, sigue, ...nodos) {
 function previa(alta) {
   const v = el("div", { className: `previa ${alta ? "alta" : ""}` });
   v.pintar = () => {
+    v.classList.toggle("lema", !!F.titulo);
     const precios = F.productos.map((p) => Number(p.precio)).filter((n) => n > 0);
     v.style.cssText = colores(F.paleta);
-    v.replaceChildren(F.portada ? el("img", { src: src(F.portada), alt: "", style: `object-position:${F.foco[0]}% ${F.foco[1]}%` }) : "", el("div", { className: "velo" }), el("div", { className: "texto" }, el("b", { textContent: F.nombre.trim() || "Nombre de la tienda" }), el("span", { textContent: F.frase.trim() || "Lo nuevo ya está en la tienda" })), precios.length ? el("small", { className: "desde", textContent: `$ ${Math.min(...precios).toLocaleString("es-UY")}` }) : "");
+    v.replaceChildren(F.portada ? el("img", { src: src(F.portada), alt: "", style: `object-position:${F.foco[0]}% ${F.foco[1]}%` }) : "", el("div", { className: "velo" }), el("div", { className: "texto" }, F.titulo && el("small", { textContent: `Lo nuevo de ${F.nombre.trim()}` }), el("b", { textContent: F.titulo || F.nombre.trim() || "Nombre de la tienda" }), el("span", { textContent: F.frase.trim() || "Lo nuevo ya está en la tienda" })), precios.length ? el("small", { className: "desde", textContent: `$ ${Math.min(...precios).toLocaleString("es-UY")}` }) : "");
   };
   v.pintar();
   return v;
@@ -328,27 +338,45 @@ function tienda(sentido) {
   const nombre = campo(F, "Nombre", "nombre", { maxLength: 40, enterKeyHint: "done", className: "enorme", placeholder: "Nina Showroom" }, F.slug ? `El link no cambia: deployuy.com/demo/${F.slug}` : "Con este nombre se arma el link.", () => { v.pintar(); if (!F.logo) verLogo(); });
   const paletas = el("fieldset", { className: "paletas" }, el("legend", { textContent: "Colores" }), el("div", {}, ...Object.entries(PALETAS).map(([k, p]) => el("label", {}, el("input", { type: "radio", name: "paleta", value: k, checked: F.paleta === k, on: { change: () => { F.paleta = k; guardar(); v.pintar(); } } }), el("span", { className: "muestra", style: `background:linear-gradient(160deg,${p.p} 62%,${p.s} 62.5%)` }), el("span", { textContent: p.nombre })))));
   const MODELOS = [["clasica", "Clásica", "Fotos grandes. Sirve para cualquier tienda.", 5], ["probador", "Probador", "Prendas sin fondo que se combinan. Mejor con ropa apoyada, en percha o maniquí.", 6]];
-  const modelo = el("fieldset", { className: "modelos" }, el("legend", { textContent: "Modelo" }), ...MODELOS.map(([k, titulo, texto, mini]) => el("label", {}, el("input", { type: "radio", name: "modelo", value: k, checked: F.modelo === k || (k === "clasica" && !esProbador()), on: { change: () => { F.modelo = k; guardar(); nombrar(); } } }), el("img", { src: `https://deployuy.com/demo-app/mini-${mini}.webp`, alt: "" }), el("span", {}, el("b", { textContent: titulo }), el("small", { textContent: texto })))));
-  const nombrar = () => { $("span", sigue).textContent = esProbador() ? "Seguir con los productos" : "Seguir con la portada"; v.hidden = esProbador(); };
-  const sigue = tecla("sigue", "", () => { if (F.nombre.trim().length < 2) { avisar("Falta el nombre de la tienda.", true); return $("input", nombre).focus(); } ir(esProbador() ? 3 : 2); }, "b1 grande al-final");
-  nombrar(); verLogo(); alSubir = () => {};
+  const modelo = el("fieldset", { className: "modelos" }, el("legend", { textContent: "Modelo" }), ...MODELOS.map(([k, titulo, texto, mini]) => el("label", {}, el("input", { type: "radio", name: "modelo", value: k, checked: F.modelo === k || (k === "clasica" && !esProbador()), on: { change: () => { F.modelo = k; guardar(); } } }), el("img", { src: `https://deployuy.com/demo-app/mini-${mini}.webp`, alt: "" }), el("span", {}, el("b", { textContent: titulo }), el("small", { textContent: texto })))));
+  const sigue = tecla("sigue", "Seguir con la portada", () => { if (F.nombre.trim().length < 2) { avisar("Falta el nombre de la tienda.", true); return $("input", nombre).focus(); } ir(2); }, "b1 grande al-final");
+  verLogo(); alSubir = () => {};
   marco(sentido, 1, F.slug ? "Editar tienda" : "La tienda", sigue,
-    v, nombre, modelo, paletas, logo, el("details", {}, el("summary", {}, "Frase y datos", icono("sigue")), campo(F, "Frase de portada", "frase", { maxLength: 60, placeholder: "Lo nuevo ya está en la tienda" }, "", v.pintar), campo(F, "Datos de la cinta", "datos", { maxLength: 160 }, "Separados por coma. Poné solo lo que la tienda dice en su Instagram.")));
+    v, nombre, modelo, paletas, logo, el("details", {}, el("summary", {}, "Datos de la tienda", icono("sigue")), campo(F, "Datos de la cinta", "datos", { maxLength: 160 }, "Separados por coma. Poné solo lo que la tienda dice en su Instagram.")));
 }
 
 function portada(sentido) {
-  const zona = el("div", { className: "zona" }), sigue = tecla("sigue", "Seguir con los productos", () => ir(3), "b1 grande al-final");
+  const v = previa(true), punto = el("i", { className: "punto" }), sigue = tecla("sigue", "Seguir con los productos", () => ir(3), "b1 grande al-final");
+  const fotos = el("div", { className: "sugeridas" }), textos = el("div", { className: "textos" }), pie = el("div", { className: "par" }), rubros = el("div", { className: "rubros", attr: { role: "group", "aria-label": "Rubro" } });
+  const propios = el("details", {});
+  const pintarFoto = () => { v.pintar(); if (F.portada) { punto.style.left = `${F.foco[0]}%`; punto.style.top = `${F.foco[1] * (F.titulo ? 0.68 : 1)}%`; v.append(punto); } };
+  v.addEventListener("click", (e) => { if (!F.portada) return; const m = $("img", v).getBoundingClientRect(), pct = (x) => Math.min(100, Math.max(0, Math.round(x * 100))); F.foco = [pct((e.clientX - m.left) / m.width), pct((e.clientY - m.top) / m.height)]; guardar(); pintarFoto(); });
+  const poner = (f) => { F.portada = f; F.foco = [50, 30]; F.sugerida = ""; ver(); };
+  let turno = 0;
+  /** Copia la foto sugerida a la tienda. Si se tocan varias seguidas, queda la última. */
+  async function elegir(nombre) {
+    const de = F, yo = ++turno; subiendo++; alSubir(); F.sugerida = nombre; verFotos();
+    try {
+      const f = await subir(await achicar(await imagenDe(nombre), null, 1080, 2400));
+      if (yo === turno && F === de) { F.portada = f; F.foco = [50, 25]; }
+    } catch (e) { if (yo === turno && F === de) F.sugerida = ""; avisar(e.message, true); }
+    subiendo--; if (F !== de) return; guardar(); if (yo === turno) ver(); alSubir();
+  }
+  const verRubros = () => rubros.replaceChildren(...Object.entries(RUBROS).map(([k, [nombre]]) => el("button", { type: "button", textContent: nombre, attr: { "aria-pressed": F.rubro === k }, on: { click: () => { F.rubro = k; if (!F.propio) ponerTexto(RUBROS[k][2][0]); guardar(); ver(); } } })));
+  const verFotos = () => fotos.replaceChildren(...sugeridas(F.rubro).map((n, i) => el("button", { type: "button", attr: { "aria-pressed": F.sugerida === n, "aria-label": `Foto ${i + 1} de ${RUBROS[F.rubro][0]}` }, on: { click: () => elegir(n) } }, el("img", { src: `${BASE}portadas/${n}-m.webp`, alt: "", loading: "lazy" }))));
+  const verTextos = () => textos.replaceChildren(...RUBROS[F.rubro][2].map((x) => el("button", { type: "button", attr: { "aria-pressed": igualTexto(x) }, on: { click: () => { ponerTexto(x); ver(); } } }, el("b", { textContent: x[0] }), el("span", { textContent: conNombre(x[1]) }))));
+  const escrito = () => { F.propio = true; guardar(); pintarFoto(); verTextos(); };
   const ver = () => {
-    const v = previa(true);
-    if (!F.portada) return zona.replaceChildren(el("label", { className: "soltar archivo", style: colores(F.paleta) }, icono("foto"), el("b", { textContent: "Elegí la mejor foto" }), el("span", { textContent: "Vertical y con una persona, si hay. Si la salteás, va la del primer producto." }), el("input", { type: "file", accept: "image/*", on: { change: (e) => { const a = [...e.target.files]; if (a.length) cargar(a, poner, [1440, 2400]); } } })));
-    const punto = el("i", { className: "punto" }), ubicar = () => { punto.style.left = `${F.foco[0]}%`; punto.style.top = `${F.foco[1]}%`; };
-    ubicar(); v.append(punto);
-    v.addEventListener("click", (e) => { const r = v.getBoundingClientRect(); F.foco = [Math.round(((e.clientX - r.left) / r.width) * 100), Math.round(((e.clientY - r.top) / r.height) * 100)]; $("img", v).style.objectPosition = `${F.foco[0]}% ${F.foco[1]}%`; ubicar(); guardar(); });
-    zona.replaceChildren(v, el("p", { className: "ayuda", textContent: "Tocá la cara o la prenda: esa parte siempre queda a la vista." }), el("div", { className: "par" }, elegirFotos("foto", "Cambiar", false, (a) => cargar(a, poner, [1440, 2400])), tecla("recortar", "Recortar", async () => { await recorteDe(F.portada, (f) => { F.portada = f; }, 1440); ver(); }, "b2")));
+    pintarFoto(); verRubros(); verFotos(); verTextos();
+    pie.replaceChildren(...[elegirFotos("foto", "Subir foto", false, (a) => { turno++; cargar(a, poner, [1440, 2400]); }), F.portada && tecla("recortar", "Recortar", async () => { await recorteDe(F.portada, (f) => { F.portada = f; }, 1440); ver(); }, "b2")].filter(Boolean));
+    if (!propios.contains(document.activeElement)) { const abierto = propios.open; propios.replaceChildren(el("summary", {}, "Escribir otro texto", icono("sigue")), campo(F, "Título", "titulo", { maxLength: 40 }, "", escrito), campo(F, "Texto", "frase", { maxLength: 160 }, "", escrito)); propios.open = abierto; }
   };
-  const poner = (f) => { F.portada = f; F.foco = [50, 30]; ver(); };
-  alSubir = () => { sigue.disabled = subiendo > 0; $("span", sigue).textContent = subiendo ? "Subiendo la foto…" : "Seguir con los productos"; };
-  ver(); alSubir(); marco(sentido, 2, "La portada", sigue, zona);
+  alSubir = () => { sigue.disabled = subiendo > 0; $("span", sigue).textContent = subiendo ? "Preparando la foto…" : "Seguir con los productos"; };
+  // El nombre pudo cambiar en el paso anterior: el texto sugerido se vuelve a armar.
+  if (!F.propio) ponerTexto(RUBROS[F.rubro][2].find(([a]) => a === F.titulo) ?? RUBROS[F.rubro][2][0]);
+  ver(); alSubir();
+  marco(sentido, 2, "La portada", sigue, v, rubros, el("section", {}, el("h2", { textContent: "Fotos sugeridas" }), el("p", { className: "ayuda", textContent: "Tocá una para usarla. Si la tienda tiene una buena foto con una persona, subí esa." }), fotos), pie, el("section", {}, el("h2", { textContent: "Texto" }), textos, propios));
+  if (!F.portada) elegir(sugeridas(F.rubro)[0]);
 }
 
 const TIPOS = { arriba: "Arriba", abajo: "Abajo", entera: "Entero o conjunto", calzado: "Calzado", extra: "Accesorio" };
@@ -430,7 +458,6 @@ function productos(sentido) {
     if (sin >= 0) { avisar("Faltan precios. Tocá «Completar los vacíos».", true); return masivoFila.scrollIntoView({ block: "center", behavior: quieto.matches ? "auto" : "smooth" }); }
     crear.disabled = true; decir("Guardando…");
     try {
-      if (esProbador()) { F.portada = await portadaArmada(); F.foco = [50, 30]; }
       const og = await imagenLink();
       const r = await api("demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...F, og, datos: F.datos.split(","), productos: F.productos.map((p) => ({ ...p, zona: zonaDe(p) })) }) });
       const hecha = F, nueva = !F.slug; tirar(); salir(() => creada(r, hecha, nueva));
