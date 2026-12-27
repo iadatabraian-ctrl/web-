@@ -370,35 +370,54 @@ function puntaje(p) {
 }
 const NIVEL = (p) => (puntaje(p) >= 50 ? "Alta" : puntaje(p) >= 30 ? "Media" : "Baja");
 const TRAMO = (p) => (p.estado === "Descartado" || p.estado === "Cerrado" ? p.estado + "s" : p.visto && !p.destacado ? "Sin interés por ahora" : `Prioridad ${NIVEL(p).toLowerCase()}`);
-const GRUPOS = [["todas", "Todas", () => true], ["importantes", "Importantes", (p) => NIVEL(p) === "Alta"], ["contestar", "Te toca contestar", teToca], ["seguir", "Seguimiento", seguir], ["porcontactar", "Por contactar", (p) => p.estado === "Por contactar"], ["curso", "En curso", (p) => !cerrada(p)], ["cerrado", "Cerrados", (p) => p.estado === "Cerrado"], ["visto", "En visto", (p) => !!p.visto], ["no", "Descartados", (p) => p.estado === "Descartado"]];
-let fichas = null, grupo = "";
+/* Dos listas que no se mezclan: a quién ya le escribiste y a quién todavía no. */
+const LISTAS = { contactados: ["Contactados", (p) => p.estado !== "Por contactar"], nuevas: ["Por contactar", (p) => p.estado === "Por contactar"] };
+const GRUPOS = [["todas", "Todas", () => true], ["importantes", "Importantes", (p) => NIVEL(p) === "Alta"], ["contestar", "Te toca contestar", teToca], ["seguir", "Seguimiento", seguir], ["visto", "En visto", (p) => !!p.visto], ["cerrado", "Cerrados", (p) => p.estado === "Cerrado"], ["no", "Descartados", (p) => p.estado === "Descartado"]];
+let fichas = null, grupo = "todas", pestana = "contactados";
 const elegido = { rubro: "", ciudad: "", orden: "prioridad" };
+const ORDENES = [["prioridad", "Prioridad"], ["recientes", "Recientes"], ["antiguas", "Más demoradas"], ["seguidores", "Más seguidores"]];
 const ORDEN = { prioridad: (a, b) => puntaje(b) - puntaje(a) || (b.ultimo || 0) - (a.ultimo || 0) || (b.seguidores || 0) - (a.seguidores || 0), recientes: (a, b) => (b.ultimo || 0) - (a.ultimo || 0), antiguas: (a, b) => (a.ultimo || Infinity) - (b.ultimo || Infinity), seguidores: (a, b) => (b.seguidores || 0) - (a.seguidores || 0) };
+const deLista = () => fichas.filter(LISTAS[pestana][1]);
+const pasa = (p) => (!elegido.rubro || p.rubro === elegido.rubro) && (!elegido.ciudad || p.ciudad === elegido.ciudad);
+/** Todos los filtros juntos en una hoja, para que la lista quede a la vista. */
+function filtrar(armar) {
+  const cuerpo = el("div", { className: "ficha-cuerpo" });
+  const h = hoja("filtrar", el("h2", { textContent: "Filtrar" }), cuerpo);
+  const grupoDe = (titulo, clave, opciones) => el("fieldset", { className: "estados" }, el("legend", { textContent: titulo }), ...opciones.map(([v, t]) => el("button", { type: "button", textContent: t, attr: { "aria-pressed": String((clave ? elegido[clave] : grupo) === v) }, on: { click: () => { if (clave) elegido[clave] = v; else grupo = v; armar(); pintarHoja(); } } })));
+  function pintarHoja() {
+    const base = deLista(), valores = (k, todos) => [["", todos], ...[...new Set(base.map((p) => p[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")).map((v) => [v, v])];
+    const mostrarlos = GRUPOS.map(([k, t, f]) => [k, t, base.filter(f).length]).filter((g) => g[2]).map(([k, t, n]) => [k, `${t} ${n}`]);
+    cuerpo.replaceChildren(...[pestana === "contactados" && grupoDe("Mostrar", "", mostrarlos), grupoDe("Ordenar por", "orden", ORDENES.filter((o) => pestana === "contactados" || o[0] === "seguidores" || o[0] === "prioridad")), grupoDe("Rubro", "rubro", valores("rubro", "Todos")), grupoDe("Ciudad", "ciudad", valores("ciudad", "Todas")),
+      el("button", { type: "button", className: "b1 grande", textContent: `Ver ${base.filter((p) => GRUPOS.find((g) => g[0] === grupo)[2](p) && pasa(p)).length} cuentas`, on: { click: () => h.close() } })].filter(Boolean));
+  }
+  pintarHoja();
+}
 async function prospectos(sentido) {
-  const panel = el("div", { className: "resumen" }), filtros = el("div", { className: "filtros", attr: { role: "group", "aria-label": "Filtrar cuentas" } }), cuerpo = el("div", { className: "cuentas" });
-  const busca = el("input", { type: "search", className: "busca", placeholder: "Buscar cuenta, nota o ciudad", autocomplete: "off", attr: { "aria-label": "Buscar cuenta" }, on: { input: () => armar() } });
-  const selectores = el("div", { className: "selectores" });
-  const selector = (clave, etiqueta, opciones) => el("select", { attr: { "aria-label": etiqueta }, className: elegido[clave] && clave !== "orden" ? "puesto" : "", on: { change: (e) => { elegido[clave] = e.target.value; armar(); } } }, ...opciones.map(([v, t]) => el("option", { value: v, textContent: t, selected: v === elegido[clave] })));
+  const panel = el("div", { className: "resumen" }), solapas = el("div", { className: "listas", attr: { role: "group", "aria-label": "Lista" } }), puestos = el("div", { className: "puestos" }), cuerpo = el("div", { className: "cuentas" });
+  const busca = el("input", { type: "search", className: "busca", placeholder: "Buscar", autocomplete: "off", attr: { "aria-label": "Buscar cuenta, nota o ciudad" }, on: { input: () => armar() } });
+  const boton_ = el("button", { type: "button", className: "filtro", on: { click: () => filtrar(armar) } }, el("span", { textContent: "Filtrar" }));
   const armar = () => {
-    const valores = (k, todos) => [["", todos], ...[...new Set(fichas.map((p) => p[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")).map((v) => [v, v])];
-    selectores.replaceChildren(selector("orden", "Ordenar", [["prioridad", "Prioridad"], ["recientes", "Recientes"], ["antiguas", "Demoradas"], ["seguidores", "Seguidores"]]), selector("rubro", "Rubro", valores("rubro", "Rubro")), selector("ciudad", "Ciudad", valores("ciudad", "Ciudad")));
     const mias = fichas.filter((p) => p.empezo === "yo" && p.contacto), n = mias.length, resp = mias.filter((p) => p.respondio).length;
-    const cifra = (t, v) => el("div", {}, el("dt", { textContent: t }), el("dd", { textContent: v }));
-    panel.replaceChildren(el("p", { className: "tasa" }, el("b", { textContent: n ? `${Math.round((resp / n) * 100)}%` : "0%" }), el("span", { textContent: `respondieron: ${resp} de ${n} que contactaste` })), el("dl", {}, cifra("Demos", mias.filter((p) => p.demoEnviada).length), cifra("Con precio", mias.filter((p) => p.precio).length), cifra("Cerrados", mias.filter((p) => p.estado === "Cerrado").length)));
-    const con = GRUPOS.map(([k, t, f]) => [k, t, fichas.filter(f)]).filter((g) => g[2].length);
-    if (!con.some((g) => g[0] === grupo)) grupo = con[0]?.[0] ?? "todas";
-    filtros.replaceChildren(...con.map(([k, t, l]) => el("button", { type: "button", attr: { "aria-pressed": String(k === grupo) }, on: { click: () => { grupo = k; busca.value = ""; armar(); } } }, t, el("b", { textContent: l.length }))));
+    const cifra = (t, v) => el("div", {}, el("dd", { textContent: v }), el("dt", { textContent: t }));
+    panel.replaceChildren(el("dl", {}, cifra(`Respuesta (${resp} de ${n})`, n ? `${Math.round((resp / n) * 100)}%` : "0%"), cifra("Demos", mias.filter((p) => p.demoEnviada).length), cifra("Con precio", mias.filter((p) => p.precio).length), cifra("Cerrados", mias.filter((p) => p.estado === "Cerrado").length)));
+    solapas.replaceChildren(...Object.entries(LISTAS).map(([k, [t, f]]) => el("button", { type: "button", attr: { "aria-pressed": String(k === pestana) }, on: { click: () => { pestana = k; grupo = "todas"; Object.assign(elegido, { rubro: "", ciudad: "", orden: "prioridad" }); armar(); } } }, t, el("b", { textContent: fichas.filter(f).length }))));
+    const base = deLista();
+    let g = GRUPOS.find((x) => x[0] === grupo);
+    if (grupo !== "todas" && !base.some(g[2])) { grupo = "todas"; g = GRUPOS[0]; }
+    const quitar = (texto, f) => el("button", { type: "button", attr: { "aria-label": `Quitar filtro ${texto}` }, textContent: `${texto} ✕`, on: { click: () => { f(); armar(); } } });
+    puestos.replaceChildren(...[grupo !== "todas" && quitar(g[1], () => { grupo = "todas"; }), elegido.orden !== "prioridad" && quitar(ORDENES.find((o) => o[0] === elegido.orden)[1], () => { elegido.orden = "prioridad"; }), elegido.rubro && quitar(elegido.rubro, () => { elegido.rubro = ""; }), elegido.ciudad && quitar(elegido.ciudad, () => { elegido.ciudad = ""; })].filter(Boolean));
+    boton_.classList.toggle("puesto", puestos.childElementCount > 0);
     const q = busca.value.trim().toLowerCase().replace(/^@/, "");
-    // La búsqueda mira todas las cuentas; rubro y ciudad achican lo que se esté viendo.
-    const ver = (q ? fichas.filter((p) => [p.cuenta, p.nota, p.ciudad, p.rubro].join(" ").toLowerCase().includes(q)) : [...(con.find((g) => g[0] === grupo)?.[2] ?? [])])
-      .filter((p) => (!elegido.rubro || p.rubro === elegido.rubro) && (!elegido.ciudad || p.ciudad === elegido.ciudad)).sort(ORDEN[elegido.orden]);
+    // La búsqueda mira las dos listas, para que no se pierda ninguna cuenta.
+    const ver = (q ? fichas.filter((p) => [p.cuenta, p.nota, p.ciudad, p.rubro].join(" ").toLowerCase().includes(q)) : base.filter((p) => g[2](p) && pasa(p))).sort(ORDEN[elegido.orden]);
+    const titulos = !q && pestana === "contactados" && elegido.orden === "prioridad";
     cuerpo.replaceChildren(...(ver.length ? ver.flatMap((p, i) => {
       // Ordenado por prioridad, cada tramo lleva su título: lo urgente arriba, lo frío abajo.
       const nivel = TRAMO(p);
-      return [elegido.orden === "prioridad" && (!i || TRAMO(ver[i - 1]) !== nivel) ? el("h2", { className: "tramo", textContent: nivel }) : null, fila(p, armar)];
+      return [titulos && (!i || TRAMO(ver[i - 1]) !== nivel) ? el("h2", { className: "tramo", textContent: nivel }) : null, fila(p, armar)];
     }).filter(Boolean) : [el("p", { className: "ayuda", textContent: fichas.length ? "Ninguna cuenta coincide con eso." : "Todavía no hay cuentas. Sumá la primera." })]));
   };
-  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos")), instalar, panel, filtros, busca, selectores, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva cuenta", () => nueva(armar), "b1 grande")));
+  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos")), instalar, panel, solapas, el("div", { className: "buscar" }, busca, boton_), puestos, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva cuenta", () => nueva(armar), "b1 grande")));
   if (fichas) armar(); else cuerpo.replaceChildren(...[0, 1, 2, 3].map(() => el("i", { className: "cuenta-fila hueso" })));
   try { fichas = await api("prospectos"); if (!enDemos()) armar(); }
   catch (e) { if (!fichas) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
@@ -439,7 +458,7 @@ function nueva(armar) {
   const d = { cuenta: "" };
   const crear = async (e) => {
     e.preventDefault();
-    try { const p = await mandar({ cuenta: d.cuenta, nueva: true }); h.close(); grupo = "porcontactar"; armar(); avisar(`Sumada: ${p.cuenta}`); }
+    try { const p = await mandar({ cuenta: d.cuenta, nueva: true }); h.close(); pestana = "nuevas"; grupo = "todas"; Object.assign(elegido, { rubro: "", ciudad: "" }); armar(); avisar(`Sumada: ${p.cuenta}`); }
     catch (err) { avisar(err.message, true); }
   };
   const h = hoja("nueva", el("h2", { textContent: "Nueva cuenta" }), el("form", { className: "ficha-cuerpo", on: { submit: crear } }, el("label", { className: "campo" }, el("span", { textContent: "Usuario o link de Instagram" }), el("input", { autocomplete: "off", autocapitalize: "none", required: true, placeholder: "@tienda", on: { input: (e) => { d.cuenta = e.target.value; } } })), el("button", { type: "submit", className: "b1 grande", textContent: "Sumar a la lista" })));
