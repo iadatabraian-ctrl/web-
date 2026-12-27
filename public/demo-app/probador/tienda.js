@@ -47,8 +47,8 @@ const quedan = (p, t = talleDe(p)) => (p.stock[t] || 0) - (E.bolsa.find((x) => x
 const opciones = (zona) => PRODUCTOS.filter((p) => p.zona === zona && p.genero.includes(E.genero) && p.stock[talleDe(p)] > 0);
 const notaStock = (n) => (n <= 0 ? "No queda en tu talle" : n === 1 ? "Queda 1" : "");
 
-function avisar(t) {
-  const a = $("#aviso"); a.textContent = t; a.classList.add("si");
+function avisar(t, callado) {
+  const a = $("#aviso"); a.textContent = t; a.classList.toggle("voz", callado && !quieto); a.classList.add("si");
   clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove("si"), 2600);
 }
 
@@ -82,22 +82,34 @@ function rodar(el, de0, a) {
   const paso = (t) => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, (t - t0) / 380)); el.textContent = plata(Math.round((de0 + (a - de0) * (1 - (1 - k) ** 3)) / 10) * 10); if (k < 1) requestAnimationFrame(paso); else el.textContent = plata(a); };
   paso(t0); requestAnimationFrame(paso);
 }
-/* El botón de agregar es la bolsa de la tienda. */
-const bolsita = (attrs, texto, clase = "") => `<button type="button" class="bolsita ${clase}" ${attrs}><i class="atras"></i><span class="cara"><b>Casa Lima</b><span class="etiqueta">${texto}</span></span></button>`;
-/* Las prendas caen adentro: van entre el fondo y la cara de la bolsa, por eso desaparecen al entrar. */
-function embolsar(boton, fotos) {
-  if (quieto || !boton) return recibir();
-  const r = boton.getBoundingClientRect(), cara = $(".cara", boton).getBoundingClientRect();
-  fotos.forEach((img, i) => {
-    const a = img.getBoundingClientRect(), v = img.cloneNode(), w = img.offsetWidth, h = img.offsetHeight, k = Math.min((cara.width * 0.66) / w, (cara.height * 0.92) / h);
-    v.removeAttribute("id"); v.className = "ropa cayendo"; v.style.cssText = `width:${w}px;height:${h}px;left:${a.left + (a.width - w) / 2 - r.left}px;top:${a.top + (a.height - h) / 2 - r.top}px`;
-    boton.append(v);
-    const x = cara.left + cara.width / 2 - a.left - a.width / 2, y = cara.top + cara.height / 2 - a.top - a.height / 2, boca = y - cara.height * 0.95;
-    v.animate([{ transform: "none", easing: "ease-out" }, { transform: `translate(${x * 0.12}px,-26px) scale(1.04) rotate(-4deg)`, offset: 0.2, easing: "cubic-bezier(.5,0,.6,1)" }, { transform: `translate(${x}px,${boca}px) scale(${k}) rotate(5deg)`, offset: 0.68, easing: "cubic-bezier(.5,0,.9,.6)" }, { transform: `translate(${x}px,${y}px) scale(${k}) rotate(0deg)` }], { duration: 720, delay: i * 110, fill: "both" }).finished.then(() => {
-      v.remove(); recibir();
-      mover(boton, [{ transform: "none" }, { transform: "scale(1.05,.9)" }, { transform: "scale(.97,1.05)" }, { transform: "none" }], 340);
-    }, () => v.remove());
+/* Al agregar, la bolsa de la tienda aparece en el medio, la prenda cae adentro y la bolsa se va al menú.
+   No recibe toques: se puede seguir usando la tienda mientras pasa. Las prendas van entre el fondo y la cara. */
+function embolsar(fotos, texto) {
+  if (quieto || !fotos.length) return recibir();
+  $(".entrega")?.remove();
+  const c = document.createElement("div"); c.className = "entrega"; c.setAttribute("aria-hidden", "true");
+  c.innerHTML = '<i class="velo"></i><div class="bolsita"><i class="atras"></i><div class="cara"><b>Casa Lima</b><span class="etiqueta"></span></div></div>';
+  $(".etiqueta", c).textContent = texto; document.body.append(c);
+  const bolsa = $(".bolsita", c), r = bolsa.getBoundingClientRect(), cara = $(".cara", c).getBoundingClientRect(), caidas = fotos.length - 1;
+  mover($(".velo", c), [{ opacity: 0 }, { opacity: 1 }], 200);
+  mover(bolsa, [{ transform: "translateY(70px) scale(.5)", opacity: 0 }, { transform: "none", opacity: 1 }], 380, { easing: CAE });
+  const llegan = fotos.map((img, i) => {
+    const o = img.getBoundingClientRect(), v = img.cloneNode(), w = img.offsetWidth, h = img.offsetHeight, k = Math.min((cara.width * 0.72) / w, (cara.height * 0.92) / h);
+    v.removeAttribute("id"); v.className = "ropa cayendo"; v.style.cssText = `width:${w}px;height:${h}px;left:${r.left}px;top:${r.top}px`;
+    // Coordenadas de la pantalla pasadas a las de la bolsa.
+    v.style.left = `${o.left + (o.width - w) / 2 - r.left}px`; v.style.top = `${o.top + (o.height - h) / 2 - r.top}px`;
+    $(".atras", c).after(v);
+    const x = cara.left + cara.width / 2 - o.left - o.width / 2, y = cara.top + cara.height / 2 - o.top - o.height / 2, boca = y - cara.height * 1.02;
+    return v.animate([{ transform: "none", opacity: 0 }, { transform: `translate(${x * 0.5}px,${boca * 0.5 - 60}px) scale(${(1 + k) / 2}) rotate(-7deg)`, opacity: 1, offset: 0.3, easing: "cubic-bezier(.4,0,.6,1)" }, { transform: `translate(${x}px,${boca}px) scale(${k}) rotate(5deg)`, offset: 0.66, easing: "cubic-bezier(.5,0,.9,.6)" }, { transform: `translate(${x}px,${y}px) scale(${k}) rotate(0deg)` }], { duration: 680, delay: 120 + i * 110, fill: "both" }).finished.then(() => {
+      v.remove(); toque();
+      return mover($(".cara", c), [{ transform: "none" }, { transform: "scale(1.05,.9)" }, { transform: i === caidas ? "scale(.98,1.04)" : "none" }, { transform: "none" }], i === caidas ? 300 : 110)?.finished;
+    });
   });
+  Promise.all(llegan).then(() => {
+    const n = $('nav [data-ir="bolsa"] svg').getBoundingClientRect(), x = n.left + n.width / 2 - r.left - r.width / 2, y = n.top + n.height / 2 - r.top - r.height / 2;
+    $(".velo", c).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: "forwards" });
+    return bolsa.animate([{ transform: "none", easing: "ease-out" }, { transform: `translate(${-x * 0.06}px,${-Math.sign(y) * 26}px) scale(1.04)`, offset: 0.3, easing: "cubic-bezier(.55,0,.8,.5)" }, { transform: `translate(${x}px,${y}px) scale(.09) rotate(10deg)` }], { duration: 460, fill: "forwards" }).finished;
+  }).then(() => { if (c.isConnected) recibir(); c.remove(); }, () => c.remove());
 }
 /* La puerta se abre: su color crece hasta llenar la pantalla y detrás aparecen los productos. */
 let abriendo = false;
@@ -149,7 +161,8 @@ const VISTAS = {
     const con = (CONJUNTOS[g].find((c) => c.includes(p.id)) || CONJUNTOS[g][0]).map(de).filter((x) => x.zona !== p.zona);
     return `<div class="ancho"><div class="ficha"><button type="button" class="foto" data-zoom aria-label="Ampliar la foto" aria-pressed="false">${foto(p, 'id="grande"')}</button><div><h1>${p.nombre}</h1><p class="precio">${plata(p.precio)}</p>
       ${unico ? "" : `<div class="opciones" style="margin-top:1rem" role="group" aria-label="Talle">${TALLES[grupo].map((x) => `<button type="button" data-talle="${x}" data-de="${grupo}" aria-pressed="${x === t}" ${p.stock[x] ? "" : "disabled"}>${x}</button>`).join("")}</div>`}
-      <div class="llevar">${bolsita(`data-sumar="${p.id}" ${n > 0 ? "" : "disabled"}`, "Agregar a la bolsa")}<div><p class="nota">${n > 0 ? notaStock(n) : "No queda más en este talle"}</p><button type="button" class="boton claro" data-probar="${p.id}">Ver con qué combina</button></div></div></div></div>
+      <p class="nota">${n > 0 ? notaStock(n) : "No queda más en este talle"}</p>
+      <div class="pila"><button type="button" class="boton" data-sumar="${p.id}" ${n > 0 ? "" : "disabled"}>Agregar a la bolsa</button><button type="button" class="boton claro" data-probar="${p.id}">Ver con qué combina</button></div></div></div>
       <section class="seccion"><h2>Queda bien con</h2><div>${con.map((x) => `<div class="junto"><button type="button" class="mini" data-producto="${x.id}" aria-label="Ver ${x.nombre}">${foto(x)}</button><button type="button" class="dato" data-producto="${x.id}"><b>${x.nombre}</b>${plata(x.precio)}</button><button type="button" class="pastilla" data-sumar="${x.id}" ${quedan(x) > 0 ? "" : "disabled"} aria-label="Agregar ${x.nombre}">${quedan(x) > 0 ? "Agregar" : "Sin talle"}</button></div>`).join("")}</div></section></div>`;
   },
 
@@ -209,7 +222,7 @@ function pintarPanel() {
   const suma = lista.reduce((s, x) => s + x.precio, 0), antes = Number($(".total")?.dataset.v ?? suma);
   $(".panel").innerHTML = `${p ? `<div class="elegida">${varias ? `<button type="button" class="flecha" data-pasar="-1" aria-label="Anterior">${flecha}</button>` : ""}<p><b>${p.nombre}</b>${notaStock(quedan(p)) ? `<small>${quedan(p) > 0 ? "Queda 1" : "Ya está en tu bolsa"}</small>` : ""}</p>${varias ? `<button type="button" class="flecha der" data-pasar="1" aria-label="Siguiente">${flecha}</button>` : ""}</div>
     <div class="acciones"><button type="button" class="enlace" data-sacar>No la quiero</button><button type="button" class="enlace" data-producto="${p.id}">Ver detalle</button><button type="button" class="enlace" data-mandar>Mandar</button></div>` : `<p style="text-align:center;padding:.6rem 0 1rem">Tocá una prenda para cambiarla.</p>`}
-    <div class="total" data-v="${suma}"><strong>${plata(suma)}</strong>${bolsita(`data-llevar ${lista.length ? "" : "disabled"}`, lista.length === 1 ? "Agregar esta prenda" : lista.length ? `Agregar las ${lista.length}` : "Elegí una prenda", "chica")}</div>`;
+    <div class="total" data-v="${suma}"><strong>${plata(suma)}</strong><button type="button" class="boton" data-llevar ${lista.length ? "" : "disabled"}>${lista.length === 1 ? "Agregar esta prenda" : lista.length ? `Agregar las ${lista.length}` : "Elegí una prenda"}</button></div>`;
   rodar($(".total strong"), antes, suma);
 }
 const vecina = (z, paso) => { const o = opciones(z); return o[(o.findIndex((p) => p.id === E.puesto[z]) + paso + o.length) % o.length]; };
@@ -288,17 +301,11 @@ function recibir() {
   mover($('nav [data-ir="bolsa"] svg'), [{ transform: "none" }, { transform: "translateY(3px) scale(1.25,.8)" }, { transform: "translateY(-7px) scale(.92,1.12)" }, { transform: "none" }], 380);
   mover($("#cuenta"), [{ transform: "scale(.4)" }, { transform: "scale(1.35)" }, { transform: "none" }], 320); toque();
 }
-function meter(p, desde) {
+function meter(p) {
   const talle = talleDe(p); if (quedan(p) <= 0) return false;
   const ya = E.bolsa.find((x) => x.id === p.id && x.talle === talle);
   if (ya) ya.cant++; else E.bolsa.push({ id: p.id, talle, cant: 1 });
   guardar(); contar();
-  if (desde && !quieto) {
-    const v = copiaDe(desde), a = v.getBoundingClientRect(), b = $('nav [data-ir="bolsa"] svg').getBoundingClientRect();
-    const x = b.left + b.width / 2 - a.left - a.width / 2, y = b.top + b.height / 2 - a.top - a.height / 2;
-    // Primero se levanta de la tela, después cae en arco dentro de la bolsa.
-    v.animate([{ transform: "none", easing: "ease-out" }, { transform: `translate(${x * 0.06}px,-34px) scale(1.06) rotate(-4deg)`, offset: 0.28, easing: "cubic-bezier(.55,0,.8,.5)" }, { transform: `translate(${x * 0.72}px,${y * 0.5}px) scale(.42) rotate(10deg)`, offset: 0.76, easing: "linear" }, { transform: `translate(${x}px,${y}px) scale(.05) rotate(24deg)`, opacity: 0.7 }], { duration: 640, fill: "both" }).finished.then(() => { v.remove(); recibir(); }, () => v.remove());
-  }
   return true;
 }
 
@@ -369,14 +376,14 @@ document.addEventListener("click", (e) => {
   else if (d.genero) { const cambia = d.genero !== E.genero, lado = d.genero === "h" ? 1 : -1; E.genero = d.genero; E.puesto = null; E.n = 0; E.activa = "arriba"; guardar(); pintar(E.vista === "tienda"); $(`[data-genero=${d.genero}]`).focus({ preventScroll: true }); if (cambia) { mover($(".genero"), [{ "--tab": lado > 0 ? "0%" : "100%" }, { "--tab": lado > 0 ? "100%" : "0%" }], 280); if (E.vista === "conjunto") apoyar(); else document.querySelectorAll(".estante").forEach((x) => mover(x, [{ transform: `translateX(${lado * 70}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 340)); } }
   else if (d.salto) $(`#z-${d.salto}`).scrollIntoView({ behavior: quieto ? "auto" : "smooth" });
   else if (d.producto) ir("producto", d.producto, $("img", b.closest(".junto") || b));
-  else if (d.sumar) { const p = de(d.sumar), y = scrollY; if (meter(p, b.closest(".junto") && $("img", b.closest(".junto")))) { avisar(`${p.nombre} en tu bolsa`); pintar(false); scrollTo({ top: y, behavior: "instant" }); const bb = $(`[data-sumar=${p.id}]`); if (!bb.disabled) bb.focus({ preventScroll: true }); if (bb.matches(".bolsita")) { embolsar(bb, [$("#grande")]); const q = $(".etiqueta", bb), t = q.textContent; setTimeout(() => { q.textContent = "Ya está adentro"; }, 700); setTimeout(() => { q.textContent = t; }, 2100); } } }
+  else if (d.sumar) { const p = de(d.sumar), y = scrollY; if (meter(p)) { avisar(`${p.nombre} en tu bolsa`, true); pintar(false); scrollTo({ top: y, behavior: "instant" }); const bb = $(`[data-sumar=${p.id}]`); if (!bb.disabled) bb.focus({ preventScroll: true }); embolsar([bb.closest(".junto") ? $("img", bb.closest(".junto")) : $("#grande")], p.nombre); } }
   else if (d.probar) { const p = de(d.probar); if (!p.genero.includes(E.genero)) E.genero = p.genero[0]; armar(CONJUNTOS[E.genero].find((c) => c.includes(p.id)) || CONJUNTOS[E.genero][0], p); ir("conjunto", null, $("#grande")); }
   else if ("otro" in d) { if (!quieto) Object.keys(ZONAS).forEach(despejar); toque(); E.n = (E.n + 1) % CONJUNTOS[E.genero].length; armar(CONJUNTOS[E.genero][E.n]); pintarMesa(); apoyar(); }
   else if (d.activar) { E.activa = d.activar; pintarPanel(); }
   else if (d.pasar) { const s = d.pasar; pasar(E.activa, Number(s)); $(`[data-pasar="${s}"]`)?.focus({ preventScroll: true }); }
   else if ("sacar" in d) { despejar(E.activa); E.puesto[E.activa] = null; E.activa = Object.keys(ZONAS).find((z) => E.puesto[z]) || E.activa; pintarMesa(); }
   else if (d.poner) { E.puesto[d.poner] = opciones(d.poner)[0]?.id || null; if (!E.puesto[d.poner]) return avisar("No hay en tu talle"); E.activa = d.poner; pintarMesa(); apoyar([d.poner]); }
-  else if ("llevar" in d) { const l = puestas(); l.forEach((p) => meter(p)); avisar(l.length === 1 ? `${l[0].nombre} en tu bolsa` : `${l.length} prendas en tu bolsa`); pintarMesa(); embolsar($(".bolsita"), l.map((p) => $(`.hueco[data-s=${p.zona}] .ropa`))); l.forEach((p, i) => mover($(`.hueco[data-s=${p.zona}] .ropa`), [{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: "none" }], 360, { delay: 420 + i * 95 })); }
+  else if ("llevar" in d) { const l = puestas(); l.forEach((p) => meter(p)); avisar(l.length === 1 ? `${l[0].nombre} en tu bolsa` : `${l.length} prendas en tu bolsa`, true); pintarMesa(); embolsar(l.map((p) => $(`.hueco[data-s=${p.zona}] .ropa`)), l.length === 1 ? l[0].nombre : `${l.length} prendas`); l.forEach((p, i) => mover($(`.hueco[data-s=${p.zona}] .ropa`), [{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: "none" }], 360, { delay: 420 + i * 95 })); }
   else if (d.quitar) {
     const antes = total(), fila = b.closest(".junto"), alto = fila.offsetHeight, i = Number(d.quitar);
     if (!quieto) irse(copiaDe($("img", fila)), [{ transform: "none", opacity: 1 }, { transform: "translate(-120px,30px) rotate(-26deg)", opacity: 0 }], 280);
