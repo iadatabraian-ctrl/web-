@@ -11,3 +11,10 @@ Los estilos, el código del navegador y las letras están en `public/demo-app` y
 `npm run dev` levanta el servicio en `localhost:3700` sin login; en otra terminal, `DEMOS_ORIGEN=http://localhost:3700 npm run dev -- -p 3701` en la raíz. `npm test` corre las pruebas.
 
 Primera publicación: crear el bucket, crear la aplicación de Access para `demos.deployuy.com/panel`, poner su AUD en `ACCESS_AUD` y recién ahí publicar. Con `ACCESS_AUD` vacío el panel queda cerrado.
+
+## Buscar tiendas para contactar
+
+1. Correr en Apify `apify/instagram-search-scraper` con `searchType: "user"`, los términos en `search` (rubro y ciudad, separados por coma) y un tope de gasto. Cada perfil cuesta US$0,0027 y llega completo, no hace falta leerlo aparte.
+2. Bajar el resultado en JSON fuera de este repositorio: tiene datos de tiendas y el repositorio es público.
+3. `node herramientas/filtrar-tiendas.mjs perfiles.json --minimo 7000 --ya cuentas.json`, donde `cuentas.json` es la lista de usuarios que ya están en el panel.
+4. Revisar a mano `pasan` y `casi`: el filtro no detecta una tienda online que la bio no muestra.
