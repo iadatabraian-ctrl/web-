@@ -293,13 +293,26 @@ function portada(sentido) {
 }
 
 function productos(sentido) {
-  const grilla = el("div", { className: "grilla" }), cuenta = el("p", { className: "ayuda" }), todos = { precio: "", talles: "" };
+  const grilla = el("div", { className: "grilla" }), cuenta = el("p", { className: "ayuda" }), todos = { nombre: "", precio: "", talles: "" };
   const crear = tecla("listo", F.slug ? "Guardar cambios" : "Crear demo", enviar, "b1 grande"), decir = (x) => { $("span", crear).textContent = x; };
   const agregar = (a) => {
     const lugar = 24 - F.productos.length; if (a.length > lugar) avisar(`Entran ${lugar} más. El resto no se subió.`, true);
     cargar(a.slice(0, lugar), (foto, sinFondo) => { F.productos.push({ foto, sinFondo, nombre: "", precio: "", talles: "" }); ver(); });
   };
-  const masivo = el("div", { className: "masivo" }, el("label", { className: "campo" }, el("span", { textContent: "Precio" }), el("input", { type: "number", inputMode: "numeric", min: 1, placeholder: "1890", attr: { "aria-label": "Precio para todos" }, on: { input: (e) => { todos.precio = e.target.value; } } })), el("label", { className: "campo" }, el("span", { textContent: "Talles" }), el("input", { placeholder: "S, M, L o 38, 39", attr: { "aria-label": "Talles para todos" }, on: { input: (e) => { todos.talles = e.target.value; } } })), boton("Completar los vacíos", () => { for (const p of F.productos) for (const k of ["precio", "talles"]) if (!p[k] && todos[k]) p[k] = todos[k]; guardar(); ver(); avisar("Completados"); }));
+  // La demo aclara que los precios son de ejemplo: sin escribir nada, un toque alcanza para completar todos.
+  const EJEMPLO = "1890";
+  const vacios = (k) => F.productos.filter((p) => (k === "precio" ? !(Number(p.precio) > 0) : !p[k]?.trim()));
+  const completar = () => {
+    const precio = Number(todos.precio) > 0 ? todos.precio : EJEMPLO, sinPrecio = vacios("precio"), nombre = todos.nombre.trim(), talles = todos.talles.trim();
+    let n = sinPrecio.length;
+    for (const p of sinPrecio) p.precio = precio;
+    if (nombre) { const faltan = vacios("nombre"); n += faltan.length; for (const p of faltan) p.nombre = `${nombre} ${F.productos.indexOf(p) + 1}`; }
+    if (talles) { const faltan = vacios("talles"); n += faltan.length; for (const p of faltan) p.talles = talles; }
+    guardar(); ver();
+    avisar(!n ? "No había nada vacío" : sinPrecio.length ? `Listo: ${sinPrecio.length} con $ ${Number(precio).toLocaleString("es-UY")}` : "Listo, vacíos completados");
+  };
+  const paraTodos = (t, k, extra) => el("label", { className: "campo" }, el("span", { textContent: t }), el("input", { autocomplete: "off", ...extra, attr: { "aria-label": `${t} para todos` }, on: { input: (e) => { if (k === "precio") e.target.value = e.target.value.replace(/\D/g, ""); todos[k] = e.target.value; } } }));
+  const masivo = el("div", { className: "masivo" }, paraTodos("Nombre", "nombre", { maxLength: 40, placeholder: "Ej.: Championes" }), paraTodos("Precio", "precio", { inputMode: "numeric", maxLength: 7, placeholder: "Ej.: 1890" }), paraTodos("Talles", "talles", { placeholder: "Ej.: 38, 39, 40" }), boton("Completar los vacíos", completar), el("p", { className: "ayuda", textContent: "No cambia lo que ya cargaste. Sin precio escrito, pone $ 1.890 de ejemplo." }));
   const masivoFila = el("div", { className: "bloque" }, el("h2", { textContent: "Para todos a la vez" }), masivo);
   function ver() {
     const n = F.productos.length;
@@ -333,7 +346,7 @@ function productos(sentido) {
     if (F.nombre.trim().length < 2) return avisar("Falta el nombre de la tienda: volvé al primer paso.", true);
     if (F.productos.length < 3) return avisar("Subí al menos 3 fotos de productos.", true);
     const sin = F.productos.findIndex((p) => !(Number(p.precio) > 0));
-    if (sin >= 0) { avisar(`Falta el precio del producto ${sin + 1}.`, true); return grilla.children[sin].scrollIntoView({ block: "center", behavior: quieto.matches ? "auto" : "smooth" }); }
+    if (sin >= 0) { avisar("Faltan precios. Tocá «Completar los vacíos».", true); return masivoFila.scrollIntoView({ block: "center", behavior: quieto.matches ? "auto" : "smooth" }); }
     crear.disabled = true; decir("Guardando…");
     try {
       const og = await imagenLink();
