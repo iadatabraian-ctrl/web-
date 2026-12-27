@@ -82,27 +82,29 @@ function rodar(el, de0, a) {
   const paso = (t) => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, (t - t0) / 380)); el.textContent = plata(Math.round((de0 + (a - de0) * (1 - (1 - k) ** 3)) / 10) * 10); if (k < 1) requestAnimationFrame(paso); else el.textContent = plata(a); };
   paso(t0); requestAnimationFrame(paso);
 }
-/* Al agregar, la bolsa de la tienda aparece en el medio, la prenda cae adentro y la bolsa se va al menú.
+/* Al agregar: la prenda se achica y sube, la bolsa aparece debajo, la prenda se guarda y la bolsa se va al menú.
    No recibe toques: se puede seguir usando la tienda mientras pasa. Las prendas van entre el fondo y la cara. */
 function embolsar(fotos, texto) {
   if (quieto || !fotos.length) return recibir();
   $(".entrega")?.remove();
   const c = document.createElement("div"); c.className = "entrega"; c.setAttribute("aria-hidden", "true");
-  c.innerHTML = '<i class="velo"></i><div class="bolsita"><i class="atras"></i><div class="cara"><b>Casa Lima</b><span class="etiqueta"></span></div></div>';
+  c.innerHTML = '<i class="velo"></i><div class="bolsita"><i class="asa"></i><i class="atras"></i><div class="cara"><b>Casa Lima</b><span class="etiqueta"></span></div></div>';
   $(".etiqueta", c).textContent = texto; document.body.append(c);
   const bolsa = $(".bolsita", c), r = bolsa.getBoundingClientRect(), cara = $(".cara", c).getBoundingClientRect(), caidas = fotos.length - 1;
   mover($(".velo", c), [{ opacity: 0 }, { opacity: 1 }], 200);
-  mover(bolsa, [{ transform: "translateY(70px) scale(.5)", opacity: 0 }, { transform: "none", opacity: 1 }], 380, { easing: CAE });
+  // Suben las partes de la bolsa y no el conjunto: la prenda ya está adentro del mismo bloque y se tiene que ver desde el principio.
+  [".asa", ".atras", ".cara"].forEach((x) => mover($(x, c), [{ transform: "translateY(120px)", opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: "none", opacity: 1 }], 340, { delay: 180, easing: CAE }));
   const llegan = fotos.map((img, i) => {
     const o = img.getBoundingClientRect(), v = img.cloneNode(), w = img.offsetWidth, h = img.offsetHeight, k = Math.min((cara.width * 0.72) / w, (cara.height * 0.92) / h);
-    v.removeAttribute("id"); v.className = "ropa cayendo"; v.style.cssText = `width:${w}px;height:${h}px;left:${r.left}px;top:${r.top}px`;
-    // Coordenadas de la pantalla pasadas a las de la bolsa.
-    v.style.left = `${o.left + (o.width - w) / 2 - r.left}px`; v.style.top = `${o.top + (o.height - h) / 2 - r.top}px`;
+    v.removeAttribute("id"); v.className = "ropa cayendo"; v.style.cssText = `width:${w}px;height:${h}px;left:${o.left + (o.width - w) / 2 - r.left}px;top:${o.top + (o.height - h) / 2 - r.top}px`;
     $(".atras", c).after(v);
-    const x = cara.left + cara.width / 2 - o.left - o.width / 2, y = cara.top + cara.height / 2 - o.top - o.height / 2, boca = y - cara.height * 1.02;
-    return v.animate([{ transform: "none", opacity: 0 }, { transform: `translate(${x * 0.5}px,${boca * 0.5 - 60}px) scale(${(1 + k) / 2}) rotate(-7deg)`, opacity: 1, offset: 0.3, easing: "cubic-bezier(.4,0,.6,1)" }, { transform: `translate(${x}px,${boca}px) scale(${k}) rotate(5deg)`, offset: 0.66, easing: "cubic-bezier(.5,0,.9,.6)" }, { transform: `translate(${x}px,${y}px) scale(${k}) rotate(0deg)` }], { duration: 680, delay: 120 + i * 110, fill: "both" }).finished.then(() => {
+    const x = cara.left + cara.width / 2 - o.left - o.width / 2, y = cara.top + cara.height / 2 - o.top - o.height / 2, boca = y - cara.height * 0.98;
+    const sube = 320 + i * 40, cae = 540 + i * 120, dura = cae + 260, lado = i - caidas / 2, arriba = `translate(${x + lado * 30}px,${boca - 34}px) scale(${k * 1.12}) rotate(${lado * 9}deg)`;
+    // Es la misma prenda: mientras está en el aire no queda otra en la página, y vuelve cuando la bolsa se va.
+    img.animate([{ opacity: 0 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }], { duration: 1300 + caidas * 120 });
+    return v.animate([{ transform: "none", easing: SALE }, { transform: arriba, offset: sube / dura }, { transform: arriba, offset: cae / dura, easing: "cubic-bezier(.5,0,.9,.6)" }, { transform: `translate(${x}px,${y}px) scale(${k}) rotate(0deg)` }], { duration: dura, fill: "both" }).finished.then(() => {
       v.remove(); toque();
-      return mover($(".cara", c), [{ transform: "none" }, { transform: "scale(1.05,.9)" }, { transform: i === caidas ? "scale(.98,1.04)" : "none" }, { transform: "none" }], i === caidas ? 300 : 110)?.finished;
+      return mover($(".cara", c), [{ transform: "none" }, { transform: "scale(1.05,.9)" }, { transform: i === caidas ? "scale(.98,1.04)" : "none" }, { transform: "none" }], i === caidas ? 260 : 110)?.finished;
     });
   });
   Promise.all(llegan).then(() => {
@@ -383,7 +385,7 @@ document.addEventListener("click", (e) => {
   else if (d.pasar) { const s = d.pasar; pasar(E.activa, Number(s)); $(`[data-pasar="${s}"]`)?.focus({ preventScroll: true }); }
   else if ("sacar" in d) { despejar(E.activa); E.puesto[E.activa] = null; E.activa = Object.keys(ZONAS).find((z) => E.puesto[z]) || E.activa; pintarMesa(); }
   else if (d.poner) { E.puesto[d.poner] = opciones(d.poner)[0]?.id || null; if (!E.puesto[d.poner]) return avisar("No hay en tu talle"); E.activa = d.poner; pintarMesa(); apoyar([d.poner]); }
-  else if ("llevar" in d) { const l = puestas(); l.forEach((p) => meter(p)); avisar(l.length === 1 ? `${l[0].nombre} en tu bolsa` : `${l.length} prendas en tu bolsa`, true); pintarMesa(); embolsar(l.map((p) => $(`.hueco[data-s=${p.zona}] .ropa`)), l.length === 1 ? l[0].nombre : `${l.length} prendas`); l.forEach((p, i) => mover($(`.hueco[data-s=${p.zona}] .ropa`), [{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: "none" }], 360, { delay: 420 + i * 95 })); }
+  else if ("llevar" in d) { const l = puestas(); l.forEach((p) => meter(p)); avisar(l.length === 1 ? `${l[0].nombre} en tu bolsa` : `${l.length} prendas en tu bolsa`, true); pintarMesa(); embolsar(l.map((p) => $(`.hueco[data-s=${p.zona}] .ropa`)), l.length === 1 ? l[0].nombre : `${l.length} prendas`); }
   else if (d.quitar) {
     const antes = total(), fila = b.closest(".junto"), alto = fila.offsetHeight, i = Number(d.quitar);
     if (!quieto) irse(copiaDe($("img", fila)), [{ transform: "none", opacity: 1 }, { transform: "translate(-120px,30px) rotate(-26deg)", opacity: 0 }], 280);

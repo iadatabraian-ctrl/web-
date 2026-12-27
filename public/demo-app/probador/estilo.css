@@ -77,7 +77,7 @@ dialog{border:0;padding:1.5rem 1.2rem calc(1.2rem + env(safe-area-inset-bottom))
 .entrega{position:fixed;inset:0;z-index:30;display:grid;place-items:center;pointer-events:none}.velo{position:absolute;inset:0;background:rgb(27 36 48/.34)}
 .bolsita{position:relative;width:14rem;height:13.4rem;margin-top:3rem;color:#fff;will-change:transform}
 .atras,.cara{position:absolute;inset:auto 0 0}.atras{height:calc(100% - 2.5rem);background:#3f0f1e;clip-path:polygon(3.5% 0,96.5% 0,100% 100%,0 100%)}
-.bolsita::before,.cara::before{content:"";position:absolute;left:50%;width:6rem;height:3.4rem;margin-left:-3rem;border:.28rem solid #d9a9b4;border-bottom:0;border-radius:3.2rem 3.2rem 0 0}.bolsita::before{top:-.6rem;margin-left:-2.6rem;border-color:#a8707e}.cara::before{bottom:calc(100% - .45rem)}
+.asa,.cara::before{content:"";position:absolute;left:50%;width:6rem;height:3.4rem;margin-left:-3rem;border:.28rem solid #d9a9b4;border-bottom:0;border-radius:3.2rem 3.2rem 0 0}.asa{top:-.6rem;margin-left:-2.6rem;border-color:#a8707e}.cara::before{bottom:calc(100% - .45rem)}
 .cara{height:calc(100% - 3.2rem);z-index:2;transform-origin:50% 100%;display:grid;place-content:center;justify-items:center;gap:.7rem;border-radius:0 0 .3rem .3rem;background:linear-gradient(90deg,rgb(0 0 0/.2),transparent 10% 90%,rgb(0 0 0/.24)),linear-gradient(rgb(255 255 255/.09),transparent 40%),var(--a);box-shadow:0 26px 30px -16px rgb(27 36 48/.65)}
 .cara b{font:2rem/1 T;letter-spacing:-.045em}.etiqueta{background:#fff;color:var(--a);border-radius:.3rem;padding:.35rem .65rem;font:1rem/1.2 M;white-space:nowrap}
 .cayendo{position:absolute;z-index:1;max-width:none;max-height:none;will-change:transform}
