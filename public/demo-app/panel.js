@@ -513,7 +513,7 @@ function creada({ link }, hecha, nueva) {
 }
 
 /* ---- Prospectos: cuentas contactadas y sus métricas ---- */
-const ESTADOS = ["Por contactar", "Contactado", "Respondió", "Demo enviada", "Precio enviado", "Cerrado", "Descartado"];
+const ESTADOS = ["Por contactar", "Pregunta hecha", "Contactado", "Respondió", "Demo enviada", "Precio enviado", "Cerrado", "Descartado"];
 /** Prospectos es el inicio; lo demás son subpáginas, así el botón atrás vuelve al inicio. */
 const PANTALLAS = () => ({ clientes, demos: lista });
 function secciones(actual) {
@@ -531,7 +531,7 @@ const seguir = (p) => !cerrada(p) && !p.visto && p.quien === "yo" && Date.now() 
 /** Puntaje para ordenar: primero quien espera respuesta y quien ya vio demo o precio. */
 function puntaje(p) {
   if (p.estado === "Cerrado" || p.estado === "Descartado") return 0;
-  const base = { "Precio enviado": 60, "Demo enviada": 50, "Respondió": 30, Contactado: 10, "Por contactar": 5 }[p.estado] ?? 0;
+  const base = { "Precio enviado": 60, "Demo enviada": 50, "Respondió": 30, Contactado: 10, "Pregunta hecha": 10, "Por contactar": 5 }[p.estado] ?? 0;
   // Quien dejó en visto baja al fondo, salvo que la marques como importante.
   return (p.destacado ? 100 : 0) + (p.visto ? 2 : (teToca(p) ? 60 : 0) + base);
 }
@@ -564,9 +564,9 @@ async function prospectos(sentido) {
   const busca = el("input", { type: "search", className: "busca", placeholder: "Buscar", autocomplete: "off", attr: { "aria-label": "Buscar cuenta, nota o ciudad" }, on: { input: () => armar() } });
   const boton_ = el("button", { type: "button", className: "filtro", on: { click: () => filtrar(armar) } }, el("span", { textContent: "Filtrar" }));
   const armar = () => {
-    const mias = fichas.filter((p) => p.empezo === "yo" && p.contacto), n = mias.length, resp = mias.filter((p) => p.respondio).length;
+    const mias = fichas.filter((p) => p.empezo === "yo" && p.propuesta), n = mias.length, resp = mias.filter((p) => p.respondio).length;
     const cifra = (t, v) => el("div", {}, el("dd", { textContent: v }), el("dt", { textContent: t }));
-    panel.replaceChildren(el("dl", {}, cifra(`Respuesta (${resp} de ${n})`, n ? `${Math.round((resp / n) * 100)}%` : "0%"), cifra("Demos", mias.filter((p) => p.demoEnviada).length), cifra("Con precio", mias.filter((p) => p.precio).length), cifra("Cerrados", mias.filter((p) => p.estado === "Cerrado").length)));
+    panel.replaceChildren(el("dl", {}, cifra(`Respondieron ${resp}\u00a0de\u00a0${n}`, n ? `${Math.round((resp / n) * 100)}%` : "0%"), cifra("Pidieron demo", mias.filter((p) => p.demoEnviada).length), cifra("Con precio", mias.filter((p) => p.precio).length), cifra("Cerrados", mias.filter((p) => p.estado === "Cerrado").length)));
     solapas.replaceChildren(...Object.entries(LISTAS).map(([k, [t, f]]) => el("button", { type: "button", attr: { "aria-pressed": String(k === pestana) }, on: { click: () => { pestana = k; grupo = "todas"; Object.assign(elegido, { rubro: "", ciudad: "", orden: "prioridad" }); armar(); } } }, t, el("b", { textContent: fichas.filter(f).length }))));
     const base = deLista();
     let g = GRUPOS.find((x) => x[0] === grupo);
@@ -608,7 +608,7 @@ function toca(p) {
   const insistir = ["seguimientos", p.seguimientos ? 1 : 0];
   if (p.estado === "Por contactar") return ["pasos", 0];
   // Contestó una consulta pero todavía no recibió la propuesta: va la apertura, no el link.
-  if (p.estado === "Respondió") return ["pasos", p.demo ? 1 : 0];
+  if (p.estado === "Respondió") return ["pasos", p.demo || p.propuesta ? 1 : 0];
   if (p.estado === "Demo enviada") return p.visto || (p.quien === "yo" && dias >= 2) ? insistir : ["pasos", 2];
   if (p.estado === "Precio enviado" && p.quien !== "ellos") return insistir;
 }
@@ -646,7 +646,9 @@ function ficha(p, armar) {
       el("a", { className: "b1 grande", href: `https://ig.me/m/${p.cuenta}`, target: "_blank", rel: "noopener" }, icono("ver"), "Abrir el chat"),
       p.aviso && p.estado === "Por contactar" && el("p", { className: "ojo-aviso", textContent: `Antes de escribir: ${p.aviso}` }),
       !cerrada(p) && p.estado !== "Por contactar" && el("div", { className: "toques" }, toque(teToca(p) ? "Ya le contesté" : "Le escribí hoy", { seguimiento: true }, undefined, "Seguimiento anotado"), toque("Me dejó en visto", { visto: !p.visto }, !!p.visto)),
-      p.estado === "Por contactar" && el("div", { className: "toques" }, toque("Ya le escribí", { estado: "Contactado" }, undefined, "Pasó a Contactados")),
+      p.estado === "Por contactar" && el("div", { className: "toques" }, toque("Le mandé la propuesta", { estado: "Contactado" }, undefined, "Pasó a Contactados"), toque("Le hice una pregunta", { estado: "Pregunta hecha" }, undefined, "Pasó a Contactados")),
+      ["Pregunta hecha", "Contactado", "Respondió"].includes(p.estado) && el("div", { className: "toques" }, ...[p.estado !== "Respondió" && toque("Me contestó", { estado: "Respondió" }, undefined, "Respuesta anotada"), toque("Contestó un automático", { automatico: !p.automatico }, !!p.automatico, p.automatico ? "Marca quitada" : "Anotado: no cuenta como respuesta")].filter(Boolean)),
+      ["Pregunta hecha", "Respondió"].includes(p.estado) && !p.propuesta && el("div", { className: "toques" }, toque("Le mandé la propuesta", { estado: "Contactado" }, undefined, "Propuesta anotada")),
       mensajes(p),
       el("label", { className: "campo" }, el("span", { textContent: "Estado" }), el("select", { on: { change: (e) => guardarFicha({ estado: e.target.value }, e.target.value) } }, ...ESTADOS.map((e) => el("option", { value: e, textContent: e, selected: e === p.estado })))),
       el("label", { className: "campo" }, el("span", { textContent: "Nota" }), el("input", { value: p.nota ?? "", maxLength: 300, placeholder: "Qué dijo, qué le prometiste", enterKeyHint: "done", on: { change: (e) => guardarFicha({ nota: e.target.value }, "Nota guardada") } })),

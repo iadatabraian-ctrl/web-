@@ -69,6 +69,18 @@ test("prospectos: limpia el usuario y registra los cambios de estado", () => {
   assert.deepEqual([cambiar(r, { seguimiento: true }, 5).quien, cambiar(r, { estado: "Por contactar" }, 6).respondio], ["yo", false]);
 });
 
+test("prospectos: solo cuenta como respuesta la que contesta la propuesta", () => {
+  const paso = (p, ...cambios) => cambios.reduce((q, x, i) => cambiar(q, x, i + 2), p), nueva = cambiar(null, { cuenta: "tienda" }, 1);
+  const pregunta = paso(nueva, { estado: "Pregunta hecha" }, { estado: "Respondió" });
+  assert.deepEqual([!!pregunta.propuesta, !!pregunta.respondio], [false, false]);
+  const siguio = paso(pregunta, { estado: "Contactado" });
+  assert.deepEqual([siguio.propuesta, !!siguio.respondio, paso(siguio, { estado: "Respondió" }).respondio], [true, false, true]);
+  const auto = paso(nueva, { estado: "Contactado" }, { estado: "Respondió" }, { automatico: true });
+  assert.deepEqual([auto.estado, auto.respondio, auto.automatico, auto.quien], ["Contactado", false, true, "yo"]);
+  assert.equal(paso(pregunta, { automatico: true }).estado, "Pregunta hecha");
+  assert.equal(paso(nueva, { estado: "Contactado" }, { estado: "Demo enviada" }).respondio, true);
+});
+
 test("cliente: limpia links, fechas y montos", () => {
   const c = cliente(null, { id: "emy", nombre: " EMY ", sitio: "https://emy.com", panel: "javascript:alert(1)", renueva: "25/11", total: "-5", cobrado: "2000" });
   assert.deepEqual(c, { id: "emy", nombre: "EMY", sitio: "https://emy.com", panel: "", renueva: "", total: 0, cobrado: 2000 });

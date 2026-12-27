@@ -1,5 +1,5 @@
 /* Seguimiento de cuentas contactadas. Un solo archivo privado en R2: crm/prospectos.json */
-export const ESTADOS = ["Por contactar", "Contactado", "Respondió", "Demo enviada", "Precio enviado", "Cerrado", "Descartado"];
+export const ESTADOS = ["Por contactar", "Pregunta hecha", "Contactado", "Respondió", "Demo enviada", "Precio enviado", "Cerrado", "Descartado"];
 
 /** "@Tienda", "instagram.com/tienda/?x=1" o "tienda" -> "tienda"; "" si no es un usuario válido. */
 export function usuario(v) {
@@ -16,16 +16,25 @@ export function cambiar(antes, x, ahora = Date.now()) {
   if (typeof x.visto === "boolean") return { ...p, visto: x.visto, quien: "yo" };
   // Solo cuenta como seguimiento si el último mensaje ya era tuyo; contestarle no suma.
   if (x.seguimiento) return { ...p, seguimientos: (p.seguimientos || 0) + (p.quien === "yo" ? 1 : 0), ultimo: ahora, quien: "yo", visto: false };
+  // Un mensaje automático no es una respuesta: queda anotado y la cuenta vuelve al paso anterior.
+  if (typeof x.automatico === "boolean") {
+    p.automatico = x.automatico;
+    if (x.automatico && p.estado === "Respondió") Object.assign(p, { estado: p.propuesta ? "Contactado" : "Pregunta hecha", quien: "yo", respondio: false });
+    return p;
+  }
   if (!ESTADOS.includes(x.estado) || x.estado === p.estado) return p;
   p.estado = x.estado;
   p.visto = false;
   p.seguimientos = 0;
   // Volver a "Por contactar" deshace un toque equivocado.
-  if (p.estado === "Por contactar") return { ...p, contacto: 0, ultimo: 0, quien: "", respondio: false, demoEnviada: false, precio: false };
+  if (p.estado === "Por contactar") return { ...p, contacto: 0, ultimo: 0, quien: "", propuesta: false, automatico: false, respondio: false, demoEnviada: false, precio: false };
   p.contacto ||= ahora;
   p.ultimo = ahora;
   p.quien = p.estado === "Respondió" ? "ellos" : "yo";
-  if (p.estado === "Respondió" || p.estado === "Cerrado") p.respondio = true;
+  if (["Contactado", "Demo enviada", "Precio enviado", "Cerrado"].includes(p.estado)) p.propuesta = true;
+  // Contestar una pregunta de cliente no cuenta: respondió recién si ya había recibido la propuesta.
+  // La demo y el precio se mandan solo si los pidió, así que también valen como respuesta.
+  if (p.propuesta && ["Respondió", "Demo enviada", "Precio enviado", "Cerrado"].includes(p.estado)) p.respondio = true;
   if (p.estado === "Demo enviada") p.demoEnviada = true;
   if (p.estado === "Precio enviado") p.precio = true;
   return p;
