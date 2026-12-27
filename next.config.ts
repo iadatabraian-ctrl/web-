@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [],
-      afterFiles: [],
+      afterFiles: [{ source: "/demo/casa-lima", destination: "/demo-app/probador/index.html" }],
       fallback: [
         { source: "/demo/:slug", destination: `${DEMOS}/d/:slug` },
         { source: "/demo/:slug/panel", destination: `${DEMOS}/d/:slug/panel` },
@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
       { source: "/demo-app/:archivo*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Cache-Control", value: "public, max-age=600, stale-while-revalidate=86400" }] },
       // El panel y las demos cambian seguido: el teléfono pregunta siempre si hay versión nueva antes de usar la guardada.
       { source: "/demo-app/:hoja(panel|tienda|gestion).:ext(js|css)", headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate" }] },
+      { source: "/demo-app/probador/:hoja(estilo|tienda).:ext(js|css)", headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate" }] },
       {
         source: "/:path*",
         headers: [
