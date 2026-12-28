@@ -383,7 +383,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
                   <button type="button" onClick={() => abrir(x)} className="block w-full text-left transition-transform active:scale-[0.97]">
                     <span className={css.celda}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={img(x)} alt="" loading="lazy" className={x.foto ? css.llena : undefined} />
+                      <img src={img(x)} alt="" loading="lazy" className={x.foto ? css.foto : undefined} />
                     </span>
                     <span className="mt-3 block text-[15px] font-semibold leading-tight">{x.nombre}</span>
                     <span className="mt-0.5 block font-bold tabular-nums">{pesos(x.precio)}</span>
@@ -507,8 +507,8 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
             <button type="button" autoFocus onClick={() => setFicha(null)} aria-label="Cerrar" className={css.cerrar}><X className="h-5 w-5" /></button>
             <div className={css.retrato} style={{ background: COLORES[color].fondo }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {!abierta.foto && <img src="/img/tienda3d/vidriera.webp" alt="" className={css.vidriera} />}
-              <motion.img initial={{ scale: 0.7, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 220, damping: 18, delay: 0.08 }} src={img(abierta, true)} alt={abierta.nombre} className={abierta.foto ? css.llena : css.pieza} />
+              <img src="/img/tienda3d/vidriera.webp" alt="" className={css.vidriera} />
+              <motion.img initial={{ scale: 0.7, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 220, damping: 18, delay: 0.08 }} src={img(abierta, true)} alt={abierta.nombre} className={abierta.foto ? css.foto : css.pieza} />
             </div>
             <div className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
               {abierta.id === "propio" ? (
