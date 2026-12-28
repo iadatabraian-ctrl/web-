@@ -6,6 +6,7 @@
 .guia-sigue{min-height:2.75rem;padding:0 1.3rem;border:0;border-radius:99px;background:#ff5c1a;color:#170a03;font:inherit;font-weight:700;cursor:pointer}
 .guia-cerrar{min-height:2.75rem;padding:0 .8rem;border:0;background:none;color:inherit;font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer}
 .guia-marca{position:fixed;z-index:150;border:3px solid #ff5c1a;border-radius:1rem;box-shadow:0 0 0 200vmax rgb(10 8 6/.55);pointer-events:none;transition:left .35s cubic-bezier(.3,.7,.2,1),top .35s cubic-bezier(.3,.7,.2,1),width .35s cubic-bezier(.3,.7,.2,1),height .35s cubic-bezier(.3,.7,.2,1);animation:guia-asoma .25s}
+.guia-tarjeta.cambia{opacity:0;transition:opacity .15s}.guia-marca.cambia{border-color:transparent}.guia-flecha.cambia{opacity:0}
 .guia-punto{position:fixed;left:0;top:0;width:0;height:0}
 .guia-flecha{position:fixed;z-index:151;width:2rem;height:2rem;color:#ff5c1a;font-size:1.9rem;line-height:2rem;text-align:center;pointer-events:none;transition:left .35s,top .35s;animation:guia-salta .9s ease-in-out infinite alternate}
 .guia-flecha.baja{rotate:180deg}

@@ -60,6 +60,8 @@
     if (i >= PASOS.length) return terminar();
     paso = i; flotante.hidden = true;
     if (tarjeta) tarjeta.inert = true; // no deja saltar dos pasos con un doble toque
+    // Si cambia la pantalla, se esconde lo anterior para que no quede señalando otra cosa.
+    if (PASOS[i].antes) [tarjeta, marca, flecha].forEach((x) => x?.classList.add("cambia"));
     const p = PASOS[i];
     p.antes?.();
     setTimeout(() => {
@@ -77,6 +79,7 @@
       // El recuadro y la flecha se conservan entre pasos para que se deslicen en vez de saltar.
       if (!marca) { punto = el("div", "guia-punto"); marca = el("div", "guia-marca"); flecha = el("div", "guia-flecha", "▲"); }
       if (marca.parentElement !== lugar) lugar.append(punto, marca, flecha);
+      marca.classList.remove("cambia"); flecha.classList.remove("cambia");
       tarjeta = el("div", "guia-tarjeta");
       const fin = i === PASOS.length - 1;
       tarjeta.append(el("p", "", p.texto), el("div", "guia-pie"));
