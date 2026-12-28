@@ -9,7 +9,13 @@
   const panel = document.body.classList.contains("gestion"), probador = !!$("#vista");
   const rutaPanel = `${location.pathname.replace(/\/$/, "")}/panel?guia`;
   const tocar = (s) => $(s)?.click();
-  const cerrarHojas = () => document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  const calma = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /* La ficha y el carrito bajan antes de cerrarse, para que no desaparezcan de golpe. */
+  const cerrarHojas = () => document.querySelectorAll("dialog[open]").forEach((d) => {
+    if (calma) return d.close();
+    const a = d.animate([{}, { opacity: 0, transform: "translateY(3rem)" }], { duration: 220, easing: "ease-in", fill: "forwards" });
+    a.finished.then(() => { d.close(); a.cancel(); });
+  });
 
   const PASOS = panel ? [
     { sel: "#pedidos .pedido", texto: "Cada pedido llega con lo que eligió tu cliente, el talle, la dirección y cómo paga. No anotás nada a mano." },
@@ -32,14 +38,14 @@
     { sel: ".menu [data-abrir], .abrir-carrito", texto: "¿Y a vos cómo te llega? Mirá tu panel.", ir: true },
   ];
 
-  let paso = -1, marca, tarjeta, flecha, reloj, foco;
-  const terminar = () => { clearInterval(reloj); [marca, tarjeta, flecha].forEach((x) => x?.remove()); marca = tarjeta = flecha = foco = null; paso = -1; flotante.hidden = false; };
+  let paso = -1, marca, tarjeta, flecha, punto, reloj, foco;
+  const terminar = () => { clearInterval(reloj); [marca, tarjeta, flecha, punto].forEach((x) => x?.remove()); marca = tarjeta = flecha = punto = foco = null; paso = -1; flotante.hidden = false; };
   /* Dibuja el recuadro y la flecha sobre lo que se está explicando, y los sigue si la pantalla se mueve. */
   function ubicar() {
     if (!foco?.isConnected) { if (marca) marca.hidden = flecha.hidden = true; return; }
     marca.hidden = flecha.hidden = false;
-    for (const x of [marca, flecha]) { x.style.left = x.style.top = "0px"; }
-    const base = marca.getBoundingClientRect(), r = foco.getBoundingClientRect();
+    // "punto" marca el origen: dentro de una hoja abierta, las posiciones se miden desde la hoja y no desde la pantalla.
+    const base = punto.getBoundingClientRect(), r = foco.getBoundingClientRect();
     const alto = Math.min(r.height, innerHeight * 0.55);
     Object.assign(marca.style, { left: `${r.left - base.left - 6}px`, top: `${r.top - base.top - 6}px`, width: `${r.width + 12}px`, height: `${alto + 12}px` });
     const arriba = r.top + alto / 2 > innerHeight / 2;
@@ -50,27 +56,35 @@
     flecha.style.top = `${(arriba ? Math.max(0, r.top - 46) : Math.min(innerHeight - 40, r.top + alto + 8)) - base.top}px`;
   }
   function mostrar(i) {
-    clearInterval(reloj); [marca, tarjeta, flecha].forEach((x) => x?.remove());
+    clearInterval(reloj);
     if (i >= PASOS.length) return terminar();
     paso = i; flotante.hidden = true;
+    if (tarjeta) tarjeta.inert = true; // no deja saltar dos pasos con un doble toque
     const p = PASOS[i];
     p.antes?.();
     setTimeout(() => {
       if (paso !== i) return;
       foco = [...document.querySelectorAll(p.sel)].find((x) => x.offsetParent || getComputedStyle(x).position === "fixed");
       if (!foco) return mostrar(i + 1);
-      if (!foco.closest("nav, header")) foco.scrollIntoView({ block: "center", behavior: "instant" });
+      const desliza = !calma && !foco.closest("nav, header");
+      if (!foco.closest("nav, header")) foco.scrollIntoView({ block: "center", behavior: calma ? "instant" : "smooth" });
       const lugar = foco.closest("dialog[open]") ?? document.body;
-      marca = el("div", "guia-marca"); flecha = el("div", "guia-flecha", "▲");
+      setTimeout(() => { if (paso === i) pintar(i, p, lugar); }, desliza ? 380 : 0);
+    }, p.antes ? 600 : 80);
+  }
+  function pintar(i, p, lugar) {
+      clearInterval(reloj); tarjeta?.remove();
+      // El recuadro y la flecha se conservan entre pasos para que se deslicen en vez de saltar.
+      if (!marca) { punto = el("div", "guia-punto"); marca = el("div", "guia-marca"); flecha = el("div", "guia-flecha", "▲"); }
+      if (marca.parentElement !== lugar) lugar.append(punto, marca, flecha);
       tarjeta = el("div", "guia-tarjeta");
       const fin = i === PASOS.length - 1;
       tarjeta.append(el("p", "", p.texto), el("div", "guia-pie"));
       tarjeta.lastChild.append(el("span", "", `${i + 1} de ${PASOS.length}`), boton("Cerrar", "guia-cerrar", terminar),
         boton(p.ir ? "Ver mi panel" : fin ? "Listo" : "Siguiente", "guia-sigue", () => (p.ir ? location.assign(rutaPanel) : mostrar(i + 1))));
       tarjeta.setAttribute("role", "dialog");
-      lugar.append(marca, flecha, tarjeta);
+      lugar.append(tarjeta);
       ubicar(); reloj = setInterval(ubicar, 150);
-    }, p.antes ? 600 : 80);
   }
   const empezar = () => { if (probador && !panel) tocar('nav [data-ir="inicio"]'); cerrarHojas(); mostrar(0); };
 

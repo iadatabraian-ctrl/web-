@@ -97,3 +97,6 @@ dialog{border:0;padding:1.5rem 1.2rem calc(1.2rem + env(safe-area-inset-bottom))
 .junta.dos [data-p=arriba]{left:20%}.junta.dos [data-p=abajo]{left:23%}
 /* Teléfono bajo: el texto tapa más foto y necesita más fondo */
 @media(max-height:660px) and (max-width:759px){.portada::before{background:linear-gradient(to top,var(--a) 46%,color-mix(in srgb,var(--a) 72%,transparent) 62%,transparent 82%),linear-gradient(color-mix(in srgb,var(--a) 62%,transparent),transparent 20%)}.portada h1{font-size:2.35rem}.entradas{margin-top:.8rem}}
+
+/* Fundido al pasar de la tienda al panel y al volver */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}

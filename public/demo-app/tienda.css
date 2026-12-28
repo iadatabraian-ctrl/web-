@@ -104,3 +104,6 @@ h1,h2,b{overflow-wrap:anywhere}.p-datos,.ficha>div,.linea-c>div{min-width:0}
 .gestion .g-main{padding-bottom:6.5rem}.gestion .solapas{position:fixed;z-index:5;left:0;right:0;bottom:0;border-radius:0;gap:.4rem;padding:.6rem 1rem calc(.6rem + env(safe-area-inset-bottom));background:var(--f);border-top:1px solid color-mix(in srgb,var(--t) 12%,transparent)}.globo{display:inline-grid;place-items:center;min-width:1.35rem;height:1.35rem;margin-left:.4rem;padding:0 .3rem;border-radius:99px;background:var(--p);color:#fff;font:700 .75rem/1 inherit;font-style:normal}.globo[hidden]{display:none}.gestion .aviso{bottom:5.5rem}
 .talles input:disabled{cursor:default}.talles input:disabled+span{opacity:.4;text-decoration:line-through}
 .fila-p .precio input{min-height:2.75rem;padding:0 .8rem;border-radius:.8rem;border:1.5px solid color-mix(in srgb,var(--t) 20%,transparent);background:#fff;font:inherit;font-size:1rem;color:inherit}
+
+/* Fundido al pasar de la tienda al panel y al volver */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
