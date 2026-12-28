@@ -187,11 +187,11 @@ export const ARTICULOS: Articulo[] = [
     titulo: "Cuánto cuesta una tienda online en Uruguay en 2026",
     metaTitle: "Cuánto cuesta una tienda online en Uruguay (2026) | DeployUY",
     descripcion:
-      "Precio de una tienda online en Uruguay: hasta $25.000 UYU, en 20 días. Qué incluye, qué la encarece y qué preguntar al pedir presupuesto.",
+      "Precio de una tienda online en Uruguay: $12.000 UYU de lanzamiento, en hasta 20 días. Qué incluye, qué la encarece y qué preguntar al pedir presupuesto.",
     publicado: "2026-12-03",
-    modificado: "2026-12-03",
+    modificado: "2026-12-28",
     respuesta:
-      "En DeployUY, una tienda online se cotiza dentro del nivel Amplio de las páginas web: hasta $25.000 UYU y 20 días de desarrollo. Incluye catálogo, carrito, medios de pago y capacitación para cargar productos. El valor final depende de la cantidad de productos, los medios de pago y los envíos.",
+      "En DeployUY, el precio de lanzamiento de una tienda online es de $12.000 UYU más $1.000 por año, para los primeros 10 clientes, con hasta 20 días de desarrollo. Incluye catálogo, carrito, medios de pago y capacitación para cargar productos. Lo que exceda ese alcance se cotiza aparte.",
     secciones: [
       {
         h2: "Qué incluye una tienda online",
@@ -211,13 +211,13 @@ export const ARTICULOS: Articulo[] = [
         ],
       },
       {
-        h2: "Cuánto cuesta: hasta $25.000 UYU",
+        h2: "Cuánto cuesta: $12.000 UYU de lanzamiento",
         bloques: [
-          { tipo: "p", texto: "Una tienda completa corresponde al nivel Amplio de las páginas web, que llega hasta $25.000 UYU y se entrega en 20 días. Es un valor orientativo: cada proyecto se cotiza según lo que el negocio necesita, sin paquetes cerrados." },
+          { tipo: "p", texto: "El precio de lanzamiento para los primeros 10 clientes es de $12.000 UYU más $1.000 por año, con entrega en hasta 20 días. Lo que exceda este alcance se cotiza aparte." },
           {
             tipo: "niveles",
             items: [
-              { nombre: "Amplio", precio: "Hasta $25.000 UYU", plazo: "20 días", resumen: "Para vender online.", incluye: ["Tienda online completa", "Medios de pago", "Todas las páginas necesarias", "Capacitación para cargar productos"] },
+              { nombre: "Tienda online", precio: "$12.000 UYU", plazo: "20 días", resumen: "Para vender online.", incluye: ["Tienda online completa", "Medios de pago", "Todas las páginas necesarias", "Capacitación para cargar productos"] },
             ],
           },
         ],
@@ -274,7 +274,7 @@ export const ARTICULOS: Articulo[] = [
       },
     ],
     faq: [
-      { q: "¿Cuánto cuesta una tienda online en Uruguay?", a: "En DeployUY, una tienda online completa se cotiza dentro del nivel Amplio, hasta $25.000 UYU. El valor final depende de la cantidad de productos, los medios de pago y los envíos." },
+      { q: "¿Cuánto cuesta una tienda online en Uruguay?", a: "En DeployUY, el precio de lanzamiento para los primeros 10 clientes es de $12.000 UYU, más $1.000 por año." },
       { q: "¿Cuánto demora hacer una tienda online?", a: "Hasta 20 días, según el alcance acordado en la propuesta." },
       { q: "¿Qué medios de pago se pueden usar?", a: "Mercado Pago y transferencia bancaria, entre otros, según lo que use cada negocio." },
       { q: "¿Voy a poder cargar mis productos?", a: "Sí. El nivel Amplio incluye capacitación para cargar y editar productos por tu cuenta." },

@@ -7,7 +7,7 @@ import { Bar } from "@/components/Bar";
 import { CuandoConviene } from "@/components/servicios/CuandoConviene";
 import { IncluyeLista } from "@/components/servicios/IncluyeLista";
 import { OtrosServicios } from "@/components/servicios/OtrosServicios";
-import { TiendaEscena } from "@/components/TiendaEscena";
+import { TiendaApp } from "@/components/TiendaApp";
 import { ArteServicio } from "@/components/servicios/ArteServicio";
 import { NotasPaso } from "@/components/NotasPaso";
 import { CasoCard } from "@/components/casos/CasoCard";
@@ -34,6 +34,16 @@ const GUIAS: Partial<Record<ServicioSlug, { slug: string; titulo: string }[]>> =
 };
 
 const TEMA_NARANJA: TemaCaso = { fondo: "#ff5c1a", tinta: "#ffffff", suave: "#ffffff", acento: "#ffffff", sobreAcento: "#c2410c", pastilla: "#ffffff", sobrePastilla: "#c2410c" };
+
+function Plegado({ activo, children }: { activo: boolean; children: React.ReactNode }) {
+  if (!activo) return children;
+  return (
+    <details className="pb-24">
+      <summary className="mx-5 flex min-h-14 cursor-pointer items-center justify-center rounded-full border border-neutral-300 font-body text-sm font-bold text-[#0a0a0a]">Más detalles y preguntas</summary>
+      {children}
+    </details>
+  );
+}
 
 export function ServicePage({ slug }: { slug: ServicioSlug }) {
   const s = getServicio(slug);
@@ -95,9 +105,11 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <Nav naranja />
+      <Nav naranja={!blanco} claro={blanco} />
       <main>
-        {/* Cabecera (naranja) */}
+        {blanco ? (
+          <TiendaApp titulo={s.h1} wa={wa} />
+        ) : (
         <section className="relative overflow-hidden bg-[linear-gradient(165deg,#FF7A1F_0%,#FF5C1A_50%,#E14A10_100%)] px-5 pb-12 pt-[4.75rem] text-white sm:px-8 sm:pb-24 sm:pt-36 lg:px-[6vw]">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
             <Bar gray style={{ right: "4vw", top: "-8vw", width: "13vw", height: "150vw", skew: 37, origin: "100% 0", fill: "rgba(255,92,26,0.08)" }} i={0} />
@@ -137,10 +149,10 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
             </div>
           </div>
         </section>
+        )}
 
-        {/* Recorrido animado de una compra, solo en tiendas online */}
-        {blanco && <TiendaEscena />}
-
+        {/* En tiendas online el resto queda plegado: está para quien quiera leer y para los buscadores. */}
+        <Plegado activo={blanco}>
         {/* Qué incluye (lista desplegable) */}
         <div id="incluye" className="scroll-mt-16">
           <IncluyeLista items={s.incluye} grupo={`incluye-${s.slug}`} />
@@ -249,6 +261,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
             <OtrosServicios items={otros.map((o) => ({ slug: o.slug, nombre: o.nombre, arte: o.visual }))} />
           </div>
         </section>
+        </Plegado>
       </main>
       <CtaFooter />
     </div>
