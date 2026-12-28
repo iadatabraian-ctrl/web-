@@ -9,3 +9,14 @@ Son para demostraciones: cuando una tienda se vende, se cambia por un video de l
 - zapatillas: 8995265
 - tacos: 8061666, 8142266
 - pasarela: 9512048, 7812580
+- calle: 30706004
+- estudio: 7762515, 7762514
+- blazer: 8400305
+- blanco: 7247031
+- fiesta: 9512045
+- borcegos: 8893578
+- urbano: 9604406, 6322567
+- correr: 5310858, 10042798
+- cancha: 5586521
+
+`zapatillas` ya no se ofrece en el panel; queda por las demos que lo usan.

@@ -284,7 +284,7 @@ const RUBROS = {
   infantil: ["Niños", 3, [["Listos para jugar.", "Ropa cómoda para correr, ensuciarse y volver a empezar. Elegí el talle desde el celular."], ["Crecen rápido. Que sea con estilo.", "Lo nuevo de {t}, ordenado por talle para encontrarlo en un minuto."], ["Su ropa favorita está acá.", "Prendas para la escuela, el cumpleaños y el fin de semana. Elegilas en {t}."]]],
 };
 /** Videos de portada (videos/LEEME.md), solo para el modelo Clásica. El primer cuadro queda como foto de portada, para el link y la vista previa. */
-const VIDEOS = { mujer: ["mujer", "pasarela"], noche: ["pasarela", "mujer"], deportivo: ["deporte", "zapatillas"], calzado: ["zapatillas", "deporte", "tacos"], botas: ["tacos"], hombre: ["hombre", "deporte"] };
+const VIDEOS = { mujer: ["calle", "estudio", "blazer", "blanco", "mujer", "pasarela"], noche: ["fiesta", "blanco", "pasarela"], deportivo: ["correr", "cancha", "deporte"], calzado: ["correr", "borcegos", "blazer", "tacos"], botas: ["borcegos", "tacos"], hombre: ["urbano", "hombre", "cancha"], carteras: ["calle"] };
 const conNombre = (x) => x.replaceAll("{t}", F.nombre.trim() || "la tienda");
 const igualTexto = ([a, b]) => F.titulo === a && F.frase === conNombre(b);
 function ponerTexto([a, b]) { F.titulo = a; F.frase = conNombre(b); F.propio = false; guardar(); }
