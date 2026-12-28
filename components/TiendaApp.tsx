@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, MessageCircle, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { AnimatePresence, MotionConfig, motion, useInView, useTransform } from "framer-motion";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, ShoppingBag, X } from "lucide-react";
 import { Nav } from "@/components/Nav";
+import { EscenaCompra, EscenaLocal, Mensajes, Telefono, useInclinar } from "@/components/TiendaAnimaciones";
 import { TiendaFinal } from "@/components/TiendaFinal";
 import css from "./TiendaApp.module.css";
 
@@ -105,66 +106,6 @@ const bajar = (id: string) => (e: MouseEvent) => {
 
 type Vista = { final?: boolean };
 
-/** El mismo celular acompaña todo el recorrido; cambia lo que muestra. */
-function Telefono({ children, etiqueta, className = "" }: { children: ReactNode; etiqueta?: string; className?: string }) {
-  return (
-    <div className={`${css.telefono} ${className}`} role={etiqueta ? "img" : undefined} aria-label={etiqueta}>
-      <div className={css.vidrio}>{children}</div>
-    </div>
-  );
-}
-
-const CHATS = [
-  ["Caro", "Hola, ¿precio?"],
-  ["Martín", "¿Tenés en talle M?"],
-  ["Lu", "¿Hacen envíos a Paysandú?"],
-  ["Caro", "¿Hola?"],
-  ["Sofi", "¿Aceptan tarjeta?"],
-  ["Vale", "¿Lo tenés en negro?"],
-  ["Caro", "Dejá, ya compré en otro lado"],
-  ["Nico", "¿Sigue disponible?"],
-  ["Agus", "¿Me pasás fotos?"],
-];
-const reloj = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
-
-/** La pantalla bloqueada recibe mensajes siempre al mismo ritmo, de a uno: se llegan a leer y nunca se corta. */
-function Bloqueo({ corre }: { corre: boolean }) {
-  const [n, setN] = useState(2);
-  const caja = useRef<HTMLDivElement>(null);
-  const [cerca, setCerca] = useState(true);
-  useEffect(() => {
-    const o = new IntersectionObserver(([e]) => setCerca(e.isIntersecting));
-    if (caja.current) o.observe(caja.current);
-    return () => o.disconnect();
-  }, []);
-  useEffect(() => {
-    if (!corre || !cerca || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = setInterval(() => setN((v) => v + 1), 1500);
-    return () => clearInterval(id);
-  }, [corre, cerca]);
-  return (
-    <div ref={caja} className={css.bloqueo}>
-      <p className={css.fecha}>Domingo</p>
-      <p className={css.hora}>{reloj(21 * 60 + 40 + n * 7)}</p>
-      <p className={css.cuenta}>{n + 1} mensajes sin responder</p>
-      <ul>
-        <AnimatePresence initial={false} mode="popLayout">
-          {[0, 1, 2, 3, 4].filter((k) => n - k >= 0).map((k) => {
-            const [quien, que] = CHATS[(n - k) % CHATS.length];
-            return (
-              <motion.li key={n - k} layout initial={{ y: "-70%", opacity: 0, scale: 0.94 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.25 } }} transition={{ type: "spring", stiffness: 210, damping: 25 }}>
-                <MessageCircle aria-hidden="true" />
-                <span><b>{quien}</b>{que}</span>
-                <i>{k ? `${k * 7} min` : "ahora"}</i>
-              </motion.li>
-            );
-          })}
-        </AnimatePresence>
-      </ul>
-    </div>
-  );
-}
-
 /** Rubros y productos: es la misma grilla en el editor y en la tienda terminada. */
 function Catalogo({ productos, otros, rubro, onRubro, onAbrir, tono, titulo }: { productos: Prenda[]; otros?: Prenda[]; rubro: string; onRubro?: (r: string) => void; onAbrir: (p: Prenda) => void; tono: { fondo: string; tinta: string }; titulo?: string }) {
   return (
@@ -235,6 +176,17 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
   const cerrando = useRef(false);
   const medidas = useRef(new Set<number>());
   const arrastro = useRef(false);
+  // Tu tienda: cada plano se corre distinto con el dedo o al inclinar el celular, y eso da profundidad.
+  const escena = useRef<HTMLDivElement>(null);
+  const [dx, dy] = useInclinar(escena);
+  const fondoX = useTransform(dx, [-1, 1], [10, -10]), fondoY = useTransform(dy, [-1, 1], [7, -7]);
+  const letraX = useTransform(dx, [-1, 1], [-7, 7]), letraY = useTransform(dy, [-1, 1], [-4, 4]);
+  const prendaX = useTransform(dx, [-1, 1], [-22, 22]), prendaY = useTransform(dy, [-1, 1], [-12, 12]);
+  const prendaG = useTransform(dx, [-1, 1], [-24, 24]), prendaV = useTransform(dy, [-1, 1], [12, -12]);
+  // El pedido: la notificación golpea la primera vez que se lo ve, y de nuevo después de cada compra.
+  const panelRef = useRef<HTMLDivElement>(null);
+  const llego = useInView(panelRef, { once: true, amount: 0.45 });
+  const [golpe, setGolpe] = useState(0);
 
   useEffect(() => {
     const id = setTimeout(() => setSaluda(false), document.documentElement.classList.contains("splash-on") ? 2600 : 0);
@@ -370,6 +322,8 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
         setPedido(carro);
         setCarro([]);
         setEnviado(false);
+        setPanel("Pedido");
+        setGolpe((x) => x + 1);
         setVerCarro(false);
         setPago("no");
         setCompro(true);
@@ -417,16 +371,15 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
       <h1 className="sr-only">{titulo}</h1>
 
       {/* 1. El problema */}
-      <section id="inicio" className={css.inicio}>
+      <section id="inicio" className={css.inicio} data-listo={!saluda || undefined}>
         <div className={css.entrada}>
-          <h2 className={css.titulo}>Que no se te escape otra venta</h2>
-          <p className={css.texto}>Te preguntan precio, talle y envío a cualquier hora. Mientras no contestás, esa persona sigue buscando en otra tienda.</p>
-          <p className={css.texto}>Una tienda online muestra esa información en el momento, cobra y te deja el pedido listo para preparar.</p>
+          <h2 className={css.titulo} aria-label="Que no se te escape otra venta">{"Que no se te escape otra venta".split(" ").map((x, i) => <span key={i} aria-hidden="true" className={css.palabra}><i style={{ "--i": i } as CSSProperties}>{x}</i> </span>)}</h2>
+          <p className={css.texto}>Mientras no contestás, esa persona sigue buscando en otra tienda. Una tienda online responde en el momento, cobra y te deja el pedido listo.</p>
           <div className={css.acciones}>
             <a href="#tienda" onClick={bajar("tienda")} className={`${BOTON} ${css.naranja}`}>Probá cómo sería tu tienda <ArrowRight className="h-4 w-4" /></a>
           </div>
         </div>
-        <Telefono className={css.telInicio} etiqueta="Un celular bloqueado que recibe mensajes de clientes sin responder"><Bloqueo corre={!saluda} /></Telefono>
+        <Mensajes corre={!saluda} />
         <dl className={css.datos}>
           <div><dt>Lanzamiento</dt><dd>$12.000</dd></div>
           <div><dt>Entrega</dt><dd>De 7 a 10 días</dd></div>
@@ -446,23 +399,26 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
         </div>
         {/* Va entre los datos: en el celular se ve cambiar mientras se elige. */}
         <div className={css.muestra}>
-          <div className={css.escena} style={{ background: COLORES[antes].fondo, color: tono.tinta }}>
+          <div ref={escena} className={css.escena} style={{ background: COLORES[antes].fondo, color: tono.tinta }}>
             {/* El color nuevo se abre en círculo desde el lado del botón que se tocó. */}
             <span key={color} aria-hidden="true" className={css.pinta} style={{ background: tono.fondo, "--x": `${10 + color * 20}%` } as CSSProperties} />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/img/tienda3d/nicho.webp" alt="" loading="lazy" className={css.vidriera} draggable={false} />
-            <p aria-hidden="true" className={css.gigante}>
+            <motion.div className={css.plano} style={{ x: fondoX, y: fondoY, scale: 1.08 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/img/tienda3d/nicho.webp" alt="" loading="lazy" className={css.vidriera} draggable={false} />
+            </motion.div>
+            <motion.p aria-hidden="true" className={css.gigante} style={{ x: letraX, y: letraY }}>
               {lineas.map((x, i) => (
                 <span key={i} style={{ fontSize: `${cuerpo}cqw` }}>
-                  {[...x].map((l, k) => <i key={`${k}${l}`} className={css.letra}>{l === " " ? "\u00a0" : l}</i>)}
+                  {[...x].map((l, k) => <i key={`${k}${l}`} className={css.letra} style={{ "--i": k } as CSSProperties}>{l === " " ? "\u00a0" : l}</i>)}
                 </span>
               ))}
-            </p>
+            </motion.p>
             <AnimatePresence initial={false} mode="popLayout" custom={giro}>
               <motion.div
                 key={p.id}
                 custom={giro}
                 className={css.prenda}
+                style={{ "--alto": p.alto } as CSSProperties}
                 drag="x"
                 dragConstraints={{ left: 0, right: 0 }}
                 dragElastic={0.6}
@@ -470,18 +426,17 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
                 onDragStart={() => { arrastro.current = true; }}
                 onDragEnd={(_, i) => Math.abs(i.offset.x) > 50 && pasar(i.offset.x < 0 ? 1 : -1)}
                 variants={{
-                  entra: (g: number) => ({ opacity: 0, x: 120 * g }),
-                  quieta: { opacity: 1, x: 0 },
-                  sale: (g: number) => ({ opacity: 0, x: -120 * g }),
+                  entra: (g: number) => ({ opacity: 0, x: 170 * g, rotate: 16 * g, scale: 0.7 }),
+                  quieta: { opacity: 1, x: 0, rotate: 0, scale: 1 },
+                  sale: (g: number) => ({ opacity: 0, x: -170 * g, rotate: -16 * g, scale: 0.7 }),
                 }}
                 initial="entra"
                 animate="quieta"
                 exit="sale"
-                transition={{ type: "spring", stiffness: 240, damping: 28 }}
+                transition={{ type: "spring", stiffness: 210, damping: 19 }}
                 onTap={() => !arrastro.current && abrir(p)}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img(p, true)} alt={p.nombre} draggable={false} loading="lazy" style={{ "--alto": p.alto } as CSSProperties} />
+                <motion.img src={img(p, true)} alt={p.nombre} draggable={false} loading="lazy" className={css.flota} style={{ x: prendaX, y: prendaY, rotateY: prendaG, rotateX: prendaV, transformPerspective: 700 }} />
               </motion.div>
             </AnimatePresence>
           </div>
@@ -514,35 +469,17 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
       </section>
 
       {/* 3. La compra */}
-      <section id="compra" className={css.doble}>
-        <div>
-          <h2 className={css.titulo}>Tu cliente compra sin esperar respuesta</h2>
-          <p className={css.texto}>Todo lo que hoy te pregunta por mensaje ya está en la página del producto.</p>
-          <ol className={css.lista}>
-            <li><b>Elige producto y talle</b>Ve fotos, precio y qué talles quedan. El agotado no se puede comprar.</li>
-            <li><b>Dice cómo lo recibe</b>Envío a domicilio o retiro en el local, con las opciones que vos ofrezcas.</li>
-            <li><b>Paga</b>Con Mercado Pago, tarjeta o transferencia bancaria.</li>
-          </ol>
+      <section id="compra" className={css.compraEscena}>
+        <EscenaCompra
+          titulo={<h2 className={css.titulo}>Tu cliente compra sin esperar respuesta</h2>}
+          venta={{ nombre: p.nombre, precio: pesos(p.precio), talles: p.talles, foto: img(p, true), alto: p.alto }}
+          tienda={tienda}
+          tono={tono}
+        />
+        <div className={css.prueba}>
           <button type="button" onClick={verFinal} className={`${BOTON} ${css.negro}`}>Hacer una compra de prueba <ArrowRight className="h-4 w-4" /></button>
           <p className={css.nota}>Es una muestra: no se cobra nada.</p>
         </div>
-        <Telefono etiqueta={`La página de ${p.nombre} en la tienda de muestra`}>
-          <div className={css.producto}>
-            <p className={css.marca}>{tienda}</p>
-            <div className={css.foto} style={{ background: tono.fondo }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/img/tienda3d/nicho.webp" alt="" loading="lazy" className={css.vidriera} />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img(p, true)} alt="" loading="lazy" style={{ "--alto": p.alto } as CSSProperties} />
-            </div>
-            <div className={css.detalle}>
-              <p><b>{p.nombre}</b><b>{pesos(p.precio)}</b></p>
-              {p.talles.length > 0 && <div>{p.talles.map((x, i) => <i key={x} data-e={i === 1 ? "si" : i === p.talles.length - 1 ? "no" : undefined}>{x}</i>)}</div>}
-              <small>Envío a todo el país o retiro en el local</small>
-              <span style={{ background: tono.fondo, color: tono.tinta }}>Agregar al carrito</span>
-            </div>
-          </div>
-        </Telefono>
       </section>
 
       {/* 4. El pedido */}
@@ -551,9 +488,10 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
           <h2 className={css.titulo}>{compro ? "Este es el pedido que acabás de hacer" : "A vos te llega el pedido completo"}</h2>
           <p className={css.texto}>Entra en tu panel con todos los datos, sin tener que juntarlos en un chat. Lo abrís desde el celular o la computadora.</p>
         </div>
-        <div className={css.vista}>
-        <Telefono>
-          <div className={css.panel}>
+        <div ref={panelRef} className={css.vista} data-llego={llego || undefined}>
+        <Telefono lado={-1}>
+          <p key={`aviso${golpe}`} aria-hidden="true" className={css.notifica}><ShoppingBag /><span><b>Pedido nuevo</b>{pesos(cobrado)} por Mercado Pago</span></p>
+          <div key={golpe} className={css.panel}>
             <header><b>{tienda}</b><span>Panel</span></header>
             <nav aria-label="Partes del panel">
               {PANEL.map((x) => <button key={x} type="button" aria-pressed={panel === x} onClick={() => setPanel(x)}>{x}</button>)}
@@ -566,11 +504,11 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
               <p><b>{pedido[0].prenda.nombre}{pedido.length > 1 ? ` y ${pedido.length - 1} más` : ""}</b>{pedido[0].talle ? `Talle ${pedido[0].talle}` : "Talle único"}<strong>{pesos(cobrado)}</strong></p>
             </div>
             <dl>
-              <div><dt>Cliente</dt><dd>Carolina, de ejemplo</dd></div>
-              <div><dt>Teléfono</dt><dd>099 000 000</dd></div>
-              <div><dt>Pago</dt><dd>Mercado Pago</dd></div>
-              <div><dt>Entrega</dt><dd>Envío a Paysandú</dd></div>
-              <div><dt>Dirección</dt><dd>18 de Julio 1234</dd></div>
+              <div style={{ "--i": 0 } as CSSProperties}><dt>Cliente</dt><dd>Carolina, de ejemplo</dd></div>
+              <div style={{ "--i": 1 } as CSSProperties}><dt>Teléfono</dt><dd>099 000 000</dd></div>
+              <div style={{ "--i": 2 } as CSSProperties}><dt>Pago</dt><dd>Mercado Pago</dd></div>
+              <div style={{ "--i": 3 } as CSSProperties}><dt>Entrega</dt><dd>Envío a Paysandú</dd></div>
+              <div style={{ "--i": 4 } as CSSProperties}><dt>Dirección</dt><dd>18 de Julio 1234</dd></div>
             </dl>
             <button type="button" onClick={() => { setEnviado(!enviado); navigator.vibrate?.(10); }} data-listo={enviado || undefined}>{enviado ? <><Check /> Enviado</> : "Marcar como enviado"}</button>
             </>}
@@ -623,13 +561,8 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
 
       {/* 6. Precio */}
       <section id="precio" className={css.cierre}>
-        <div className={css.fachada}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/img/tienda3d/noche-${tono.local}.webp`} width={1080} height={1180} loading="lazy" alt={`Un local de noche, con la calle vacía y las luces prendidas, con el cartel ${tienda}`} />
-          <p aria-hidden="true" className={css.cartel} style={{ fontSize: `${Math.min(lineas.length > 1 ? 4.2 : 6.4, 80 / Math.max(...lineas.map((x) => x.length)))}cqw` }}>{lineas.map((x) => <span key={x}>{x}</span>)}</p>
-        </div>
+        <EscenaLocal local={tono.local} tienda={tienda} lineas={lineas} />
         <div id="valor" className={css.oferta}>
-          <h2 className={css.titulo}>La calle está cerrada. Tu tienda, abierta.</h2>
           <p className={css.precio}><b>$12.000</b> más $1.000 por año</p>
           <p className={css.texto}>Precio de lanzamiento para los primeros 10 clientes. Quedan {CUPOS}. Se paga un adelanto para arrancar y el resto contra entrega. Los $1.000 anuales cubren hosting, dominio y mantenimiento de cosas chicas. Lo que exceda este alcance se cotiza aparte, antes de empezar.</p>
           <a href={wa} target="_blank" rel="noopener" className={`${BOTON} ${css.naranja}`}>{quiero} <ArrowRight className="h-4 w-4" /></a>
