@@ -5,7 +5,7 @@ import { consulta, consultaCajas, entender, entenderCajas, MODELO, precioDe, tal
 import { cambiar, editarEmbudo, usuario } from "./prospectos.js";
 import { anotarUso, leerPerfil, paraElPanel, sumarPerfil, vigente } from "./traer.js";
 import { fotoDeMuestra, muestra } from "./muestras.js";
-import { avisoDeInstagram, estadoDelBot, prender, renovarClave, responder } from "./bot.js";
+import { avisoDeInstagram, conectar, estadoDelBot, prender, responder } from "./bot.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
 /* Rutas:
@@ -103,6 +103,9 @@ async function api(req, env, url) {
 
   if (ruta === "bot" && req.method === "GET") return datos(await estadoDelBot(env));
   if (ruta === "bot" && req.method === "POST") return datos(await prender(env, (await req.json().catch(() => null))?.activo));
+  if (ruta === "bot/conectar" && req.method === "POST") {
+    try { return datos(await conectar(env)); } catch (e) { if (!e.status) throw e; return datos({ error: e.message }, e.status); }
+  }
   if (ruta === "responder" && req.method === "POST") {
     const x = await req.json().catch(() => null);
     try { await responder(env, usuario(x?.cuenta), x?.texto); return datos({ ok: true }); }
@@ -322,7 +325,6 @@ const servicio = {
   /** Todos los días: borra las demos vencidas hace más de 30 días y las fotos que quedaron sin demo. */
   async scheduled(_evento, entorno) {
     const env = { ...entorno, R2: firme(entorno.R2) };
-    await renovarClave(env).catch((e) => console.error("clave de Instagram", e.message));
     const usadas = new Set();
     for (const d of await todas(env)) {
       if (paraBorrar(d)) await borrarDemo(env, d.slug, d.id);

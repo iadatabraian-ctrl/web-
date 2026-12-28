@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
 import servicio from "../src/index.js";
-import { alEscribirVos, alRecibir, armarTexto, cifrar, clasificar, descifrar, elegir, firmaValida } from "../src/bot.js";
+import { alEscribirVos, alRecibir, armarTexto, clasificar, elegir, firmaValida } from "../src/bot.js";
 import { entenderIntencion } from "../src/cierre.js";
 
 test("bot: solo un sí o un no sin dudas", () => {
@@ -25,8 +25,7 @@ test("bot: una sola vez por chat y nunca sobre una persona, una demo o un rubro 
   assert.equal(va(ficha(), "Gracias por comunicarte").p.estado, "Contactado");
   assert.equal(va(ficha(), "no gracias").p.estado, "Descartado");
 });
-test("bot: la clave guardada no se lee sin el secreto, y una firma ajena no pasa", async () => {
-  const c = await cifrar("clave", "s"); assert.equal(c.includes("clave"), false); assert.equal(await descifrar(c, "s"), "clave"); await assert.rejects(descifrar(c, "otro"));
+test("bot: una firma ajena no pasa", async () => {
   const b = new TextEncoder().encode("{}"), f = `sha256=${createHmac("sha256", "s").update("{}").digest("hex")}`;
   assert.equal(await firmaValida(b, f, "s"), true); assert.equal(await firmaValida(b, f, "x"), false); assert.equal(await firmaValida(b, f, ""), false); assert.equal(await firmaValida(b, "", "s"), false);
 });
@@ -38,9 +37,9 @@ test("bot: recorrido completo por /ig, con aviso repetido, eco, envío manual y 
   const poner = (k, v) => M.set(k, { b: JSON.stringify(v), e: String(++n) }), ver = (c = "tienda.uy") => JSON.parse(M.get("crm/prospectos.json").b)[c];
   poner("crm/prospectos.json", { "tienda.uy": ficha(), "otra.uy": ficha({ cuenta: "otra.uy" }) });
   poner("crm/embudo.json", { bot: [{ m: "Mirá: (link del ejemplo) [rubro]" }, { m: "¡Gracias!" }] });
-  poner("crm/bot.json", { activo: true });
+  poner("crm/bot.json", { activo: true, ig: { id: "99999", de: createHash("sha256").update("tk").digest("hex").slice(0, 16) } });
   const salio = []; let falla = false; const quien = { 11111: "tienda.uy", 22222: "otra.uy", 33333: "desconocida" };
-  t.mock.method(globalThis, "fetch", async (u, op) => { u = String(u); assert.equal(op.headers.Authorization, "Bearer tk"); if (u.includes("/me/messages")) { if (falla) return Response.json({ error: { code: 10 } }, { status: 400 }); salio.push(JSON.parse(op.body)); return Response.json({ message_id: "m" }); } return Response.json({ username: quien[u.match(/v24\.0\/(\d+)/)[1]] }); });
+  t.mock.method(globalThis, "fetch", async (u, op) => { u = String(u); assert.equal(op.headers.Authorization, "Bearer tk"); if (u.endsWith("/v27.0/99999/messages")) { if (falla) return Response.json({ error: { code: 10 } }, { status: 400 }); salio.push(JSON.parse(op.body)); return Response.json({ message_id: "m" }); } return Response.json({ username: quien[u.match(/v27\.0\/(\d+)/)[1]] }); });
   t.mock.method(console, "error", () => {});
   const aviso = (msg, firma) => { const b = JSON.stringify({ entry: [{ messaging: [msg] }] }); return servicio.fetch(new Request("https://demos.deployuy.com/ig", { method: "POST", body: b, headers: { "X-Hub-Signature-256": firma ?? `sha256=${createHmac("sha256", "sec").update(b).digest("hex")}` } }), env).then((r) => r.status); };
   const entra = (id, mid, text) => ({ sender: { id }, recipient: { id: "99999" }, timestamp: Date.now(), message: { mid, text } });
@@ -94,7 +93,7 @@ test("cierre por /ig: pregunta a la IA, manda el texto aprobado y respeta el cor
   const poner = (k, v) => M.set(k, { b: JSON.stringify(v), e: String(++n) }), ver = () => JSON.parse(M.get("crm/prospectos.json").b)["tienda.uy"];
   const R2 = { get: async (k) => { const o = M.get(k); return o ? { etag: o.e, json: async () => JSON.parse(o.b) } : null; }, put: async (k, b, op = {}) => { if (op.onlyIf && M.get(k)?.e !== op.onlyIf.etagMatches) return null; M.set(k, { b, e: String(++n) }); return {}; }, head: async () => null, list: async () => ({ objects: [] }), delete: async () => {} };
   const env = { R2, ACTIVOS: "https://x", IG_TOKEN: "tk", IG_APP_SECRET: "sec", IG_VERIFY: "ver", AI: { run: async () => { consultas++; if (dice === "falla") throw new Error("x"); return { response: `{"intencion":"${dice}"}` }; } } };
-  poner("crm/prospectos.json", { "tienda.uy": ficha({ igsid: "11111" }) }); poner("crm/bot.json", { activo: true });
+  poner("crm/prospectos.json", { "tienda.uy": ficha({ igsid: "11111" }) }); poner("crm/bot.json", { activo: true, ig: { id: "99999", de: createHash("sha256").update("tk").digest("hex").slice(0, 16) } });
   poner("crm/embudo.json", { bot: [{ m: "ej" }], pasos: [{ m: "a" }, { m: "b" }, { m: "Incluye [algo]" }, { m: "d" }, { m: "Sale tanto" }, { m: "Demora tanto" }], objeciones: [{ m: "caro" }, { m: "pensar" }] });
   const salio = []; t.mock.method(console, "error", () => {});
   t.mock.method(globalThis, "fetch", async (u, op) => { salio.push(JSON.parse(op.body).message.text); return Response.json({}); });
@@ -113,4 +112,21 @@ test("muestras: existen para cada rubro, no vencen, sus fotos están publicadas 
   const env = { ACTIVOS: "https://x/demo-app", R2: { get: async () => null, head: async () => null, put: async () => ({}), list: async () => ({ objects: [] }), delete: async () => {} } };
   const r = await servicio.fetch(new Request("https://demos.deployuy.com/d/casa-nacar"), env); assert.equal(r.status, 200); assert.match(await r.text(), /Tienda de ejemplo/);
   const f = await servicio.fetch(new Request(`https://demos.deployuy.com/f/${MUESTRAS["casa-nacar"].portada}`), env); assert.equal(f.headers.get("Location"), "https://x/demo-app/portadas/joyas-1.webp");
+});
+
+test("bot: se conecta desde el panel solo con la cuenta propia, queda apagado y una clave nueva obliga a conectar de nuevo", async (t) => {
+  const M = new Map(); let cuentas = [{ id: "1", username: "ajena" }], ok = true; const pedidos = [];
+  const R2 = { get: async (k) => (M.has(k) ? { etag: "e", json: async () => JSON.parse(M.get(k)) } : null), put: async (k, b) => { M.set(k, b); return {}; } };
+  const env = { R2, ACTIVOS: "https://x", IG_TOKEN: "tk", IG_APP_SECRET: "sec", IG_VERIFY: "ver", DEV_SIN_LOGIN: "1" };
+  t.mock.method(console, "error", () => {});
+  t.mock.method(globalThis, "fetch", async (u, op) => { pedidos.push(`${op.method ?? "GET"} ${u}`); return String(u).includes("subscribed_apps") ? (ok ? Response.json({ success: true }) : Response.json({ error: { code: 100 } }, { status: 400 })) : Response.json({ data: cuentas }); });
+  const va = (ruta, method = "GET", e = env) => servicio.fetch(new Request(`http://localhost/panel/api/${ruta}`, { method, headers: { "X-Panel": "1", Origin: "http://localhost" } }), e).then(async (r) => [r.status, await r.json()]);
+  assert.equal((await va("bot", "GET", { ...env, IG_TOKEN: "", IG_APP_SECRET: "", IG_VERIFY: "" }))[1].faltan, null);
+  assert.deepEqual((await va("bot", "GET", { ...env, IG_VERIFY: "" }))[1].faltan, ["IG_VERIFY"]);
+  assert.equal((await va("bot"))[1].conectado, false);
+  assert.equal((await va("bot/conectar", "POST"))[0], 502); assert.equal((await va("bot"))[1].conectado, false);
+  cuentas = [{ id: "178", username: "deploy.uy" }]; ok = false; assert.match((await va("bot/conectar", "POST"))[1].error, /messages/); assert.equal((await va("bot"))[1].conectado, false);
+  ok = true; const [st, b] = await va("bot/conectar", "POST"); assert.equal(st, 200); assert.equal(b.conectado, true); assert.equal(b.activo, false);
+  assert.equal(pedidos.at(-1), "POST https://graph.facebook.com/v27.0/178/subscribed_apps?subscribed_fields=messages"); assert.equal(JSON.stringify([...M]).includes("tk"), false);
+  assert.equal((await va("bot", "GET", { ...env, IG_TOKEN: "otra" }))[1].conectado, false);
 });

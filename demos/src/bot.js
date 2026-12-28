@@ -1,10 +1,10 @@
-/* Respuestas de Instagram por la vía oficial (API de Instagram con inicio de sesión de Instagram).
+/* Respuestas de Instagram por la vía oficial (API de Instagram con Unified Login).
    El bot solo manda mensajes aprobados del embudo, cada uno una vez por chat y hasta TOPE_CHAT. Lo que no entiende queda en el panel, y si escribís vos se calla.
-   Secretos en Cloudflare: IG_TOKEN, IG_APP_SECRET, IG_VERIFY. Estado en R2 privado: crm/bot.json y crm/ig-token.json (cifrado). */
+   Secretos en Cloudflare: IG_TOKEN, IG_APP_SECRET, IG_VERIFY. IG_APP_SECRET es la clave secreta de la app de Meta (Configuración > Básica). Estado en R2 privado: crm/bot.json. */
 import { preguntar, RESPUESTAS } from "./cierre.js";
 import { cambiar } from "./prospectos.js";
 
-const API = "https://graph.instagram.com/v24.0", SITIO = "https://deployuy.com/demo";
+const API = "https://graph.facebook.com/v27.0", CUENTA = "deploy.uy", SITIO = "https://deployuy.com/demo";
 /** Instagram deja contestar hasta 24 h después del último mensaje de la otra persona. Se corta un poco antes. */
 export const VENTANA = 23.5 * 3600000;
 /** Tienda de muestra por rubro. Sin muestra, contesta una persona. */
@@ -84,7 +84,7 @@ const incompleto = (t) => !t || /\(link |\[[^\]]+\]/.test(t) || new TextEncoder(
 const esAprobado = (p, texto, embudo) => { const s = plano(texto); return !!embudo && Object.values(embudo).flat().some((x) => plano(armarTexto(p, x.m)) === s); };
 export const puedeResponder = (p, ahora = Date.now()) => !!p?.igsid && ahora - (p.entro ?? 0) < VENTANA;
 
-/* ---- Firma y clave ---- */
+/* ---- Firma ---- */
 const bytes = (s) => new TextEncoder().encode(s), aHex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 export async function firmaValida(cuerpo, firma, secreto) {
   const m = /^sha256=([a-f0-9]{64})$/.exec(firma ?? "");
@@ -93,20 +93,11 @@ export async function firmaValida(cuerpo, firma, secreto) {
   return crypto.subtle.verify("HMAC", k, Uint8Array.from(m[1].match(/../g), (x) => parseInt(x, 16)), cuerpo);
 }
 const huella = async (s) => aHex(await crypto.subtle.digest("SHA-256", bytes(s))).slice(0, 16);
-const candado = async (secreto) => crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", bytes(`ig-token:${secreto}`)), "AES-GCM", false, ["encrypt", "decrypt"]);
-export async function cifrar(texto, secreto) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  return `${aHex(iv)}.${aHex(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await candado(secreto), bytes(texto)))}`;
-}
-export async function descifrar(v, secreto) {
-  const [iv, d] = v.split(".").map((h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16)));
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await candado(secreto), d));
-}
 
 /* ---- Instagram ---- */
 const JSON_ = { httpMetadata: { contentType: "application/json" } };
-const FICHAS = "crm/prospectos.json", BOT = "crm/bot.json", CLAVE = "crm/ig-token.json", EMBUDO = "crm/embudo.json", USO_IA = "crm/uso-bot.json";
-export const conectado = (env) => !!(env.IG_TOKEN && env.IG_APP_SECRET && env.IG_VERIFY);
+const FICHAS = "crm/prospectos.json", BOT = "crm/bot.json", EMBUDO = "crm/embudo.json", USO_IA = "crm/uso-bot.json";
+const SECRETOS = ["IG_TOKEN", "IG_APP_SECRET", "IG_VERIFY"], conClaves = (env) => SECRETOS.every((x) => env[x]);
 const leerR2 = async (env, k) => (await env.R2.get(k))?.json() ?? null;
 /** Cambia un archivo sin pisar otro guardado: si alguien escribió en el medio, se vuelve a leer y se repite. */
 async function cambiarArchivo(env, k, f) {
@@ -120,38 +111,43 @@ async function cambiarArchivo(env, k, f) {
 /** Tope diario propio: lejos de la cuota gratis de la IA. Pasado el tope, contestás vos. */
 const cupoIA = async (env) => { if (!env.AI) return false; const dia = new Date().toISOString().slice(0, 10); return !!(await cambiarArchivo(env, USO_IA, (u) => (u.dia === dia && u.n >= TOPE_IA ? null : { nuevo: { dia, n: u.dia === dia ? u.n + 1 : 1 } }))); };
 const cambiarBot = (env, x) => cambiarArchivo(env, BOT, (b) => ({ nuevo: { ...b, ...x } }));
-export const estadoDelBot = async (env) => { const b = (await leerR2(env, BOT)) ?? {}; return { ejemplos: EJEMPLOS, conectado: conectado(env), activo: !!b.activo, error: b.error ?? "", ultimo: b.ultimo ?? 0 }; };
+/** La cuenta conectada vale solo para la clave con la que se conectó: si se carga otra, hay que conectar de nuevo. */
+const cuentaIG = async (env, b) => (conClaves(env) && b?.ig?.de === (await huella(env.IG_TOKEN)) ? b.ig.id : "");
+export const estadoDelBot = async (env) => {
+  const b = (await leerR2(env, BOT)) ?? {}, faltan = SECRETOS.filter((x) => !env[x]);
+  return { ejemplos: EJEMPLOS, conectado: !!(await cuentaIG(env, b)), faltan: faltan.length < SECRETOS.length ? faltan : null, activo: !!b.activo, error: b.error ?? "", ultimo: b.ultimo ?? 0 };
+};
 export const prender = async (env, activo) => { await cambiarBot(env, { activo: activo === true }); return estadoDelBot(env); };
 
-/** La clave dura 60 días. La renovada se guarda cifrada; si se carga una nueva en Cloudflare, manda esa. */
-async function claveIG(env) {
-  const g = await leerR2(env, CLAVE);
-  if (g && g.de === (await huella(env.IG_TOKEN))) return descifrar(g.t, env.IG_APP_SECRET).catch(() => env.IG_TOKEN);
-  return env.IG_TOKEN;
-}
-export async function renovarClave(env, ahora = Date.now()) {
-  if (!conectado(env)) return;
-  const de = await huella(env.IG_TOKEN), g = await leerR2(env, CLAVE);
-  if (g?.de === de && ahora - g.cuando < 7 * 86400000) return;
-  const r = await fetch(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(await claveIG(env))}`, { signal: AbortSignal.timeout(15000) }).catch(() => null);
-  const x = r?.ok ? await r.json().catch(() => null) : null;
-  // Una clave de menos de 24 horas todavía no se puede renovar: no es una falla si nunca se renovó.
-  if (!x?.access_token) { if (g?.de === de && ahora - g.cuando > 20 * 86400000) await cambiarBot(env, { error: "La conexión con Instagram está por vencer. Hay que cargar una clave nueva." }); return; }
-  await env.R2.put(CLAVE, JSON.stringify({ de, cuando: ahora, t: await cifrar(x.access_token, env.IG_APP_SECRET) }), JSON_);
-}
 async function instagram(env, ruta, op = {}) {
-  const r = await fetch(`${API}/${ruta}`, { ...op, headers: { Authorization: `Bearer ${await claveIG(env)}`, ...(op.body && { "Content-Type": "application/json" }) }, signal: AbortSignal.timeout(12000) });
+  const r = await fetch(`${API}/${ruta}`, { ...op, headers: { Authorization: `Bearer ${env.IG_TOKEN}`, ...(op.body && { "Content-Type": "application/json" }) }, signal: AbortSignal.timeout(12000) });
   const x = await r.json().catch(() => ({}));
   if (r.ok) return x;
-  if (r.status === 401 || x.error?.code === 190) await cambiarBot(env, { error: "Instagram se desconectó. Hay que cargar una clave nueva." });
-  throw new Error(`Instagram ${r.status} ${x.error?.code ?? ""}`);
+  if (r.status === 401 || x.error?.code === 190) await cambiarBot(env, { error: "Instagram se desconectó. Hay que cargar un IG_TOKEN nuevo en Cloudflare." });
+  throw Object.assign(new Error(`Instagram ${r.status} ${x.error?.code ?? ""}`), { codigo: x.error?.code });
 }
-const enviar = (env, igsid, texto) => instagram(env, "me/messages", { method: "POST", body: JSON.stringify({ recipient: { id: igsid }, message: { text: texto } }) });
+const enviar = async (env, igsid, texto) => {
+  const id = await cuentaIG(env, await leerR2(env, BOT)); if (!id) throw new Error("Instagram sin conectar");
+  return instagram(env, `${id}/messages`, { method: "POST", body: JSON.stringify({ recipient: { id: igsid }, message: { text: texto } }) });
+};
+/** Se hace una vez, desde el panel: busca la cuenta de DeployUY con la clave cargada y pide que Meta avise de sus mensajes. */
+export async function conectar(env) {
+  const falla = (m, status = 502) => Object.assign(new Error(m), { status });
+  if (!conClaves(env)) throw falla("Faltan claves en Cloudflare.", 503);
+  let id;
+  try { id = (await instagram(env, "me/assigned_instagram_accounts?fields=id,username")).data?.find((x) => x.username === CUENTA)?.id; }
+  catch (e) { console.error("conectar", e.message); throw falla(e.codigo === 190 ? "Meta no reconoce IG_TOKEN. Generá uno nuevo y cargalo otra vez." : `Meta no dejó ver la cuenta (error ${e.codigo ?? "de conexión"}).`); }
+  if (!id) throw falla(`La clave no tiene acceso a @${CUENTA}. Generala eligiendo esa cuenta.`);
+  try { if ((await instagram(env, `${id}/subscribed_apps?subscribed_fields=messages`, { method: "POST" })).success !== true) throw new Error("sin confirmar"); }
+  catch (e) { console.error("conectar", e.message); throw falla(`Falta activar "messages" en los webhooks de Meta (error ${e.codigo ?? "sin confirmar"}).`); }
+  await cambiarBot(env, { ig: { id, de: await huella(env.IG_TOKEN) }, activo: false, error: "" });
+  return estadoDelBot(env);
+}
 
 /** Envío con un toque desde el panel. El texto se anota antes, para reconocer después su propio eco. */
 export async function responder(env, cuenta, texto) {
   const falla = (m, status) => Object.assign(new Error(m), { status }), t = String(texto ?? "").trim();
-  if (!conectado(env)) throw falla("Instagram no está conectado.", 503);
+  if (!(await cuentaIG(env, await leerR2(env, BOT)))) throw falla("Instagram no está conectado.", 503);
   if (!t || bytes(t).length > 1000) throw falla("El mensaje está vacío o es demasiado largo para enviarlo desde acá.", 400);
   const embudo = await leerR2(env, EMBUDO), r = await cambiarArchivo(env, FICHAS, (todos) => { const p = Object.hasOwn(todos, cuenta) ? todos[cuenta] : null; return puedeResponder(p) ? { nuevo: { ...todos, [cuenta]: { ...p, envie: t, pide: "", charla: sumar(p, "vos", t, Date.now()), ...(!esAprobado(p, t, embudo) && { humano: true }) } }, igsid: p.igsid } : null; });
   if (!r) throw falla("Pasaron más de 24 horas desde su último mensaje. Copialo y enviálo desde Instagram.", 409);
@@ -198,7 +194,7 @@ async function procesar(env, m) {
 /** Dirección pública a la que avisa Instagram. Sin la firma de Meta no se lee nada. */
 export async function avisoDeInstagram(req, env, url) {
   const no = () => new Response(null, { status: 403 });
-  if (!conectado(env)) return new Response(null, { status: 404 });
+  if (!conClaves(env)) return new Response(null, { status: 404 });
   if (req.method === "GET") {
     const q = url.searchParams, reto = q.get("hub.challenge") ?? "";
     return q.get("hub.mode") === "subscribe" && (await huella(q.get("hub.verify_token") ?? "")) === (await huella(env.IG_VERIFY)) && /^[\w-]{1,200}$/.test(reto) ? new Response(reto, { headers: { "Content-Type": "text/plain" } }) : no();

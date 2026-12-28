@@ -919,7 +919,11 @@ async function hoy(sentido) {
   };
   const llave = el("div", { className: "llave", hidden: true });
   const pintarLlave = () => {
-    llave.hidden = !bot?.conectado; if (llave.hidden) return;
+    llave.hidden = !bot?.conectado && !bot?.faltan; if (llave.hidden) return;
+    if (!bot.conectado) {
+      const listo = !bot.faltan.length, b = boton("Conectar", async () => { b.disabled = true; try { bot = await api("bot/conectar", { method: "POST" }); avisar("Instagram conectado. Las respuestas siguen apagadas"); } catch (e) { avisar(e.message, true); } b.disabled = false; pintarLlave(); }, "b1");
+      return llave.replaceChildren(...[el("div", {}, el("b", { textContent: "Conectar Instagram" }), el("small", { textContent: listo ? "Las tres claves están cargadas" : `Falta cargar ${bot.faltan.join(" y ")}` })), listo && b].filter(Boolean));
+    }
     llave.replaceChildren(el("div", {}, el("b", { textContent: "Respuestas automáticas" }), el("small", { textContent: bot.error || (bot.activo ? "Contesta y te avisa cuando quieren arrancar" : "Apagadas: contestás vos") })),
       el("button", { type: "button", className: "interruptor", attr: { role: "switch", "aria-checked": String(!!bot.activo), "aria-label": "Respuestas automáticas" }, on: { click: async (e) => { const b = e.currentTarget; b.disabled = true; try { bot = await api("bot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ activo: !bot.activo }) }); navigator.vibrate?.(12); } catch (err) { avisar(err.message, true); } pintarLlave(); } } }));
     llave.classList.toggle("falla", !!bot.error);
