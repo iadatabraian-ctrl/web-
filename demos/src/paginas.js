@@ -90,7 +90,7 @@ const cifra = (n) => pesos(n).replace("$", "<small>$</small>");
 /** Panel de ejemplo que vería el dueño. Los pedidos y los cambios viven solo en el teléfono de quien prueba. */
 export function gestionHtml(d, o, v) {
   const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, productos: d.productos };
-  return `${cabeza(o, v, { titulo: `Panel de ${d.nombre} | Demostración`, css: "tienda.css?v=4", js: "gestion.js?v=4", color: PALETAS[d.paleta].f })}
+  return `${cabeza(o, v, { titulo: `Panel de ${d.nombre} | Demostración`, css: "tienda.css?v=9", js: "gestion.js?v=5", color: PALETAS[d.paleta].f })}
 <body class="gestion" style="${vars(d)}">
 <header class="g-barra"><a href="#" data-tienda class="marca">${logo(d, o)}<span>Panel de ${esc(d.nombre)}</span></a><a class="boton chico-b" data-tienda href="#">Ver tienda</a></header>
 <main class="g-main"><p class="g-nota">Panel de demostración: así recibirías los pedidos y manejarías precios y stock.</p>
