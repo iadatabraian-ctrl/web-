@@ -5,6 +5,7 @@ import { verificar } from "../src/access.js";
 import { cambiar, editarEmbudo, usuario, celular } from "../src/prospectos.js";
 import { esc, hacerSlug, json, limpiar, losQueRotan, paraBorrar, slugLibre, tintaSobre, vencida } from "../src/datos.js";
 import { tiendaHtml } from "../src/paginas.js";
+import { anotarUso, fotoDeInstagram, leerPerfil, nombreDe, paraElPanel, resumir, sumarPerfil, TOPE_TRAER, vigente } from "../src/traer.js";
 
 const id = "0123456789abcdef";
 const foto = (n) => `${id}/${String(n).padStart(12, "0")}.webp`;
@@ -155,4 +156,36 @@ test("otro día: guarda la fecha y un movimiento nuevo la borra", () => {
 
 test("celular: acepta formato uruguayo e internacional", () => {
   assert.deepEqual(["099 123 456", "+598 99 123 456", "hola", "123"].map(celular), ["59899123456", "59899123456", "", ""]);
+});
+
+test("traer: queda solo lo que usa la demo y nunca una dirección ajena", () => {
+  const cdn = (n) => `https://scontent-x.cdninstagram.com/${n}.jpg`;
+  assert.equal(fotoDeInstagram("https://cdninstagram.com.malo.uy/a.jpg"), "");
+  assert.equal(fotoDeInstagram("http://169.254.169.254/"), "");
+  const r = resumir({ username: "tienda.uy", fullName: "𝐋𝐚 𝐍𝐮𝐞𝐯𝐚 | Plata 925", profilePicUrlHD: cdn("logo"), latestPosts: [
+    { type: "Sidecar", caption: "Remera $990\nTalles S al L", displayUrl: cdn(1), childPosts: [{ type: "Image", displayUrl: cdn(1) }, { type: "Video", displayUrl: cdn(2) }, { type: "Image", displayUrl: "https://malo.uy/3.jpg" }] },
+    { type: "Video", displayUrl: cdn(4) }, { type: "Image", caption: "Nuevo", displayUrl: cdn(5), childPosts: [] }] });
+  assert.equal(r.nombre, "La Nueva");
+  assert.deepEqual(r.fotos.map((f) => [f.u, f.grupo, f.precio, f.talles]), [[cdn(1), 0, 990, "S, M, L"], [cdn(5), 2, 0, ""]]);
+  assert.equal(JSON.stringify(paraElPanel("tienda.uy", r)).includes("https:"), false);
+  assert.equal(nombreDe("🅓🅔🅔", "dee_dee.uy"), "Dee Dee");
+});
+test("traer: tope diario, y la misma tienda no se paga dos veces", () => {
+  const hoy = Date.UTC(2027, 0, 5, 12);
+  let g = null;
+  for (let i = 0; i < TOPE_TRAER; i++) g = anotarUso(g, hoy);
+  assert.equal(anotarUso(g, hoy), null);
+  assert.equal(anotarUso(g, hoy + 86400000).n, 1);
+  g = sumarPerfil(g, "a", { cuando: hoy }, hoy);
+  assert.ok(vigente(g, "a", hoy + 3600000));
+  assert.equal(vigente(g, "a", hoy + 3 * 86400000), null);
+  assert.equal(vigente(g, "constructor", hoy), null);
+});
+test("traer: avisa sin crédito, cuenta privada o inexistente, y limita el gasto", async () => {
+  const con = (status, cuerpo) => async (u, op) => { assert.match(u, /maxTotalChargeUsd=0\.01/); assert.equal(u.includes("clave"), false); assert.equal(op.headers.Authorization, "Bearer clave"); return new Response(JSON.stringify(cuerpo), { status }); };
+  const status = (s, c) => leerPerfil("a", "clave", con(s, c)).then(() => 200, (e) => e.status);
+  assert.equal(await status(402, {}), 402);
+  assert.equal(await status(201, [{ error: "not_found" }]), 404);
+  assert.equal(await status(201, [{ private: true }]), 422);
+  assert.equal(await status(201, []), 404);
 });

@@ -19,6 +19,10 @@ Primera publicación: crear el bucket, crear la aplicación de Access para `demo
 3. `node herramientas/filtrar-tiendas.mjs perfiles.json --minimo 7000 --ya cuentas.json`, donde `cuentas.json` es la lista de usuarios que ya están en el panel.
 4. `--rubros` elige qué buscar (por defecto, ropa y carteras; `todos` incluye joyería, relojes, lentes y perfumería). Revisar a mano `pasan` y `casi`: el filtro no detecta una tienda online que la bio no muestra.
 
+### Fotos de una tienda para su demo
+
+«Nueva demo» pide el usuario de Instagram y trae nombre, logo y fotos de las últimas 12 publicaciones (`src/traer.js`, `apify/instagram-profile-scraper`, US$0,0026 por tienda, tope de 15 por día). Necesita el secreto `APIFY_TOKEN` en el Worker; sin él, el panel avisa y las fotos se suben a mano. Una tienda ya traída no se vuelve a cobrar por dos días.
+
 ### Locales sin Instagram ni Apify
 
 `herramientas/buscar-locales.py` lee Overture Maps, una base abierta de comercios, sin clave ni costo. Descarta los que ya tienen web, las cadenas, los que no tienen celular y los que ya están en el panel (`--ya`). No trae seguidores: se confirman en Instagram. La salida no se sube al repo.

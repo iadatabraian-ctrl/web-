@@ -350,9 +350,57 @@ function estadoDe(d) {
   if (f <= 3) return ["pronto", f === 1 ? "Vence mañana" : `Vence en ${f} días`];
   return n ? ["vista", n === 1 ? "Abierta 1 vez" : `Abierta ${n} veces`] : ["", "Sin abrir"];
 }
-async function empezar() {
+/** Empieza una demo. Con el usuario de la tienda trae su nombre, su logo y sus fotos; sin él, se cargan a mano. */
+async function empezar(p) {
   if (borrador() && !(await confirmar("¿Empezar de cero?", "Tenés una demo sin terminar. Si empezás otra, se pierde.", "Empezar"))) return;
-  F = vacia(); guardar(); ir(1);
+  const d = { cuenta: p?.cuenta ?? "" }, cuerpo = el("div", { className: "ficha-cuerpo" }), h = hoja("nueva traer", cuerpo);
+  const aMano = () => { F = { ...vacia(), nombre: p?.nombre ?? "", cuenta: p?.cuenta ?? "" }; guardar(); h.close(); ir(1); };
+  const buscar = async (e) => {
+    e?.preventDefault(); const b = $(".b1", cuerpo), campo_ = $("input", cuerpo); if (b.disabled) return;
+    b.disabled = campo_.disabled = true; b.textContent = "Trayendo las fotos…";
+    try { const r = await api("traer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }); if (h.open) elegirTraidas(h, cuerpo, r, p); }
+    catch (x) { avisar(x.message, true); b.disabled = campo_.disabled = false; b.textContent = "Traer sus fotos"; }
+  };
+  cuerpo.append(el("h2", { textContent: "Nueva demo" }), el("form", { className: "ficha-cuerpo", on: { submit: buscar } }, el("label", { className: "campo" }, el("span", { textContent: "Usuario o link de Instagram" }), el("input", { value: d.cuenta, autocomplete: "off", autocapitalize: "none", required: true, placeholder: "@tienda", enterKeyHint: "go", on: { input: (e) => { d.cuenta = e.target.value; } } }), el("small", { textContent: "Trae el nombre, el logo y las fotos de sus últimas 12 publicaciones. Tarda hasta un minuto." })), el("button", { type: "submit", className: "b1 grande", textContent: "Traer sus fotos" })), boton("Cargar todo a mano", aMano));
+}
+/** Las fotos que llegaron: se tocan las que van a la demo, en el orden en que se quieren ver. */
+function elegirTraidas(h, cuerpo, r, p) {
+  // Arranca con la primera foto de cada publicación, hasta 8.
+  const van = r.fotos.map((f, i) => i).filter((i) => r.fotos.findIndex((g) => g.grupo === r.fotos[i].grupo) === i).slice(0, 8), dir = (i) => `/panel/api/traida/${r.cuenta}/${i}`;
+  const usar = boton("", () => { h.close(); armarCon(r, van.map((i) => ({ ...r.fotos[i], dir: dir(i) })), p); }, "b1 grande");
+  const fotos = r.fotos.map((f, i) => el("button", { type: "button", on: { click: () => { const j = van.indexOf(i); if (j >= 0) van.splice(j, 1); else if (van.length < 24) van.push(i); else return avisar("Entran hasta 24.", true); pintar_(); } } }, el("img", { src: dir(i), alt: "", loading: "lazy", on: { error: (e) => { e.target.parentElement.hidden = true; const j = van.indexOf(i); if (j >= 0) { van.splice(j, 1); pintar_(); } } } }), el("b", {}), f.precio && el("small", { textContent: `$ ${f.precio.toLocaleString("es-UY")}` })));
+  const pintar_ = () => {
+    fotos.forEach((b, i) => { const j = van.indexOf(i); b.setAttribute("aria-pressed", String(j >= 0)); b.setAttribute("aria-label", `Foto ${i + 1}${j >= 0 ? `, elegida en el lugar ${j + 1}` : ""}`); $("b", b).textContent = j >= 0 ? j + 1 : ""; });
+    usar.disabled = van.length < 3; usar.textContent = van.length < 3 ? "Elegí al menos 3" : `Usar ${van.length} fotos`;
+  };
+  pintar_(); h.scrollTop = 0;
+  cuerpo.replaceChildren(el("h2", { textContent: "Elegí las fotos" }), el("p", { className: "ayuda", textContent: "Mejor una por producto, sin manos ni textos encima." }), el("div", { className: "traidas" }, ...fotos), el("div", { className: "al-pie" }, usar));
+}
+/** Arma el borrador y sube las fotos mientras se eligen los colores y la portada. */
+function armarCon(r, elegidas, p) {
+  const de = F = { ...vacia(), nombre: p?.nombre || r.nombre, cuenta: r.cuenta, rubro: { Joyería: "joyas", Relojería: "relojes", Relojes: "relojes", Carteras: "carteras", Calzado: "calzado" }[p?.rubro] ?? "mujer" };
+  subiendo += elegidas.length + (r.logo ? 1 : 0); guardar(); ir(1);
+  const bajar = async (dir) => { const x = await fetch(dir); if (!x.ok) throw new Error("no llegó"); return createImageBitmap(await x.blob()); };
+  // Si se empezó otra demo mientras tanto, lo que falta no se sube.
+  const una = async (f) => { try { if (F === de) await f(); return true; } catch { return false; } finally { subiendo--; if (F === de) { guardar(); alSubir(); } } };
+  (async () => {
+    if (r.logo) await una(async () => { const l = await subir(await achicar(await bajar(`/panel/api/traida/${r.cuenta}/logo`), null, 400, 400)); if (F === de && !F.logo) { F.logo = l; dispatchEvent(new Event("logo")); } });
+    let mal = 0;
+    for (const f of elegidas) {
+      const bien = await una(async () => {
+        const foto = await subir(await achicar(await bajar(f.dir), null));
+        if (F !== de) return;
+        const q = { foto, sinFondo: false, nombre: "", precio: f.precio ? String(f.precio) : "", talles: f.talles };
+        F.productos.push(q);
+        if (esProbador()) await quitarFondo(q).catch((e) => avisar(e.message, true));
+      });
+      if (!bien) mal++;
+    }
+    if (F !== de) return;
+    if (mal) avisar(mal === 1 ? "Una foto no llegó. Podés subirla a mano." : `${mal} fotos no llegaron. Podés subirlas a mano.`, true);
+    // El nombre sale de la foto. Si falla o se llega al tope, queda para «Completar lo que falta».
+    for (const q of [...F.productos]) { try { await nombrar(q); } catch { break; } if (F !== de) return; guardar(); alSubir(); }
+  })();
 }
 let filtro = "todas", memoria = null;
 async function lista(sentido) {
@@ -368,7 +416,7 @@ async function lista(sentido) {
   };
   mostrar(sentido, secciones("demos"), el("div", { className: "cabeza" }, el("h1", {}, "Demos"), cuenta),
     b && el("button", { type: "button", className: "seguir", on: { click: () => { F = b; ir(b.productos.length ? 3 : 1); } } }, b.portada ? el("img", { src: src(b.portada), alt: "" }) : el("i", { className: "muestra", style: `background:${PALETAS[b.paleta].p}` }), el("span", {}, el("small", { textContent: "Sin terminar" }), el("b", { textContent: b.nombre || "Sin nombre" })), icono("sigue")),
-    instalar, filtros, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva demo", empezar, "b1 grande")));
+    instalar, filtros, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva demo", () => empezar(), "b1 grande")));
   if (memoria) armar(); else cuerpo.replaceChildren(...[0, 1, 2].map(() => el("i", { className: "afiche hueso" })));
   try { memoria = await api("demos"); if (cuerpo.isConnected || document.startViewTransition) armar(); }
   catch (e) { if (!memoria) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
@@ -460,6 +508,7 @@ function tienda(sentido) {
   alFrenar(modelos, poner);
   const sigue = tecla("sigue", "Seguir con la portada", () => { if (F.nombre.trim().length < 2) { avisar("Falta el nombre de la tienda.", true); return nombre.focus(); } ir(2); }, "b1 grande al-final");
   verLogo(); pintar(); poner(esProbador() ? 1 : 0); alSubir = () => {};
+  addEventListener("logo", () => logo.isConnected && verLogo(), { once: true });
   v.append(cielo, el("div", { className: "velo" }), logo, nombre, comoSeLlama, paletas);
   marco(sentido, 1, F.slug ? "Editar tienda" : "La tienda", sigue, v, modelos,
     el("details", {}, el("summary", {}, "Más opciones", icono("sigue")), campo(F, "Datos de la tienda", "datos", { maxLength: 160 }, "Separados por coma. Poné solo lo que la tienda dice en su Instagram."), F.slug && el("p", { className: "ayuda", textContent: `El link no cambia: deployuy.com/demo/${F.slug}` })));
@@ -706,7 +755,9 @@ function productos(sentido) {
       decir("Guardando…");
       const og = await imagenLink();
       const r = await api("demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...F, og, datos: F.datos.split(","), productos: F.productos.map((p) => ({ ...p, zona: zonaDe(p), escena: enteras.includes(p) ? p.escena : "" })) }) });
-      const hecha = F, nueva = !F.slug; tirar(); salir(() => creada(r, hecha, nueva));
+      const hecha = F, nueva = !F.slug;
+      if (nueva && F.cuenta) await anotarDemo(F.cuenta, r.slug);
+      tirar(); salir(() => creada(r, hecha, nueva));
     } catch (e) { avisar(e.message, true); crear.disabled = false; decir(F.slug ? "Guardar cambios" : "Crear demo"); }
   }
   alSubir = () => { crear.disabled = subiendo > 0; decir(subiendo ? `Subiendo ${subiendo} ${subiendo === 1 ? "foto" : "fotos"}…` : F.slug ? "Guardar cambios" : "Crear demo"); ver(); };
@@ -897,7 +948,7 @@ function contestar(p, armar) {
   const cualDemo = () => {
     const s = el("select", { on: { change: async (e) => { try { p = await mandar({ cuenta: p.cuenta, demo: e.target.value }); pintar_(); } catch (err) { avisar(err.message, true); } } } }, el("option", { value: "", textContent: "Elegí su demo" }), ...(demos_ ?? []).map((d) => el("option", { value: d.slug, textContent: d.nombre })));
     if (!demos_) api("demos").then((d) => { demos_ = d; pintar_(); }).catch((e) => avisar(e.message, true));
-    return el("label", { className: "campo" }, el("span", { textContent: "Su demo" }), s, el("small", { textContent: "Si todavía no está hecha, creala en Demos y volvé." }));
+    return el("label", { className: "campo" }, el("span", { textContent: "Su demo" }), s, el("small", { textContent: "Si todavía no está hecha, armala ahora." }), boton("Armar su demo", () => { h.close(); empezar(p); }));
   };
   const h = hoja("prospecto", el("div", { className: "ficha-cuerpo" }, el("div", { className: "quien" }, inicial(p), el("div", {}, el("h2", { textContent: p.nombre || p.cuenta }), el("small", { textContent: p.estado }))), el("label", { className: "campo" }, el("span", { textContent: "¿Qué te dijo?" }), dijo), sale));
 }
@@ -940,6 +991,11 @@ async function mandar(cambio) {
   const p = await api("prospecto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cambio) });
   fichas = [...(fichas ?? []).filter((x) => x.cuenta !== p.cuenta), p];
   return p;
+}
+/** La demo recién hecha queda en la ficha de su tienda, y el mensaje sale con el link. Solo si la tienda ya está en la lista. */
+async function anotarDemo(cuenta, slug) {
+  try { fichas ??= await api("prospectos"); if (fichas.some((p) => p.cuenta === cuenta)) await mandar({ cuenta, demo: slug }); }
+  catch { avisar("La demo está hecha, pero no quedó en la ficha de la tienda. Elegila ahí a mano.", true); }
 }
 /* Embudo: muestra el mensaje que toca según el estado. Los textos vienen del servidor. */
 let embudo = null;
@@ -1003,7 +1059,7 @@ function ficha(p, armar) {
     catch (e) { avisar(e.message, true); pintarFicha(); }
   };
   const cuerpo = el("div", { className: "ficha-cuerpo" });
-  hoja("prospecto", cuerpo);
+  const h = hoja("prospecto", cuerpo);
   function pintarFicha() {
     const datos = [p.rubro, p.ciudad, p.seguidores && `${p.seguidores.toLocaleString("es-UY")} seguidores`].filter(Boolean).join(" · ");
     // Lo de todos los días son dos toques; el estado, que se cambia poco, va en una sola lista.
@@ -1021,7 +1077,7 @@ function ficha(p, armar) {
       el("label", { className: "campo" }, el("span", { textContent: "Nota" }), el("input", { value: p.nota ?? "", maxLength: 300, placeholder: "Qué dijo, qué le prometiste", enterKeyHint: "done", on: { change: (e) => guardarFicha({ nota: e.target.value }, "Nota guardada") } })),
       el("label", { className: "campo" }, el("span", { textContent: "WhatsApp" }), el("input", { type: "tel", value: p.wsp ?? "", placeholder: "099 123 456", enterKeyHint: "done", on: { change: (e) => guardarFicha({ wsp: e.target.value }, "WhatsApp guardado") } })),
       p.contacto ? el("p", { className: "ayuda", textContent: `Primer mensaje: ${dia(p.contacto)}. Último movimiento: ${dia(p.ultimo)}.` }) : null,
-      p.demo && el("a", { className: "b2", href: `${SITIO}/${p.demo}#yo`, target: "_blank" }, icono("panel"), "Ver su demo")].filter(Boolean));
+      p.demo ? el("a", { className: "b2", href: `${SITIO}/${p.demo}#yo`, target: "_blank" }, icono("panel"), "Ver su demo") : !cerrada(p) && p.estado !== "Por contactar" && tecla("panel", "Armar su demo", () => { h.close(); empezar(p); }, "b2")].filter(Boolean));
   }
   pintarFicha();
 }

@@ -3,6 +3,7 @@ import { hacerSlug, idValido, limpiar, nuevoVencimiento, paraBorrar, SITIO, slug
 import { cliente } from "./clientes.js";
 import { consulta, consultaCajas, entender, entenderCajas, MODELO, precioDe, tallesDe, TOPE } from "./leer.js";
 import { cambiar, editarEmbudo, usuario } from "./prospectos.js";
+import { anotarUso, leerPerfil, paraElPanel, sumarPerfil, vigente } from "./traer.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
 /* Rutas:
@@ -41,6 +42,7 @@ const demoKey = (slug) => `d/${slug}.json`;
 const CRM = "crm/prospectos.json";
 const CLIENTES = "crm/clientes.json";
 const USO = "crm/uso-nombres.json";
+const TRAIDAS = "crm/traer.json";
 
 async function listar(env, prefix, extra = {}) {
   const todo = [];
@@ -94,6 +96,47 @@ async function api(req, env, url) {
     const ok = await env.R2.put(CRM, JSON.stringify(todos), { httpMetadata: { contentType: "application/json" }, onlyIf: o ? { etagMatches: o.etag } : undefined });
     if (!ok) return datos({ error: "Se guardó otro cambio al mismo tiempo. Probá otra vez." }, 409);
     return datos(todos[cuenta]);
+  }
+
+  // Nombre, logo y últimas fotos públicas de una tienda, para no subirlas a mano.
+  if (ruta === "traer" && req.method === "POST") {
+    const cuenta = usuario((await req.json().catch(() => null))?.cuenta);
+    if (!cuenta) return datos({ error: "Ese usuario de Instagram no es válido." }, 400);
+    const g = await leer(env, TRAIDAS), ya = vigente(g, cuenta);
+    if (ya) return datos(paraElPanel(cuenta, ya));
+    if (!env.APIFY_TOKEN) return datos({ error: "Falta conectar Apify en Cloudflare. Mientras tanto, subí las fotos a mano." }, 503);
+    const uso = anotarUso(g), json = { httpMetadata: { contentType: "application/json" } };
+    if (!uso) return datos({ error: "Llegaste al tope de tiendas por hoy. Subí las fotos a mano." }, 429);
+    // Se anota antes de pedir: si algo falla después, igual cuenta.
+    await env.R2.put(TRAIDAS, JSON.stringify(uso), json);
+    try {
+      const perfil = await leerPerfil(cuenta, env.APIFY_TOKEN);
+      await env.R2.put(TRAIDAS, JSON.stringify(sumarPerfil(uso, cuenta, perfil)), json);
+      return datos(paraElPanel(cuenta, perfil));
+    } catch (e) {
+      if (!e.status) throw e;
+      console.error("traer", e.status, e.message);
+      return datos({ error: e.message }, e.status);
+    }
+  }
+
+  // Una de esas fotos. Se pide por número: el servidor nunca abre una dirección que mande el navegador.
+  const t = ruta.match(/^traida\/([a-z0-9._]{1,30})\/(logo|\d{1,2})$/);
+  if (t && req.method === "GET") {
+    const r = vigente(await leer(env, TRAIDAS), t[1]), u = t[2] === "logo" ? r?.logo : r?.fotos[t[2]]?.u;
+    if (!u) return datos({ error: "Esa foto ya no está. Traé la tienda de nuevo." }, 404);
+    const f = await fetch(u, { redirect: "error", signal: AbortSignal.timeout(20000) }).catch(() => null);
+    const b = f?.ok && Number(f.headers.get("Content-Length")) < 25e6 ? await f.arrayBuffer() : null, tipo = b?.byteLength > 12 && tipoDeFoto(b);
+    if (!tipo) return datos({ error: "Instagram no entregó esa foto." }, 502);
+    const cabeceras = { ...FIJAS, "Cache-Control": "private, max-age=86400" };
+    // Vienen de hasta 4096 px. Si no se puede achicar, va la original y la achica el teléfono.
+    try {
+      const chica = await env.IMAGES.input(new Blob([b]).stream()).transform({ width: 1080, fit: "scale-down" }).output({ format: "image/webp" });
+      return new Response(chica.response().body, { headers: { ...cabeceras, "Content-Type": "image/webp" } });
+    } catch (e) {
+      console.error("traida", e.code, e.message);
+      return new Response(b, { headers: { ...cabeceras, "Content-Type": tipo[1] } });
+    }
   }
 
   // Los mensajes del embudo llevan precio: viven en el almacén privado, no en el código.
