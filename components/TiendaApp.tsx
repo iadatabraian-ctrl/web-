@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { ArrowRight, Bell, Check, ChevronLeft, ChevronRight, ClipboardList, MessageCircle, Store, Tag } from "lucide-react";
 import { Nav } from "@/components/Nav";
@@ -21,8 +21,6 @@ const TABS = [
   { id: "precio", nombre: "Precio", icono: Tag },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
-
-const MENSAJES = ["Hola! precio?", "Tenés talle M?", "Info", "Hacen envíos?", "Precio??", "En negro queda?", "Sigue disponible?", "Cuánto sale?", "Hola?", "Me pasás fotos?", "Aceptan tarjeta?", "Talle L hay?", "Precio porfa", "Dónde están?"];
 
 // Fotos sin marcas a la vista (las mismas de la tienda de muestra Casa Lima).
 type Prenda = { id: string; nombre: string; precio: number; talles: string[] };
@@ -61,6 +59,53 @@ function renglones(nombre: string) {
   return mejor;
 }
 const medir = (paso: string) => (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.("event", "tienda_paso", { paso });
+
+const CHAT = 30;
+const CAJA = 14;
+
+/** Escena 3D ya renderizada, cuadro por cuadro: avanza o retrocede hasta el cuadro pedido. */
+function Secuencia({ base, total, cuadro, ancho, alto, alt, className, prioridad }: { base: string; total: number; cuadro: number; ancho: number; alto: number; alt: string; className?: string; prioridad?: boolean }) {
+  const lienzo = useRef<HTMLCanvasElement>(null);
+  const fotos = useRef<HTMLImageElement[]>([]);
+  const actual = useRef(0);
+  const ruta = (i: number) => `${base}/${String(i).padStart(2, "0")}.webp`;
+
+  useEffect(() => {
+    // La primera escena se baja al entrar; las demás, cuando el navegador queda libre.
+    const cargar = () => {
+      if (fotos.current.length) return;
+      fotos.current = Array.from({ length: total }, (_, i) => Object.assign(new Image(), { src: `${base}/${String(i).padStart(2, "0")}.webp` }));
+    };
+    const id = setTimeout(cargar, prioridad ? 0 : 1800);
+    return () => clearTimeout(id);
+  }, [base, total, prioridad]);
+
+  useEffect(() => {
+    const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let id = 0;
+    let antes = 0;
+    const paso = (t: number) => {
+      id = requestAnimationFrame(paso);
+      if (t - antes < 34) return;
+      const dif = cuadro - actual.current;
+      const sig = quieto ? cuadro : actual.current + Math.sign(dif) * Math.min(Math.abs(dif), Math.abs(dif) > 12 ? 2 : 1);
+      const foto = fotos.current[sig];
+      if (!foto?.complete || !foto.naturalWidth) return;
+      antes = t;
+      const c = lienzo.current?.getContext("2d");
+      if (!c) return;
+      c.canvas.style.backgroundImage = "none";
+      c.clearRect(0, 0, ancho, alto);
+      c.drawImage(foto, 0, 0, ancho, alto);
+      actual.current = sig;
+      if (sig === cuadro) cancelAnimationFrame(id);
+    };
+    id = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(id);
+  }, [cuadro, ancho, alto]);
+
+  return <canvas ref={lienzo} width={ancho} height={alto} role={alt ? "img" : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true} className={className} style={{ backgroundImage: `url(${ruta(0)})` }} />;
+}
 
 const BOTON = "flex min-h-14 w-full items-center justify-center gap-2 rounded-full px-6 font-body text-[15px] font-bold transition-transform duration-150 active:scale-[0.97]";
 
@@ -102,7 +147,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
   };
   const ordenar = () => {
     setJunta(true);
-    setTimeout(() => ir("tienda"), 430);
+    setTimeout(() => ir("tienda"), 620);
   };
   const pasar = (d: number) => setN((n + d + lista.length) % lista.length);
   const comprar = () => {
@@ -131,11 +176,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
         {/* 1. Su día a día */}
         <section {...props("dia")}>
           <p className={css.titulo}>Contestás lo mismo todo el día</p>
-          <div aria-hidden="true" className={`${css.pila} ${junta ? css.junta : ""}`}>
-            {Array.from({ length: Math.min(26, Math.round(consultas / 1.5) + 2) }, (_, i) => (
-              <span key={i} className={css.msj} style={{ "--g": `${((i * 37) % 13) - 6}deg`, "--d": `${i < 15 ? i * 0.07 : 0}s` } as CSSProperties}>{MENSAJES[i % MENSAJES.length]}</span>
-            ))}
-          </div>
+          <Secuencia base="/img/tienda3d/chat" total={CHAT} cuadro={tab !== "dia" || junta ? 0 : Math.round(((consultas + 6) / 66) * (CHAT - 1))} ancho={760} alto={640} alt="Un celular tapado de mensajes que preguntan precio, talle y envíos" className={css.chat} prioridad />
           <label className="mt-3 flex items-baseline justify-between gap-3 text-[15px] font-semibold text-[#170a03]" htmlFor="consultas">
             ¿Cuántas consultas por día? <b className="text-2xl tabular-nums">{consultas}</b>
           </label>
@@ -166,7 +207,9 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
             </select>
           </div>
           <div className="mt-2 overflow-hidden rounded-[1.75rem] shadow-[0_24px_50px_-22px_rgba(60,18,0,0.55)] transition-colors duration-500" style={{ background: color.fondo, color: color.tinta }}>
-            <motion.div className={css.escena}>
+            <div className={css.escena}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/img/tienda3d/vidriera.webp" alt="" className={css.vidriera} draggable={false} />
               <p aria-hidden="true" className={css.gigante} style={{ opacity: 0.92 }}>
                 {lineas.map((x, i) => <span key={i} style={{ fontSize: `${cuerpo}cqw` }}>{x}</span>)}
               </p>
@@ -192,7 +235,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
                   {d < 0 ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
                 </button>
               ))}
-            </motion.div>
+            </div>
             <div className="rounded-t-[1.5rem] bg-white p-4 text-[#170a03]">
               <p className="flex items-baseline justify-between gap-3"><b>{p.nombre}</b><b className="text-xl tabular-nums">{pesos(p.precio)}</b></p>
               {p.talles.length > 0 && (
@@ -211,8 +254,13 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
 
         {/* 3. Su panel */}
         <section {...props("panel")}>
-          <h2 className={css.titulo}>Así te entra la venta</h2>
-          <div key={vendidos} className="mt-4">
+          <h2 className="sr-only">Así te entra la venta</h2>
+          <div key={`caja-${vendidos}`} className={css.cajon}>
+            <Secuencia base="/img/tienda3d/caja" total={CAJA} cuadro={enviado ? CAJA - 1 : 0} ancho={720} alto={570} alt="" className={css.caja} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {!enviado && <img src={img(p.id)} alt="" className={css.cae} />}
+          </div>
+          <div key={vendidos} className="relative -mt-3">
             <div className={`${css.aviso} flex items-center gap-3 rounded-2xl bg-[#170a03] p-3 text-white shadow-[0_16px_34px_-14px_rgba(60,18,0,0.6)]`}>
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#ff5c1a] text-[#170a03]"><Bell className="h-5 w-5" /></span>
               <p className="min-w-0 text-sm leading-tight"><b className="block truncate text-[15px]">{tienda}</b>Pedido nuevo: {pesos(p.precio)}, pagado</p>
@@ -258,8 +306,13 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
 
         {/* 4. Precio */}
         <section {...props("precio")}>
-          <h2 className={css.titulo}>{nombre.trim() ? `${tienda} abre las 24 horas` : "Tu tienda abre las 24 horas"}</h2>
-          <div className="mt-4 rounded-[1.75rem] bg-white p-5 text-[#170a03] shadow-[0_24px_50px_-22px_rgba(90,26,0,0.6)]">
+          <h2 className="sr-only">{tienda} abre las 24 horas</h2>
+          <div className={css.local}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/img/tienda3d/local.webp" width={1240} height={760} alt="" />
+            <p aria-hidden="true" className={css.cartel} style={{ fontSize: `${Math.min(7.6, 92 / tienda.length)}cqw` }}>{tienda}</p>
+          </div>
+          <div className="relative -mt-2 rounded-[1.75rem] bg-white p-5 text-[#170a03] shadow-[0_24px_50px_-22px_rgba(90,26,0,0.6)]">
             <p className="text-sm font-bold">Precio de lanzamiento</p>
             <p className="font-impact text-[4.2rem] font-black not-italic leading-none [font-stretch:80%]">$12.000</p>
             <p className="text-sm">más $1.000 por año. Entrega en hasta 20 días.</p>
