@@ -10,7 +10,15 @@ const el = (t, p = {}, ...h) => { const e = Object.assign(document.createElement
 
 // Precio y stock pueden venir cambiados desde el panel de ejemplo.
 let cambios = leer("cambios", {});
-const producto = (id) => { const p = D.productos.find((x) => x.id === id); return p && { ...p, stock: 5, ...cambios[id] }; };
+const producto = (id) => {
+  const p = D.productos.find((x) => x.id === id);
+  if (!p) return;
+  const c = { stock: 5, ...cambios[id] }, porTalle = Object.fromEntries(p.talles.map((t) => [t, c.porTalle?.[t] ?? 5]));
+  return { ...p, ...c, porTalle, stock: p.talles.length ? Object.values(porTalle).reduce((s, n) => s + n, 0) : c.stock };
+};
+/** Cuántas unidades quedan de ese talle (o del producto, si no lleva talles). */
+const quedan = (p, talle) => (p.talles.length ? p.porTalle[talle] ?? 0 : p.stock);
+const enLinea = (id, talle) => carrito.find((l) => l.id === id && l.talle === talle)?.cant ?? 0;
 function pintarPrecios() { document.querySelectorAll("[data-precio]").forEach((n) => { const p = producto(n.dataset.precio); n.replaceChildren(...cifra(p.precio), ...(p.stock > 0 ? [] : [el("em", { textContent: "Agotado" })])); }); }
 
 let carrito = leer("carrito", []).filter((l) => producto(l.id));
@@ -52,7 +60,7 @@ function verProducto(id) {
   $("#p-otros").replaceChildren(...otros([id], 3));
   $("#p-nombre").textContent = actual.nombre; $("#p-precio").replaceChildren(...cifra(actual.precio)); $("#p-ejemplo").hidden = !actual.ejemplo; $("#p-error").textContent = "";
   $("#p-talles").hidden = !actual.talles.length;
-  $("#p-talles .talles").replaceChildren(...actual.talles.map((x) => el("label", {}, el("input", { type: "radio", name: "talle", value: x }), el("span", { textContent: x }))));
+  $("#p-talles .talles").replaceChildren(...actual.talles.map((x) => el("label", {}, el("input", { type: "radio", name: "talle", value: x, disabled: !quedan(actual, x) }), el("span", { textContent: x }))));
   const hay = actual.stock > 0;
   $("#p-stock").textContent = hay ? "Stock de ejemplo" : "Sin stock";
   $("#p-agregar").disabled = !hay; $("#p-agregar").textContent = hay ? `Agregar · ${pesos(actual.precio)}` : "Agotado";
@@ -62,7 +70,7 @@ function verProducto(id) {
 $("#p-agregar").addEventListener("click", () => {
   const talle = $("#p-talles input:checked")?.value ?? "";
   if (actual.talles.length && !talle) { $("#p-error").textContent = "Elegí un talle."; return; }
-  if (enCarrito(actual.id) >= actual.stock) { $("#p-error").textContent = "No hay más stock de este producto."; return; }
+  if (enLinea(actual.id, talle) >= quedan(actual, talle)) { $("#p-error").textContent = talle ? "No hay más stock de ese talle." : "No hay más stock de este producto."; return; }
   const l = carrito.find((x) => x.id === actual.id && x.talle === talle);
   if (l) l.cant++; else carrito.push({ id: actual.id, talle, cant: 1 });
   contar(); $("#producto").close(); verCarrito();
@@ -77,7 +85,7 @@ function pintarCarrito() {
   if (!carrito.length) return cuerpo.replaceChildren(titulo("Tu carrito"), el("p", { textContent: "Todavía no elegiste nada." }), boton("Ver la colección", () => { $("#carrito").close(); $("#coleccion").scrollIntoView(); }));
   cuerpo.replaceChildren(titulo("Tu carrito"), el("div", {}, ...carrito.map((l) => {
     const p = producto(l.id);
-    const mover = (n) => { if (n > 0 && enCarrito(l.id) >= p.stock) return avisar("No hay más stock"); l.cant += n; if (l.cant < 1) carrito = carrito.filter((x) => x !== l); contar(); pintarCarrito(); };
+    const mover = (n) => { if (n > 0 && l.cant >= quedan(p, l.talle)) return avisar("No hay más stock"); l.cant += n; if (l.cant < 1) carrito = carrito.filter((x) => x !== l); contar(); pintarCarrito(); };
     const menos = boton("−", () => mover(-1), ""); menos.setAttribute("aria-label", `Quitar uno de ${p.nombre}`);
     const mas = boton("+", () => mover(1), ""); mas.setAttribute("aria-label", `Sumar uno de ${p.nombre}`);
     return el("div", { className: "linea-c" }, el("img", { src: D.base + p.foto, alt: "", className: p.sinFondo ? "suelta" : "" }), el("div", {}, el("b", { textContent: p.nombre }), l.talle ? el("span", { className: "chico", textContent: `Talle ${l.talle}` }) : null, el("div", {}, el("span", { className: "cant" }, menos, el("span", { textContent: l.cant }), mas))), el("span", { textContent: pesos(p.precio * l.cant) }));
@@ -98,6 +106,15 @@ function pintarPago() {
       const pedidos = leer("pedidos", []);
       const n = 1003 + pedidos.length;
       pedidos.unshift({ n, cuando: Date.now(), entrega: valor("entrega"), pago: valor("pago"), total: total(), estado: "Nuevo", lineas: carrito.map((l) => ({ nombre: producto(l.id).nombre, talle: l.talle, cant: l.cant })) });
+      // Lo vendido sale del stock, como en la tienda real.
+      cambios = leer("cambios", {});
+      for (const l of carrito) {
+        const p = producto(l.id), c = { ...cambios[l.id] };
+        if (p.talles.length) c.porTalle = { ...p.porTalle, [l.talle]: Math.max(0, quedan(p, l.talle) - l.cant) };
+        else c.stock = Math.max(0, p.stock - l.cant);
+        cambios[l.id] = c;
+      }
+      guardar("cambios", cambios); pintarPrecios();
       guardar("pedidos", pedidos.slice(0, 20)); carrito = []; contar(); pintarListo(n);
     }), boton("Volver", pintarCarrito, "boton linea"));
 }

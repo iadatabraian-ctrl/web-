@@ -50,7 +50,7 @@ export function tiendaHtml(d, o, v) {
   const datos = d.datos.length ? d.datos : ["Comprá online", "Pedí desde tu celular"];
   const tira = [0, 1].map(() => `<div class="tira">${[...datos, ...datos, ...datos, ...datos].map((x) => `<span>${esc(x)}</span>`).join("")}</div>`).join("");
   const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, productos: d.productos };
-  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${oracion(d.frase)} Desde ${pesos(desde)}. Demostración hecha por DeployUY.`, css: "tienda.css?v=8", js: "tienda.js?v=8", og: d.og ? foto(d.og) : "", url, color: PALETAS[d.paleta].p, extra: `<link rel="preload" as="image" href="${d.video ? `${v}/videos/${d.video}.webp` : foto(d.portada)}" fetchpriority="high">` })}
+  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${oracion(d.frase)} Desde ${pesos(desde)}. Demostración hecha por DeployUY.`, css: "tienda.css?v=10", js: "tienda.js?v=9", og: d.og ? foto(d.og) : "", url, color: PALETAS[d.paleta].p, extra: `<link rel="preload" as="image" href="${d.video ? `${v}/videos/${d.video}.webp` : foto(d.portada)}" fetchpriority="high">` })}
 <body style="${vars(d)}" data-origen="${o}">
 <header class="barra"><a href="#inicio" class="marca">${logo(d, o)}<span>${esc(d.nombre)}</span></a><span class="demo">Demo</span><button type="button" class="abrir-carrito" data-abrir="carrito" aria-label="Ver carrito">${carro}<b data-cuenta hidden>0</b></button></header>
 <nav class="menu" aria-label="Secciones"><a href="#inicio" aria-current="true">${trazo('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>')}Inicio</a><a href="#coleccion">${trazo('<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>')}Productos</a><button type="button" data-abrir="carrito">${trazo('<path d="M5 8h14l1 12H4zM9 8V7a3 3 0 0 1 6 0v1"/>')}Carrito<b data-cuenta hidden>0</b></button></nav>
@@ -90,7 +90,7 @@ const cifra = (n) => pesos(n).replace("$", "<small>$</small>");
 /** Panel de ejemplo que vería el dueño. Los pedidos y los cambios viven solo en el teléfono de quien prueba. */
 export function gestionHtml(d, o, v) {
   const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, productos: d.productos };
-  return `${cabeza(o, v, { titulo: `Panel de ${d.nombre} | Demostración`, css: "tienda.css?v=9", js: "gestion.js?v=5", color: PALETAS[d.paleta].f })}
+  return `${cabeza(o, v, { titulo: `Panel de ${d.nombre} | Demostración`, css: "tienda.css?v=10", js: "gestion.js?v=6", color: PALETAS[d.paleta].f })}
 <body class="gestion" style="${vars(d)}">
 <header class="g-barra"><a href="#" data-tienda class="marca">${logo(d, o)}<span>Panel de ${esc(d.nombre)}</span></a><a class="boton chico-b" data-tienda href="#">Ver tienda</a></header>
 <main class="g-main"><p class="g-nota">Panel de demostración: así recibirías los pedidos y manejarías precios y stock.</p>
