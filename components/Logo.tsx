@@ -3,7 +3,7 @@
 export function LogoMark({ dark = false, className = "" }: { dark?: boolean; className?: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={dark ? "/img/logo-d-oscuro.png" : "/img/logo-d-blanco.png"} alt="" aria-hidden="true" width={862} height={410} className={className} />
+    <img src={dark ? "/img/logo-d-oscuro.webp" : "/img/logo-d-blanco.webp"} alt="" aria-hidden="true" width={432} height={205} className={className} />
   );
 }
 

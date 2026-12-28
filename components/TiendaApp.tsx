@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type TouchEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent } from "react";
+import { preload } from "react-dom";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { ArrowRight, Bell, Check, ChevronLeft, ChevronRight, ClipboardList, CreditCard, MessageCircle, Palette, Shirt, Store, Tag, Truck, Wrench, X } from "lucide-react";
 import { Nav } from "@/components/Nav";
@@ -58,7 +59,7 @@ const TRAE = [
 ];
 
 const pesos = (n: number) => `$ ${n.toLocaleString("es-UY")}`;
-const img = (p: Prenda, grande = false) => `/demo-app/probador/img/${p.id}${grande ? "-g" : ""}.webp`;
+const img = (p: Prenda, grande = false) => `/img/tienda3d/prendas/${p.id}${grande ? "-g" : ""}.webp`;
 /** Reparte el nombre en uno o dos renglones parejos. */
 function renglones(nombre: string) {
   const w = nombre.split(/\s+/);
@@ -71,7 +72,7 @@ function renglones(nombre: string) {
 }
 const medir = (paso: string) => (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.("event", "tienda_paso", { paso });
 
-const CHAT = 30;
+const CHAT = 22;
 const CAJA = 14;
 
 const VISTA = "tienda-muestra";
@@ -87,7 +88,12 @@ function Secuencia({ base, total, cuadro, ancho, alto, alt, className, cuando = 
   useEffect(() => {
     // Cada escena se baja recién cuando está por usarse.
     if (!cuando || fotos.current.length) return;
-    fotos.current = Array.from({ length: total }, (_, i) => Object.assign(new Image(), { src: `${base}/${String(i).padStart(2, "0")}.webp` }));
+    fotos.current = Array.from({ length: total }, (_, i) => {
+      const foto = Object.assign(new Image(), { decoding: "async", src: `${base}/${String(i).padStart(2, "0")}.webp` });
+      // Se decodifica antes de mostrarla: así la animación no se traba.
+      foto.decode().catch(() => {});
+      return foto;
+    });
   }, [base, total, cuando]);
 
   useEffect(() => {
@@ -98,7 +104,7 @@ function Secuencia({ base, total, cuadro, ancho, alto, alt, className, cuando = 
       id = requestAnimationFrame(paso);
       if (t - antes < 34) return;
       const dif = cuadro - actual.current;
-      const sig = quieto ? cuadro : actual.current + Math.sign(dif) * Math.min(Math.abs(dif), Math.abs(dif) > 12 ? 2 : 1);
+      const sig = quieto ? cuadro : actual.current + Math.sign(dif);
       const foto = fotos.current[sig];
       if (!foto?.complete || !foto.naturalWidth) return;
       antes = t;
@@ -129,15 +135,23 @@ function Mensajes({ activo, junta }: { activo: boolean; junta: boolean }) {
     setN(3 + Math.round((i / (CHAT - 1)) * 31));
     setCayo(i === CHAT - 1);
   }, []);
+  // El HTML ya pide los cuadros: se bajan mientras está el saludo, sin esperar al código.
+  for (let i = 0; i < CHAT; i++) preload(`/img/tienda3d/chat/${String(i).padStart(2, "0")}.webp`, { as: "image" });
   const sigue = activo && cayo && !junta;
   useEffect(() => {
     if (!sigue) return;
     const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const id = setInterval(() => {
+    const llega = () => {
       setN((v) => v + 1);
       if (!quieto) pila.current?.animate([{ transform: "none" }, { transform: "translate(-3px,1px) rotate(-.7deg)" }, { transform: "translate(3px,-1px) rotate(.7deg)" }, { transform: "translate(-2px,0) rotate(-.4deg)" }, { transform: "none" }], { duration: 320 });
-    }, 2600);
-    return () => clearInterval(id);
+    };
+    // El primero entra enseguida: la escena no llega a quedarse quieta.
+    const primero = setTimeout(llega, 350);
+    const id = setInterval(llega, 2300);
+    return () => {
+      clearTimeout(primero);
+      clearInterval(id);
+    };
   }, [sigue]);
   return (
     <div className={css.tarjeta}>
@@ -159,7 +173,7 @@ function Mensajes({ activo, junta }: { activo: boolean; junta: boolean }) {
 }
 
 /** Rubros y productos: es la misma grilla en el editor y en la tienda terminada. */
-function Catalogo({ productos, rubro, onRubro, onAbrir, tono, titulo }: { productos: Prenda[]; rubro: string; onRubro?: (r: string) => void; onAbrir: (p: Prenda) => void; tono: { fondo: string; tinta: string }; titulo?: string }) {
+function Catalogo({ productos, otros, rubro, onRubro, onAbrir, tono, titulo }: { productos: Prenda[]; otros?: Prenda[]; rubro: string; onRubro?: (r: string) => void; onAbrir: (p: Prenda) => void; tono: { fondo: string; tinta: string }; titulo?: string }) {
   return (
     <>
       {titulo && <p className={`${css.titulo} ${css.chico}`}>{titulo}</p>}
@@ -180,6 +194,12 @@ function Catalogo({ productos, rubro, onRubro, onAbrir, tono, titulo }: { produc
           ))}
         </AnimatePresence>
       </ul>
+      {otros && otros.length > 0 && (
+        <>
+          <p className="mt-12 text-xl font-bold">También en la tienda</p>
+          <Catalogo productos={otros} rubro={rubro} onAbrir={onAbrir} tono={tono} />
+        </>
+      )}
     </>
   );
 }
@@ -221,7 +241,6 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
   const relojes = useRef<ReturnType<typeof setTimeout>[]>([]);
   const agregada = useRef(false);
   const cerrando = useRef(false);
-  const cierre = useRef(0);
   const arrastro = useRef(false);
   const toque = useRef<{ x: number; y: number } | null>(null);
 
@@ -230,29 +249,33 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
     // Si vuelve a la página en la misma pestaña, encuentra su tienda como la dejó.
     const id2 = setTimeout(() => {
       try {
+        // Al volver de otra página (por ejemplo, EMY) sigue en la pantalla donde estaba.
+        const v: Vista | undefined = history.state?.[VISTA];
+        if (v) setTab(v.tab);
         const g = JSON.parse(sessionStorage.getItem(VISTA) ?? "null");
         if (!g) return;
         setNombre(String(g.nombre).slice(0, 22));
         setColor(COLORES[g.color] ? g.color : 0);
         setAntes(COLORES[g.color] ? g.color : 0);
         setRubro(RUBROS.includes(g.rubro) ? g.rubro : "Todo");
+        setCarro((g.carro ?? []).flatMap(([id, t]: string[]) => PRENDAS.filter((x) => x.id === id).map((prenda) => ({ prenda, talle: t }))));
       } catch {}
     }, 0);
     return () => [id, id2].forEach(clearTimeout);
   }, []);
   useEffect(() => {
-    if (!nombre && !color && rubro === "Todo") return;
+    if (!nombre && !color && rubro === "Todo" && !carro.length) return;
     try {
-      sessionStorage.setItem(VISTA, JSON.stringify({ nombre, color, rubro }));
+      sessionStorage.setItem(VISTA, JSON.stringify({ nombre, color, rubro, carro: carro.map((x) => [x.prenda.id, x.talle]) }));
     } catch {}
-  }, [nombre, color, rubro]);
+  }, [nombre, color, rubro, carro]);
 
   // El botón "atrás" del celular cierra lo que está abierto o vuelve a la pantalla anterior; no saca de la página.
   useEffect(() => {
     const atras = (e: PopStateEvent) => {
       const v: Vista = e.state?.[VISTA] ?? { tab: "dia" };
       relojes.current.forEach(clearTimeout);
-      cerrando.current = false;
+      setJunta(false);
       setPago("no");
       setFicha(null);
       setVerCarro(false);
@@ -268,13 +291,15 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
   };
   const cerrar = () => {
     // Lo que se cierra sigue tapando un instante: el segundo toque de un doble toque no hace nada.
-    if (cerrando.current || Date.now() - cierre.current < 500) return;
+    if (cerrando.current) return;
     cerrando.current = true;
-    cierre.current = Date.now();
+    setTimeout(() => (cerrando.current = false), 500);
     history.back();
   };
 
-  const visibles = PRENDAS.filter((x) => rubro === "Todo" || x.rubro === rubro);
+  const visibles = useMemo(() => PRENDAS.filter((x) => rubro === "Todo" || x.rubro === rubro), [rubro]);
+  // Un rubro con pocos productos se completa con otros, para que la tienda no parezca vacía.
+  const otros = visibles.length < 4 ? PRENDAS.filter((x) => !visibles.includes(x)).slice(0, 4) : [];
   const p = visibles[n % visibles.length];
   const abierta = PRENDAS.find((x) => x.id === ficha) ?? null;
   const total = carro.reduce((s, x) => s + x.prenda.precio, 0);
@@ -287,7 +312,10 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
 
   const ir = (t: Tab, reemplaza = false) => {
     relojes.current.forEach(clearTimeout);
-    if (t === tab && !final) return;
+    if (t === tab && !final) {
+      setJunta(false);
+      return;
+    }
     setLado(TABS.findIndex((x) => x.id === t) > indice ? 1 : -1);
     setTab(t);
     setFinal(false);
@@ -321,6 +349,15 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
     setAntes(color);
     setColor(i);
   };
+  // Lo próximo que se puede tocar se baja antes, cuando la entrada ya terminó.
+  useEffect(() => {
+    if (saluda) return;
+    const id = setTimeout(() => {
+      const cerca = [n, n + 1, n - 1 + visibles.length].map((i) => img(visibles[i % visibles.length], true));
+      for (const src of ["/img/tienda3d/vidriera.webp", `/img/tienda3d/${COLORES[color].local}.webp`, ...cerca]) new Image().src = src;
+    }, tab === "dia" ? 2200 : 150);
+    return () => clearTimeout(id);
+  }, [saluda, tab, n, color, visibles]);
   const pasar = (d: number) => {
     setGiro(d);
     setN((n + d + visibles.length) % visibles.length);
@@ -368,6 +405,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
     const tecla = (e: KeyboardEvent) => {
       if (e.key === "Escape" && pago === "no" && !cerrando.current) {
         cerrando.current = true;
+        setTimeout(() => (cerrando.current = false), 500);
         history.back();
       }
       if (e.key !== "Tab") return;
@@ -432,7 +470,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
               {/* El color nuevo se abre en círculo desde el botón que se tocó. */}
               <span key={color} aria-hidden="true" className={css.pinta} style={{ background: COLORES[color].fondo, "--x": `${50 + (color - 2) * 12}%` } as CSSProperties} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/img/tienda3d/vidriera.webp" alt="" className={css.vidriera} draggable={false} />
+              <img src="/img/tienda3d/vidriera.webp" alt="" loading="lazy" className={css.vidriera} draggable={false} />
               <p aria-hidden="true" className={css.gigante}>
                 {lineas.map((x, i) => (
                   <span key={i} style={{ fontSize: `${cuerpo}cqw` }}>
@@ -463,7 +501,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
                   onTap={() => !arrastro.current && abrir(p)}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={img(p, true)} alt={p.nombre} draggable={false} style={{ "--alto": p.alto } as CSSProperties} />
+                  <img src={img(p, true)} alt={p.nombre} draggable={false} loading="lazy" style={{ "--alto": p.alto } as CSSProperties} />
                 </motion.div>
               </AnimatePresence>
               {visibles.length > 1 && [-1, 1].map((d) => (
@@ -480,15 +518,11 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
               </div>
             </div>
             <div className="flex items-center justify-between gap-3 p-4 pl-5">
-              <p className="min-w-0 leading-tight"><b className="block truncate text-[17px]">{p.nombre}</b><b className="text-lg tabular-nums">{pesos(p.precio)}</b></p>
-              <button type="button" onClick={() => abrir(p)} className="h-12 min-w-22 shrink-0 rounded-[12px] bg-[#170a03] px-6 text-[15px] font-bold text-white transition-transform active:scale-95">Ver</button>
+              <p className="min-w-0 leading-tight"><b className="block text-base">{p.nombre}</b><b className="text-lg tabular-nums">{pesos(p.precio)}</b></p>
+              <button type="button" onClick={verFinal} className="flex h-13 shrink-0 items-center gap-1.5 rounded-[12px] bg-[#ff5c1a] px-4 text-[15px] font-bold transition-transform active:scale-95">Ver mi tienda <ArrowRight className="h-4 w-4" /></button>
             </div>
           </div>
-
-          <button type="button" onClick={verFinal} className={`${BOTON} mt-3 bg-[#ff5c1a] text-[#170a03]`}>Ver mi tienda terminada <ArrowRight className="h-4 w-4" /></button>
-
-
-          <Catalogo productos={visibles} rubro={rubro} onAbrir={abrir} tono={COLORES[color]} />
+          <Catalogo productos={visibles} otros={otros} rubro={rubro} onAbrir={abrir} tono={COLORES[color]} />
         </section>
 
         {/* 3. Su panel */}
@@ -496,7 +530,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
           <div key={`caja-${vendidos}`} className={`${css.cajon} ${enviado ? css.salta : ""}`}>
             <Secuencia base="/img/tienda3d/caja" total={CAJA} cuadro={enviado ? CAJA - 1 : 0} ancho={600} alto={475} alt="" className={css.caja} cuando={carro.length > 0 || tab === "panel"} />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {!enviado && <img src={img(pedido[0].prenda)} alt="" className={css.cae} />}
+            {!enviado && <img src={img(pedido[0].prenda)} alt="" loading="lazy" className={css.cae} />}
           </div>
           <div key={vendidos}>
             <p className="flex items-center gap-2 text-[15px] text-white/75"><Bell className={`${css.campana} h-4 w-4 text-[#ff5c1a]`} /> Domingo, 23:47 <span className="ml-auto text-sm">Pedido de ejemplo</span></p>
@@ -504,7 +538,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
             <div className={`${css.ficha} mt-5 rounded-[16px] bg-white p-5 text-[#170a03]`}>
               <div className="flex items-center gap-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img(pedido[0].prenda)} alt="" className={`h-20 w-20 rounded-[10px] ${css.suelta}`} />
+                <img src={img(pedido[0].prenda)} alt="" loading="lazy" className={`h-20 w-20 rounded-[10px] ${css.suelta}`} />
                 <div className="min-w-0 flex-1 leading-snug">
                   <b className="block text-[17px]">{pedido[0].prenda.nombre}{pedido.length > 1 ? ` y ${pedido.length - 1} más` : ""}</b>
                   <span className="text-[15px] text-neutral-700">{pedido[0].talle ? `Talle ${pedido[0].talle}, quedan ` : "Quedan "}<b className={`${css.cambia} inline-block text-[#c2410c]`}>4</b></span>
@@ -528,7 +562,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
           <h2 className="sr-only">{tienda} abre las 24 horas</h2>
           <div className={css.local} style={{ background: COLORES[color].fondo }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/img/tienda3d/${COLORES[color].local}.webp`} width={1240} height={760} alt="" />
+            <img src={`/img/tienda3d/${COLORES[color].local}.webp`} width={1240} height={760} loading="lazy" alt="" />
             <p aria-hidden="true" className={css.cartel} style={{ fontSize: `${Math.min(7.6, 92 / tienda.length)}cqw` }}>{tienda}</p>
           </div>
           <div className="px-1 pt-7">
@@ -542,7 +576,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
             </div>
             <p className="mt-2 text-[15px] font-bold text-[#c2410c]">Quedan {CUPOS} de 10 cupos a este precio</p>
             <a href="/casos/emy" className={css.caso}>
-              <span><b className={`${css.titulo} ${css.chico} block`}>EMY Indumen&shy;taria</b><span className="mt-3 block text-base">Una tienda real, en Salto.</span><b className="mt-4 flex items-center gap-2">Entrá y mirala <ArrowRight className="h-4 w-4" /></b></span>
+              <span><b className={`${css.titulo} block`}>EMY</b><b className="mt-1 block text-lg">Indumentaria</b><span className="mt-3 block text-base">Una tienda real, en Salto.</span><b className="mt-4 flex items-center gap-2 whitespace-nowrap">Entrá y mirala <ArrowRight className="h-4 w-4" /></b></span>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/img/emy-tienda-portada.webp" width={780} height={1688} alt="Portada de la tienda online de EMY Indumentaria" loading="lazy" />
             </a>
@@ -603,8 +637,8 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
 
       <AnimatePresence>
         {final && (
-          <TiendaFinal key="final" tienda={tienda} fondo={COLORES[color].fondo} tinta={COLORES[color].tinta} producto={{ nombre: p.nombre, precio: pesos(p.precio), foto: img(p, true) }} wa={wa} enCarro={carro.length} onVer={() => abrir(p)} onCarro={abrirCarro} onVolver={cerrar}>
-            <Catalogo titulo="Todos los productos" productos={visibles} rubro={rubro} onRubro={elegirRubro} onAbrir={abrir} tono={COLORES[color]} />
+          <TiendaFinal key="final" tienda={tienda} fondo={COLORES[color].fondo} tinta={COLORES[color].tinta} producto={{ nombre: p.nombre, precio: pesos(p.precio), foto: img(p, true), alto: p.alto }} wa={wa} enCarro={carro.length} onVer={() => abrir(p)} onCarro={abrirCarro} onVolver={cerrar}>
+            <Catalogo titulo={rubro === "Todo" ? "Todos los productos" : rubro} productos={visibles} otros={otros} rubro={rubro} onRubro={elegirRubro} onAbrir={abrir} tono={COLORES[color]} />
           </TiendaFinal>
         )}
       </AnimatePresence>

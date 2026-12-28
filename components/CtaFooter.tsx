@@ -181,14 +181,17 @@ export function CtaFooter({ contacto = true }: { contacto?: boolean }) {
 
         {/* La ciudad (PNG con transparencia) se levanta desde el pie y la ruta cierra la página */}
         <div aria-hidden="true" className="relative mt-2 h-[46vw] overflow-hidden sm:mt-10 sm:h-auto">
-          <Image
-            src="/img/footer-skyline.webp"
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/img/footer-skyline-2.webp"
+            srcSet="/img/footer-skyline-2.webp 1440w, /img/footer-skyline.webp 2172w"
+            sizes="(min-width: 640px) 100vw, 80vw"
             alt=""
             width={2172}
             height={691}
-            sizes="(min-width: 640px) 100vw, 150vw"
-            quality={92}
-            unoptimized
+            loading="lazy"
+            fetchPriority="low"
+            decoding="async"
             className="absolute bottom-0 right-[-20%] h-full w-auto max-w-none translate-y-[5%] sm:static sm:h-auto sm:w-full"
           />
         </div>

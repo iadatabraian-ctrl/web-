@@ -27,6 +27,7 @@ const saira = Saira({
 
 // Portada estilo póster: palabra gigante y año en Inter Tight Black itálica; titular en Bold.
 const grot = Inter_Tight({
+  preload: false, // la precarga app/page.tsx, que es donde se ve al entrar
   variable: "--font-grot",
   weight: ["700", "900"],
   style: ["normal", "italic"],
