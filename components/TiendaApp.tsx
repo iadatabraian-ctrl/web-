@@ -473,14 +473,11 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
         <EscenaCompra
           lineas={lineas}
           titulo={<h2 className={css.titulo}>Tu cliente compra sin esperar respuesta</h2>}
+          accion={<button type="button" onClick={verFinal} className={`${BOTON} ${css.negro}`}>Hacer una compra de prueba <ArrowRight className="h-4 w-4" /></button>}
           venta={{ nombre: p.nombre, precio: pesos(p.precio), talles: p.talles, foto: img(p, true), alto: p.alto }}
           tienda={tienda}
           tono={tono}
         />
-        <div className={css.prueba}>
-          <button type="button" onClick={verFinal} className={`${BOTON} ${css.negro}`}>Hacer una compra de prueba <ArrowRight className="h-4 w-4" /></button>
-          <p className={css.nota}>Es una muestra: no se cobra nada.</p>
-        </div>
       </section>
 
       {/* 4. El pedido */}
