@@ -2,7 +2,7 @@ import { verificar } from "./access.js";
 import { hacerSlug, idValido, limpiar, nuevoVencimiento, paraBorrar, SITIO, slugLibre, slugValido, vencida } from "./datos.js";
 import { cliente } from "./clientes.js";
 import { consulta, entender, MODELO, precioDe, tallesDe, TOPE } from "./leer.js";
-import { cambiar, usuario } from "./prospectos.js";
+import { cambiar, editarEmbudo, usuario } from "./prospectos.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
 /* Rutas:
@@ -87,6 +87,16 @@ async function api(req, env, url) {
 
   // Los mensajes del embudo llevan precio: viven en el almacén privado, no en el código.
   if (ruta === "embudo" && req.method === "GET") return datos((await leer(env, "crm/embudo.json")) ?? {});
+
+  if (ruta === "embudo" && req.method === "POST") {
+    const x = await req.json().catch(() => null);
+    const o = await env.R2.get("crm/embudo.json");
+    const nuevo = o && editarEmbudo(await o.json(), x);
+    if (!nuevo) return datos({ error: "El mensaje no puede quedar vacío ni pasar de 2000 letras." }, 400);
+    const ok = await env.R2.put("crm/embudo.json", JSON.stringify(nuevo), { httpMetadata: { contentType: "application/json" }, onlyIf: { etagMatches: o.etag } });
+    if (!ok) return datos({ error: "Se guardó otro cambio al mismo tiempo. Probá otra vez." }, 409);
+    return datos(nuevo);
+  }
 
   if (ruta === "clientes" && req.method === "GET") return datos(Object.values((await leer(env, CLIENTES)) ?? {}));
 

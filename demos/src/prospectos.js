@@ -39,3 +39,10 @@ export function cambiar(antes, x, ahora = Date.now()) {
   if (p.estado === "Precio enviado") p.precio = true;
   return p;
 }
+
+/** Cambia solo el texto de un mensaje del embudo. Devuelve el embudo nuevo o nada si no vale. */
+export function editarEmbudo(embudo, x) {
+  const texto = String(x?.m ?? "").trim();
+  if (!texto || texto.length > 2000 || !Object.hasOwn(embudo, x.grupo) || !embudo[x.grupo][x.i]) return;
+  return { ...embudo, [x.grupo]: embudo[x.grupo].map((m, i) => (i === x.i ? { ...m, m: texto } : m)) };
+}

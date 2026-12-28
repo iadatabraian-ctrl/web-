@@ -2,7 +2,7 @@ import { cliente } from "../src/clientes.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { verificar } from "../src/access.js";
-import { cambiar, usuario } from "../src/prospectos.js";
+import { cambiar, editarEmbudo, usuario } from "../src/prospectos.js";
 import { esc, hacerSlug, json, limpiar, paraBorrar, slugLibre, vencida } from "../src/datos.js";
 import { tiendaHtml } from "../src/paginas.js";
 
@@ -117,4 +117,10 @@ test("portada con frase: guarda título, texto y rubro, y escapa lo escrito", ()
   const vieja = limpiar(base).demo;
   assert.equal(limpiar({ ...base, rubro: "<x>" }).demo.rubro, "");
   assert.ok(tiendaHtml({ ...vieja, slug: "nina" }, "https://o", "https://v").includes('class="hero" id="inicio"'));
+});
+
+test("embudo: solo cambia el texto de un mensaje que existe", () => {
+  const e = { pasos: [{ t: "1", m: "a" }] };
+  assert.equal(editarEmbudo(e, { grupo: "pasos", i: 0, m: " b " }).pasos[0].m, "b");
+  for (const x of [null, { grupo: "pasos", i: 1, m: "b" }, { grupo: "__proto__", i: 0, m: "b" }, { grupo: "pasos", i: 0, m: "  " }]) assert.equal(editarEmbudo(e, x), undefined);
 });

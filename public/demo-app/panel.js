@@ -584,7 +584,7 @@ async function prospectos(sentido) {
       return [titulos && (!i || TRAMO(ver[i - 1]) !== nivel) ? el("h2", { className: "tramo", textContent: nivel }) : null, fila(p, armar)];
     }).filter(Boolean) : [el("p", { className: "ayuda", textContent: fichas.length ? "Ninguna cuenta coincide con eso." : "Todavía no hay cuentas. Sumá la primera." })]));
   };
-  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos")), instalar, panel, solapas, el("div", { className: "buscar" }, busca, boton_), puestos, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva cuenta", () => nueva(armar), "b1 grande")));
+  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos")), instalar, panel, boton("Ver el embudo completo", verEmbudo), solapas, el("div", { className: "buscar" }, busca, boton_), puestos, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva cuenta", () => nueva(armar), "b1 grande")));
   if (fichas) armar(); else cuerpo.replaceChildren(...[0, 1, 2, 3].map(() => el("i", { className: "cuenta-fila hueso" })));
   try { fichas = await api("prospectos"); if (!history.state?.vista) armar(); }
   catch (e) { if (!fichas) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
@@ -612,14 +612,38 @@ function toca(p) {
   if (p.estado === "Demo enviada") return p.visto || (p.quien === "yo" && dias >= 2) ? insistir : ["pasos", 2];
   if (p.estado === "Precio enviado" && p.quien !== "ellos") return insistir;
 }
+const botonCopiar = (texto) => boton("Copiar", async () => {
+  try { await navigator.clipboard.writeText(texto); navigator.vibrate?.(12); avisar("Mensaje copiado"); }
+  catch { avisar("No se pudo copiar. Mantené apretado el texto.", true); }
+});
+/** Todo el embudo junto, para leerlo de corrido y corregir cualquier mensaje. */
+function verEmbudo() {
+  const cuerpo = el("div", { className: "ficha-cuerpo todo" }, el("h2", { textContent: "Embudo de ventas" }), el("i", { className: "cuenta-fila hueso" }));
+  hoja("prospecto", cuerpo);
+  const tarjeta = (grupo, i) => {
+    const { t, m } = embudo[grupo][i];
+    const caja = el("div", { className: "mensaje" });
+    const leer = () => caja.replaceChildren(el("b", { textContent: t }), el("p", { textContent: embudo[grupo][i].m }), el("div", { className: "toques" }, botonCopiar(embudo[grupo][i].m), boton("Editar", editar)));
+    const editar = () => {
+      const area = el("textarea", { value: embudo[grupo][i].m, rows: 9, maxLength: 2000, attr: { "aria-label": `Texto de ${t}` } });
+      caja.replaceChildren(el("b", { textContent: t }), el("div", { className: "campo" }, area),
+        m.includes("(link de la demo)") ? el("small", { textContent: "Dejá (link de la demo): ahí se pone el link de cada tienda." }) : "",
+        el("div", { className: "toques" }, boton("Cancelar", leer), boton("Guardar", async () => {
+          try { embudo = await api("embudo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grupo, i, m: area.value }) }); avisar("Guardado"); leer(); }
+          catch (e) { avisar(e.message, true); }
+        }, "b1")));
+    };
+    leer();
+    return caja;
+  };
+  const pintar = () => cuerpo.replaceChildren(el("h2", { textContent: "Embudo de ventas" }), ...[["pasos", "Paso a paso"], ["seguimientos", "Si no contesta"], ["objeciones", "Si pone un pero"]].flatMap(([g, t]) => [el("h3", { textContent: t }), ...(embudo[g] ?? []).map((_, i) => tarjeta(g, i))]));
+  api("embudo").then((e) => { embudo = e; pintar(); }).catch((e) => avisar(e.message, true));
+}
 function mensajes(p) {
   const zona = el("div", { className: "embudo" });
   const mensaje = ({ t, m }) => {
     const texto = p.demo ? m.replace("(link de la demo)", `${SITIO}/${p.demo}`) : m;
-    return el("div", { className: "mensaje" }, el("b", { textContent: t }), el("p", { textContent: texto }), boton("Copiar", async () => {
-      try { await navigator.clipboard.writeText(texto); navigator.vibrate?.(12); avisar("Mensaje copiado"); }
-      catch { avisar("No se pudo copiar. Mantené apretado el texto.", true); }
-    }));
+    return el("div", { className: "mensaje" }, el("b", { textContent: t }), el("p", { textContent: texto }), botonCopiar(texto));
   };
   const pintar = () => {
     if (!embudo.pasos) return;
