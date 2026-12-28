@@ -266,7 +266,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
         </section>
         </Plegado>
       </main>
-      <CtaFooter />
+      <CtaFooter contacto={!blanco} />
     </div>
   );
 }

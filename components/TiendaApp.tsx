@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type TouchEvent } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { ArrowRight, Bell, Camera, Check, ChevronLeft, ChevronRight, ClipboardList, CreditCard, MessageCircle, Palette, Shirt, Store, Tag, Truck, Wrench, X } from "lucide-react";
+import { ArrowRight, Bell, Check, ChevronLeft, ChevronRight, ClipboardList, CreditCard, MessageCircle, Palette, Shirt, Store, Tag, Truck, Wrench, X } from "lucide-react";
 import { Nav } from "@/components/Nav";
+import { TiendaFinal } from "@/components/TiendaFinal";
 import css from "./TiendaApp.module.css";
 
 /* Tiendas online: el visitante arma una muestra con el nombre de su negocio, compra en ella y ve entrar el pedido.
    Cuatro pantallas con menú abajo. Las cuatro están siempre en el HTML (para los buscadores); se muestra una.
-   El nombre que se escribe no se guarda ni se mide: solo viaja en el mensaje de WhatsApp si la persona lo envía. */
+   El nombre queda en esta pestaña del navegador (sessionStorage) y no se mide: solo viaja en el mensaje de WhatsApp si la persona lo envía. */
 
 // Cupos al precio de lanzamiento que siguen libres. Bajarlo cuando se cierre un cliente.
 const CUPOS = 8;
@@ -22,24 +23,29 @@ const TABS = [
 type Tab = (typeof TABS)[number]["id"];
 
 // Fotos sin marcas a la vista (las mismas de la tienda de muestra Casa Lima).
-type Prenda = { id: string; nombre: string; precio: number; talles: string[]; rubro: string; foto?: string };
+type Prenda = { id: string; nombre: string; precio: number; talles: string[]; rubro: string; alto: number };
+// `alto`: cuánto mide al lado de una campera, para que en la vidriera todo guarde proporción.
 const PRENDAS: Prenda[] = [
-  { id: "campera", nombre: "Campera bomber", precio: 2490, talles: ["S", "M", "L", "XL"], rubro: "Ropa" },
-  { id: "cartera", nombre: "Cartera de mimbre", precio: 1890, talles: [], rubro: "Carteras" },
-  { id: "poncho", nombre: "Poncho tejido", precio: 2190, talles: ["S", "M", "L"], rubro: "Ropa" },
-  { id: "botas", nombre: "Botas de cuero", precio: 2490, talles: ["37", "38", "39", "40"], rubro: "Calzado" },
-  { id: "camisa", nombre: "Camisa de lunares", precio: 1690, talles: ["S", "M", "L"], rubro: "Ropa" },
-  { id: "rosa", nombre: "Cartera con cadena", precio: 1790, talles: [], rubro: "Carteras" },
-  { id: "short", nombre: "Short de jean", precio: 1490, talles: ["S", "M", "L"], rubro: "Ropa" },
+  { id: "camisa", nombre: "Camisa de lunares", precio: 1690, talles: ["S", "M", "L"], rubro: "Ropa", alto: 0.9 },
+  { id: "cartera", nombre: "Cartera de mimbre", precio: 1890, talles: [], rubro: "Carteras", alto: 0.78 },
+  { id: "botas", nombre: "Botas de cuero", precio: 2490, talles: ["37", "38", "39", "40"], rubro: "Calzado", alto: 0.66 },
+  { id: "campera", nombre: "Campera bomber", precio: 2490, talles: ["S", "M", "L", "XL"], rubro: "Ropa", alto: 1 },
+  { id: "mochila", nombre: "Mochila urbana", precio: 2290, talles: [], rubro: "Accesorios", alto: 0.86 },
+  { id: "poncho", nombre: "Poncho tejido", precio: 2190, talles: ["S", "M", "L"], rubro: "Ropa", alto: 1 },
+  { id: "roja", nombre: "Cartera roja", precio: 1990, talles: [], rubro: "Carteras", alto: 0.76 },
+  { id: "gorra", nombre: "Gorra lisa", precio: 690, talles: [], rubro: "Accesorios", alto: 0.6 },
+  { id: "denim", nombre: "Campera de jean", precio: 2390, talles: ["S", "M", "L"], rubro: "Ropa", alto: 1 },
+  { id: "rosa", nombre: "Cartera con cadena", precio: 1790, talles: [], rubro: "Carteras", alto: 0.66 },
+  { id: "short", nombre: "Short de jean", precio: 1490, talles: ["S", "M", "L"], rubro: "Ropa", alto: 0.76 },
 ];
-const RUBROS = ["Todo", "Ropa", "Carteras", "Calzado"];
+const RUBROS = ["Todo", "Ropa", "Carteras", "Calzado", "Accesorios"];
 type Renglon = { prenda: Prenda; talle: string };
 const COLORES = [
-  { nombre: "Naranja", fondo: "#ff7e38", tinta: "#170a03" },
-  { nombre: "Negro", fondo: "#17120f", tinta: "#ffffff" },
-  { nombre: "Bordó", fondo: "#6b1229", tinta: "#ffffff" },
-  { nombre: "Verde", fondo: "#1f4a3a", tinta: "#ffffff" },
-  { nombre: "Rosa", fondo: "#f4c6cf", tinta: "#4a1020" },
+  { nombre: "Naranja", local: "local", fondo: "#ff5c1a", tinta: "#170a03" },
+  { nombre: "Negro", local: "local-negro", fondo: "#17120f", tinta: "#ffffff" },
+  { nombre: "Bordó", local: "local-bordo", fondo: "#6b1229", tinta: "#ffffff" },
+  { nombre: "Verde", local: "local-verde", fondo: "#1f4a3a", tinta: "#ffffff" },
+  { nombre: "Rosa", local: "local-rosa", fondo: "#f4c6cf", tinta: "#4a1020" },
 ];
 
 const TRAE = [
@@ -52,7 +58,7 @@ const TRAE = [
 ];
 
 const pesos = (n: number) => `$ ${n.toLocaleString("es-UY")}`;
-const img = (p: Prenda, grande = false) => p.foto ?? `/demo-app/probador/img/${p.id}${grande ? "-g" : ""}.webp`;
+const img = (p: Prenda, grande = false) => `/demo-app/probador/img/${p.id}${grande ? "-g" : ""}.webp`;
 /** Reparte el nombre en uno o dos renglones parejos. */
 function renglones(nombre: string) {
   const w = nombre.split(/\s+/);
@@ -68,22 +74,21 @@ const medir = (paso: string) => (window as unknown as { gtag?: (...a: unknown[])
 const CHAT = 30;
 const CAJA = 14;
 
+const VISTA = "tienda-muestra";
+type Vista = { tab: Tab; final?: boolean };
+
 /** Escena 3D ya renderizada, cuadro por cuadro: avanza o retrocede hasta el cuadro pedido. */
-function Secuencia({ base, total, cuadro, ancho, alto, alt, className, prioridad }: { base: string; total: number; cuadro: number; ancho: number; alto: number; alt: string; className?: string; prioridad?: boolean }) {
+function Secuencia({ base, total, cuadro, ancho, alto, alt, className, cuando = true, alAvanzar }: { base: string; total: number; cuadro: number; ancho: number; alto: number; alt: string; className?: string; cuando?: boolean; alAvanzar?: (i: number) => void }) {
   const lienzo = useRef<HTMLCanvasElement>(null);
   const fotos = useRef<HTMLImageElement[]>([]);
   const actual = useRef(0);
   const ruta = (i: number) => `${base}/${String(i).padStart(2, "0")}.webp`;
 
   useEffect(() => {
-    // La primera escena se baja al entrar; las demás, cuando el navegador queda libre.
-    const cargar = () => {
-      if (fotos.current.length) return;
-      fotos.current = Array.from({ length: total }, (_, i) => Object.assign(new Image(), { src: `${base}/${String(i).padStart(2, "0")}.webp` }));
-    };
-    const id = setTimeout(cargar, prioridad ? 0 : 1800);
-    return () => clearTimeout(id);
-  }, [base, total, prioridad]);
+    // Cada escena se baja recién cuando está por usarse.
+    if (!cuando || fotos.current.length) return;
+    fotos.current = Array.from({ length: total }, (_, i) => Object.assign(new Image(), { src: `${base}/${String(i).padStart(2, "0")}.webp` }));
+  }, [base, total, cuando]);
 
   useEffect(() => {
     const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -103,40 +108,93 @@ function Secuencia({ base, total, cuadro, ancho, alto, alt, className, prioridad
       c.clearRect(0, 0, ancho, alto);
       c.drawImage(foto, 0, 0, ancho, alto);
       actual.current = sig;
+      alAvanzar?.(sig);
       if (sig === cuadro) cancelAnimationFrame(id);
     };
     id = requestAnimationFrame(paso);
     return () => cancelAnimationFrame(id);
-  }, [cuadro, ancho, alto]);
+  }, [cuadro, ancho, alto, alAvanzar]);
 
   return <canvas ref={lienzo} width={ancho} height={alto} role={alt ? "img" : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true} className={className} style={{ backgroundImage: `url(${ruta(0)})` }} />;
 }
 
-/** Mensajes sin leer: sube mientras cae la pila. */
-function SinLeer({ activo, onLlega }: { activo: boolean; onLlega: () => void }) {
+const AVISOS = ["¿Hacen envíos?", "¿Tenés en talle M?", "¿Precio?", "¿Sigue disponible?", "Hola, ¿aceptan tarjeta?", "¿Lo tenés en negro?"];
+
+/** El celular tapado de mensajes. El contador sigue a la caída y después entra un aviso cada tanto. */
+function Mensajes({ activo, junta }: { activo: boolean; junta: boolean }) {
   const [n, setN] = useState(3);
+  const [cayo, setCayo] = useState(false);
+  const pila = useRef<HTMLDivElement>(null);
+  const avanzar = useCallback((i: number) => {
+    setN(3 + Math.round((i / (CHAT - 1)) * 31));
+    setCayo(i === CHAT - 1);
+  }, []);
+  const sigue = activo && cayo && !junta;
   useEffect(() => {
-    if (!activo) return;
-    let v = 3;
-    let id: ReturnType<typeof setTimeout>;
-    // Sube rápido mientras caen; después sigue entrando uno cada tanto, junto con la vibración del celular.
-    const suma = () => {
-      v++;
-      setN(v);
-      if (v >= 34) onLlega();
-      id = setTimeout(suma, v < 34 ? 50 : 2600);
-    };
-    id = setTimeout(suma, 400);
-    return () => clearTimeout(id);
-  }, [activo, onLlega]);
+    if (!sigue) return;
+    const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const id = setInterval(() => {
+      setN((v) => v + 1);
+      if (!quieto) pila.current?.animate([{ transform: "none" }, { transform: "translate(-3px,1px) rotate(-.7deg)" }, { transform: "translate(3px,-1px) rotate(.7deg)" }, { transform: "translate(-2px,0) rotate(-.4deg)" }, { transform: "none" }], { duration: 320 });
+    }, 2600);
+    return () => clearInterval(id);
+  }, [sigue]);
   return (
-    <p aria-hidden="true" className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[13px] font-bold tabular-nums text-[#170a03] shadow-[0_8px_20px_-8px_rgba(90,30,0,0.5)]">
-      <i className={css.punto} /> {n} sin leer
-    </p>
+    <div className={css.tarjeta}>
+      <div ref={pila}>
+        <Secuencia base="/img/tienda3d/chat" total={CHAT} cuadro={activo && !junta ? CHAT - 1 : 0} ancho={520} alto={439} alt="Un celular tapado de mensajes que preguntan precio, talle y envíos" className={css.chat} alAvanzar={avanzar} />
+      </div>
+      <p aria-hidden="true" className="absolute left-3.5 top-3.5 flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[13px] font-bold tabular-nums text-[#170a03]">
+        <i className={css.punto} /> {n} sin leer
+      </p>
+      <AnimatePresence>
+        {sigue && n > 34 && (
+          <motion.p key={n} aria-hidden="true" className={css.aviso} initial={{ y: -34, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 14, opacity: 0, scale: 0.94 }} transition={{ type: "spring", stiffness: 420, damping: 28 }}>
+            <MessageCircle className="h-5 w-5 shrink-0 text-[#c2410c]" /> <b className="mr-auto truncate">{AVISOS[n % AVISOS.length]}</b> <span>ahora</span>
+          </motion.p>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
-const BOTON = "flex min-h-14 w-full items-center justify-center gap-2 rounded-full px-6 font-body text-base font-bold transition-transform duration-150 active:scale-[0.97]";
+/** Rubros y productos: es la misma grilla en el editor y en la tienda terminada. */
+function Catalogo({ productos, rubro, onRubro, onAbrir, tono, titulo }: { productos: Prenda[]; rubro: string; onRubro?: (r: string) => void; onAbrir: (p: Prenda) => void; tono: { fondo: string; tinta: string }; titulo?: string }) {
+  return (
+    <>
+      {titulo && <p className={`${css.titulo} ${css.chico}`}>{titulo}</p>}
+      {onRubro && <Rubros rubro={rubro} onRubro={onRubro} tono={tono} />}
+      <ul className="mt-7 grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3">
+        <AnimatePresence initial={false} mode="popLayout">
+          {productos.map((x) => (
+            <motion.li key={x.id} layout initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={{ type: "spring", stiffness: 380, damping: 34 }}>
+              <button type="button" onClick={() => onAbrir(x)} className="block w-full text-left transition-transform active:scale-[0.97]">
+                <span className={css.celda} style={{ "--alto": 1 - (1 - x.alto) * 0.5 } as CSSProperties}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={img(x)} alt="" loading="lazy" />
+                </span>
+                <span className="mt-3 block text-[15px] font-semibold leading-tight">{x.nombre}</span>
+                <span className="mt-0.5 block font-bold tabular-nums">{pesos(x.precio)}</span>
+              </button>
+            </motion.li>
+          ))}
+        </AnimatePresence>
+      </ul>
+    </>
+  );
+}
+
+function Rubros({ rubro, onRubro, tono }: { rubro: string; onRubro: (r: string) => void; tono: { fondo: string; tinta: string } }) {
+  return (
+    <div data-quieto role="group" aria-label="Rubro" className={`${css.rubros} mt-3`}>
+      {RUBROS.map((x) => (
+        <button key={x} type="button" aria-pressed={x === rubro} onClick={() => onRubro(x)} className="h-11 shrink-0 rounded-[10px] bg-white px-4 text-[15px] font-bold shadow-[inset_0_0_0_1px_rgb(23_10_3/0.12)] transition-colors duration-300" style={x === rubro ? { background: tono.fondo, color: tono.tinta } : undefined}>{x}</button>
+      ))}
+    </div>
+  );
+}
+
+const BOTON = "flex min-h-14 w-full items-center justify-center gap-2 rounded-[14px] px-6 font-body text-base font-bold transition-transform duration-150 active:scale-[0.97]";
 
 export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsapp: string; texto: string }) {
   const [tab, setTab] = useState<Tab>("dia");
@@ -150,7 +208,6 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
   const [antes, setAntes] = useState(0);
   const [n, setN] = useState(0);
   const [giro, setGiro] = useState(1);
-  const [propio, setPropio] = useState<Prenda | null>(null);
   const [rubro, setRubro] = useState("Todo");
   const [ficha, setFicha] = useState<string | null>(null);
   const [talle, setTalle] = useState("");
@@ -160,32 +217,82 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
   const [pedido, setPedido] = useState<Renglon[]>([{ prenda: PRENDAS[0], talle: "M" }]);
   const [vendidos, setVendidos] = useState(0);
   const [enviado, setEnviado] = useState(false);
-  const campo = useRef<HTMLInputElement>(null);
-  const pila = useRef<HTMLDivElement>(null);
+  const [final, setFinal] = useState(false);
+  const relojes = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const agregada = useRef(false);
+  const cerrando = useRef(false);
+  const cierre = useRef(0);
+  const arrastro = useRef(false);
   const toque = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const id = setTimeout(() => setSaluda(false), document.documentElement.classList.contains("splash-on") ? 2600 : 0);
-    return () => clearTimeout(id);
+    // Si vuelve a la página en la misma pestaña, encuentra su tienda como la dejó.
+    const id2 = setTimeout(() => {
+      try {
+        const g = JSON.parse(sessionStorage.getItem(VISTA) ?? "null");
+        if (!g) return;
+        setNombre(String(g.nombre).slice(0, 22));
+        setColor(COLORES[g.color] ? g.color : 0);
+        setAntes(COLORES[g.color] ? g.color : 0);
+        setRubro(RUBROS.includes(g.rubro) ? g.rubro : "Todo");
+      } catch {}
+    }, 0);
+    return () => [id, id2].forEach(clearTimeout);
   }, []);
+  useEffect(() => {
+    if (!nombre && !color && rubro === "Todo") return;
+    try {
+      sessionStorage.setItem(VISTA, JSON.stringify({ nombre, color, rubro }));
+    } catch {}
+  }, [nombre, color, rubro]);
 
-  const productos = propio ? [propio, ...PRENDAS] : PRENDAS;
-  const p = productos[n % productos.length];
-  const visibles = productos.filter((x) => rubro === "Todo" || x.rubro === rubro || x.id === "propio");
-  const abierta = productos.find((x) => x.id === ficha) ?? null;
+  // El botón "atrás" del celular cierra lo que está abierto o vuelve a la pantalla anterior; no saca de la página.
+  useEffect(() => {
+    const atras = (e: PopStateEvent) => {
+      const v: Vista = e.state?.[VISTA] ?? { tab: "dia" };
+      relojes.current.forEach(clearTimeout);
+      cerrando.current = false;
+      setPago("no");
+      setFicha(null);
+      setVerCarro(false);
+      setFinal(Boolean(v.final));
+      setTab(v.tab);
+    };
+    addEventListener("popstate", atras);
+    return () => removeEventListener("popstate", atras);
+  }, []);
+  const anotar = (v: Vista, reemplaza = false) => {
+    cerrando.current = false;
+    history[reemplaza ? "replaceState" : "pushState"]({ ...history.state, [VISTA]: v }, "");
+  };
+  const cerrar = () => {
+    // Lo que se cierra sigue tapando un instante: el segundo toque de un doble toque no hace nada.
+    if (cerrando.current || Date.now() - cierre.current < 500) return;
+    cerrando.current = true;
+    cierre.current = Date.now();
+    history.back();
+  };
+
+  const visibles = PRENDAS.filter((x) => rubro === "Todo" || x.rubro === rubro);
+  const p = visibles[n % visibles.length];
+  const abierta = PRENDAS.find((x) => x.id === ficha) ?? null;
   const total = carro.reduce((s, x) => s + x.prenda.precio, 0);
   const cobrado = pedido.reduce((s, x) => s + x.prenda.precio, 0);
   const hoja = Boolean(abierta) || verCarro;
   const tienda = nombre.trim() || "Tu tienda";
   const lineas = tienda.length > 13 ? renglones(tienda) : [tienda];
-  const cuerpo = Math.min(lineas.length > 1 ? 15 : 27, 172 / Math.max(...lineas.map((x) => x.length)));
+  const cuerpo = Math.min(lineas.length > 1 ? 13 : 19, 160 / Math.max(...lineas.map((x) => x.length)));
   const indice = TABS.findIndex((t) => t.id === tab);
 
-  const ir = (t: Tab) => {
-    if (t === tab) return;
+  const ir = (t: Tab, reemplaza = false) => {
+    relojes.current.forEach(clearTimeout);
+    if (t === tab && !final) return;
     setLado(TABS.findIndex((x) => x.id === t) > indice ? 1 : -1);
     setTab(t);
+    setFinal(false);
     setJunta(false);
+    anotar({ tab: t }, reemplaza);
     scrollTo({ top: 0, behavior: "instant" });
     medir(t);
   };
@@ -193,7 +300,21 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
     if (junta) return;
     navigator.vibrate?.(10);
     setJunta(true);
-    setTimeout(() => ir("tienda"), 560);
+    relojes.current = [setTimeout(() => ir("tienda"), 560)];
+  };
+  const verFinal = () => {
+    setFinal(true);
+    anotar({ tab: "tienda", final: true });
+    medir("tienda_final");
+  };
+  const abrirCarro = () => {
+    setVerCarro(true);
+    anotar({ tab: "tienda", final });
+  };
+  const elegirRubro = (x: string) => {
+    setRubro(x);
+    setN(0);
+    setGiro(1);
   };
   const pintar = (i: number) => {
     if (i === color) return;
@@ -202,82 +323,84 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
   };
   const pasar = (d: number) => {
     setGiro(d);
-    setN((n + d + productos.length) % productos.length);
+    setN((n + d + visibles.length) % visibles.length);
   };
   const abrir = (x: Prenda) => {
+    if (hoja) return;
+    agregada.current = false;
     setTalle(x.talles[1] ?? "");
     setFicha(x.id);
+    anotar({ tab: "tienda", final });
   };
   const agregar = () => {
-    if (!abierta) return;
+    // La hoja tarda en irse: un segundo toque no suma otro.
+    if (!abierta || agregada.current) return;
+    agregada.current = true;
     navigator.vibrate?.(12);
     setCarro((c) => [...c, { prenda: abierta, talle }]);
-    setFicha(null);
+    cerrar();
     medir("carrito");
   };
   const pagar = () => {
     if (pago !== "no") return;
     setPago("va");
     medir("compra");
-    setTimeout(() => {
-      setPago("ok");
-      navigator.vibrate?.([12, 60, 20]);
-    }, 900);
-    setTimeout(() => {
-      setPedido(carro);
-      setCarro([]);
-      setVendidos((v) => v + 1);
-      setEnviado(false);
-      setVerCarro(false);
-      setPago("no");
-      ir("panel");
-    }, 1900);
-  };
-  // La foto se lee y se muestra en este teléfono; no se manda a ningún servidor.
-  const subir = (archivo?: File) => {
-    if (!archivo) return;
-    if (propio?.foto) URL.revokeObjectURL(propio.foto);
-    const nuevo: Prenda = { id: "propio", nombre: propio?.nombre ?? "Tu producto", precio: propio?.precio ?? 1990, talles: [], rubro: "Tuyo", foto: URL.createObjectURL(archivo) };
-    setPropio(nuevo);
-    setN(0);
-    setGiro(1);
-    setFicha("propio");
-    medir("foto_propia");
+    relojes.current = [
+      setTimeout(() => {
+        setPago("ok");
+        navigator.vibrate?.([12, 60, 20]);
+      }, 900),
+      setTimeout(() => {
+        setPedido(carro);
+        setCarro([]);
+        setVendidos((v) => v + 1);
+        setEnviado(false);
+        setVerCarro(false);
+        setPago("no");
+        ir("panel", true);
+      }, 1900),
+    ];
   };
   useEffect(() => {
-    if (!hoja) return;
+    if (!hoja && !final) return;
     const antesOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
     const tecla = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setFicha(null);
-      setVerCarro(false);
+      if (e.key === "Escape" && pago === "no" && !cerrando.current) {
+        cerrando.current = true;
+        history.back();
+      }
+      if (e.key !== "Tab") return;
+      // El foco no se escapa de lo que está abierto.
+      const capas = document.querySelectorAll('[role="dialog"]');
+      const focos = [...(capas[capas.length - 1]?.querySelectorAll<HTMLElement>("button:not(:disabled), a, input") ?? [])];
+      if (!focos.length) return;
+      const i = focos.indexOf(document.activeElement as HTMLElement);
+      if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === focos.length - 1)) {
+        e.preventDefault();
+        focos[e.shiftKey ? focos.length - 1 : 0].focus();
+      }
     };
     addEventListener("keydown", tecla);
     return () => {
       document.documentElement.style.overflow = antesOverflow;
       removeEventListener("keydown", tecla);
     };
-  }, [hoja]);
+  }, [hoja, final, pago]);
   // Deslizar de costado cambia de pantalla, salvo sobre la vidriera (ahí cambia de producto).
   const empieza = (e: TouchEvent) => {
     const { clientX: x, clientY: y } = e.touches[0];
     toque.current = x < 24 || x > innerWidth - 24 || (e.target as Element).closest("[data-quieto]") ? null : { x, y };
   };
   const termina = (e: TouchEvent) => {
-    if (!toque.current || hoja) return;
+    if (!toque.current || hoja || final) return;
     const dx = e.changedTouches[0].clientX - toque.current.x;
     const dy = e.changedTouches[0].clientY - toque.current.y;
     const destino = TABS[indice + (dx < 0 ? 1 : -1)];
     if (Math.abs(dx) > 70 && Math.abs(dy) < 45 && destino) ir(destino.id);
   };
 
-  const vibrar = useCallback(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    pila.current?.animate([{ transform: "none" }, { transform: "translate(-3px,1px) rotate(-.7deg)" }, { transform: "translate(3px,-1px) rotate(.7deg)" }, { transform: "translate(-2px,0) rotate(-.4deg)" }, { transform: "translate(2px,0) rotate(.4deg)" }, { transform: "none" }], { duration: 360 });
-  }, []);
-
-  const mensaje = nombre.trim() ? `Hola, soy de ${nombre.trim()}. Probé la muestra en tu web y quiero una tienda así.` : texto;
+  const mensaje = nombre.trim() ? `Hola, soy de ${nombre.trim()}. Probé la muestra en tu web y quiero una tienda así, en color ${COLORES[color].nombre.toLowerCase()}.` : texto;
   const wa = `${whatsapp}?text=${encodeURIComponent(mensaje)}`;
   const props = (t: Tab) => ({ id: `t-${t}`, hidden: tab !== t, className: css.pantalla, style: { "--lado": lado } as CSSProperties });
 
@@ -289,24 +412,22 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
 
         {/* 1. Su día a día */}
         <section {...props("dia")}>
-          <div className={css.tarjeta}>
-            <div ref={pila}>
-            <Secuencia base="/img/tienda3d/chat" total={CHAT} cuadro={tab !== "dia" || junta || saluda ? 0 : CHAT - 1} ancho={640} alto={540} alt="Un celular tapado de mensajes que preguntan precio, talle y envíos" className={css.chat} prioridad />
-            </div>
-            <SinLeer activo={tab === "dia" && !junta && !saluda} onLlega={vibrar} />
-          </div>
-          <p className={`${css.titulo} mt-7`}>Que no se te escape otra venta</p>
+          <Mensajes activo={tab === "dia" && !saluda} junta={junta} />
+          <p className={`${css.titulo} mt-6`}>Que no se te escape otra venta</p>
           <p className="mt-3 text-[17px] leading-snug text-neutral-700">Te escriben de noche, contestás a la mañana y ya se enfrió.</p>
-          <button type="button" onClick={ordenar} className={`${BOTON} mt-7 bg-[#170a03] text-white`}>Probá cómo sería tu tienda <ArrowRight className="h-4 w-4" /></button>
+          <button type="button" onClick={ordenar} className={`${BOTON} mt-6 bg-[#170a03] text-white`}>Probá cómo sería tu tienda <ArrowRight className="h-4 w-4" /></button>
         </section>
 
         {/* 2. Su tienda */}
         <section {...props("tienda")}>
           <h2 className="sr-only">Probá tu tienda</h2>
           <label htmlFor="nombre-tienda" className="sr-only">¿Cómo se llama tu tienda?</label>
-          <input ref={campo} id="nombre-tienda" value={nombre} maxLength={22} autoComplete="off" enterKeyHint="done" placeholder="Escribí el nombre de tu tienda" onChange={(e) => setNombre(e.target.value)} onFocus={() => setEscribe(true)} onBlur={() => setEscribe(false)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="h-14 w-full rounded-2xl border-2 border-transparent bg-white px-4 text-[17px] font-semibold outline-none transition-colors placeholder:text-neutral-500 focus:border-[#ff7e38]" />
+          <input id="nombre-tienda" value={nombre} maxLength={22} autoComplete="off" enterKeyHint="done" placeholder="Escribí el nombre de tu tienda" onChange={(e) => setNombre(e.target.value)} onFocus={() => setEscribe(true)} onBlur={() => setEscribe(false)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="h-14 w-full rounded-[12px] border-2 border-transparent bg-white px-4 text-[17px] font-semibold outline-none transition-colors placeholder:text-neutral-500 focus:border-[#170a03]" />
 
-          <div data-quieto className="mt-4 overflow-hidden rounded-[1.8rem] bg-white shadow-[0_28px_60px_-28px_rgba(90,40,10,0.6)]">
+          <p className="mt-6 text-[15px] font-bold">¿Qué vendés?</p>
+          <Rubros rubro={rubro} onRubro={elegirRubro} tono={COLORES[color]} />
+
+          <div data-quieto className="mt-6 overflow-hidden rounded-[16px] bg-white shadow-[0_28px_60px_-28px_rgba(90,40,10,0.6)]">
             <div className={css.escena} style={{ background: COLORES[antes].fondo, color: COLORES[color].tinta }}>
               {/* El color nuevo se abre en círculo desde el botón que se tocó. */}
               <span key={color} aria-hidden="true" className={css.pinta} style={{ background: COLORES[color].fondo, "--x": `${50 + (color - 2) * 12}%` } as CSSProperties} />
@@ -327,6 +448,8 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
                   drag="x"
                   dragConstraints={{ left: 0, right: 0 }}
                   dragElastic={0.6}
+                  onPointerDown={() => { arrastro.current = false; }}
+                  onDragStart={() => { arrastro.current = true; }}
                   onDragEnd={(_, i) => Math.abs(i.offset.x) > 50 && pasar(i.offset.x < 0 ? 1 : -1)}
                   variants={{
                     entra: (g: number) => ({ opacity: 0, x: 170 * g, rotateY: 55 * g, scale: 0.8 }),
@@ -337,13 +460,13 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
                   animate="quieta"
                   exit="sale"
                   transition={{ type: "spring", stiffness: 240, damping: 26 }}
-                  onTap={() => abrir(p)}
+                  onTap={() => !arrastro.current && abrir(p)}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={img(p, true)} alt={p.nombre} draggable={false} className={p.foto ? css.foto : undefined} />
+                  <img src={img(p, true)} alt={p.nombre} draggable={false} style={{ "--alto": p.alto } as CSSProperties} />
                 </motion.div>
               </AnimatePresence>
-              {[-1, 1].map((d) => (
+              {visibles.length > 1 && [-1, 1].map((d) => (
                 <button key={d} type="button" onClick={() => pasar(d)} aria-label={d < 0 ? "Producto anterior" : "Producto siguiente"} className={`absolute top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#170a03] transition-transform active:scale-90 ${d < 0 ? "left-3" : "right-3"}`}>
                   {d < 0 ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
                 </button>
@@ -357,95 +480,77 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
               </div>
             </div>
             <div className="flex items-center justify-between gap-3 p-4 pl-5">
-              <p className="min-w-0 leading-tight"><b className="block truncate text-[17px]">{p.nombre}</b><span className="tabular-nums">{pesos(p.precio)}</span></p>
-              <button type="button" onClick={() => abrir(p)} className="h-12 shrink-0 rounded-full bg-[#170a03] px-6 text-[15px] font-bold text-white transition-transform active:scale-95">Ver</button>
+              <p className="min-w-0 leading-tight"><b className="block truncate text-[17px]">{p.nombre}</b><b className="text-lg tabular-nums">{pesos(p.precio)}</b></p>
+              <button type="button" onClick={() => abrir(p)} className="h-12 min-w-22 shrink-0 rounded-[12px] bg-[#170a03] px-6 text-[15px] font-bold text-white transition-transform active:scale-95">Ver</button>
             </div>
           </div>
 
-          <label className={`${css.subir} mt-4 flex cursor-pointer items-center gap-4 rounded-[1.8rem] bg-[#ff7e38] p-4 pr-5 transition-transform active:scale-[0.98]`}>
-            <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {propio ? <img src={propio.foto} alt="" className="h-full w-full object-cover" /> : <Camera className="h-6 w-6" aria-hidden="true" />}
-            </span>
-            <span className="leading-snug"><b className="block text-[17px]">{propio ? "Cambiar mi foto" : "Poné un producto tuyo"}</b><span className="text-sm">La foto queda en tu teléfono.</span></span>
-            <input type="file" accept="image/*" className="sr-only" onChange={(e) => { subir(e.target.files?.[0]); e.target.value = ""; }} />
-          </label>
+          <button type="button" onClick={verFinal} className={`${BOTON} mt-3 bg-[#ff5c1a] text-[#170a03]`}>Ver mi tienda terminada <ArrowRight className="h-4 w-4" /></button>
 
-          <div data-quieto role="group" aria-label="Categorías" className={`${css.rubros} mt-7`}>
-            {RUBROS.map((x) => (
-              <button key={x} type="button" aria-pressed={x === rubro} onClick={() => setRubro(x)} className={`h-11 shrink-0 rounded-full px-5 text-[15px] font-bold transition-colors ${x === rubro ? "bg-[#170a03] text-white" : "bg-white"}`}>{x}</button>
-            ))}
-          </div>
-          <ul className="mt-6 grid grid-cols-2 gap-x-5 gap-y-9">
-            <AnimatePresence initial={false} mode="popLayout">
-              {visibles.map((x) => (
-                <motion.li key={x.id} layout initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={{ type: "spring", stiffness: 380, damping: 34 }}>
-                  <button type="button" onClick={() => abrir(x)} className="block w-full text-left transition-transform active:scale-[0.97]">
-                    <span className={css.celda}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={img(x)} alt="" loading="lazy" className={x.foto ? css.foto : undefined} />
-                    </span>
-                    <span className="mt-3 block text-[15px] font-semibold leading-tight">{x.nombre}</span>
-                    <span className="mt-0.5 block font-bold tabular-nums">{pesos(x.precio)}</span>
-                  </button>
-                </motion.li>
-              ))}
-            </AnimatePresence>
-          </ul>
+
+          <Catalogo productos={visibles} rubro={rubro} onAbrir={abrir} tono={COLORES[color]} />
         </section>
 
         {/* 3. Su panel */}
         <section {...props("panel")}>
           <div key={`caja-${vendidos}`} className={`${css.cajon} ${enviado ? css.salta : ""}`}>
-            <Secuencia base="/img/tienda3d/caja" total={CAJA} cuadro={enviado ? CAJA - 1 : 0} ancho={600} alto={475} alt="" className={css.caja} />
+            <Secuencia base="/img/tienda3d/caja" total={CAJA} cuadro={enviado ? CAJA - 1 : 0} ancho={600} alto={475} alt="" className={css.caja} cuando={carro.length > 0 || tab === "panel"} />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {!enviado && <img src={img(pedido[0].prenda)} alt="" className={css.cae} />}
           </div>
           <div key={vendidos}>
-            <p className="flex items-center gap-2 text-[15px] text-white/75"><Bell className={`${css.campana} h-4 w-4 text-[#ff7e38]`} /> Domingo, 23:47</p>
-            <h2 className={`${css.titulo} mt-2`}>Vendiste mientras descansabas</h2>
-            <div className={`${css.ficha} mt-6 rounded-[1.8rem] bg-white p-5 text-[#170a03]`}>
+            <p className="flex items-center gap-2 text-[15px] text-white/75"><Bell className={`${css.campana} h-4 w-4 text-[#ff5c1a]`} /> Domingo, 23:47 <span className="ml-auto text-sm">Pedido de ejemplo</span></p>
+            <h2 className={`${css.titulo} ${css.medio} mt-2`}>Vendiste mientras descansabas</h2>
+            <div className={`${css.ficha} mt-5 rounded-[16px] bg-white p-5 text-[#170a03]`}>
               <div className="flex items-center gap-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img(pedido[0].prenda)} alt="" className={`h-20 w-20 rounded-2xl ${pedido[0].prenda.foto ? "object-cover" : css.suelta}`} />
+                <img src={img(pedido[0].prenda)} alt="" className={`h-20 w-20 rounded-[10px] ${css.suelta}`} />
                 <div className="min-w-0 flex-1 leading-snug">
                   <b className="block text-[17px]">{pedido[0].prenda.nombre}{pedido.length > 1 ? ` y ${pedido.length - 1} más` : ""}</b>
                   <span className="text-[15px] text-neutral-700">{pedido[0].talle ? `Talle ${pedido[0].talle}, quedan ` : "Quedan "}<b className={`${css.cambia} inline-block text-[#c2410c]`}>4</b></span>
-                  <span className="mt-1.5 flex items-center gap-2 font-bold tabular-nums">{pesos(cobrado)} <span key={String(enviado)} className={`${css.cambia} rounded-full bg-[#ffe6d6] px-2.5 py-0.5 text-[13px] text-[#9a3412]`}>{enviado ? "Enviado" : "Pagado"}</span></span>
+                  <span className="mt-1 flex items-center gap-2.5 text-2xl font-extrabold leading-tight tabular-nums"><span className="whitespace-nowrap">{pesos(cobrado)}</span> <span key={String(enviado)} className={`${css.cambia} rounded-full bg-[#ffe6d6] px-2.5 py-0.5 text-[13px] text-[#9a3412]`}>{enviado ? "Enviado" : "Pagado"}</span></span>
                 </div>
               </div>
               {enviado ? (
-                <button type="button" onClick={() => ir("precio")} className={`${BOTON} mt-5 bg-[#ff7e38] text-[#170a03]`}>¿Cuánto cuesta? <ArrowRight className="h-4 w-4" /></button>
+                <>
+                  <button type="button" onClick={() => ir("precio")} className={`${BOTON} mt-5 bg-[#ff5c1a] text-[#170a03]`}>¿Cuánto cuesta? <ArrowRight className="h-4 w-4" /></button>
+                  <a href={wa} target="_blank" rel="noopener" className={`${BOTON} mt-1`}>{nombre.trim() ? "Quiero mi tienda" : "Consultar por WhatsApp"}</a>
+                </>
               ) : (
-                <button type="button" onClick={() => { setEnviado(true); navigator.vibrate?.(10); }} className={`${BOTON} mt-5 bg-[#ff7e38] text-[#170a03]`}>Marcar como enviado</button>
+                <button type="button" onClick={() => { setEnviado(true); navigator.vibrate?.(10); }} className={`${BOTON} mt-5 bg-[#ff5c1a] text-[#170a03]`}>Marcar como enviado</button>
               )}
             </div>
-            <p className="mt-4 text-center text-[13px] text-white/60">Pedido de ejemplo</p>
           </div>
         </section>
 
         {/* 4. Precio */}
         <section {...props("precio")}>
           <h2 className="sr-only">{tienda} abre las 24 horas</h2>
-          <div className={css.local}>
+          <div className={css.local} style={{ background: COLORES[color].fondo }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/img/tienda3d/local.webp" width={1240} height={760} alt="" />
+            <img src={`/img/tienda3d/${COLORES[color].local}.webp`} width={1240} height={760} alt="" />
             <p aria-hidden="true" className={css.cartel} style={{ fontSize: `${Math.min(7.6, 92 / tienda.length)}cqw` }}>{tienda}</p>
           </div>
           <div className="px-1 pt-7">
             <p className="text-[15px] font-bold">Precio de lanzamiento</p>
             <p className="font-impact text-[4.6rem] font-black not-italic leading-none [font-stretch:80%]">$12.000</p>
-            <p className="mt-1 text-[15px] text-neutral-700">Más $1.000 por año. Entrega en hasta 20 días.</p>
-            <a href={wa} target="_blank" rel="noopener" className={`${BOTON} mt-6 bg-[#ff7e38] text-[#170a03]`}>{nombre.trim() ? "Quiero mi tienda" : "Consultar por WhatsApp"} <ArrowRight className="h-4 w-4" /></a>
+            <p className="mt-1 text-lg font-semibold">Más $1.000 por año</p>
+            <p className="text-[15px] text-neutral-700">Entrega en hasta 20 días.</p>
+            <a href={wa} target="_blank" rel="noopener" className={`${BOTON} mt-6 bg-[#ff5c1a] text-[#170a03]`}>{nombre.trim() ? "Quiero mi tienda" : "Consultar por WhatsApp"} <ArrowRight className="h-4 w-4" /></a>
             <div className="mt-6 flex gap-1" aria-hidden="true">
-              {Array.from({ length: 10 }, (_, i) => <i key={i} className={`${css.cupo} h-2 flex-1 rounded-full ${i < 10 - CUPOS ? "bg-neutral-300" : "bg-[#ff7e38]"}`} style={{ "--i": i } as CSSProperties} />)}
+              {Array.from({ length: 10 }, (_, i) => <i key={i} className={`${css.cupo} h-2 flex-1 rounded-full ${i < 10 - CUPOS ? "bg-neutral-300" : "bg-[#ff5c1a]"}`} style={{ "--i": i } as CSSProperties} />)}
             </div>
             <p className="mt-2 text-[15px] font-bold text-[#c2410c]">Quedan {CUPOS} de 10 cupos a este precio</p>
+            <a href="/casos/emy" className={css.caso}>
+              <span><b className={`${css.titulo} ${css.chico} block`}>EMY Indumen&shy;taria</b><span className="mt-3 block text-base">Una tienda real, en Salto.</span><b className="mt-4 flex items-center gap-2">Entrá y mirala <ArrowRight className="h-4 w-4" /></b></span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/img/emy-tienda-portada.webp" width={780} height={1688} alt="Portada de la tienda online de EMY Indumentaria" loading="lazy" />
+            </a>
             <h3 className={`${css.titulo} ${css.chico} mt-14`}>Qué trae tu tienda</h3>
             <ul className="mt-7 grid gap-7">
               {TRAE.map(({ icono: Icono, t: q, d }) => (
                 <li key={q} className={`${css.asoma} flex gap-4`}>
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#ffeadd] text-[#9a3412]"><Icono className="h-5 w-5" aria-hidden="true" /></span>
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[10px] bg-[#ffeadd] text-[#9a3412]"><Icono className="h-5 w-5" aria-hidden="true" /></span>
                   <p className="text-base leading-snug text-neutral-700"><b className="mb-1 block text-[17px] text-[#170a03]">{q}</b>{d}</p>
                 </li>
               ))}
@@ -463,22 +568,20 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
                   <p className="pb-5 text-base leading-relaxed text-neutral-700">{a}</p>
                 </details>
               ))}
-              <div className="grid border-t border-[#170a03]/12 pt-2 font-bold">
-                <a href="/demo/casa-lima?hola" className="flex min-h-14 items-center justify-between">Recorrer una tienda completa <ArrowRight className="h-4 w-4" /></a>
-                <a href="/casos/emy" className="flex min-h-14 items-center justify-between">Ver una tienda que hicimos <ArrowRight className="h-4 w-4" /></a>
-              </div>
+              <a href="/demo/casa-lima" className="flex min-h-16 items-center justify-between border-t border-[#170a03]/12 font-bold">Recorrer otra tienda de muestra <ArrowRight className="h-4 w-4" /></a>
+              <a href={wa} target="_blank" rel="noopener" className={`${BOTON} mt-6 bg-[#ff5c1a] text-[#170a03]`}>{nombre.trim() ? "Quiero mi tienda" : "Consultar por WhatsApp"} <ArrowRight className="h-4 w-4" /></a>
             </div>
           </div>
         </section>
 
       <AnimatePresence>
-        {tab === "tienda" && carro.length > 0 && !escribe && (
-          <motion.button key="barra" type="button" onClick={() => setVerCarro(true)} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: "spring", stiffness: 420, damping: 30 }} className={css.barra}>
+        {tab === "tienda" && carro.length > 0 && !escribe && !final && (
+          <motion.button key="barra" type="button" onClick={abrirCarro} initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: "spring", stiffness: 420, damping: 30 }} className={css.barra}>
             <span className="flex">
               {carro.slice(-3).map((x, i) => (
                 <motion.span key={carro.length - Math.min(3, carro.length) + i} initial={{ y: -46, scale: 1.5, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 380, damping: 20 }} className="-ml-3 grid h-10 w-10 place-items-center overflow-hidden rounded-full border-2 border-[#170a03] bg-white first:ml-0">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={img(x.prenda)} alt="" className={`h-full w-full ${x.prenda.foto ? "object-cover" : "object-contain p-1"}`} />
+                  <img src={img(x.prenda)} alt="" className={`h-full w-full object-contain p-1`} />
                 </motion.span>
               ))}
             </span>
@@ -487,7 +590,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
           </motion.button>
         )}
       </AnimatePresence>
-      <nav aria-label="Secciones de tiendas online" className={`${css.menu} ${escribe || hoja ? css.oculto : ""} font-body`} style={{ "--n": indice } as CSSProperties}>
+      <nav aria-label="Secciones de tiendas online" className={`${css.menu} ${escribe || hoja || final ? css.oculto : ""} font-body`} style={{ "--n": indice } as CSSProperties}>
         <i aria-hidden="true" />
         {TABS.map(({ id, nombre: t, icono: Icono }) => (
           <button key={id} type="button" aria-pressed={tab === id} aria-controls={`t-${id}`} onClick={() => ir(id)}>
@@ -499,41 +602,37 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
       </div>
 
       <AnimatePresence>
+        {final && (
+          <TiendaFinal key="final" tienda={tienda} fondo={COLORES[color].fondo} tinta={COLORES[color].tinta} producto={{ nombre: p.nombre, precio: pesos(p.precio), foto: img(p, true) }} wa={wa} enCarro={carro.length} onVer={() => abrir(p)} onCarro={abrirCarro} onVolver={cerrar}>
+            <Catalogo titulo="Todos los productos" productos={visibles} rubro={rubro} onRubro={elegirRubro} onAbrir={abrir} tono={COLORES[color]} />
+          </TiendaFinal>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
         {hoja && (
-          <motion.div key="fondo" className={css.velo} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { if (pago === "no") { setFicha(null); setVerCarro(false); } }} />
+          <motion.div key="fondo" className={css.velo} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => pago === "no" && cerrar()} />
         )}
         {abierta && (
           <motion.div key="ficha" role="dialog" aria-modal="true" aria-label={abierta.nombre} className={`${css.hoja} font-body`} initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 330, damping: 34 }}>
-            <button type="button" autoFocus onClick={() => setFicha(null)} aria-label="Cerrar" className={css.cerrar}><X className="h-5 w-5" /></button>
+            <button type="button" autoFocus onClick={cerrar} aria-label="Cerrar" className={css.cerrar}><X className="h-5 w-5" /></button>
             <div className={css.retrato} style={{ background: COLORES[color].fondo }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/img/tienda3d/vidriera.webp" alt="" className={css.vidriera} />
-              <motion.img initial={{ scale: 0.7, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 220, damping: 18, delay: 0.08 }} src={img(abierta, true)} alt={abierta.nombre} className={abierta.foto ? css.foto : css.pieza} />
+              <motion.img initial={{ scale: 0.7, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 220, damping: 18, delay: 0.08 }} src={img(abierta, true)} alt={abierta.nombre} className={css.pieza} />
             </div>
             <div className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-              {abierta.id === "propio" ? (
-                <div className="grid grid-cols-[1fr_7.5rem] gap-3">
-                  <label className="text-sm font-semibold text-neutral-700">Nombre
-                    <input value={abierta.nombre} maxLength={28} onFocus={(e) => e.target.select()} onChange={(e) => setPropio({ ...abierta, nombre: e.target.value })} className={css.campo} />
-                  </label>
-                  <label className="text-sm font-semibold text-neutral-700">Precio
-                    <input value={abierta.precio || ""} inputMode="numeric" onFocus={(e) => e.target.select()} onChange={(e) => setPropio({ ...abierta, precio: Number(e.target.value.replace(/\D/g, "").slice(0, 6)) })} className={css.campo} />
-                  </label>
-                </div>
-              ) : (
                 <p className="flex items-baseline justify-between gap-3 text-xl font-bold"><span>{abierta.nombre}</span><span className="tabular-nums">{pesos(abierta.precio)}</span></p>
-              )}
               {abierta.talles.length > 0 && (
                 <div role="group" aria-label="Talle" className="mt-5 flex gap-2">
                   {abierta.talles.map((x, i) => {
                     // El último talle se muestra agotado para que se vea cómo lo resuelve la tienda.
                     const agotado = i === abierta.talles.length - 1;
-                    return <button key={x} type="button" disabled={agotado} aria-pressed={x === talle} onClick={() => setTalle(x)} className={`h-13 flex-1 rounded-2xl font-bold transition-colors disabled:bg-transparent disabled:text-neutral-500 disabled:line-through ${x === talle ? "bg-[#170a03] text-white" : "bg-[#fff1e8]"}`}>{x}</button>;
+                    return <button key={x} type="button" disabled={agotado} aria-pressed={x === talle} onClick={() => setTalle(x)} className={`h-13 flex-1 rounded-[10px] font-bold transition-colors disabled:bg-transparent disabled:text-neutral-500 disabled:line-through ${x === talle ? "bg-[#170a03] text-white" : "bg-[#fff1e8]"}`}>{x}</button>;
                   })}
                 </div>
               )}
               {abierta.talles.length > 0 && <p className="mt-2.5 text-sm text-neutral-700">El talle {abierta.talles[abierta.talles.length - 1]} está agotado: nadie lo puede comprar.</p>}
-              <button type="button" onClick={agregar} disabled={!abierta.precio} className={`${BOTON} mt-6 bg-[#ff7e38] text-[#170a03] disabled:opacity-50`}>Agregar al carrito</button>
+              <button type="button" onClick={agregar} className={`${BOTON} mt-6 bg-[#ff5c1a] text-[#170a03]`}>Agregar al carrito</button>
             </div>
           </motion.div>
         )}
@@ -542,21 +641,21 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
             <div className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
               <div className="flex items-center justify-between">
                 <p className="text-xl font-bold">Tu carrito en {tienda}</p>
-                <button type="button" autoFocus onClick={() => pago === "no" && setVerCarro(false)} aria-label="Cerrar" className="-mr-2 grid h-11 w-11 place-items-center"><X className="h-5 w-5" /></button>
+                <button type="button" autoFocus onClick={() => pago === "no" && cerrar()} aria-label="Cerrar" className="-mr-2 grid h-11 w-11 place-items-center"><X className="h-5 w-5" /></button>
               </div>
               <ul className="mt-3 max-h-[40svh] divide-y divide-[#170a03]/10 overflow-y-auto">
                 {carro.map((x, i) => (
                   <li key={i} className="flex items-center gap-4 py-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img(x.prenda)} alt="" className={`h-16 w-16 rounded-2xl ${x.prenda.foto ? "object-cover" : css.suelta}`} />
+                    <img src={img(x.prenda)} alt="" className={`h-16 w-16 rounded-[10px] ${css.suelta}`} />
                     <p className="min-w-0 flex-1 leading-snug"><b className="block truncate">{x.prenda.nombre}</b><span className="text-sm text-neutral-700">{x.talle ? `Talle ${x.talle}` : "Talle único"}</span></p>
                     <b className="tabular-nums">{pesos(x.prenda.precio)}</b>
-                    <button type="button" aria-label={`Quitar ${x.prenda.nombre}`} disabled={pago !== "no"} onClick={() => { if (carro.length === 1) setVerCarro(false); setCarro(carro.filter((_, k) => k !== i)); }} className="-mr-2 grid h-11 w-9 place-items-center text-neutral-600"><X className="h-4 w-4" /></button>
+                    <button type="button" aria-label={`Quitar ${x.prenda.nombre}`} disabled={pago !== "no"} onClick={() => { if (carro.length === 1) cerrar(); setCarro(carro.filter((_, k) => k !== i)); }} className="-mr-2 grid h-11 w-9 place-items-center text-neutral-600"><X className="h-4 w-4" /></button>
                   </li>
                 ))}
               </ul>
               <p className="mt-4 flex items-baseline justify-between border-t border-[#170a03]/10 pt-4 text-lg font-bold">Total <span className="text-2xl tabular-nums">{pesos(total)}</span></p>
-              <button type="button" onClick={pagar} aria-live="polite" className={`${BOTON} mt-5 text-[#170a03] transition-colors ${pago === "ok" ? "bg-[#ffd9c0]" : "bg-[#ff7e38]"}`}>
+              <button type="button" onClick={pagar} aria-live="polite" className={`${BOTON} mt-5 text-[#170a03] transition-colors ${pago === "ok" ? "bg-[#ffd9c0]" : "bg-[#ff5c1a]"}`}>
                 {pago === "ok" ? <><Check className={`${css.cambia} h-5 w-5`} strokeWidth={3} /> Pago aprobado</> : pago === "va" ? <><i className={css.gira} /> Procesando</> : "Pagar"}
               </button>
               <p className="mt-3 text-center text-[13px] text-neutral-600">Es una muestra: no se cobra nada.</p>

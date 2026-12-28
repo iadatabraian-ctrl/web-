@@ -29,10 +29,11 @@ const SERVICE_LINKS = [
 const ICON =
   "flex h-9 w-9 items-center justify-center rounded-full border border-brand-ink-on-cream/20 text-brand-ink-on-cream transition hover:scale-110 hover:border-brand-accent hover:text-brand-accent";
 
-export function CtaFooter() {
+/** `contacto={false}`: solo el pie, para páginas que ya cierran con su propio contacto. */
+export function CtaFooter({ contacto = true }: { contacto?: boolean }) {
   return (
     <>
-      <section id="hablemos" className="bg-brand-cream px-5 pb-6 pt-10 text-[#0a0a0a] sm:px-8 sm:pb-14 sm:pt-24 lg:px-[6vw]">
+      {contacto && <section id="hablemos" className="bg-brand-cream px-5 pb-6 pt-10 text-[#0a0a0a] sm:px-8 sm:pb-14 sm:pt-24 lg:px-[6vw]">
         {/* Bloque naranja: texto y botón a la izquierda; formulario con la persona apoyada, a la derecha */}
         <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[1.8rem] bg-[linear-gradient(135deg,#FF7E38_0%,#FF5C1A_100%)] px-5 pb-5 pt-12 [--pw:46vw] sm:rounded-[2.2rem] sm:px-12 sm:pb-14 sm:pt-16 sm:[--pw:30vw] lg:grid lg:grid-cols-[1fr_27rem] lg:items-end lg:gap-14 lg:[--pw:15rem]">
           <span className="absolute left-5 top-5 font-mono text-[10px] uppercase tracking-[0.18em] sm:left-12 sm:top-7 sm:text-xs">Contacto</span>
@@ -84,7 +85,7 @@ export function CtaFooter() {
         <p className="mt-4 text-center font-body text-xs text-brand-ink-on-cream-soft">
           Cotizamos según el alcance de cada proyecto: no vendemos paquetes cerrados.
         </p>
-      </section>
+      </section>}
 
       <footer className="relative overflow-x-clip bg-brand-cream text-brand-ink-on-cream">
         {/* Información sobre fondo claro: continúa el color de Contacto */}
