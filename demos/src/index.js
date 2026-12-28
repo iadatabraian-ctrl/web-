@@ -4,6 +4,7 @@ import { cliente } from "./clientes.js";
 import { consulta, consultaCajas, entender, entenderCajas, MODELO, precioDe, tallesDe, TOPE } from "./leer.js";
 import { cambiar, editarEmbudo, usuario } from "./prospectos.js";
 import { anotarUso, leerPerfil, paraElPanel, sumarPerfil, vigente } from "./traer.js";
+import { fotoDeMuestra, muestra } from "./muestras.js";
 import { avisoDeInstagram, estadoDelBot, prender, renovarClave, responder } from "./bot.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
@@ -290,7 +291,7 @@ const servicio = {
 
     if (ruta.startsWith("/v/") && req.method === "POST") {
       const slug = ruta.slice(3);
-      if (slugValido(slug) && (await env.R2.head(demoKey(slug)))) {
+      if (slugValido(slug) && (muestra(slug) || (await env.R2.head(demoKey(slug))))) {
         const v = (await leer(env, `v/${slug}.json`)) ?? { n: 0 };
         // Tope: nadie puede usar el contador para generar escrituras sin fin.
         if (v.n < 500) await env.R2.put(`v/${slug}.json`, JSON.stringify({ n: v.n + 1, ultima: Date.now() })).catch(() => {});
@@ -300,6 +301,8 @@ const servicio = {
     if (!lee) return new Response(null, { status: 405 });
 
     if (ruta.startsWith("/f/")) {
+      const deMuestra = fotoDeMuestra(ruta.slice(3));
+      if (deMuestra) return Response.redirect(`${env.ACTIVOS}/${deMuestra}`, 301);
       const o = /^\/f\/[a-f0-9]{16}\/[a-f0-9]{12}\.(webp|jpg)$/.test(ruta) && (await env.R2.get(ruta.slice(1)));
       if (!o) return new Response("No existe", { status: 404 });
       return new Response(o.body, { headers: { ...FIJAS, "Content-Type": o.httpMetadata.contentType, "Cache-Control": "public, max-age=1296000, immutable", "Access-Control-Allow-Origin": "*", ETag: o.httpEtag } });
@@ -307,7 +310,7 @@ const servicio = {
 
     const m = ruta.match(/^\/d\/([a-z0-9-]+)(\/panel)?\/?$/);
     if (m && slugValido(m[1])) {
-      const d = await leer(env, demoKey(m[1]));
+      const d = muestra(m[1]) ?? (await leer(env, demoKey(m[1])));
       if (d?.fija) return Response.redirect(`${SITIO}/${d.slug}${m[2] ?? ""}`, 302);
       if (d && !vencida(d)) return html((m[2] ? gestionHtml : d.modelo === "probador" ? probadorHtml : tiendaHtml)(d, origin, env.ACTIVOS), origin);
       return html(avisoHtml(d ? "Esta demo venció" : "No encontramos esta demo", d ? "Escribinos y la volvemos a activar." : "Revisá que el link esté completo, o escribinos.", origin, env.ACTIVOS, true), origin, d ? 410 : 404);

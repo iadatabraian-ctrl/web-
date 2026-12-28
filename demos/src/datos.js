@@ -24,7 +24,7 @@ export const PALETAS = {
 };
 
 /** Demos hechas a mano que ya existen en deployuy.com/demo, y rutas propias. */
-const OCUPADOS = ["oxley", "shoka", "malquerida", "vale", "cyd", "casa-lima", "panel", "nueva"];
+const OCUPADOS = ["oxley", "shoka", "malquerida", "vale", "cyd", "casa-lima", "casa-nacar", "casa-anden", "panel", "nueva"];
 
 export function hacerSlug(nombre) {
   return String(nombre).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " y ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 36).replace(/-+$/, "");
