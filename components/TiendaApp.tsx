@@ -176,7 +176,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
         {/* 1. Su día a día */}
         <section {...props("dia")}>
           <p className={css.titulo}>Contestás lo mismo todo el día</p>
-          <Secuencia base="/img/tienda3d/chat" total={CHAT} cuadro={tab !== "dia" || junta ? 0 : Math.round(((consultas + 6) / 66) * (CHAT - 1))} ancho={760} alto={640} alt="Un celular tapado de mensajes que preguntan precio, talle y envíos" className={css.chat} prioridad />
+          <Secuencia base="/img/tienda3d/chat" total={CHAT} cuadro={tab !== "dia" || junta ? 0 : Math.round(((consultas + 6) / 66) * (CHAT - 1))} ancho={640} alto={540} alt="Un celular tapado de mensajes que preguntan precio, talle y envíos" className={css.chat} prioridad />
           <label className="mt-3 flex items-baseline justify-between gap-3 text-[15px] font-semibold text-[#170a03]" htmlFor="consultas">
             ¿Cuántas consultas por día? <b className="text-2xl tabular-nums">{consultas}</b>
           </label>
@@ -256,7 +256,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
         <section {...props("panel")}>
           <h2 className="sr-only">Así te entra la venta</h2>
           <div key={`caja-${vendidos}`} className={css.cajon}>
-            <Secuencia base="/img/tienda3d/caja" total={CAJA} cuadro={enviado ? CAJA - 1 : 0} ancho={720} alto={570} alt="" className={css.caja} />
+            <Secuencia base="/img/tienda3d/caja" total={CAJA} cuadro={enviado ? CAJA - 1 : 0} ancho={600} alto={475} alt="" className={css.caja} />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {!enviado && <img src={img(p.id)} alt="" className={css.cae} />}
           </div>
