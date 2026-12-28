@@ -26,11 +26,11 @@ export const ARTICULOS: Articulo[] = [
     titulo: "Cuánto cuesta una página web en Uruguay en 2026",
     metaTitle: "Cuánto cuesta una página web en Uruguay (2026) | DeployUY",
     descripcion:
-      "Precios reales de una página web en Uruguay: de $8.000 a $25.000 UYU según secciones y tienda online. Plazos y qué incluye.",
+      "Precios reales de una página web en Uruguay: de $8.000 a $25.000 UYU según secciones y funciones. Plazos y qué incluye.",
     publicado: "2026-12-03",
     modificado: "2026-12-03",
     respuesta:
-      "En DeployUY, una página web cuesta entre $8.000 y $25.000 UYU y se entrega en 7 a 20 días. El valor depende de tres cosas: cuántas secciones tiene, si vende online o solo muestra el negocio, y si necesita textos, fotos o diseño nuevo.",
+      "En DeployUY, una página web cuesta entre $8.000 y $25.000 UYU y se entrega en 7 a 20 días. El valor depende de tres cosas: cuántas secciones tiene, qué funciones suma, y si necesita textos, fotos o diseño nuevo.",
     secciones: [
       {
         h2: "Qué define el precio de una página web",
@@ -40,7 +40,7 @@ export const ARTICULOS: Articulo[] = [
             tipo: "lista",
             items: [
               "Cantidad de secciones y páginas: una presencia de pocas secciones lleva menos trabajo que un sitio con varias páginas internas.",
-              "Si vendés online o solo mostrás tu negocio: una tienda con catálogo, carrito y medios de pago es el escalón más alto.",
+              "Qué funciones suma: formularios, reservas o contenido que cambia seguido. Vender online es otro servicio, con su propio precio.",
               "Si necesita textos, fotos o diseño nuevo: cuando la marca y el material ya existen, el proyecto es más corto.",
             ],
           },
@@ -55,7 +55,7 @@ export const ARTICULOS: Articulo[] = [
             items: [
               { nombre: "Básico", precio: "Desde $8.000 UYU", plazo: "7 días", resumen: "Presencia clara y profesional.", incluye: ["Hasta 5 secciones", "Diseño a medida con tu marca", "Adaptada a celulares", "Botón de WhatsApp y formulario"] },
               { nombre: "Medio", precio: "Aprox. $16.500 UYU", plazo: "14 días", resumen: "Pensada para generar contactos.", incluye: ["Hasta 10 secciones o páginas", "Textos orientados a la conversión", "Velocidad y SEO on-page", "Redes, mapa y reservas"] },
-              { nombre: "Amplio", precio: "Hasta $25.000 UYU", plazo: "20 días", resumen: "Para vender online.", incluye: ["Tienda online completa", "Medios de pago", "Todas las páginas necesarias", "Capacitación para cargar productos"] },
+              { nombre: "Amplio", precio: "Hasta $25.000 UYU", plazo: "20 días", resumen: "Para mostrar todo tu negocio.", incluye: ["Funciones a medida", "Formularios y consultas", "Todas las páginas necesarias", "Capacitación para cargar productos"] },
             ],
           },
         ],
@@ -96,7 +96,7 @@ export const ARTICULOS: Articulo[] = [
       { q: "¿Cuánto cuesta una página web en Uruguay?", a: "Los sitios desarrollados por DeployUY van desde $8.000 hasta $25.000 UYU, según la cantidad de secciones, funciones y nivel de diseño requerido." },
       { q: "¿Cuánto demora el desarrollo de un sitio web?", a: "Entre 7 y 20 días, según el alcance acordado en la propuesta." },
       { q: "¿El sitio se diseña con plantillas?", a: "No. Cada sitio se diseña y programa a medida, de modo que refleje la identidad de la marca y se diferencie de la competencia." },
-      { q: "¿Hacen tiendas online?", a: "Sí. Catálogo, carrito, medios de pago como Mercado Pago o transferencia, control de stock y pedidos. El valor depende de la cantidad de productos, los medios de pago y los envíos, y se cotiza según el alcance." },
+      { q: "¿Hacen tiendas online?", a: "Sí, es un servicio aparte de las páginas web: catálogo, carrito, Mercado Pago o transferencia, control de stock y panel de pedidos. El precio de lanzamiento es de $12.000 UYU más $1.000 por año, para los primeros 10 clientes." },
     ],
     whatsappTexto: "Hola, leí la guía de precios y quiero cotizar una página web",
   },

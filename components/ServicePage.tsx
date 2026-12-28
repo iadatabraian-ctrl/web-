@@ -38,7 +38,7 @@ const TEMA_NARANJA: TemaCaso = { fondo: "#ff5c1a", tinta: "#ffffff", suave: "#ff
 function Plegado({ activo, children }: { activo: boolean; children: React.ReactNode }) {
   if (!activo) return children;
   return (
-    <details className="pb-24">
+    <details className="bg-white py-6">
       <summary className="mx-5 flex min-h-14 cursor-pointer items-center justify-center rounded-full border border-neutral-300 font-body text-sm font-bold text-[#0a0a0a]">Más detalles y preguntas</summary>
       {children}
     </details>
@@ -105,10 +105,11 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
           __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <Nav naranja={!blanco} claro={blanco} />
+      {/* La página de tiendas pone su propio menú: cambia de color con cada pantalla. */}
+      {!blanco && <Nav naranja />}
       <main>
         {blanco ? (
-          <TiendaApp titulo={s.h1} wa={wa} />
+          <TiendaApp titulo={s.h1} whatsapp="https://wa.me/59898648853" texto={s.whatsappTexto} />
         ) : (
         <section className="relative overflow-hidden bg-[linear-gradient(165deg,#FF7A1F_0%,#FF5C1A_50%,#E14A10_100%)] px-5 pb-12 pt-[4.75rem] text-white sm:px-8 sm:pb-24 sm:pt-36 lg:px-[6vw]">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
