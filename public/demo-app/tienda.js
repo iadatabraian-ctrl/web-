@@ -196,10 +196,10 @@ function destacados() {
   const frenar = () => { clearTimeout(reloj); if (viaje) { cancelAnimationFrame(viaje); viaje = 0; pista.style.scrollSnapType = ""; } };
   function avanzar() { // más lento que un desplazamiento del navegador, para que se vea el giro
     const a = pista.scrollLeft, w = pista.clientWidth, b = (Math.round(a / w) + 1) * w, t0 = performance.now(); pista.style.scrollSnapType = "none";
-    const paso = (t) => { const k = limitar((t - t0) / 1150); pista.scrollLeft = a + (b - a) * (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2); if (k < 1) viaje = requestAnimationFrame(paso); else { viaje = 0; pista.style.scrollSnapType = ""; seguir(); } };
+    const paso = (t) => { const k = limitar((t - t0) / 575); pista.scrollLeft = a + (b - a) * (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2); if (k < 1) viaje = requestAnimationFrame(paso); else { viaje = 0; pista.style.scrollSnapType = ""; seguir(); } };
     viaje = requestAnimationFrame(paso);
   }
-  const seguir = (espera = 3400) => { clearTimeout(reloj); if (visible && !parado && n > 1) reloj = setTimeout(avanzar, espera); };
+  const seguir = (espera = 1700) => { clearTimeout(reloj); if (visible && !parado && n > 1) reloj = setTimeout(avanzar, espera); };
   pista.addEventListener("scroll", mover, { passive: true }); addEventListener("resize", mover);
   pista.addEventListener("pointerdown", frenar); // si lo mueve la persona, espera más antes de seguir
   for (const ev of ["pointerup", "pointercancel", "touchend"]) pista.addEventListener(ev, () => seguir(7000), { passive: true });
