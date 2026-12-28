@@ -85,18 +85,18 @@ const esAprobado = (p, texto, embudo) => { const s = plano(texto); return !!embu
 export const puedeResponder = (p, ahora = Date.now()) => !!p?.igsid && ahora - (p.entro ?? 0) < VENTANA;
 
 /* ---- Firma y clave ---- */
-const bytes = (s) => new TextEncoder().encode(s), hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+const bytes = (s) => new TextEncoder().encode(s), aHex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 export async function firmaValida(cuerpo, firma, secreto) {
   const m = /^sha256=([a-f0-9]{64})$/.exec(firma ?? "");
   if (!m || !secreto) return false;
   const k = await crypto.subtle.importKey("raw", bytes(secreto), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
   return crypto.subtle.verify("HMAC", k, Uint8Array.from(m[1].match(/../g), (x) => parseInt(x, 16)), cuerpo);
 }
-const huella = async (s) => hex(await crypto.subtle.digest("SHA-256", bytes(s))).slice(0, 16);
+const huella = async (s) => aHex(await crypto.subtle.digest("SHA-256", bytes(s))).slice(0, 16);
 const candado = async (secreto) => crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", bytes(`ig-token:${secreto}`)), "AES-GCM", false, ["encrypt", "decrypt"]);
 export async function cifrar(texto, secreto) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  return `${hex(iv)}.${hex(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await candado(secreto), bytes(texto)))}`;
+  return `${aHex(iv)}.${aHex(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await candado(secreto), bytes(texto)))}`;
 }
 export async function descifrar(v, secreto) {
   const [iv, d] = v.split(".").map((h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16)));
@@ -105,9 +105,9 @@ export async function descifrar(v, secreto) {
 
 /* ---- Instagram ---- */
 const JSON_ = { httpMetadata: { contentType: "application/json" } };
-const CRM = "crm/prospectos.json", BOT = "crm/bot.json", CLAVE = "crm/ig-token.json", EMBUDO = "crm/embudo.json", USO_IA = "crm/uso-bot.json";
+const FICHAS = "crm/prospectos.json", BOT = "crm/bot.json", CLAVE = "crm/ig-token.json", EMBUDO = "crm/embudo.json", USO_IA = "crm/uso-bot.json";
 export const conectado = (env) => !!(env.IG_TOKEN && env.IG_APP_SECRET && env.IG_VERIFY);
-const leer = async (env, k) => (await env.R2.get(k))?.json() ?? null;
+const leerR2 = async (env, k) => (await env.R2.get(k))?.json() ?? null;
 /** Cambia un archivo sin pisar otro guardado: si alguien escribió en el medio, se vuelve a leer y se repite. */
 async function cambiarArchivo(env, k, f) {
   for (let i = 0; i < 6; i++) {
@@ -120,27 +120,27 @@ async function cambiarArchivo(env, k, f) {
 /** Tope diario propio: lejos de la cuota gratis de la IA. Pasado el tope, contestás vos. */
 const cupoIA = async (env) => { if (!env.AI) return false; const dia = new Date().toISOString().slice(0, 10); return !!(await cambiarArchivo(env, USO_IA, (u) => (u.dia === dia && u.n >= TOPE_IA ? null : { nuevo: { dia, n: u.dia === dia ? u.n + 1 : 1 } }))); };
 const cambiarBot = (env, x) => cambiarArchivo(env, BOT, (b) => ({ nuevo: { ...b, ...x } }));
-export const estadoDelBot = async (env) => { const b = (await leer(env, BOT)) ?? {}; return { ejemplos: EJEMPLOS, conectado: conectado(env), activo: !!b.activo, error: b.error ?? "", ultimo: b.ultimo ?? 0 }; };
+export const estadoDelBot = async (env) => { const b = (await leerR2(env, BOT)) ?? {}; return { ejemplos: EJEMPLOS, conectado: conectado(env), activo: !!b.activo, error: b.error ?? "", ultimo: b.ultimo ?? 0 }; };
 export const prender = async (env, activo) => { await cambiarBot(env, { activo: activo === true }); return estadoDelBot(env); };
 
 /** La clave dura 60 días. La renovada se guarda cifrada; si se carga una nueva en Cloudflare, manda esa. */
-async function clave(env) {
-  const g = await leer(env, CLAVE);
+async function claveIG(env) {
+  const g = await leerR2(env, CLAVE);
   if (g && g.de === (await huella(env.IG_TOKEN))) return descifrar(g.t, env.IG_APP_SECRET).catch(() => env.IG_TOKEN);
   return env.IG_TOKEN;
 }
 export async function renovarClave(env, ahora = Date.now()) {
   if (!conectado(env)) return;
-  const de = await huella(env.IG_TOKEN), g = await leer(env, CLAVE);
+  const de = await huella(env.IG_TOKEN), g = await leerR2(env, CLAVE);
   if (g?.de === de && ahora - g.cuando < 7 * 86400000) return;
-  const r = await fetch(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(await clave(env))}`, { signal: AbortSignal.timeout(15000) }).catch(() => null);
+  const r = await fetch(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(await claveIG(env))}`, { signal: AbortSignal.timeout(15000) }).catch(() => null);
   const x = r?.ok ? await r.json().catch(() => null) : null;
   // Una clave de menos de 24 horas todavía no se puede renovar: no es una falla si nunca se renovó.
   if (!x?.access_token) { if (g?.de === de && ahora - g.cuando > 20 * 86400000) await cambiarBot(env, { error: "La conexión con Instagram está por vencer. Hay que cargar una clave nueva." }); return; }
   await env.R2.put(CLAVE, JSON.stringify({ de, cuando: ahora, t: await cifrar(x.access_token, env.IG_APP_SECRET) }), JSON_);
 }
 async function instagram(env, ruta, op = {}) {
-  const r = await fetch(`${API}/${ruta}`, { ...op, headers: { Authorization: `Bearer ${await clave(env)}`, ...(op.body && { "Content-Type": "application/json" }) }, signal: AbortSignal.timeout(12000) });
+  const r = await fetch(`${API}/${ruta}`, { ...op, headers: { Authorization: `Bearer ${await claveIG(env)}`, ...(op.body && { "Content-Type": "application/json" }) }, signal: AbortSignal.timeout(12000) });
   const x = await r.json().catch(() => ({}));
   if (r.ok) return x;
   if (r.status === 401 || x.error?.code === 190) await cambiarBot(env, { error: "Instagram se desconectó. Hay que cargar una clave nueva." });
@@ -153,7 +153,7 @@ export async function responder(env, cuenta, texto) {
   const falla = (m, status) => Object.assign(new Error(m), { status }), t = String(texto ?? "").trim();
   if (!conectado(env)) throw falla("Instagram no está conectado.", 503);
   if (!t || bytes(t).length > 1000) throw falla("El mensaje está vacío o es demasiado largo para enviarlo desde acá.", 400);
-  const embudo = await leer(env, EMBUDO), r = await cambiarArchivo(env, CRM, (todos) => { const p = Object.hasOwn(todos, cuenta) ? todos[cuenta] : null; return puedeResponder(p) ? { nuevo: { ...todos, [cuenta]: { ...p, envie: t, pide: "", charla: sumar(p, "vos", t, Date.now()), ...(!esAprobado(p, t, embudo) && { humano: true }) } }, igsid: p.igsid } : null; });
+  const embudo = await leerR2(env, EMBUDO), r = await cambiarArchivo(env, FICHAS, (todos) => { const p = Object.hasOwn(todos, cuenta) ? todos[cuenta] : null; return puedeResponder(p) ? { nuevo: { ...todos, [cuenta]: { ...p, envie: t, pide: "", charla: sumar(p, "vos", t, Date.now()), ...(!esAprobado(p, t, embudo) && { humano: true }) } }, igsid: p.igsid } : null; });
   if (!r) throw falla("Pasaron más de 24 horas desde su último mensaje. Copialo y enviálo desde Instagram.", 409);
   try { await enviar(env, r.igsid, t); } catch (e) { console.error("responder", e.message); throw falla("Instagram no aceptó el mensaje. Copialo y enviálo desde el chat.", 502); }
 }
@@ -161,21 +161,21 @@ export async function responder(env, cuenta, texto) {
 async function procesar(env, m) {
   const eco = m.message.is_echo === true, igsid = String((eco ? m.recipient : m.sender)?.id ?? ""), mid = String(m.message.mid ?? "");
   if (!/^\d{5,30}$/.test(igsid) || !mid || m.message.is_deleted || m.message.is_self) return;
-  const bot = (await leer(env, BOT)) ?? {};
+  const bot = (await leerR2(env, BOT)) ?? {};
   if (bot.vistos?.includes(mid)) return;
   const dato = { texto: String(m.message.text ?? "").slice(0, 600), igsid, cuando: Math.min(Date.now(), Number(m.timestamp) || Date.now()) };
-  const fichas = (await leer(env, CRM)) ?? {};
+  const fichas = (await leerR2(env, FICHAS)) ?? {};
   let cuenta = Object.values(fichas).find((p) => p.igsid === igsid)?.cuenta;
   // Solo se atiende a quien ya está en la lista. De los demás no se guarda nada.
   if (!cuenta && !eco) { const u = String((await instagram(env, `${igsid}?fields=username`)).username ?? "").toLowerCase(); if (Object.hasOwn(fichas, u)) cuenta = u; }
   if (cuenta) {
-    const embudo = await leer(env, EMBUDO);
+    const embudo = await leerR2(env, EMBUDO);
     // La consulta a la IA va antes de guardar, y solo si el bot podría contestar.
     let intencion = clasificar(dato.texto);
     const f = fichas[cuenta];
     if (!eco && ["otro", "saludo"].includes(intencion)) intencion = intencion === "otro" && dato.texto && bot.activo && !f.humano && f.propuesta && (await cupoIA(env)) ? await preguntar(env, dato.texto, f.charla?.findLast((x) => x.de !== "tienda")?.t ?? "").catch((e) => { console.error("ia", e.message); return "otro"; }) : "otro";
     // La ficha guarda qué va a mandar el bot antes de mandarlo: si Instagram repite el aviso, no sale dos veces.
-    const r = await cambiarArchivo(env, CRM, (todos) => {
+    const r = await cambiarArchivo(env, FICHAS, (todos) => {
       const p = todos[cuenta]; if (!p || p.mid === mid) return null;
       if (eco) return { nuevo: { ...todos, [cuenta]: alEscribirVos(p, dato, esAprobado(p, dato.texto, embudo)) } };
       let x = alRecibir(p, dato, bot.activo, intencion);
@@ -188,7 +188,7 @@ async function procesar(env, m) {
       catch (e) {
         console.error("bot", e.message);
         // No salió: queda como si el bot no hubiera contestado, y te toca a vos.
-        await cambiarArchivo(env, CRM, (todos) => { const p = todos[cuenta]; return { nuevo: { ...todos, [cuenta]: { ...alRecibir(f, dato, false, intencion).p, mid, igsid, humano: p.humano, bot: f.bot } } }; });
+        await cambiarArchivo(env, FICHAS, (todos) => { const p = todos[cuenta]; return { nuevo: { ...todos, [cuenta]: { ...alRecibir(f, dato, false, intencion).p, mid, igsid, humano: p.humano, bot: f.bot } } }; });
       }
     }
   }
