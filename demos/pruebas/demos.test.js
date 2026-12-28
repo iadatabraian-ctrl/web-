@@ -99,7 +99,7 @@ test("modelo Probador: guarda tipo, público y tono, y descarta lo inválido", a
   assert.deepEqual(datos(demo.productos[1]), ["arriba", "mh", "", ""]);
   assert.equal(limpiar({ ...base(), modelo: "x" }).demo.modelo, "clasica");
   const pagina = probadorHtml({ ...demo, slug: "x" }, "https://o", "https://v");
-  assert.equal(pagina.match(/<\/script>/g).length, 2);
+  assert.equal(pagina.match(/<\/script>/g).length, 3); // datos, tienda y recorrido guiado
   assert.equal(pagina.includes(foto(9)), false);
 });
 

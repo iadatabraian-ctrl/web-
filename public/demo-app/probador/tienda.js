@@ -4,7 +4,10 @@ const D = JSON.parse(document.getElementById("datos")?.textContent ?? "null");
 // Los textos del panel van dentro del HTML: sin signos que lo rompan.
 const limpio = (t) => String(t).replace(/[<>"]/g, "");
 const TIENDA = D ? limpio(D.nombre) : "Casa Lima", SLUG = D ? D.slug : "casa-lima";
-const PRODUCTOS = D ? D.productos.map((p) => ({ ...p, nombre: limpio(p.nombre), stock: Object.fromEntries((p.talles.length ? p.talles.map(limpio) : ["Único"]).map((t) => [t, 5])) })) : [
+const leerDemo = (k, v) => { try { return JSON.parse(localStorage.getItem(`demo-${SLUG}-${k}`)) ?? v; } catch { return v; } };
+/* Precio y stock que se hayan tocado en el panel de ejemplo o gastado en compras anteriores. */
+const cambiado = (id) => leerDemo("cambios", {})[id] ?? {};
+const PRODUCTOS = D ? D.productos.map((p) => ({ ...p, nombre: limpio(p.nombre), stock: Object.fromEntries((p.talles.length ? p.talles.map(limpio) : ["Único"]).map((t) => [t, p.talles.length ? cambiado(p.id).porTalle?.[t] ?? 5 : cambiado(p.id).stock ?? 5])), precio: cambiado(p.id).precio ?? p.precio })) : [
   ["campera", "Campera bomber", 2890, "arriba", "mh", { S: 2, M: 4, L: 3, XL: 1 }],
   ["camisa", "Camisa de lunares", 1690, "arriba", "m", { S: 3, M: 1, L: 2, XL: 0 }],
   ["poncho", "Poncho tejido", 2190, "arriba", "m", { S: 2, M: 3, L: 2, XL: 2 }],
@@ -21,7 +24,10 @@ const PRODUCTOS = D ? D.productos.map((p) => ({ ...p, nombre: limpio(p.nombre), 
   ["rosa", "Cartera con cadena", 1890, "extra", "m", { Único: 4 }],
   ["mochila", "Mochila urbana", 2290, "extra", "h", { Único: 3 }],
   ["gorra", "Gorra lisa", 790, "extra", "mh", { Único: 5 }],
-].map(([id, nombre, precio, zona, genero, stock]) => ({ id, nombre, precio, zona, genero, stock, sinFondo: true }));
+].map(([id, nombre, precio, zona, genero, stock]) => {
+  const c = cambiado(id);
+  return { id, nombre, precio: c.precio ?? precio, zona, genero, stock: Object.fromEntries(Object.entries(stock).map(([t, n]) => [t, (t === "Único" ? c.stock : c.porTalle?.[t]) ?? n])), sinFondo: true };
+});
 // Mujer y Hombre se separan solo si la tienda marcó productos de cada uno.
 const SEPARA = PRODUCTOS.some((p) => !p.genero.includes("h")) && PRODUCTOS.some((p) => !p.genero.includes("m"));
 if (!SEPARA) PRODUCTOS.forEach((p) => { p.genero = "mh"; });
@@ -397,6 +403,18 @@ function meter(p) {
   return true;
 }
 
+/* El pedido entra al panel de ejemplo y sale del stock, igual que en la tienda real. */
+function anotar(pedido) {
+  const lista = leerDemo("pedidos", []), cambios = leerDemo("cambios", {});
+  lista.unshift({ n: 1003 + lista.length, cuando: Date.now(), entrega: pedido.entrega === "agencia" ? "Envío a una agencia" : "Envío a domicilio", pago: "Mercado Pago", total: pedido.total, lineas: pedido.items.map((x) => ({ nombre: de(x.id).nombre, talle: x.talle === "Único" ? "" : x.talle, cant: x.cant })) });
+  for (const x of pedido.items) {
+    const p = de(x.id);
+    p.stock[x.talle] = Math.max(0, p.stock[x.talle] - x.cant);
+    cambios[x.id] = x.talle === "Único" ? { ...cambios[x.id], stock: p.stock[x.talle] } : { ...cambios[x.id], porTalle: { ...p.stock } };
+  }
+  try { localStorage.setItem(`demo-${SLUG}-pedidos`, JSON.stringify(lista.slice(0, 20))); localStorage.setItem(`demo-${SLUG}-cambios`, JSON.stringify(cambios)); } catch { /* sin memoria */ }
+}
+
 /* Navegación: el botón Atrás del teléfono vuelve a la pantalla anterior */
 let profundidad = 0;
 function pintar(arriba = true) {
@@ -481,7 +499,7 @@ document.addEventListener("click", (e) => {
     [...document.querySelectorAll(".junto, .suma")].slice(i).forEach((x) => mover(x, [{ transform: `translateY(${alto}px)` }, { transform: "none" }], 300));
   }
   else if (d.entrega) { E.entrega = d.entrega; pintar(false); $(`[data-entrega=${d.entrega}]`).focus({ preventScroll: true }); }
-  else if ("pagar" in d) { E.pedido = { items: E.bolsa, entrega: E.entrega, total: total() }; E.bolsa = []; guardar(); toque(); ir("listo"); }
+  else if ("pagar" in d) { E.pedido = { items: E.bolsa, entrega: E.entrega, total: total() }; anotar(E.pedido); E.bolsa = []; guardar(); toque(); ir("listo"); }
   else if ("mandar" in d) mandar();
   else if ("zoom" in d) { if (b.dataset.movio) b.dataset.movio = ""; else ampliar(b, e); }
   else if ("talles" in d) { pintarTalles(); $("#talles").showModal(); }

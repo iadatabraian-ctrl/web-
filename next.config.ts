@@ -7,7 +7,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [],
-      afterFiles: [{ source: "/demo/casa-lima", destination: "/demo-app/probador/index.html" }],
+      afterFiles: [
+        { source: "/demo/casa-lima", destination: "/demo-app/probador/index.html" },
+        { source: "/demo/casa-lima/panel", destination: "/demo-app/probador/panel.html" },
+      ],
       fallback: [
         { source: "/demo/:slug", destination: `${DEMOS}/d/:slug` },
         { source: "/demo/:slug/panel", destination: `${DEMOS}/d/:slug/panel` },

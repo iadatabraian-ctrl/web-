@@ -65,8 +65,8 @@ function pintarPedidos() {
 function pintarProductos() {
   const cambios = leer("cambios", {});
   $("#productos").replaceChildren(...D.productos.map((p) => {
-    const v = { precio: p.precio, stock: 5, ...cambios[p.id] };
-    v.porTalle = Object.fromEntries(p.talles.map((t) => [t, v.porTalle?.[t] ?? 5]));
+    const v = { precio: p.precio, stock: p.stock ?? 5, ...cambios[p.id] };
+    v.porTalle = Object.fromEntries(p.talles.map((t) => [t, v.porTalle?.[t] ?? p.porTalle?.[t] ?? 5]));
     const salvar = () => { cambios[p.id] = v; guardar("cambios", cambios); };
     const precio = el("input", { type: "number", inputMode: "numeric", min: 1, value: v.precio });
     precio.addEventListener("change", () => { v.precio = precio.value = Math.min(9999999, Math.max(1, Math.round(Number(precio.value)) || 0)); salvar(); avisar("Guardado: ya se ve en la tienda"); });

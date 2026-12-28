@@ -1,0 +1,21 @@
+.guia-hola{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1.1rem;padding:2rem 1.6rem;background:#fff;color:#14110f;transition:opacity .4s,translate .4s;text-align:left}
+.guia-hola.fuera{opacity:0;translate:0 -2rem;pointer-events:none}
+.guia-hola h2{margin:0;font-size:clamp(2.6rem,13vw,4.5rem);line-height:.95;letter-spacing:-.04em;overflow-wrap:anywhere}
+.guia-hola p{margin:0;max-width:28rem;font-size:1.1rem;line-height:1.45}.guia-hola .guia-chico{font-size:.85rem;font-weight:600;color:#c2440a}
+.guia-hola .guia-sigue{width:100%;max-width:24rem;min-height:3.5rem;font-size:1.1rem;margin-top:.8rem}.guia-hola .guia-cerrar{align-self:center}
+.guia-sigue{min-height:2.75rem;padding:0 1.3rem;border:0;border-radius:99px;background:#ff5c1a;color:#170a03;font:inherit;font-weight:700;cursor:pointer}
+.guia-cerrar{min-height:2.75rem;padding:0 .8rem;border:0;background:none;color:inherit;font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer}
+.guia-marca{position:fixed;z-index:150;border:3px solid #ff5c1a;border-radius:1rem;box-shadow:0 0 0 200vmax rgb(10 8 6/.55);pointer-events:none}
+.guia-flecha{position:fixed;z-index:151;width:2rem;height:2rem;color:#ff5c1a;font-size:1.9rem;line-height:2rem;text-align:center;pointer-events:none;animation:guia-salta .9s ease-in-out infinite alternate}
+.guia-flecha.baja{rotate:180deg}
+.guia-tarjeta{position:fixed;z-index:152;left:.8rem;right:.8rem;bottom:calc(.8rem + env(safe-area-inset-bottom));max-width:30rem;margin-inline:auto;padding:1rem 1.1rem .7rem;border-radius:1.2rem;background:#fff;color:#14110f;box-shadow:0 12px 40px rgb(0 0 0/.3);text-align:left}
+.guia-tarjeta.arriba{bottom:auto;top:.8rem}
+.guia-tarjeta p{margin:0 0 .6rem;font-size:1.02rem;line-height:1.4;font-weight:600}
+.guia-pie{display:flex;align-items:center;gap:.4rem}.guia-pie span{margin-right:auto;font-size:.8rem;opacity:.6}
+.guia-flotante{position:fixed;z-index:30;right:.7rem;bottom:calc(5.2rem + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:.4rem}
+.guia-flotante[hidden]{display:none}
+.guia-flotante button{min-height:2.75rem;padding:0 1rem;border:0;border-radius:99px;background:#fff;color:#14110f;box-shadow:0 4px 18px rgb(0 0 0/.22);font:inherit;font-size:.82rem;font-weight:600;cursor:pointer}
+.guia-flotante .fuerte{background:#ff5c1a;color:#170a03}
+body:has(dialog[open]) .guia-flotante{display:none}
+@keyframes guia-salta{to{translate:0 -.35rem}}
+@media (prefers-reduced-motion:reduce){.guia-flecha{animation:none}.guia-hola{transition:none}}
