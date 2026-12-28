@@ -12,7 +12,7 @@ import css from "./TiendaApp.module.css";
 
 // Cupos al precio de lanzamiento que siguen libres. Bajarlo cuando se cierre un cliente.
 const CUPOS = 8;
-const MINUTOS = 2;
+const TICKETS = [800, 1500, 3000];
 
 const TABS = [
   { id: "dia", nombre: "Tu día", icono: MessageCircle },
@@ -112,7 +112,8 @@ const BOTON = "flex min-h-14 w-full items-center justify-center gap-2 rounded-fu
 export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsapp: string; texto: string }) {
   const [tab, setTab] = useState<Tab>("dia");
   const [lado, setLado] = useState(1);
-  const [consultas, setConsultas] = useState(20);
+  const [perdidas, setPerdidas] = useState(3);
+  const [ticket, setTicket] = useState(1500);
   const [junta, setJunta] = useState(false);
   const [nombre, setNombre] = useState("");
   const [escribe, setEscribe] = useState(false);
@@ -135,7 +136,6 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
   const cuerpo = Math.min(lineas.length > 1 ? 15 : 27, 172 / Math.max(...lineas.map((x) => x.length)));
   const naranja = tab === "dia" || tab === "precio";
   const indice = TABS.findIndex((t) => t.id === tab);
-  const horas = Math.round((consultas * MINUTOS * 30) / 60);
 
   const ir = (t: Tab) => {
     if (t === tab) return;
@@ -175,17 +175,23 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
 
         {/* 1. Su día a día */}
         <section {...props("dia")}>
-          <p className={css.titulo}>Contestás lo mismo todo el día</p>
-          <Secuencia base="/img/tienda3d/chat" total={CHAT} cuadro={tab !== "dia" || junta ? 0 : Math.round(((consultas + 6) / 66) * (CHAT - 1))} ancho={640} alto={540} alt="Un celular tapado de mensajes que preguntan precio, talle y envíos" className={css.chat} prioridad />
-          <label className="mt-3 flex items-baseline justify-between gap-3 text-[15px] font-semibold text-[#170a03]" htmlFor="consultas">
-            ¿Cuántas consultas por día? <b className="text-2xl tabular-nums">{consultas}</b>
+          <p className={css.titulo}>Te preguntan, tardás y compran en otro lado</p>
+          <Secuencia base="/img/tienda3d/chat" total={CHAT} cuadro={tab !== "dia" || junta ? 0 : Math.round(((perdidas + 2) / 14) * (CHAT - 1))} ancho={640} alto={540} alt="Un celular tapado de mensajes que preguntan precio, talle y envíos" className={css.chat} prioridad />
+          <label className="flex items-baseline justify-between gap-3 text-[15px] font-semibold text-[#170a03]" htmlFor="perdidas">
+            ¿Cuántos preguntan y no compran, por día? <b className="text-2xl tabular-nums">{perdidas}</b>
           </label>
-          <input id="consultas" type="range" min={5} max={60} step={5} value={consultas} onChange={(e) => setConsultas(Number(e.target.value))} className={css.rango} style={{ "--v": `${((consultas - 5) / 55) * 100}%` } as CSSProperties} />
-          <p className="mt-1 text-[#170a03]" aria-live="polite">
-            <b className="text-xl text-white">Son {horas} horas por mes.</b>
-            <span className="block text-sm">Contando {MINUTOS} minutos por consulta, todos los días.</span>
+          <input id="perdidas" type="range" min={1} max={12} value={perdidas} onChange={(e) => setPerdidas(Number(e.target.value))} className={css.rango} style={{ "--v": `${((perdidas - 1) / 11) * 100}%` } as CSSProperties} />
+          <div role="group" aria-label="Tu venta promedio" className="flex items-center gap-2 text-[#170a03]">
+            <span className="mr-auto text-sm font-semibold leading-tight">Tu venta promedio</span>
+            {TICKETS.map((x) => (
+              <button key={x} type="button" aria-pressed={x === ticket} onClick={() => setTicket(x)} className={`h-11 rounded-full px-3.5 text-sm font-bold tabular-nums transition-colors ${x === ticket ? "bg-white" : "border-2 border-[#170a03]/30"}`}>{pesos(x)}</button>
+            ))}
+          </div>
+          <p className="mt-3 text-[#170a03]" aria-live="polite">
+            <b className="block font-impact text-[2.6rem] font-black not-italic leading-none text-white tabular-nums [font-stretch:80%]">{pesos(perdidas * ticket * 30)}</b>
+            <span className="text-sm font-semibold">por mes en ventas que no se cerraron</span>
           </p>
-          <button type="button" onClick={ordenar} className={`${BOTON} mt-4 bg-[#170a03] text-white`}>Mirá cómo se ordena <ArrowRight className="h-4 w-4" /></button>
+          <button type="button" onClick={ordenar} className={`${BOTON} mt-4 bg-[#170a03] text-white`}>Mirá cómo cerrarlas <ArrowRight className="h-4 w-4" /></button>
         </section>
 
         {/* 2. Su tienda */}
@@ -263,8 +269,8 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
           <div key={vendidos} className="relative -mt-3">
             <div className={`${css.aviso} flex items-center gap-3 rounded-2xl bg-[#170a03] p-3 text-white shadow-[0_16px_34px_-14px_rgba(60,18,0,0.6)]`}>
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#ff5c1a] text-[#170a03]"><Bell className="h-5 w-5" /></span>
-              <p className="min-w-0 text-sm leading-tight"><b className="block truncate text-[15px]">{tienda}</b>Pedido nuevo: {pesos(p.precio)}, pagado</p>
-              <span className="ml-auto self-start text-xs text-white/70">ahora</span>
+              <p className="min-w-0 text-sm leading-tight"><b className="block truncate text-[15px]">{tienda}</b>Vendiste {pesos(p.precio)}. Ya está pago.</p>
+              <span className="ml-auto self-start text-xs text-white/70">dom. 23:47</span>
             </div>
             <div className={`${css.ficha} mt-3 rounded-[1.5rem] border-2 border-[#170a03]/12 bg-white p-4`}>
               <div className="flex items-center gap-3">
@@ -330,9 +336,10 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
 
           <div className="mt-6 text-[#170a03]">
             {[
-              ["¿Tengo que dejar Instagram?", "No. Instagram te trae gente; la tienda es adonde la mandás a comprar."],
-              ["¿Y si no sé de tecnología?", "Te enseño a cargar productos, precios y stock desde el celular."],
-              ["¿Y si algo falla?", "Tenés 30 días de garantía después de la entrega: los errores se corrigen sin costo."],
+              ["Me escriben de noche y contesto tarde", "La tienda muestra precio, talles y envío a cualquier hora, y toma el pago en el momento."],
+              ["Vendí algo que ya no tenía", "El stock baja con cada venta y el talle agotado no se puede comprar."],
+              ["Dicen que transfieren y no aparecen", "El pedido por Mercado Pago entra ya pago. El que elige transferencia queda en espera hasta que lo confirmes."],
+              ["¿Y si no sé usarla?", "Te enseño a manejarla desde el celular y tenés 30 días de garantía después de la entrega."],
             ].map(([q, a]) => (
               <details key={q} name="dudas" className="group border-t border-[#170a03]/25">
                 <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden">{q}<ChevronRight className="h-5 w-5 transition-transform group-open:rotate-90" /></summary>
