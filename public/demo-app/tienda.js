@@ -160,7 +160,7 @@ async function matizDe(url) {
 }
 function destacados() {
   const zona = $(".pasarela"), escena = $(".escena"), pista = $(".pista"), pausa = $(".mando .pausa"), puntos = [...document.querySelectorAll(".puntos i")], n = puntos.length, ids = [...pista.children].map((b) => b.dataset.ver), quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let reloj, visible = false, parado = quieto, cuadro = 0, viaje = 0;
+  let reloj, visible = false, parado = quieto, cuadro = 0, viaje = 0, primera = true, desde = 0;
   escena.querySelectorAll(".gigante span").forEach((w) => w.replaceChildren(...[...w.textContent].map((l) => el("i", { textContent: l }))));
   if (n > 1 && !quieto) { // el primero se repite al final, así la vuelta no retrocede
     const capas = escena.querySelectorAll(".capa"), copia = pista.firstElementChild.cloneNode(true); copia.inert = true;
@@ -195,14 +195,16 @@ function destacados() {
   const mover = () => { cuadro ||= requestAnimationFrame(pintar); };
   const frenar = () => { clearTimeout(reloj); if (viaje) { cancelAnimationFrame(viaje); viaje = 0; pista.style.scrollSnapType = ""; } };
   function avanzar() { // más lento que un desplazamiento del navegador, para que se vea el giro
+    primera = false;
     const a = pista.scrollLeft, w = pista.clientWidth, b = (Math.round(a / w) + 1) * w, t0 = performance.now(); pista.style.scrollSnapType = "none";
     const paso = (t) => { const k = limitar((t - t0) / 575); pista.scrollLeft = a + (b - a) * (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2); if (k < 1) viaje = requestAnimationFrame(paso); else { viaje = 0; pista.style.scrollSnapType = ""; seguir(); } };
     viaje = requestAnimationFrame(paso);
   }
-  const seguir = (espera = 1700) => { clearTimeout(reloj); if (visible && !parado && n > 1) reloj = setTimeout(avanzar, espera); };
+  const seguir = (espera = primera ? 800 : 1700) => { clearTimeout(reloj); if (visible && !parado && n > 1) reloj = setTimeout(avanzar, espera); };
   pista.addEventListener("scroll", mover, { passive: true }); addEventListener("resize", mover);
-  pista.addEventListener("pointerdown", frenar); // si lo mueve la persona, espera más antes de seguir
-  for (const ev of ["pointerup", "pointercancel", "touchend"]) pista.addEventListener(ev, () => seguir(7000), { passive: true });
+  pista.addEventListener("pointerdown", () => { frenar(); desde = pista.scrollLeft; });
+  // Espera más solo si la persona pasó de producto. Bajar por la página también toca esta zona, y ahí sigue a su ritmo.
+  for (const ev of ["pointerup", "touchend", "touchcancel"]) pista.addEventListener(ev, () => seguir(Math.abs(pista.scrollLeft - desde) > 8 ? 3500 : undefined), { passive: true });
   pausa.addEventListener("click", () => { parado = !parado; frenar(); if (parado) pista.scrollTo({ left: Math.round(pista.scrollLeft / pista.clientWidth) * pista.clientWidth }); pausa.innerHTML = parado ? SEGUIR : PAUSA; pausa.setAttribute("aria-label", parado ? "Seguir" : "Pausar"); seguir(700); });
   new IntersectionObserver(([e]) => { removeEventListener("scroll", mover); if (e.isIntersecting) addEventListener("scroll", mover, { passive: true }); mover(); }, { rootMargin: "20% 0px" }).observe(zona);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) seguir(); else clearTimeout(reloj); }, { threshold: 0.6 }).observe(zona);
