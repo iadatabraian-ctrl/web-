@@ -14,7 +14,7 @@ export function TiendaFinal({ tienda, fondo, tinta, producto, wa, enCarro, onVer
   return (
     <motion.div ref={caja} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${tienda}, tienda de muestra`} data-quieto className={`${css.final}`} initial={{ clipPath: "inset(24% 6% 34% 6% round 4px)", opacity: 0 }} animate={{ clipPath: "inset(0% 0% 0% 0% round 0px)", opacity: 1 }} exit={{ clipPath: "inset(24% 6% 34% 6% round 4px)", opacity: 0, pointerEvents: "none" }} transition={{ duration: 0.5, ease: [0.3, 0.8, 0.2, 1] }}>
       <header className="sticky top-0 z-10 flex h-16 items-center justify-between bg-white px-5">
-        <p className="min-w-0 truncate text-2xl font-bold leading-none tracking-[-0.03em]">{tienda}</p>
+        <p className="min-w-0 font-bold leading-tight tracking-[-0.03em]" style={{ fontSize: tienda.length > 18 ? "1.1rem" : "1.5rem", overflowWrap: "anywhere" }}>{tienda}</p>
         <button type="button" onClick={onCarro} disabled={!enCarro} aria-label={`Carrito, ${enCarro} productos`} className="relative -mr-2 grid h-11 w-11 place-items-center">
           <ShoppingBag className="h-6 w-6" />
           {enCarro > 0 && <b key={enCarro} className={`${css.cambia} absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px]`} style={{ background: fondo, color: tinta }}>{enCarro}</b>}

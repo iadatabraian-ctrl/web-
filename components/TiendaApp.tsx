@@ -602,7 +602,7 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
         <div id="valor" className={css.oferta}>
           <h2 className={css.titulo}>La calle está cerrada. Tu tienda, abierta.</h2>
           <p className={css.precio}><b>$12.000</b> más $1.000 por año</p>
-          <p className={css.texto}>Precio de lanzamiento para los primeros 10 clientes. Quedan {CUPOS}. Lo que exceda este alcance se cotiza aparte, antes de empezar.</p>
+          <p className={css.texto}>Precio de lanzamiento para los primeros 10 clientes. Quedan {CUPOS}. Se paga un adelanto para arrancar y el resto contra entrega. Lo que exceda este alcance se cotiza aparte, antes de empezar.</p>
           <a href={wa} target="_blank" rel="noopener" className={`${BOTON} ${css.naranja}`}>{quiero} <ArrowRight className="h-4 w-4" /></a>
         </div>
       </section>
@@ -614,6 +614,7 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
         </div>
         <div>
           <h2 className={css.sub}>Cómo empezamos</h2>
+          <p className={css.texto}>Soy Braian, de Salto. Diseño y programo tu tienda, y también soy quien habla con vos. <a href="/nosotros" className="font-semibold underline underline-offset-4">Quién soy</a></p>
           <ol className={css.lista}>{PASOS.map(([q, d]) => <li key={q}><b>{q}</b>{d}</li>)}</ol>
         </div>
         <div>
