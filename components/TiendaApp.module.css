@@ -86,7 +86,7 @@
 .detalle small { display: block; margin-top: .9em; font-size: .88em; color: #6b5b52; }
 .detalle span { display: block; margin-top: .9em; padding: .85em; border-radius: .25em; font-weight: 700; text-align: center; transition: background-color .5s; }
 .panel { display: flex; height: 100%; flex-direction: column; padding: 2.7em 1.1em 1.8em; color: #170a03; }
-.panel header { display: flex; justify-content: space-between; gap: .5em; padding-bottom: .9em; border-bottom: 1px solid #e3d6cc; }
+.panel header { display: flex; justify-content: space-between; gap: .5em; padding-bottom: .4em; }
 .panel header b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .panel header span { color: #6b5b52; }
 .aviso { display: flex; align-items: center; justify-content: space-between; margin-top: 1em; font-size: 1.35em; font-weight: 700; letter-spacing: -.03em; }
@@ -95,6 +95,15 @@
 .compra img { width: 6em; height: 6em; padding: .5em; border-radius: .25em; background: #f6ece4; object-fit: contain; }
 .compra b, .compra strong { display: block; font-weight: 700; }
 .compra strong { font-size: 1.3em; }
+.panel nav { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: .2em; }
+.panel nav button { min-height: 40px; margin: 0; border-bottom: 2px solid #e3d6cc; border-radius: 0; background: none; color: #6b5b52; font-weight: 500; }
+.panel nav button[aria-pressed="true"] { border-color: #ff5c1a; color: #170a03; font-weight: 700; }
+.filas li { display: flex; align-items: center; gap: .7em; padding: .8em 0; border-bottom: 1px solid #e3d6cc; font-size: .92em; }
+.filas img { width: 2.8em; height: 2.8em; flex: none; border-radius: .2em; object-fit: contain; background: #f6ece3; }
+.filas span { min-width: 0; flex: 1; color: #6b5b52; }
+.filas b { display: block; overflow: hidden; color: #170a03; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.filas i { flex: none; font-style: normal; font-weight: 600; }
+.filas .nota { border: 0; color: #6b5b52; }
 .panel dl { margin-top: 1em; }
 .panel dl div { display: flex; justify-content: space-between; gap: .6em; padding: .68em 0; border-top: 1px solid #e3d6cc; }
 .panel dt { color: #6b5b52; }

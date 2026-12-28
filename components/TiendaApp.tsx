@@ -83,6 +83,15 @@ function renglones(nombre: string) {
 const medir = (paso: string) => (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.("event", "tienda_paso", { paso });
 
 const VISTA = "tienda-muestra";
+const PANEL = ["Pedido", "Todos", "Stock"] as const;
+/** Pedidos de ejemplo, para que se vea la lista y no solo el último. */
+const OTROS = [
+  ["Lucía", "Retira en el local", "En espera"],
+  ["Martín", "Envío a Salto", "Pagado"],
+  ["Andrea", "Envío a Rivera", "Enviado"],
+  ["Pablo", "Retira en el local", "Entregado"],
+] as const;
+const QUEDAN = [4, 7, 0, 2, 9];
 const ALTURA = "tienda-altura";
 
 /** Baja hasta una parte y lo anota en el historial, así "atrás" vuelve a donde estaba en lugar de salir de la página.
@@ -219,6 +228,7 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
   const [pago, setPago] = useState<"no" | "va" | "ok">("no");
   const [pedido, setPedido] = useState<Renglon[]>([{ prenda: PRENDAS[0], talle: "M" }]);
   const [enviado, setEnviado] = useState(false);
+  const [panel, setPanel] = useState<(typeof PANEL)[number]>("Pedido");
   const [final, setFinal] = useState(false);
   const relojes = useRef<ReturnType<typeof setTimeout>[]>([]);
   const agregada = useRef(false);
@@ -545,6 +555,10 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
         <Telefono>
           <div className={css.panel}>
             <header><b>{tienda}</b><span>Panel</span></header>
+            <nav aria-label="Partes del panel">
+              {PANEL.map((x) => <button key={x} type="button" aria-pressed={panel === x} onClick={() => setPanel(x)}>{x}</button>)}
+            </nav>
+            {panel === "Pedido" && <>
             <p className={css.aviso}>Pedido nuevo <i>{enviado ? "Enviado" : "Pagado"}</i></p>
             <div className={css.compra}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -557,9 +571,24 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
               <div><dt>Pago</dt><dd>Mercado Pago</dd></div>
               <div><dt>Entrega</dt><dd>Envío a Paysandú</dd></div>
               <div><dt>Dirección</dt><dd>18 de Julio 1234</dd></div>
-              <div><dt>Stock</dt><dd>Quedan 4</dd></div>
             </dl>
             <button type="button" onClick={() => { setEnviado(!enviado); navigator.vibrate?.(10); }} data-listo={enviado || undefined}>{enviado ? <><Check /> Enviado</> : "Marcar como enviado"}</button>
+            </>}
+            {panel === "Todos" && (
+              <ul className={css.filas}>
+                <li><span><b>Carolina</b>Envío a Paysandú</span><i>{enviado ? "Enviado" : "Pagado"}</i></li>
+                {OTROS.map(([quien, como, estado]) => <li key={quien}><span><b>{quien}</b>{como}</span><i>{estado}</i></li>)}
+                <li className={css.nota}>Pedidos de ejemplo</li>
+              </ul>
+            )}
+            {panel === "Stock" && (
+              <ul className={css.filas}>
+                {[pedido[0].prenda, ...PRENDAS.filter((x) => x !== pedido[0].prenda)].slice(0, 5).map((x, i) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <li key={x.nombre}><img src={img(x)} alt="" loading="lazy" /><span><b>{x.nombre}</b>{pesos(x.precio)}</span><i>{QUEDAN[i] ? `Quedan ${QUEDAN[i]}` : "Agotado"}</i></li>
+                ))}
+              </ul>
+            )}
           </div>
         </Telefono>
         {enviado && (
