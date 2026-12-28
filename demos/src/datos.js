@@ -3,6 +3,16 @@ export const SITIO = "https://deployuy.com/demo";
 export const DIAS = 15;
 const DIA = 86400000;
 
+/** Los que rotan en grande: los elegidos en el panel, o los cuatro primeros. */
+export function losQueRotan(productos) {
+  const elegidos = productos.filter((p) => p.rota);
+  return (elegidos.length ? elegidos : productos).slice(0, 4);
+}
+/** Texto claro u oscuro, el que más contraste con ese fondo. */
+export function tintaSobre(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.19 ? "#17120f" : "#ffffff";
+}
 /** p: color principal · sp: texto sobre el principal · s: tono suave · f: fondo · t: tinta. Tonos de tienda, no de fruta. */
 export const PALETAS = {
   bordo: { nombre: "Bordó", p: "#8f0f2b", sp: "#fbf5ef", s: "#dac6ac", f: "#faf6f1", t: "#1f1a17" },
@@ -54,6 +64,13 @@ export function limpiar(x) {
       genero: ["m", "h"].includes(p.genero) ? p.genero : "mh",
       tono: /^#[0-9a-f]{6}$/.test(p.tono) ? p.tono : "",
       original: fotoDe(x.id, p.original),
+      // Parte que rota: si la eligieron, cómo se ve, y la foto entera ya encuadrada con el color de su borde de abajo.
+      rota: p.rota === true,
+      vista: ["entera", "flota"].includes(p.vista) ? p.vista : "",
+      cortado: typeof p.cortado === "boolean" ? p.cortado : undefined,
+      escena: fotoDe(x.id, p.escena),
+      escenaDe: fotoDe(x.id, p.escenaDe),
+      fondo: /^#[0-9a-f]{6}$/.test(p.fondo) ? p.fondo : "",
     }];
   });
   if (productos.length < 3) return { error: "Subí al menos 3 fotos de productos." };

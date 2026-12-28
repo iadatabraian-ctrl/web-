@@ -159,7 +159,7 @@ async function matizDe(url) {
   const mejor = h.indexOf(Math.max(...h)); return h[mejor] > vistos * 0.05 ? mejor * 10 + 5 : null;
 }
 function destacados() {
-  const zona = $(".pasarela"), escena = $(".escena"), pista = $(".pista"), pausa = $(".mando .pausa"), puntos = [...document.querySelectorAll(".puntos i")], n = puntos.length, quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const zona = $(".pasarela"), escena = $(".escena"), pista = $(".pista"), pausa = $(".mando .pausa"), puntos = [...document.querySelectorAll(".puntos i")], n = puntos.length, ids = [...pista.children].map((b) => b.dataset.ver), quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let reloj, visible = false, parado = quieto, cuadro = 0, viaje = 0;
   escena.querySelectorAll(".gigante span").forEach((w) => w.replaceChildren(...[...w.textContent].map((l) => el("i", { textContent: l }))));
   if (n > 1 && !quieto) { // el primero se repite al final, así la vuelta no retrocede
@@ -168,19 +168,21 @@ function destacados() {
     pausa.hidden = false; pausa.innerHTML = PAUSA;
   }
   $(".mando").hidden = n < 2;
-  const capas = [...escena.querySelectorAll(".capa")].map((e) => ({ e, letras: [...e.querySelectorAll("i")], ficha: $(".ficha", e), precio: $(".cifra", e) }));
+  const capas = [...escena.querySelectorAll(".capa")].map((e) => ({ e, letras: [...e.querySelectorAll("i")], ficha: $(".ficha", e), precio: $(".cifra", e), entera: $(".fo", e) }));
   const vuelos = [...escena.querySelectorAll(".vuelo")].map((e) => ({ e, giro: e.classList.contains("suelta") ? 1 : 0.22 }));
-  D.productos.slice(0, n).forEach((p, i) => { if (p.sinFondo) matizDe(D.base + p.foto).then((m) => { if (m !== null) [i, ...(i ? [] : [n])].forEach((k) => { if (capas[k]) { capas[k].e.classList.add("propio"); capas[k].e.style.setProperty("--a", fondoDe(m, 80, 46)); capas[k].e.style.setProperty("--b", fondoDe(m, 82, 22)); } }); }).catch(() => {}); });
+  ids.map((id) => D.productos.find((p) => p.id === id)).forEach((p, i) => { if (p.sinFondo && !p.escena) matizDe(D.base + p.foto).then((m) => { if (m !== null) [i, ...(i ? [] : [n])].forEach((k) => { if (capas[k]) { capas[k].e.classList.add("propio"); capas[k].e.style.setProperty("--a", fondoDe(m, 80, 46)); capas[k].e.style.setProperty("--b", fondoDe(m, 82, 22)); } }); }).catch(() => {}); });
   const pintar = () => {
     cuadro = 0; const w = pista.clientWidth, r = zona.getBoundingClientRect(), alto = innerHeight;
     if (!quieto && n > 1 && pista.scrollLeft >= n * w - 1) pista.scrollLeft = 0;
     const x = quieto ? Math.round(pista.scrollLeft / w) : pista.scrollLeft / w, llega = quieto ? 0 : limitar(r.top / alto, 0, 1), sale = quieto ? 0 : limitar(-r.top / alto, 0, 1);
     puntos.forEach((p, i) => p.classList.toggle("va", i === Math.round(x) % n));
-    capas.forEach(({ e, letras, ficha, precio }, i) => {
+    capas.forEach(({ e, letras, ficha, precio, entera }, i) => {
       const p = i ? limitar(x - i + 1) : 1; e.style.visibility = p > 0 && x < i + 1 ? "" : "hidden"; if (p <= 0 || x >= i + 1) return;
       e.style.clipPath = p < 1 ? `circle(${(p * 128).toFixed(1)}% at 88% 58%)` : "";
       const t = i ? p : 1 - llega * 1.25; letras.forEach((l, j) => { l.style.transform = `translate3d(0,${((1 - suave(t * 1.9 - 0.45 - j * 0.045)) * 115).toFixed(1)}%,0)`; });
       ficha.style.opacity = limitar(t * 3 - 2);
+      // Foto entera: se acerca mientras llega y se corre apenas cuando la tapa la siguiente.
+      if (entera) entera.style.transform = `translate3d(${(limitar(x - i) * -7).toFixed(2)}%,0,0) scale(${(1.2 - suave(t) * 0.18).toFixed(4)})`;
       // El precio sube junto con el producto que llega y se asienta con él.
       precio.style.transform = `translate3d(0,${((1 - suave(t * 2.2 - 1.2)) * 70).toFixed(1)}%,0)`;
     });

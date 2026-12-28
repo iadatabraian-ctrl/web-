@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { verificar } from "../src/access.js";
 import { cambiar, editarEmbudo, usuario } from "../src/prospectos.js";
-import { esc, hacerSlug, json, limpiar, paraBorrar, slugLibre, vencida } from "../src/datos.js";
+import { esc, hacerSlug, json, limpiar, losQueRotan, paraBorrar, slugLibre, tintaSobre, vencida } from "../src/datos.js";
 import { tiendaHtml } from "../src/paginas.js";
 
 const id = "0123456789abcdef";
@@ -123,4 +123,15 @@ test("embudo: solo cambia el texto de un mensaje que existe", () => {
   const e = { pasos: [{ t: "1", m: "a" }] };
   assert.equal(editarEmbudo(e, { grupo: "pasos", i: 0, m: " b " }).pasos[0].m, "b");
   for (const x of [null, { grupo: "pasos", i: 1, m: "b" }, { grupo: "__proto__", i: 0, m: "b" }, { grupo: "pasos", i: 0, m: "  " }]) assert.equal(editarEmbudo(e, x), undefined);
+});
+test("rotan los elegidos, o los cuatro primeros, y la foto entera reemplaza al producto flotando", () => {
+  const p = [1, 2, 3, 4, 5].map((n) => ({ foto: foto(n), nombre: `Bota ${n}`, precio: 990 }));
+  assert.equal(losQueRotan(limpiar({ ...base(), productos: p }).demo.productos).length, 4);
+  p[4] = { ...p[4], rota: true, sinFondo: true, escena: foto(9), fondo: "#e8dcd0" };
+  const { demo } = limpiar({ ...base(), productos: p });
+  assert.deepEqual(losQueRotan(demo.productos).map((x) => x.nombre), ["Bota 5"]);
+  const pagina = tiendaHtml({ ...demo, slug: "x" }, "https://a", "https://b");
+  assert.ok(pagina.includes('class="capa entera" style="--c:#e8dcd0;--ct:#17120f"'));
+  assert.equal(limpiar({ ...base(), productos: p.map((x) => ({ ...x, escena: "../x", fondo: "red" })) }).demo.productos[4].escena, "");
+  assert.equal(tintaSobre("#3a2418"), "#ffffff");
 });

@@ -136,18 +136,56 @@ function tonoDe(d) {
   const h = (max === r ? ((g - b) / dif + 6) % 6 : max === g ? (b - r) / dif + 2 : (r - g) / dif + 4) * 60, L = 0.84, S = Math.min(0.55, 0.25 + (dif / max) * 0.4), a = S * Math.min(L, 1 - L);
   return "#" + [0, 8, 4].map((j) => { const q = (j + h / 30) % 12; return Math.round(255 * (L - a * Math.max(-1, Math.min(q - 3, 9 - q, 1)))).toString(16).padStart(2, "0"); }).join("");
 }
+/** ¿La silueta quedó cortada en línea recta (una pierna, la ropa)? Mira cuánto producto toca el borde del recorte.
+ *  Con `vieja`, la foto ya guardada con aire alrededor: el borde es el del propio producto y el de abajo no cuenta, porque ahí está la suela. */
+function quedoCortado(img, { vieja = false, abajo = false } = {}) {
+  const k = 240 / Math.max(img.width, img.height), l = lienzo(img.width * k, img.height * k), x = l.getContext("2d", { willReadFrequently: true }), w = l.width, h = l.height;
+  x.drawImage(img, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, hay = (i, j) => d[(j * w + i) * 4 + 3] > 200;
+  let [x0, y0, x1, y1] = [w, h, -1, -1];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (hay(i, j)) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
+  if (x1 < 0) return false;
+  const ancho = x1 - x0 + 1, alto = y1 - y0 + 1, parte = (n, total, f) => { let c = 0; for (let i = 0; i < n; i++) if (f(i)) c++; return c / total; };
+  const toca = (lejos) => vieja || lejos <= 2, tope = vieja ? 0.22 : 0.12;
+  return (toca(y0) && parte(ancho, ancho, (i) => hay(x0 + i, y0 + 1)) > tope) || (toca(x0) && parte(alto, alto, (j) => hay(x0 + 1, y0 + j)) > tope * 1.6) || (toca(w - 1 - x1) && parte(alto, alto, (j) => hay(x1 - 1, y0 + j)) > tope * 1.6) || (abajo && toca(h - 1 - y1) && parte(ancho, ancho, (i) => hay(x0 + i, y1 - 1)) > tope);
+}
+/** Los que rotan en grande: los elegidos, o los cuatro primeros. Igual que losQueRotan() del servidor. */
+const rotan = () => { const e = F.productos.filter((p) => p.rota); return (e.length ? e : F.productos).slice(0, 4); };
+/** Foto entera si el producto está puesto o tiene fondo; flotando si está solo y sin fondo. Lo que se elige a mano manda. */
+const vistaDe = (p) => (p.sinFondo && !p.original ? "flota" : p.vista || (p.sinFondo && !p.cortado ? "flota" : "entera"));
+/** Encuadra la foto original, vertical, con el producto en el medio, y guarda el color de su borde de abajo. */
+async function armarEscena(p) {
+  const de = p.original || p.foto; if (p.escena && p.escenaDe === de) return;
+  let img = await abrirSubida(de); const b = sinBarras(img);
+  if (b) { const c = lienzo(img.width, img.height * b.h); c.getContext("2d").drawImage(img, 0, -img.height * b.y); img = c; }
+  const { width: W, height: H } = img, cajas = await ubicar(img).catch(() => []), c = cajas.length ? juntar(cajas, 0) : { x: 0.5, y: 0.4, w: 0, h: 0 };
+  // El producto entra entero y queda arriba del nombre. Si la foto no alcanza para eso, se completa arriba con su propio borde y abajo con el color del piso.
+  const lleno = Math.min(W, H * 0.8), w = cajas.length ? Math.min(W, Math.max((c.w * W) / 0.9, ((c.h * H) / 0.6) * 0.8, lleno * 0.5)) : lleno, h = w / 0.8;
+  const x = Math.min(W - w, Math.max(0, (c.x + c.w / 2) * W - w / 2)), y = cajas.length ? Math.max(h > H ? h * -0.16 : 0, (c.y + c.h) * H - h * 0.76) : Math.min(H - h, H * 0.2);
+  const l = lienzo(Math.min(1080, w), Math.min(1080, w) / 0.8), k = l.width / w, g = l.getContext("2d", { willReadFrequently: true });
+  const arriba = Math.max(0, -y) * k, abajo = Math.min(l.height, (H - y) * k), desde = Math.max(0, y);
+  g.fillStyle = "#fff"; g.fillRect(0, 0, l.width, l.height); g.drawImage(img, x, desde, w, (abajo - arriba) / k, 0, arriba, l.width, abajo - arriba);
+  // El color que más se repite al pie de la foto: el piso, no el promedio con el zapato o la ropa.
+  const alto = Math.round((abajo - arriba) * 0.08), tira = g.getImageData(0, Math.floor(abajo - alto), l.width, alto).data, grupos = new Map();
+  for (let i = 0; i < tira.length; i += 16) { const q = (tira[i] >> 5) * 64 + (tira[i + 1] >> 5) * 8 + (tira[i + 2] >> 5), s = grupos.get(q) ?? [0, 0, 0, 0]; for (const j of [0, 1, 2]) s[j] += tira[i + j]; s[3]++; grupos.set(q, s); }
+  const piso = [...grupos.values()].sort((m, n) => n[3] - m[3])[0], fondo = "#" + piso.slice(0, 3).map((v) => Math.round(v / piso[3]).toString(16).padStart(2, "0")).join("");
+  if (arriba > 0) { g.filter = "blur(24px)"; g.drawImage(img, x, 0, w, H * 0.03, -40, -40, l.width + 80, arriba + 44); g.filter = "none"; g.drawImage(img, x, 0, w, (abajo - arriba) / k, 0, arriba, l.width, abajo - arriba); }
+  if (abajo < l.height) { const s = g.createLinearGradient(0, abajo - l.height * 0.09, 0, abajo); s.addColorStop(0, fondo + "00"); s.addColorStop(1, fondo); g.fillStyle = s; g.fillRect(0, abajo - l.height * 0.09, l.width, l.height); }
+  Object.assign(p, { escena: await subir(await aBlob(l)), escenaDe: de, fondo });
+}
 /** Separa la prenda del fondo. La foto original queda guardada para poder volver atrás. */
 async function quitarFondo(p) {
   const de = p.original || p.foto, foto = await fetch(src(de));
   if (!foto.ok) throw new Error("Esa foto ya no está. Subila de nuevo.");
-  let b = await foto.blob();
+  let b = await foto.blob(), cortado;
   if (!p.sinFondo || p.original) {
     const img = await createImageBitmap(b), cajas = await ubicar(img).catch(() => []);
     // Calzado y accesorios puestos: primero se acerca al producto, para que no quede la persona entera.
     const cerca = cajas.length && cajas.every((c) => ["calzado", "cartera", "joya", "lentes"].includes(c.tipo)) ? juntar(cajas, 0.02) : null;
     b = await (await pedir("recorte", { method: "POST", body: await achicar(img, cerca, 1024, 1024) })).blob();
+    cortado = quedoCortado(await createImageBitmap(b), { abajo: !cerca });
   }
-  Object.assign(p, await vestir(await createImageBitmap(b)), { original: de, sinFondo: true });
+  Object.assign(p, await vestir(await createImageBitmap(b)), { original: de, sinFondo: true, cortado });
 }
 function miniatura(img, lado) {
   const k = Math.min(1, lado / Math.max(img.width, img.height)), l = lienzo(img.width * k, img.height * k), x = l.getContext("2d");
@@ -347,7 +385,7 @@ function detalle(d) {
       fila("editar", "Editar", "Fotos, precios y colores", async () => {
         const b = borrador();
         if (b && b.id !== d.id && !(await confirmar("¿Editar esta?", "Tenés otra demo sin terminar. Si seguís, se pierde.", "Editar"))) return;
-        F = { ...vacia(), ...d, rubro: RUBROS[d.rubro] ? d.rubro : "mujer", propio: true, datos: d.datos.join(", "), productos: d.productos.map((p) => ({ foto: p.foto, sinFondo: p.sinFondo, nombre: p.nombre, precio: p.precio, ejemplo: p.ejemplo, talles: p.talles.join(", "), zona: p.zona, genero: p.genero, tono: p.tono, original: p.original })) }; guardar(); h.close(); ir(1);
+        F = { ...vacia(), ...d, rubro: RUBROS[d.rubro] ? d.rubro : "mujer", propio: true, datos: d.datos.join(", "), productos: d.productos.map((p) => ({ foto: p.foto, sinFondo: p.sinFondo, nombre: p.nombre, precio: p.precio, ejemplo: p.ejemplo, talles: p.talles.join(", "), zona: p.zona, genero: p.genero, tono: p.tono, original: p.original, rota: p.rota, vista: p.vista, cortado: p.cortado, escena: p.escena, escenaDe: p.escenaDe, fondo: p.fondo })) }; guardar(); h.close(); ir(1);
       }),
       fila("renovar", "Renovar", "El mismo link sigue abierto 15 días más", async () => { try { await api(`demo/${d.slug}/renovar`, { method: "POST" }); h.close(); avisar("Renovada por 15 días"); lista(); } catch (e) { avisar(e.message, true); } }),
       fila("borrar", "Borrar", "Se borran el link y las fotos", async () => { if (!(await confirmar(`¿Borrar ${d.nombre}?`, "El link deja de funcionar y se borran las fotos. No se puede deshacer.", "Borrar"))) return; try { await api(`demo/${d.slug}`, { method: "DELETE" }); if (borrador()?.id === d.id) tirar(); h.close(); avisar("Demo borrada"); memoria = memoria.filter((x) => x.slug !== d.slug); lista(); } catch (e) { avisar(e.message, true); } }, "rojo")])));
@@ -480,27 +518,35 @@ function productos(sentido) {
   }, "b2");
   const faltaNombre = tecla("editar", "", () => { sinNombres = false; for (const p of vacios("nombre")) ponerNombre(p); }, "b2");
   function ver() {
-    const n = F.productos.length;
+    const n = F.productos.length, grandes = esProbador() ? F.productos.slice(0, 4) : rotan();
     const anonimos = vacios("nombre").filter((p) => !nombrando.has(p));
     faltaNombre.hidden = !anonimos.length || subiendo > 0; $("span", faltaNombre).textContent = `Poner nombre desde la foto a ${anonimos.length}`;
-    cuenta.textContent = n ? `${n} de 24. Los 4 primeros van en grande. Tocá uno para editarlo.` : esProbador() ? "Entre 8 y 12 queda mejor, con partes de arriba y de abajo. El fondo se quita al subirlas: revisá cada una." : "Entre 6 y 12 queda mejor. Ropa: la foto normal. Championes y bolsos: también podés subirlos sin fondo.";
+    cuenta.textContent = n ? `${n} de 24. Los numerados rotan en grande. Tocá uno para editarlo o cambiar cuáles rotan.` : esProbador() ? "Entre 8 y 12 queda mejor, con partes de arriba y de abajo. El fondo se quita al subirlas: revisá cada una." : "Entre 6 y 12 queda mejor. Ropa: la foto normal. Championes y bolsos: también podés subirlos sin fondo.";
     masivoFila.hidden = !n;
     const c = conFondo().length;
     faltaFondo.hidden = !c || subiendo > 0; $("span", faltaFondo).textContent = c === n ? "Quitar el fondo a todas" : `Quitar el fondo a ${c === 1 ? "1 foto" : `${c} fotos`}`;
     unaPorUna.hidden = !n || subiendo > 0;
-    grilla.replaceChildren(...F.productos.map((p, i) => el("button", { type: "button", className: `ficha ${p.sinFondo ? "suelta" : ""}`, on: { click: () => editar(i) } }, el("img", { src: src(p.foto), alt: `Producto ${i + 1}`, loading: "lazy" }), i < 4 && el("i", { className: "orden", textContent: i + 1 }), el("span", {}, el("b", { textContent: p.nombre || (nombrando.has(p) ? "Mirando la foto…" : `Producto ${i + 1}`) }), Number(p.precio) > 0 ? el("small", { textContent: `$ ${Number(p.precio).toLocaleString("es-UY")}${p.ejemplo ? " · ejemplo" : ""}${esProbador() ? ` · ${TIPOS[zonaDe(p)]}` : ""}` }) : el("small", { className: "falta", textContent: "Falta el precio" })))),
+    grilla.replaceChildren(...F.productos.map((p, i) => el("button", { type: "button", className: `ficha ${p.sinFondo ? "suelta" : ""}`, on: { click: () => editar(i) } }, el("img", { src: src(p.foto), alt: `Producto ${i + 1}`, loading: "lazy" }), grandes.includes(p) && el("i", { className: "orden", textContent: grandes.indexOf(p) + 1 }), el("span", {}, el("b", { textContent: p.nombre || (nombrando.has(p) ? "Mirando la foto…" : `Producto ${i + 1}`) }), Number(p.precio) > 0 ? el("small", { textContent: `$ ${Number(p.precio).toLocaleString("es-UY")}${p.ejemplo ? " · ejemplo" : ""}${esProbador() ? ` · ${TIPOS[zonaDe(p)]}` : ""}` }) : el("small", { className: "falta", textContent: "Falta el precio" })))),
       ...Array.from({ length: subiendo }, () => el("i", { className: "ficha hueso" })), n + subiendo < 24 ? elegirFotos("mas", n ? "Agregar" : "Subir fotos", true, agregar, `sumar ${n || subiendo ? "" : "sola"}`) : "");
   }
   function editar(i) {
     const p = F.productos[i], foto = el("img", { src: src(p.foto), alt: "", className: p.sinFondo ? "suelta" : "" });
     const mirar = () => { foto.src = src(p.foto); foto.className = p.sinFondo ? "suelta" : ""; $("span", fondo).textContent = p.original ? "Volver a la foto con fondo" : "Quitar el fondo"; };
     const fondo = tecla("foto", "", async () => {
-      if (p.original) { Object.assign(p, { foto: p.original, original: "", sinFondo: false, tono: "" }); }
+      if (p.original) { Object.assign(p, { foto: p.original, original: "", sinFondo: false, tono: "", cortado: undefined }); }
       else { fondo.disabled = true; $("span", fondo).textContent = "Quitando el fondo…"; try { await quitarFondo(p); } catch (e) { avisar(e.message, true); } fondo.disabled = false; }
-      guardar(); mirar(); ver();
+      guardar(); mirar(); ver(); rota.marcar();
     }, "b2");
     const elegir = (titulo, opciones, valor, poner) => { const f = el("fieldset", { className: "estados" }, el("legend", { textContent: titulo }), ...Object.entries(opciones).map(([k, t]) => el("button", { type: "button", textContent: t, attr: { "aria-pressed": String(valor() === k) }, on: { click: () => { poner(k); guardar(); marcar(); ver(); } } }))); const marcar = () => Object.keys(opciones).forEach((k, j) => f.querySelectorAll("button")[j].setAttribute("aria-pressed", String(valor() === k))); return Object.assign(f, { marcar }); };
     const tipo = elegir("Qué es", TIPOS, () => zonaDe(p), (k) => { p.zona = k; }), quien = elegir("Para quién", { mh: "Los dos", m: "Mujer", h: "Hombre" }, () => p.genero || "mh", (k) => { p.genero = k; });
+    const rota = elegir("En la parte que rota", { no: "No va", entera: "Foto entera", flota: "Flotando" }, () => (rotan().includes(p) ? vistaDe(p) : "no"), (k) => {
+      const van = rotan(), esta = van.includes(p);
+      if (k === "no") { if (!esta) return; if (van.length < 2) return avisar("Dejá al menos uno.", true); for (const q of van) q.rota = q !== p; return; }
+      if (!esta && van.length > 3) return avisar("Ya hay 4. Sacá uno primero: tocá «No va» en ese producto.", true);
+      if (k === "flota" && !p.sinFondo) return avisar("Para que flote, primero quitale el fondo.", true);
+      if (k === "entera" && p.sinFondo && !p.original) return avisar("Esta foto se subió sin fondo: no hay una entera para mostrar.", true);
+      for (const q of van) q.rota = true; p.rota = true; p.vista = k;
+    });
     mirar();
     const cNombre = campo(p, "Nombre", "nombre", { maxLength: 50, placeholder: `Producto ${i + 1}` }, "", () => { tipo.marcar(); ver(); });
     const cPrecio = campo(p, "Precio", "precio", { type: "number", inputMode: "numeric", min: 1 }, "", () => { p.ejemplo = false; ver(); }), cTalles = campo(p, "Talles", "talles", { placeholder: "S, M, L" }, "", ver);
@@ -521,7 +567,7 @@ function productos(sentido) {
       try { await separar(p); h.close(); } catch (e) { avisar(e.message, true); }
       partir.disabled = false; $("span", partir).textContent = "Separar en varios productos";
     }, "b2");
-    const h = hoja("editar", foto, fondo, F.productos.length < 24 && partir, cNombre, tipo, esProbador() && quien, pegado, el("div", { className: "par" }, cPrecio, cTalles),
+    const h = hoja("editar", foto, fondo, F.productos.length < 24 && partir, cNombre, tipo, esProbador() ? quien : rota, pegado, el("div", { className: "par" }, cPrecio, cTalles),
       el("div", { className: "tres" }, tecla("recortar", "Recortar", async () => { if (await recortarProducto(p)) mirar(); }), i > 0 && tecla("primero", "Al principio", () => { F.productos.splice(i, 1); F.productos.unshift(p); guardar(); ver(); h.close(); }), tecla("borrar", "Quitar", () => { F.productos.splice(i, 1); guardar(); ver(); h.close(); }, "rojo")),
       i < F.productos.length - 1 ? el("div", { className: "par" }, boton("Listo", () => h.close()), boton("Siguiente", () => otro(i + 1), "b1")) : boton("Listo", () => h.close(), "b1"));
   }
@@ -532,7 +578,7 @@ function productos(sentido) {
     try {
       avisar("Recortando…");
       const base = await abrirSubida(p.original || p.foto), { width: w, height: h } = base;
-      const tarea = async (q) => { const i = q === p ? base : await abrirSubida(q.original || q.foto), separar = !!q.original; if (i.width === w && i.height === h) { const b = await achicar(i, r.caja); q.foto = await subir(b); q.sinFondo = !!b.sinFondo; q.original = ""; if (separar) await quitarFondo(q); } };
+      const tarea = async (q) => { const i = q === p ? base : await abrirSubida(q.original || q.foto), separar = !!q.original; if (i.width === w && i.height === h) { const b = await achicar(i, r.caja); q.foto = await subir(b); q.sinFondo = !!b.sinFondo; q.original = ""; q.cortado = undefined; if (separar) await quitarFondo(q); } };
       await tarea(p);
       if (r.todas) for (const q of F.productos) if (q !== p) await tarea(q);
       avisar("Listo");
@@ -558,13 +604,18 @@ function productos(sentido) {
     crear.disabled = true;
     try {
       if (nombrando.size) { decir("Poniendo nombres…"); await Promise.allSettled([...nombrando.values()]); }
+      const enteras = esProbador() ? [] : rotan().filter((p) => vistaDe(p) === "entera");
+      // Si una no se puede preparar, ese producto rota como antes.
+      if (enteras.length) { decir("Preparando las fotos que rotan…"); await Promise.all(enteras.map((p) => armarEscena(p).catch(() => { p.escena = ""; }))); guardar(); }
       decir("Guardando…");
       const og = await imagenLink();
-      const r = await api("demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...F, og, datos: F.datos.split(","), productos: F.productos.map((p) => ({ ...p, zona: zonaDe(p) })) }) });
+      const r = await api("demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...F, og, datos: F.datos.split(","), productos: F.productos.map((p) => ({ ...p, zona: zonaDe(p), escena: enteras.includes(p) ? p.escena : "" })) }) });
       const hecha = F, nueva = !F.slug; tirar(); salir(() => creada(r, hecha, nueva));
     } catch (e) { avisar(e.message, true); crear.disabled = false; decir(F.slug ? "Guardar cambios" : "Crear demo"); }
   }
   alSubir = () => { crear.disabled = subiendo > 0; decir(subiendo ? `Subiendo ${subiendo} ${subiendo === 1 ? "foto" : "fotos"}…` : F.slug ? "Guardar cambios" : "Crear demo"); ver(); };
+  // Demos hechas antes de esto: se mira una vez si el recorte quedó cortado.
+  for (const p of esProbador() ? [] : F.productos) if (p.sinFondo && p.original && p.cortado === undefined) abrirSubida(p.foto).then((i) => { p.cortado = quedoCortado(i, { vieja: true }); guardar(); }).catch(() => {});
   alSubir(); marco(sentido, 3, "Los productos", crear, cuenta, el("div", { className: "fila" }, unaPorUna, faltaFondo, faltaNombre), grilla, masivoFila);
 }
 function creada({ link }, hecha, nueva) {
