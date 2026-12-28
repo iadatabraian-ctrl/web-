@@ -76,7 +76,7 @@ async function achicar(origen, caja, maxW = 1080, maxH = 2400) {
 }
 /** Captura de pantalla de WhatsApp o Instagram: devuelve solo la foto, sin las barras negras. Si hay dos fotos, la más alta. */
 function sinBarras(img) {
-  if (img.height < img.width * 1.6) return null;
+  if (img.height < img.width * 1.1) return null;
   const w = 80, h = Math.round((img.height / img.width) * w), x = lienzo(w, h).getContext("2d", { willReadFrequently: true });
   x.drawImage(img, 0, 0, w, h);
   const d = x.getImageData(0, 0, w, h).data;
@@ -88,6 +88,10 @@ function sinBarras(img) {
   }
   const [a, b] = mejor, alto = b - a;
   return alto > h * 0.2 && alto < h * 0.94 ? { x: 0, y: (a + 1) / h, w: 1, h: (alto - 2) / h } : null;
+}
+/** Le saca las franjas negras a una captura ya subida. Si no puede, queda como estaba. */
+async function sacarBarras(p) {
+  try { const de = p.foto, img = await abrirSubida(de), b = sinBarras(img); if (!b) return false; const f = await subir(await achicar(img, b)); if (p.foto !== de) return false; p.foto = f; return true; } catch { return false; }
 }
 /** Dónde están los productos de una foto ya subida. */
 async function ubicar(img) { return (await api("ubicar", { method: "POST", body: await miniatura(img, 768) })).cajas; }
@@ -399,7 +403,7 @@ let alSubir = () => {};
 async function cargar(archivos, listo, opciones = []) {
   subiendo += archivos.length; alSubir();
   for (const a of archivos) {
-    try { const img = await abrirArchivo(a); const blob = await achicar(img, opciones.length ? null : sinBarras(img), ...opciones); const foto = await subir(blob); img.close?.(); await listo(foto, !!blob.sinFondo); guardar(); }
+    try { const img = await abrirArchivo(a); const blob = await achicar(img, opciones.length && !opciones[2] ? null : sinBarras(img), ...opciones.slice(0, 2)); const foto = await subir(blob); img.close?.(); await listo(foto, !!blob.sinFondo); guardar(); }
     catch (e) { avisar(e.message, true); }
     subiendo--; alSubir();
   }
@@ -410,9 +414,10 @@ async function recorteDe(foto, poner, maxW) {
 }
 /** Marco común de los pasos: avance arriba, contenido y botón al alcance del pulgar. */
 function marco(sentido, n, titulo, sigue, ...nodos) {
+  const lleno = nodos[0].matches?.(".escenario");
   const pasos = [1, 2, 3];
-  mostrar(sentido, el("div", { className: "arriba" }, el("button", { type: "button", className: "redondo", attr: { "aria-label": "Volver" }, on: { click: volver } }, icono("atras")), el("div", { className: "avance", attr: { role: "img", "aria-label": `Paso ${pasos.indexOf(n) + 1} de ${pasos.length}` } }, ...pasos.map((i) => el("i", { className: i <= n ? "ya" : "" }))), el("button", { type: "button", className: "redondo", attr: { "aria-label": "Cerrar y seguir después" }, on: { click: () => salir(() => { lista("vuelve"); avisar("Guardada para seguir después"); }) } }, icono("cerrar"))),
-    el("h1", { textContent: titulo }), ...nodos, el("div", { className: "dedo" }, sigue));
+  mostrar(sentido, el("div", { className: `arriba ${lleno ? "encima" : ""}` }, el("button", { type: "button", className: "redondo", attr: { "aria-label": "Volver" }, on: { click: volver } }, icono("atras")), el("div", { className: "avance", attr: { role: "img", "aria-label": `Paso ${pasos.indexOf(n) + 1} de ${pasos.length}` } }, ...pasos.map((i) => el("i", { className: i <= n ? "ya" : "" }))), el("button", { type: "button", className: "redondo", attr: { "aria-label": "Cerrar y seguir después" }, on: { click: () => salir(() => { lista("vuelve"); avisar("Guardada para seguir después"); }) } }, icono("cerrar"))),
+    el("h1", { textContent: titulo, className: lleno ? "oculto" : "" }), ...nodos, el("div", { className: "dedo" }, sigue));
 }
 /** Vista previa con la misma composición que la portada real de la tienda. */
 function previa(alta) {
@@ -427,57 +432,105 @@ function previa(alta) {
   return v;
 }
 
+/** Corre f cuando la pantalla nueva ya está puesta: el cambio animado la agrega unos cuadros después. */
+const alMontar = (n, f, veces = 60) => requestAnimationFrame(() => (n.isConnected ? f() : veces && alMontar(n, f, veces - 1)));
+/** Avisa cuál quedó al frente cuando un carril deja de moverse. */
+function alFrenar(carril, f) {
+  let espera, ultimo = -1;
+  carril.addEventListener("scroll", () => { clearTimeout(espera); espera = setTimeout(() => { if (!carril.isConnected) return; const medio = carril.scrollLeft + carril.clientWidth / 2, i = [...carril.children].findIndex((h) => h.offsetLeft <= medio && h.offsetLeft + h.offsetWidth > medio); if (i >= 0 && i !== ultimo) { ultimo = i; f(i); } }, 140); }, { passive: true });
+  carril.alFrente = (i, suave) => { ultimo = i; const h = carril.children[i]; h && carril.scrollTo({ left: h.offsetLeft - (carril.clientWidth - h.offsetWidth) / 2, behavior: suave && !quieto.matches ? "smooth" : "instant" }); };
+}
 function tienda(sentido) {
-  const v = previa(), logo = el("div", { className: "logo-fila" });
-  const verLogo = () => logo.replaceChildren(F.logo ? el("img", { src: src(F.logo), alt: "Logo" }) : el("i", { className: "sin-logo", textContent: (F.nombre.trim()[0] ?? "?").toUpperCase() }), el("div", { className: "fila" }, elegirFotos("foto", F.logo ? "Cambiar logo" : "Subir logo", false, (a) => cargar(a, (f) => { F.logo = f; verLogo(); }, [400, 400])), F.logo && boton("Recortar", async () => { await recorteDe(F.logo, (f) => { F.logo = f; }); verLogo(); }), F.logo && boton("Quitar", () => { F.logo = ""; guardar(); verLogo(); })));
-  const nombre = campo(F, "Nombre", "nombre", { maxLength: 40, enterKeyHint: "done", className: "enorme", placeholder: "Nina Showroom" }, F.slug ? `El link no cambia: deployuy.com/demo/${F.slug}` : "Con este nombre se arma el link.", () => { v.pintar(); if (!F.logo) verLogo(); });
-  const paletas = el("fieldset", { className: "paletas" }, el("legend", { textContent: "Colores" }), el("div", {}, ...Object.entries(PALETAS).map(([k, p]) => el("label", {}, el("input", { type: "radio", name: "paleta", value: k, checked: F.paleta === k, on: { change: () => { F.paleta = k; guardar(); v.pintar(); } } }), el("span", { className: "muestra", style: `background:linear-gradient(160deg,${p.p} 62%,${p.s} 62.5%)` }), el("span", { textContent: p.nombre })))));
+  const v = el("div", { className: "escenario tienda" }), logo = el("div", { className: "logo-tienda" }), cielo = el("img", { alt: "" });
+  const pintar = () => { v.style.cssText = colores(F.paleta); cielo.hidden = !F.portada; if (F.portada) { cielo.src = src(F.portada); cielo.style.objectPosition = `${F.foco[0]}% ${F.foco[1]}%`; } };
+  const subirLogo = (a) => cargar(a, (f) => { F.logo = f; verLogo(); }, [400, 400]);
+  const verLogo = () => {
+    if (!F.logo) return logo.replaceChildren(elegirFotos("mas", "Logo", false, subirLogo, "sin-logo"));
+    logo.replaceChildren(el("button", { type: "button", attr: { "aria-label": "Cambiar el logo" }, on: { click: () => {
+      const h = hoja("corta", el("h2", { textContent: "Logo" }), el("div", { className: "lineas" }, elegirFotos("foto", "Cambiar", false, (a) => { h.close(); subirLogo(a); }, "linea"), tecla("recortar", "Recortar", async () => { h.close(); await recorteDe(F.logo, (f) => { F.logo = f; }); verLogo(); }, "linea"), tecla("borrar", "Quitar", () => { F.logo = ""; guardar(); verLogo(); h.close(); }, "linea rojo")));
+    } } }, el("img", { src: src(F.logo), alt: "" })));
+  };
+  const nombre = el("textarea", { className: "nombre-tienda", rows: 1, value: F.nombre, maxLength: 40, placeholder: "Nombre de la tienda", enterKeyHint: "done", autocomplete: "off", spellcheck: false, attr: { "aria-label": "Nombre de la tienda" }, on: { keydown: (e) => { if (e.key === "Enter") { e.preventDefault(); nombre.blur(); } }, input: () => { F.nombre = nombre.value.replace(/\n/g, " "); guardar(); alto(); } } });
+  const alto = () => { nombre.style.height = "0"; nombre.style.height = `${nombre.scrollHeight}px`; };
+  const comoSeLlama = el("p", { className: "tono", textContent: PALETAS[F.paleta].nombre });
+  const paletas = el("div", { className: "gotas", attr: { role: "radiogroup", "aria-label": "Colores" } }, ...Object.entries(PALETAS).map(([k, p]) => el("label", { title: p.nombre }, el("input", { type: "radio", name: "paleta", value: k, checked: F.paleta === k, attr: { "aria-label": p.nombre }, on: { change: () => { F.paleta = k; guardar(); pintar(); comoSeLlama.textContent = p.nombre; } } }), el("span", { style: `background:linear-gradient(135deg,${p.p} 58%,${p.s} 58.5%)` }))));
   const MODELOS = [["clasica", "Clásica", "Fotos grandes. Sirve para cualquier tienda.", 5], ["probador", "Probador", "Prendas sin fondo que se combinan. Mejor con ropa apoyada, en percha o maniquí.", 6]];
-  const modelo = el("fieldset", { className: "modelos" }, el("legend", { textContent: "Modelo" }), ...MODELOS.map(([k, titulo, texto, mini]) => el("label", {}, el("input", { type: "radio", name: "modelo", value: k, checked: F.modelo === k || (k === "clasica" && !esProbador()), on: { change: () => { F.modelo = k; guardar(); } } }), el("img", { src: `https://deployuy.com/demo-app/mini-${mini}.webp`, alt: "" }), el("span", {}, el("b", { textContent: titulo }), el("small", { textContent: texto })))));
-  const sigue = tecla("sigue", "Seguir con la portada", () => { if (F.nombre.trim().length < 2) { avisar("Falta el nombre de la tienda.", true); return $("input", nombre).focus(); } ir(2); }, "b1 grande al-final");
-  verLogo(); alSubir = () => {};
-  marco(sentido, 1, F.slug ? "Editar tienda" : "La tienda", sigue,
-    v, nombre, modelo, paletas, logo, el("details", {}, el("summary", {}, "Datos de la tienda", icono("sigue")), campo(F, "Datos de la cinta", "datos", { maxLength: 160 }, "Separados por coma. Poné solo lo que la tienda dice en su Instagram.")));
+  const poner = (i) => { F.modelo = MODELOS[i][0]; guardar(); [...modelos.children].forEach((h, j) => h.setAttribute("aria-pressed", String(i === j))); };
+  const modelos = el("div", { className: "modelos", attr: { role: "group", "aria-label": "Modelo de tienda" } }, ...MODELOS.map(([, titulo, texto, mini], i) => el("button", { type: "button", on: { click: () => { poner(i); modelos.alFrente(i, true); } } }, el("img", { src: `${BASE}mini-${mini}.webp`, alt: "" }), el("span", {}, el("b", { textContent: titulo }), el("small", { textContent: texto })))));
+  alFrenar(modelos, poner);
+  const sigue = tecla("sigue", "Seguir con la portada", () => { if (F.nombre.trim().length < 2) { avisar("Falta el nombre de la tienda.", true); return nombre.focus(); } ir(2); }, "b1 grande al-final");
+  verLogo(); pintar(); poner(esProbador() ? 1 : 0); alSubir = () => {};
+  v.append(cielo, el("div", { className: "velo" }), logo, nombre, comoSeLlama, paletas);
+  marco(sentido, 1, F.slug ? "Editar tienda" : "La tienda", sigue, v, modelos,
+    el("details", {}, el("summary", {}, "Más opciones", icono("sigue")), campo(F, "Datos de la tienda", "datos", { maxLength: 160 }, "Separados por coma. Poné solo lo que la tienda dice en su Instagram."), F.slug && el("p", { className: "ayuda", textContent: `El link no cambia: deployuy.com/demo/${F.slug}` })));
+  alMontar(v, () => { alto(); modelos.alFrente(esProbador() ? 1 : 0); document.fonts?.ready.then(alto); });
 }
 
+/** Portada a pantalla completa: se desliza para cambiar la foto y se toca el texto para cambiarlo. */
 function portada(sentido) {
-  const v = previa(true), punto = el("i", { className: "punto" }), sigue = tecla("sigue", "Seguir con los productos", () => ir(3), "b1 grande al-final");
-  const fotos = el("div", { className: "sugeridas" }), textos = el("div", { className: "textos" }), pie = el("div", { className: "par" }), rubros = el("div", { className: "rubros", attr: { role: "group", "aria-label": "Rubro" } });
-  const propios = el("details", {});
-  const pintarFoto = () => { v.pintar(); if (F.portada) { punto.style.left = `${F.foco[0]}%`; punto.style.top = `${F.foco[1] * (F.titulo ? 0.68 : 1)}%`; v.append(punto); } };
-  v.addEventListener("click", (e) => { if (!F.portada) return; const m = $("img", v).getBoundingClientRect(), pct = (x) => Math.min(100, Math.max(0, Math.round(x * 100))); F.foco = [pct((e.clientX - m.left) / m.width), pct((e.clientY - m.top) / m.height)]; guardar(); pintarFoto(); });
-  const poner = (f) => { F.portada = f; F.video = ""; F.foco = [50, 30]; F.sugerida = ""; ver(); };
-  let turno = 0;
-  /** Copia la foto sugerida a la tienda. Si se tocan varias seguidas, queda la última. */
-  async function elegir(nombre, video = "") {
-    const de = F, yo = ++turno; subiendo++; alSubir(); F.sugerida = nombre; verFotos();
-    try {
-      const f = await subir(await achicar(await imagenDe(video ? `videos/${video}` : `portadas/${nombre}`), null, 1080, 2400));
-      if (yo === turno && F === de) { F.portada = f; F.video = video; F.foco = [50, 25]; }
-    } catch (e) { if (yo === turno && F === de) F.sugerida = ""; avisar(e.message, true); }
-    subiendo--; if (F !== de) return; guardar(); if (yo === turno) ver(); alSubir();
+  const sigue = tecla("sigue", "Seguir con los productos", async () => { if (await resolver()) ir(3); }, "b1 grande al-final");
+  const carril = el("div", { className: "carril", attr: { "aria-label": "Fotos de portada" } }), texto = el("button", { type: "button", className: "texto-portada", on: { click: () => editarTexto() } }), cuenta = el("small", { className: "cuantas" });
+  const v = el("div", { className: "escenario portada", style: colores(F.paleta) });
+  let hojas = [], pendiente = null, espera, enCurso = null;
+  const rubro = el("label", { className: "rubro" }, el("select", { attr: { "aria-label": "Rubro" }, on: { change: (e) => { F.rubro = e.target.value; if (!F.propio) ponerTexto(RUBROS[F.rubro][2][0]); guardar(); armar(true); } } }, ...Object.entries(RUBROS).map(([k, [n]]) => el("option", { value: k, textContent: n, selected: k === F.rubro }))));
+  /** Copia la foto elegida a la tienda. Espera a que se deje de pasar fotos, para no subir una por cada deslizada. */
+  function resolver() {
+    clearTimeout(espera); if (!pendiente) return enCurso ?? Promise.resolve(!!F.portada);
+    const de = F, { nombre, video } = pendiente; pendiente = null; subiendo++; alSubir();
+    const yo = enCurso = (async () => {
+      let bien = true;
+      try { const f = await subir(await achicar(await imagenDe(video ? `videos/${video}` : `portadas/${nombre}`), null, 1080, 2400)); if (enCurso === yo && !pendiente && F === de) { F.portada = f; F.video = video; F.sugerida = nombre; F.foco = [50, 25]; guardar(); } }
+      catch (e) { bien = false; avisar(e.message, true); }
+      subiendo--; if (enCurso === yo) enCurso = null; if (F === de) alSubir();
+      return bien && F === de && !!F.portada;
+    })();
+    return yo;
   }
-  const verRubros = () => rubros.replaceChildren(...Object.entries(RUBROS).map(([k, [nombre]]) => el("button", { type: "button", textContent: nombre, attr: { "aria-pressed": F.rubro === k }, on: { click: () => { F.rubro = k; if (!F.propio) ponerTexto(RUBROS[k][2][0]); guardar(); ver(); } } })));
-  const videos = () => (F.modelo !== "probador" && VIDEOS[F.rubro]) || [];
-  const verFotos = () => fotos.replaceChildren(...videos().map((x, i) => el("button", { type: "button", className: "video", attr: { "aria-pressed": F.sugerida === `video-${x}`, "aria-label": `Video ${i + 1} de ${RUBROS[F.rubro][0]}` }, on: { click: () => elegir(`video-${x}`, x) } }, el("img", { src: `${BASE}videos/${x}-m.webp`, alt: "" }), el("span", { textContent: "Video" }))), ...sugeridas(F.rubro).map((n, i) => el("button", { type: "button", attr: { "aria-pressed": F.sugerida === n, "aria-label": `Foto ${i + 1} de ${RUBROS[F.rubro][0]}` }, on: { click: () => elegir(n) } }, el("img", { src: `${BASE}portadas/${n}-m.webp`, alt: "", loading: "lazy" }))));
-  const verTextos = () => textos.replaceChildren(...RUBROS[F.rubro][2].map((x) => el("button", { type: "button", attr: { "aria-pressed": igualTexto(x) }, on: { click: () => { ponerTexto(x); ver(); } } }, el("b", { textContent: x[0] }), el("span", { textContent: conNombre(x[1]) }))));
-  const escrito = () => { F.propio = true; guardar(); pintarFoto(); verTextos(); };
-  const ver = () => {
-    pintarFoto(); verRubros(); verFotos(); verTextos();
-    pie.replaceChildren(...[elegirFotos("foto", "Subir foto", false, (a) => { turno++; cargar(a, poner, [1440, 2400]); }), F.portada && !F.video && tecla("recortar", "Recortar", async () => { await recorteDe(F.portada, (f) => { F.portada = f; }, 1440); ver(); }, "b2")].filter(Boolean));
-    if (!propios.contains(document.activeElement)) { const abierto = propios.open; propios.replaceChildren(el("summary", {}, "Escribir otro texto", icono("sigue")), campo(F, "Título", "titulo", { maxLength: 40 }, "", escrito), campo(F, "Texto", "frase", { maxLength: 160 }, "", escrito)); propios.open = abierto; }
+  const alFrente = (i) => {
+    const h = hojas[i]; if (!h) return;
+    cuenta.textContent = `${i + 1} de ${hojas.length}`;
+    for (const x of carril.querySelectorAll("video")) if (x.parentElement !== carril.children[i]) x.remove();
+    if (h.video && !quieto.matches && !carril.children[i].querySelector("video")) { const x = el("video", { muted: true, loop: true, playsInline: true, src: `${BASE}videos/${h.video}.mp4` }); carril.children[i].append(x); x.play().catch(() => {}); }
+    clearTimeout(espera);
+    if (h.foto) { pendiente = null; enCurso = null; Object.assign(F, { portada: h.foto, video: h.eraVideo ?? "", sugerida: h.eraSugerida ?? "" }); return guardar(); }
+    if (F.sugerida === h.nombre && F.portada && !enCurso) { pendiente = null; return; }
+    pendiente = { nombre: h.nombre, video: h.video }; espera = setTimeout(resolver, 700);
   };
+  function armar(nuevo) {
+    const videos = F.modelo === "probador" ? [] : VIDEOS[F.rubro] ?? [];
+    hojas = [...videos.map((x) => ({ nombre: `video-${x}`, video: x, img: `${BASE}videos/${x}.webp` })), ...sugeridas(F.rubro).map((n) => ({ nombre: n, video: "", img: `${BASE}portadas/${n}.webp`, chica: `${BASE}portadas/${n}-m.webp` }))];
+    // La que ya está puesta y no es una sugerida de este rubro va primera: es la que subieron o la de la demo guardada.
+    if (F.portada && !hojas.some((h) => h.nombre === F.sugerida) && !(nuevo && F.sugerida)) hojas.unshift({ foto: F.portada, img: src(F.portada), eraVideo: F.video, eraSugerida: F.sugerida });
+    carril.replaceChildren(...hojas.map((h, i) => el("button", { type: "button", attr: { "aria-label": `Foto ${i + 1} de ${hojas.length}. Tocá la parte que se tiene que ver.` }, style: h.chica ? `background-image:url(${h.chica})` : "", on: { click: (e) => centrar(e, h) } }, el("img", { src: h.img, alt: "", loading: i < 2 ? "eager" : "lazy", style: h.foto ? `object-position:${F.foco[0]}% ${F.foco[1]}%` : "" }))));
+    const i = Math.max(0, hojas.findIndex((h) => h.foto || h.nombre === F.sugerida)), va = nuevo && !hojas[0].foto ? 0 : i;
+    carril.alFrente(va); alFrente(va); pintarTexto();
+  }
+  /** Tocar la foto dice qué parte no se puede cortar en otras pantallas. */
+  function centrar(e, h) {
+    if (!e.clientX) return;
+    const m = e.currentTarget.getBoundingClientRect(), pct = (x) => Math.min(100, Math.max(0, Math.round(x * 100))), foco = [pct((e.clientX - m.left) / m.width), pct((e.clientY - m.top) / m.height)], img = $("img", e.currentTarget);
+    const punto = el("i", { className: "punto", style: `left:${foco[0]}%;top:${foco[1]}%` }); e.currentTarget.append(punto); setTimeout(() => punto.remove(), 900);
+    resolver().then((ok) => { if (!ok) return; F.foco = foco; guardar(); img.style.objectPosition = `${foco[0]}% ${foco[1]}%`; });
+  }
+  const pintarTexto = () => texto.replaceChildren(el("b", { textContent: F.titulo || F.nombre.trim() }), el("span", { textContent: F.frase }), el("small", {}, icono("editar"), "Cambiar el texto"));
+  function editarTexto() {
+    const cambio = () => { F.propio = true; guardar(); pintarTexto(); };
+    const h = hoja("textos", el("h2", { textContent: "El texto" }),
+      el("div", { className: "frases" }, ...RUBROS[F.rubro][2].map((x) => el("button", { type: "button", attr: { "aria-pressed": String(igualTexto(x)) }, on: { click: () => { ponerTexto(x); pintarTexto(); h.close(); } } }, el("b", { textContent: x[0] }), el("span", { textContent: conNombre(x[1]) })))),
+      el("div", { className: "propio" }, campo(F, "O escribí el tuyo", "titulo", { maxLength: 40, placeholder: "Título" }, "", cambio), el("textarea", { rows: 3, value: F.frase, maxLength: 160, attr: { "aria-label": "Texto debajo del título" }, on: { input: (e) => { F.frase = e.target.value.replace(/\n/g, " "); cambio(); } } })),
+      boton("Listo", () => h.close(), "b1"));
+  }
+  alFrenar(carril, alFrente);
   alSubir = () => { sigue.disabled = subiendo > 0; $("span", sigue).textContent = subiendo ? "Preparando la foto…" : "Seguir con los productos"; };
   // El nombre pudo cambiar en el paso anterior: el texto sugerido se vuelve a armar.
   if (!F.propio) ponerTexto(RUBROS[F.rubro][2].find(([a]) => a === F.titulo) ?? RUBROS[F.rubro][2][0]);
-  ver(); alSubir();
-  marco(sentido, 2, "La portada", sigue, v, rubros, el("section", {}, el("h2", { textContent: videos().length ? "Videos y fotos sugeridas" : "Fotos sugeridas" }), el("p", { className: "ayuda", textContent: "Tocá una para usarla. Si la tienda tiene una buena foto con una persona, subí esa." }), fotos), pie, el("section", {}, el("h2", { textContent: "Texto" }), textos, propios));
-  if (!F.portada) elegir(sugeridas(F.rubro)[0]);
+  v.append(carril, el("div", { className: "velo" }), rubro, el("div", { className: "pie-portada" }, texto, el("div", { className: "bajo" }, cuenta, elegirFotos("foto", "Subir foto", false, (a) => { clearTimeout(espera); pendiente = null; enCurso = null; cargar(a, (f) => { Object.assign(F, { portada: f, video: "", sugerida: "", foco: [50, 30] }); guardar(); armar(); }, [1440, 2400, true]); }, "sube"))));
+  alSubir(); marco(sentido, 2, "La portada", sigue, v); alMontar(v, () => armar());
 }
 
 const TIPOS = { arriba: "Arriba", abajo: "Abajo", entera: "Entero o conjunto", calzado: "Calzado", extra: "Accesorio" };
 function productos(sentido) {
-  const grilla = el("div", { className: "grilla" }), cuenta = el("p", { className: "ayuda" }), todos = { nombre: "", precio: "", talles: "" };
+  const grilla = el("ul", { className: "renglones" }), cuenta = el("p", { className: "ayuda" });
   const crear = tecla("listo", F.slug ? "Guardar cambios" : "Crear demo", enviar, "b1 grande"), decir = (x) => { $("span", crear).textContent = x; };
   const agregar = (a) => {
     const lugar = 24 - F.productos.length; if (a.length > lugar) avisar(`Entran ${lugar} más. El resto no se subió.`, true);
@@ -493,59 +546,102 @@ function productos(sentido) {
   let sinNombres = false;
   const ponerNombre = async (p) => { const tarea = nombrar(p); ver(); try { await tarea; guardar(); } catch (e) { if (!sinNombres) avisar(e.message, true); sinNombres = true; } ver(); };
   const vacios = (k) => F.productos.filter((p) => (k === "precio" ? !(Number(p.precio) > 0) : !p[k]?.trim()));
-  const completar = () => {
-    const precio = Number(todos.precio) > 0 ? todos.precio : "", sinPrecio = vacios("precio"), nombre = todos.nombre.trim(), talles = todos.talles.trim();
-    let n = sinPrecio.length;
-    if (nombre) { const faltan = vacios("nombre"); n += faltan.length; for (const p of faltan) p.nombre = `${nombre} ${F.productos.indexOf(p) + 1}`; }
-    if (talles) { const faltan = vacios("talles"); n += faltan.length; for (const p of faltan) p.talles = talles; }
+  const completar = tecla("listo", "", async () => {
+    completar.disabled = true; $("span", completar).textContent = "Mirando las fotos…"; sinNombres = false;
+    await Promise.all(vacios("nombre").map(ponerNombre));
     // Al final, porque el precio de ejemplo sale del nombre.
-    for (const p of sinPrecio) { p.precio = precio || String(precioEjemplo(p, F.productos.indexOf(p))); p.ejemplo = !precio; }
-    guardar(); ver();
-    avisar(!n ? "No había nada vacío" : sinPrecio.length ? `Listo: ${sinPrecio.length} ${precio ? `con $ ${Number(precio).toLocaleString("es-UY")}` : "con precio de ejemplo"}` : "Listo, vacíos completados");
-  };
-  const paraTodos = (t, k, extra) => el("label", { className: "campo" }, el("span", { textContent: t }), el("input", { autocomplete: "off", ...extra, attr: { "aria-label": `${t} para todos` }, on: { input: (e) => { if (k === "precio") e.target.value = e.target.value.replace(/\D/g, ""); todos[k] = e.target.value; } } }));
-  const masivo = el("div", { className: "masivo" }, paraTodos("Nombre", "nombre", { maxLength: 40, placeholder: "Ej.: Championes" }), paraTodos("Precio", "precio", { inputMode: "numeric", maxLength: 7, placeholder: "Ej.: 1890" }), paraTodos("Talles", "talles", { placeholder: "Ej.: 38, 39, 40" }), boton("Completar los vacíos", completar), el("p", { className: "ayuda", textContent: "No cambia lo que ya cargaste. Sin precio escrito, pone uno de ejemplo según el producto, y la tienda lo aclara." }));
-  const masivoFila = el("div", { className: "bloque" }, el("h2", { textContent: "Para todos a la vez" }), masivo);
+    for (const p of vacios("precio")) { p.precio = String(precioEjemplo(p, F.productos.indexOf(p))); p.ejemplo = true; }
+    completar.disabled = false; guardar(); ver();
+  }, "completar");
+  const talles = el("label", { className: "campo" }, el("span", { textContent: "Talles para los que no tienen" }), el("input", { autocomplete: "off", placeholder: "Ej.: 38, 39, 40", enterKeyHint: "done", on: { change: (e) => { const x = e.target.value.trim(), l = vacios("talles"); if (!x) return; for (const p of l) p.talles = x; guardar(); e.target.value = ""; avisar(l.length ? `Talles puestos en ${l.length}` : "Todos ya tienen talles"); } } }));
   // En Probador también se preparan las que ya vienen sin fondo.
   const conFondo = () => F.productos.filter((p) => (esProbador() ? !p.original : !p.sinFondo));
   const unaPorUna = tecla("recortar", "Recortar una por una", async () => {
     const lista = [...F.productos];
     for (const [i, p] of lista.entries()) if ((await recortarProducto(p, `${i + 1} de ${lista.length}`)) === null) return;
-  }, "b2");
+  }, "linea");
   const faltaFondo = tecla("foto", "", async () => {
     const lista = conFondo(); subiendo += lista.length; alSubir();
     for (const p of lista) { try { await quitarFondo(p); guardar(); } catch (e) { avisar(e.message, true); } subiendo--; alSubir(); }
-  }, "b2");
-  const faltaNombre = tecla("editar", "", () => { sinNombres = false; for (const p of vacios("nombre")) ponerNombre(p); }, "b2");
-  function ver() {
-    const n = F.productos.length, grandes = esProbador() ? F.productos.slice(0, 4) : rotan();
-    const anonimos = vacios("nombre").filter((p) => !nombrando.has(p));
-    faltaNombre.hidden = !anonimos.length || subiendo > 0; $("span", faltaNombre).textContent = `Poner nombre desde la foto a ${anonimos.length}`;
-    cuenta.textContent = n ? `${n} de 24. Los numerados rotan en grande. Tocá uno para editarlo o cambiar cuáles rotan.` : esProbador() ? "Entre 8 y 12 queda mejor, con partes de arriba y de abajo. El fondo se quita al subirlas: revisá cada una." : "Entre 6 y 12 queda mejor. Ropa: la foto normal. Championes y bolsos: también podés subirlos sin fondo.";
-    masivoFila.hidden = !n;
-    const c = conFondo().length;
-    faltaFondo.hidden = !c || subiendo > 0; $("span", faltaFondo).textContent = c === n ? "Quitar el fondo a todas" : `Quitar el fondo a ${c === 1 ? "1 foto" : `${c} fotos`}`;
-    unaPorUna.hidden = !n || subiendo > 0;
-    grilla.replaceChildren(...F.productos.map((p, i) => el("button", { type: "button", className: `ficha ${p.sinFondo ? "suelta" : ""}`, on: { click: () => editar(i) } }, el("img", { src: src(p.foto), alt: `Producto ${i + 1}`, loading: "lazy" }), grandes.includes(p) && el("i", { className: "orden", textContent: grandes.indexOf(p) + 1 }), el("span", {}, el("b", { textContent: p.nombre || (nombrando.has(p) ? "Mirando la foto…" : `Producto ${i + 1}`) }), Number(p.precio) > 0 ? el("small", { textContent: `$ ${Number(p.precio).toLocaleString("es-UY")}${p.ejemplo ? " · ejemplo" : ""}${esProbador() ? ` · ${TIPOS[zonaDe(p)]}` : ""}` }) : el("small", { className: "falta", textContent: "Falta el precio" })))),
-      ...Array.from({ length: subiendo }, () => el("i", { className: "ficha hueso" })), n + subiendo < 24 ? elegirFotos("mas", n ? "Agregar" : "Subir fotos", true, agregar, `sumar ${n || subiendo ? "" : "sola"}`) : "");
+  }, "linea");
+  const enGrande = () => (esProbador() ? F.productos.slice(0, 4) : rotan());
+  /* La tira de los que rotan: se ordena arrastrando, o con las flechas del teclado. */
+  const tira = el("div", { className: "tira" }), franja = el("section", { className: "en-grande" }, el("h2", { textContent: "Rotan en grande" }), el("p", { textContent: "Arrastralos para ordenarlos." }), tira);
+  function mover(p, a) {
+    const van = enGrande(), de = van.indexOf(p); if (a < 0 || a >= van.length || a === de) return;
+    const lugares = van.map((q) => F.productos.indexOf(q)); van.splice(de, 1); van.splice(a, 0, p);
+    van.forEach((q, k) => { F.productos[lugares[k]] = q; if (!esProbador()) q.rota = true; }); guardar(); ver();
   }
+  function verTira() {
+    const van = enGrande();
+    tira.replaceChildren(...van.map((p, i) => {
+      const b = el("button", { type: "button", attr: { "aria-label": `${p.nombre || "Producto"}, ${i + 1} de ${van.length}. Flechas para mover.` } }, el("img", { src: src(p.foto), alt: "", draggable: false, className: p.sinFondo ? "suelta" : "" }), el("b", { textContent: i + 1 }));
+      let x0 = null, corrido = 0;
+      const ancho = () => (tira.children[1]?.offsetLeft - tira.children[0].offsetLeft) || 1;
+      b.onpointerdown = (e) => { x0 = e.clientX; corrido = 0; b.setPointerCapture(e.pointerId); };
+      b.onpointermove = (e) => { if (x0 === null) return; corrido = e.clientX - x0; if (Math.abs(corrido) > 6) { b.classList.add("agarrada"); b.style.translate = `${corrido}px 0`; const a = Math.min(van.length - 1, Math.max(0, i + Math.round(corrido / ancho()))); [...tira.children].forEach((h, j) => { if (h !== b) h.style.translate = j > i && j <= a ? `${-ancho()}px 0` : j < i && j >= a ? `${ancho()}px 0` : ""; }); } };
+      b.onpointerup = () => { if (x0 === null) return; x0 = null; const a = Math.min(van.length - 1, Math.max(0, i + Math.round(corrido / ancho()))); if (Math.abs(corrido) <= 6) return; a === i ? verTira() : mover(p, a); };
+      b.onpointercancel = () => { x0 = null; verTira(); };
+      b.onclick = () => { if (Math.abs(corrido) <= 6) editar(F.productos.indexOf(p)); corrido = 0; };
+      b.onkeydown = (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); mover(p, i + d); tira.children[Math.min(van.length - 1, Math.max(0, i + d))].focus(); } };
+      return b;
+    }));
+  }
+  function alternar(p) {
+    const van = rotan(), esta = van.includes(p);
+    if (esta && van.length < 2) return avisar("Dejá al menos uno.", true);
+    if (!esta && van.length > 3) return avisar("Ya rotan 4. Tocá el número de uno para sacarlo.", true);
+    for (const q of van) q.rota = true; p.rota = !esta; guardar(); ver();
+  }
+  /* Cada producto es un renglón que se edita ahí mismo. Se reusa, para no perder el foco mientras se escribe. */
+  const renglones = new Map();
+  function renglon(p) {
+    const img = el("img", { alt: "", loading: "lazy" }), marca = el("button", { type: "button", className: "marca", on: { click: () => alternar(p) } });
+    const nombre = el("input", { maxLength: 50, autocomplete: "off", enterKeyHint: "done", attr: { "aria-label": "Nombre" }, on: { input: () => { p.nombre = nombre.value; guardar(); verFalta(); }, blur: ver } });
+    const precio = el("input", { inputMode: "numeric", maxLength: 7, autocomplete: "off", placeholder: "Precio", enterKeyHint: "done", attr: { "aria-label": "Precio" }, on: { input: () => { precio.value = precio.value.replace(/\D/g, ""); p.precio = precio.value; p.ejemplo = false; guardar(); verFalta(); }, blur: ver } }), ejemplo = el("small", { textContent: "de ejemplo" });
+    const fila = el("li", {}, el("button", { type: "button", className: "foto", on: { click: () => editar(F.productos.indexOf(p)) } }, img), el("div", {}, nombre, el("label", { className: "plata" }, "$", precio, ejemplo)), !esProbador() && marca);
+    fila.pintar = () => {
+      const n = enGrande().indexOf(p), leyendo = nombrando.has(p) && !p.nombre.trim();
+      if (img.getAttribute("src") !== src(p.foto)) img.src = src(p.foto); img.className = p.sinFondo ? "suelta" : "";
+      if (document.activeElement !== nombre) nombre.value = p.nombre; if (document.activeElement !== precio) precio.value = p.precio;
+      nombre.placeholder = leyendo ? "Leyendo la foto…" : "Nombre"; precio.size = Math.max(5, String(p.precio).length); ejemplo.hidden = !p.ejemplo || !p.precio;
+      fila.classList.toggle("falta", !(Number(p.precio) > 0)); fila.firstChild.setAttribute("aria-label", `Editar ${p.nombre || "este producto"}`);
+      marca.textContent = n >= 0 ? n + 1 : ""; marca.setAttribute("aria-pressed", String(n >= 0)); marca.setAttribute("aria-label", n >= 0 ? `Rota en grande, lugar ${n + 1}. Sacarlo` : "Ponerlo a rotar en grande");
+    };
+    return fila;
+  }
+  function verFalta() {
+    const x = vacios("nombre").filter((p) => !nombrando.has(p)).length, y = vacios("precio").length;
+    completar.hidden = subiendo > 0 || (!x && !y && !completar.disabled);
+    if (!completar.disabled) $("span", completar).replaceChildren("Completar lo que falta", el("small", { textContent: [x && `${x} sin nombre`, y && `${y} sin precio`].filter(Boolean).join(" y ") + (y ? ". El precio queda como ejemplo." : "") }));
+  }
+  function ver() {
+    const n = F.productos.length, c = conFondo().length;
+    cuenta.textContent = n ? "" : esProbador() ? "Entre 8 y 12 queda mejor, con partes de arriba y de abajo. El fondo se quita al subirlas: revisá cada una." : "Entre 6 y 12 queda mejor. Subí la foto entera: el panel busca el producto."; cuenta.hidden = !!n;
+    franja.hidden = !n; mas.hidden = !n || subiendo > 0; talles.hidden = !vacios("talles").length;
+    faltaFondo.hidden = !c; $("span", faltaFondo).textContent = c === n ? "Quitar el fondo a todas" : `Quitar el fondo a ${c === 1 ? "1 foto" : `${c} fotos`}`;
+    verTira(); verFalta();
+    for (const p of F.productos) if (!renglones.has(p)) renglones.set(p, renglon(p));
+    const filas = F.productos.map((p) => renglones.get(p)), estan = [...grilla.children];
+    if (filas.length !== estan.length || filas.some((h, i) => h !== estan[i])) grilla.replaceChildren(...filas);
+    filas.forEach((h) => h.pintar());
+    sumar.replaceChildren(...(subiendo ? [el("p", { className: "subiendo", textContent: `Subiendo ${subiendo} ${subiendo === 1 ? "foto" : "fotos"}…` })] : n < 24 ? [elegirFotos("mas", n ? "Agregar productos" : "Elegir fotos", true, agregar, n ? "agregar" : "sumar sola")] : []));
+  }
+  const sumar = el("div", {}), mas = el("details", {}, el("summary", {}, "Más opciones", icono("sigue")), el("div", { className: "lineas" }, unaPorUna, faltaFondo), talles);
   function editar(i) {
     const p = F.productos[i], foto = el("img", { src: src(p.foto), alt: "", className: p.sinFondo ? "suelta" : "" });
     const mirar = () => { foto.src = src(p.foto); foto.className = p.sinFondo ? "suelta" : ""; $("span", fondo).textContent = p.original ? "Volver a la foto con fondo" : "Quitar el fondo"; };
     const fondo = tecla("foto", "", async () => {
-      if (p.original) { Object.assign(p, { foto: p.original, original: "", sinFondo: false, tono: "", cortado: undefined }); }
+      if (p.original) { Object.assign(p, { foto: p.original, original: "", sinFondo: false, tono: "", cortado: undefined }); await sacarBarras(p); }
       else { fondo.disabled = true; $("span", fondo).textContent = "Quitando el fondo…"; try { await quitarFondo(p); } catch (e) { avisar(e.message, true); } fondo.disabled = false; }
       guardar(); mirar(); ver(); rota.marcar();
-    }, "b2");
+    }, "linea");
     const elegir = (titulo, opciones, valor, poner) => { const f = el("fieldset", { className: "estados" }, el("legend", { textContent: titulo }), ...Object.entries(opciones).map(([k, t]) => el("button", { type: "button", textContent: t, attr: { "aria-pressed": String(valor() === k) }, on: { click: () => { poner(k); guardar(); marcar(); ver(); } } }))); const marcar = () => Object.keys(opciones).forEach((k, j) => f.querySelectorAll("button")[j].setAttribute("aria-pressed", String(valor() === k))); return Object.assign(f, { marcar }); };
     const tipo = elegir("Qué es", TIPOS, () => zonaDe(p), (k) => { p.zona = k; }), quien = elegir("Para quién", { mh: "Los dos", m: "Mujer", h: "Hombre" }, () => p.genero || "mh", (k) => { p.genero = k; });
-    const rota = elegir("En la parte que rota", { no: "No va", entera: "Foto entera", flota: "Flotando" }, () => (rotan().includes(p) ? vistaDe(p) : "no"), (k) => {
-      const van = rotan(), esta = van.includes(p);
-      if (k === "no") { if (!esta) return; if (van.length < 2) return avisar("Dejá al menos uno.", true); for (const q of van) q.rota = q !== p; return; }
-      if (!esta && van.length > 3) return avisar("Ya hay 4. Sacá uno primero: tocá «No va» en ese producto.", true);
+    const rota = elegir("Cómo se ve en grande", { entera: "Foto entera", flota: "Flotando" }, () => vistaDe(p), (k) => {
       if (k === "flota" && !p.sinFondo) return avisar("Para que flote, primero quitale el fondo.", true);
       if (k === "entera" && p.sinFondo && !p.original) return avisar("Esta foto se subió sin fondo: no hay una entera para mostrar.", true);
-      for (const q of van) q.rota = true; p.rota = true; p.vista = k;
+      p.vista = k;
     });
     mirar();
     const cNombre = campo(p, "Nombre", "nombre", { maxLength: 50, placeholder: `Producto ${i + 1}` }, "", () => { tipo.marcar(); ver(); });
@@ -561,15 +657,15 @@ function productos(sentido) {
         guardar(); ver(); leido.textContent = `${r.precio ? `Precio: $ ${r.precio.toLocaleString("es-UY")}.` : "Ese texto no tiene un precio claro: escribilo a mano."}${r.talles ? ` Talles: ${r.talles}.` : ""}`;
       } catch (x) { avisar(x.message, true); }
     }, 350); } } }), leido);
-    const otro = (n) => { h.close(); h.remove(); editar(n); };
     const partir = tecla("mas", "Separar en varios productos", async () => {
       partir.disabled = true; $("span", partir).textContent = "Buscando los productos…";
       try { await separar(p); h.close(); } catch (e) { avisar(e.message, true); }
       partir.disabled = false; $("span", partir).textContent = "Separar en varios productos";
-    }, "b2");
-    const h = hoja("editar", foto, fondo, F.productos.length < 24 && partir, cNombre, tipo, esProbador() ? quien : rota, pegado, el("div", { className: "par" }, cPrecio, cTalles),
-      el("div", { className: "tres" }, tecla("recortar", "Recortar", async () => { if (await recortarProducto(p)) mirar(); }), i > 0 && tecla("primero", "Al principio", () => { F.productos.splice(i, 1); F.productos.unshift(p); guardar(); ver(); h.close(); }), tecla("borrar", "Quitar", () => { F.productos.splice(i, 1); guardar(); ver(); h.close(); }, "rojo")),
-      i < F.productos.length - 1 ? el("div", { className: "par" }, boton("Listo", () => h.close()), boton("Siguiente", () => otro(i + 1), "b1")) : boton("Listo", () => h.close(), "b1"));
+    }, "linea");
+    const h = hoja("editar", foto, cNombre, el("div", { className: "par" }, cPrecio, cTalles),
+      el("div", { className: "par" }, tecla("recortar", "Recortar", async () => { if (await recortarProducto(p)) mirar(); }, "suave"), tecla("borrar", "Quitar", () => { F.productos.splice(F.productos.indexOf(p), 1); renglones.delete(p); guardar(); ver(); h.close(); }, "suave rojo")),
+      el("details", {}, el("summary", {}, "Más opciones", icono("sigue")), el("div", { className: "lineas" }, fondo, F.productos.length < 24 && partir), tipo, esProbador() ? quien : rotan().includes(p) && rota, pegado),
+      boton("Listo", () => h.close(), "b1"));
   }
   /** true si recortó, false si se dejó como estaba, null si se cerró la serie. */
   async function recortarProducto(p, serie) {
@@ -600,7 +696,7 @@ function productos(sentido) {
     if (F.nombre.trim().length < 2) return avisar("Falta el nombre de la tienda: volvé al primer paso.", true);
     if (F.productos.length < 3) return avisar("Subí al menos 3 fotos de productos.", true);
     const sin = F.productos.findIndex((p) => !(Number(p.precio) > 0));
-    if (sin >= 0) { avisar("Faltan precios. Tocá «Completar los vacíos».", true); return masivoFila.scrollIntoView({ block: "center", behavior: quieto.matches ? "auto" : "smooth" }); }
+    if (sin >= 0) { avisar("Faltan precios. Tocá «Completar lo que falta».", true); return completar.scrollIntoView({ block: "center", behavior: quieto.matches ? "auto" : "smooth" }); }
     crear.disabled = true;
     try {
       if (nombrando.size) { decir("Poniendo nombres…"); await Promise.allSettled([...nombrando.values()]); }
@@ -616,7 +712,9 @@ function productos(sentido) {
   alSubir = () => { crear.disabled = subiendo > 0; decir(subiendo ? `Subiendo ${subiendo} ${subiendo === 1 ? "foto" : "fotos"}…` : F.slug ? "Guardar cambios" : "Crear demo"); ver(); };
   // Demos hechas antes de esto: se mira una vez si el recorte quedó cortado.
   for (const p of esProbador() ? [] : F.productos) if (p.sinFondo && p.original && p.cortado === undefined) abrirSubida(p.foto).then((i) => { p.cortado = quedoCortado(i, { vieja: true }); guardar(); }).catch(() => {});
-  alSubir(); marco(sentido, 3, "Los productos", crear, cuenta, el("div", { className: "fila" }, unaPorUna, faltaFondo, faltaNombre), grilla, masivoFila);
+  // Capturas que quedaron con las franjas negras.
+  for (const p of F.productos) if (!p.sinFondo) sacarBarras(p).then((si) => { if (si) { guardar(); ver(); } });
+  alSubir(); marco(sentido, 3, "Los productos", crear, cuenta, franja, completar, grilla, sumar, mas);
 }
 function creada({ link }, hecha, nueva) {
   memoria = null; navigator.vibrate?.([15, 60, 25]);
