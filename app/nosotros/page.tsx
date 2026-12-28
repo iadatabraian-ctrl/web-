@@ -69,7 +69,7 @@ export default function Page() {
             <div className="mt-10 grid items-start gap-8 sm:grid-cols-[14rem_1fr] sm:gap-12 lg:grid-cols-[18rem_1fr]">
               <figure className="overflow-hidden rounded-[1.75rem] bg-brand-black text-brand-cream">
                 <div className="relative aspect-square w-full">
-                  <Image src="/img/team/braian.jpg" alt="Braian González, fundador de DeployUY" fill priority sizes="(min-width: 1024px) 18rem, (min-width: 640px) 14rem, 100vw" className="object-cover object-[50%_30%]" />
+                  <Image src="/img/team/braian-gonzalez.jpg" alt="Braian González, fundador de DeployUY" fill priority sizes="(min-width: 1024px) 18rem, (min-width: 640px) 14rem, 100vw" className="object-cover object-[50%_30%]" />
                 </div>
                 <figcaption className="px-4 py-3">
                   <p className="font-body text-[15px] font-semibold leading-tight">Braian González</p>

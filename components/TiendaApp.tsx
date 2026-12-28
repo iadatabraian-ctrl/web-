@@ -439,6 +439,12 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
                 <motion.img src={img(p, true)} alt={p.nombre} draggable={false} loading="lazy" className={css.flota} style={{ x: prendaX, y: prendaY, rotateY: prendaG, rotateX: prendaV, transformPerspective: 700 }} />
               </motion.div>
             </AnimatePresence>
+            {[-1, 1].map((d) => (
+              <button key={d} type="button" onClick={() => pasar(d)} aria-label={d < 0 ? "Producto anterior" : "Producto siguiente"} className={css.flecha} data-lado={d} style={{ background: tono.fondo }}>
+                {d < 0 ? <ChevronLeft /> : <ChevronRight />}
+              </button>
+            ))}
+            <p className={css.rotulo}><b>{p.nombre}</b><span className="tabular-nums">{pesos(p.precio)}</span></p>
           </div>
         </div>
         <div>
@@ -456,14 +462,6 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
           </div>
         </div>
         <div className={css.entrar}>
-          <div className={css.pie}>
-            <p className="min-w-0 flex-1 leading-tight"><b className="block truncate font-semibold">{p.nombre}</b><span className="tabular-nums">{pesos(p.precio)}</span></p>
-            {[-1, 1].map((d) => (
-              <button key={d} type="button" onClick={() => pasar(d)} aria-label={d < 0 ? "Producto anterior" : "Producto siguiente"} className={css.flecha}>
-                {d < 0 ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
-              </button>
-            ))}
-          </div>
           <button type="button" onClick={verFinal} className={`${BOTON} ${css.naranja}`}>Entrar a {!nombre.trim() ? "la tienda" : tienda.length > 18 ? "mi tienda" : tienda} <ArrowRight className="h-4 w-4" /></button>
         </div>
       </section>

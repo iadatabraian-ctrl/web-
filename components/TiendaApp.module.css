@@ -67,8 +67,9 @@
 .colores [aria-pressed="true"] i { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #170a03; }
 .muestra { margin-inline: -1.25rem; }
 .escena { position: relative; container-type: inline-size; isolation: isolate; aspect-ratio: 1; max-height: 62svh; width: 100%; overflow: hidden; touch-action: pan-y; transition: color .35s .12s; }
-.vidriera { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; }
-.foto > .vidriera { mix-blend-mode: hard-light; }
+.vidriera { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; mix-blend-mode: hard-light; }
+/* En la escena la mezcla la hace el plano que se mueve; en el resto, la propia imagen. */
+.plano > .vidriera { mix-blend-mode: normal; }
 .plano { position: absolute; inset: 0; mix-blend-mode: hard-light; }
 .pinta { position: absolute; inset: 0; animation: abre .85s cubic-bezier(.5,.05,.15,1) both; }
 /* Un borde de luz corre adelante del color nuevo. */
@@ -79,13 +80,17 @@
 .gigante span { transition: font-size .25s; }
 .letra { display: inline-block; font-style: normal; transform-origin: 50% 100%; animation: brota .55s calc(var(--i) * 28ms) cubic-bezier(.2,1.5,.4,1) both; }
 @keyframes brota { from { opacity: 0; transform: perspective(300px) translateY(.5em) rotateX(-85deg); } }
+.flecha { position: absolute; z-index: 1; top: 50%; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: .25rem; color: inherit; transition: scale .15s; }
+.flecha[data-lado="-1"] { left: .6rem; }
+.flecha[data-lado="1"] { right: .6rem; }
+.flecha:active { scale: .92; }
+.flecha svg { width: 1.7rem; height: 1.7rem; }
+.rotulo { position: absolute; inset: auto 1.25rem .9rem; display: flex; justify-content: space-between; gap: 1rem; font-size: 1.1rem; line-height: 1.2; pointer-events: none; }
+.rotulo b { font-weight: 700; }
 .prenda { position: absolute; inset: 27% 9% 17%; display: grid; grid-template: 100% / 100%; place-items: end center; cursor: grab; }
 .prenda img, .vuela img { max-width: calc(66% + 26% * var(--alto, 1)); max-height: calc(100% * var(--alto, 1)); width: auto; height: auto; object-fit: contain; filter: drop-shadow(0 14px 10px rgb(0 0 0 / .4)); pointer-events: none; }
 .flota { animation: flota 4.5s ease-in-out infinite alternate; }
 @keyframes flota { from { translate: 0 0; } to { translate: 0 -5%; } }
-.pie { display: flex; align-items: center; gap: .5rem; padding: 0 0 1rem; }
-.flecha { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border: 1px solid #a8988e; border-radius: 4px; }
-.flecha:active { background: #f6ece4; }
 
 /* 3, 4 y 5: explicación y celular */
 .doble { display: grid; gap: 3.25rem; padding: 5rem 1.25rem; background: #f6ece4; }
@@ -271,7 +276,6 @@
   .taller .muestra { grid-area: 1 / 2 / span 2 / auto; align-self: end; margin-inline: 0; }
   .taller > div:nth-child(3) { grid-column: 1; align-self: start; }
   .entrar { grid-column: 2; display: flex; align-items: center; gap: 2rem; padding-right: 6vw; }
-  .entrar .pie { flex: 1; padding: 0; }
   .entrar > button { width: 20rem; }
   .noche { grid-template-rows: auto 1fr; gap: 2.5rem 4vw; }
   .noche .vista { grid-area: 1 / 2 / span 2 / auto; }
