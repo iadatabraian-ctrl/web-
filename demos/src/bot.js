@@ -1,6 +1,7 @@
 /* Respuestas de Instagram por la vía oficial (API de Instagram con inicio de sesión de Instagram).
-   El bot escribe una sola vez por chat, y solo ante un "sí" o un "no" que no dejan dudas. Todo lo demás queda en el panel para contestar a mano.
+   El bot solo manda mensajes aprobados del embudo, cada uno una vez por chat y hasta TOPE_CHAT. Lo que no entiende queda en el panel, y si escribís vos se calla.
    Secretos en Cloudflare: IG_TOKEN, IG_APP_SECRET, IG_VERIFY. Estado en R2 privado: crm/bot.json y crm/ig-token.json (cifrado). */
+import { preguntar, RESPUESTAS } from "./cierre.js";
 import { cambiar } from "./prospectos.js";
 
 const API = "https://graph.instagram.com/v24.0", SITIO = "https://deployuy.com/demo";
@@ -25,28 +26,62 @@ export function clasificar(texto) {
   return !s.includes("?") && ENTERO.test(s) && HAY_SI.test(s) ? "si" : "otro";
 }
 
-/** Qué hace un mensaje que entró: la ficha nueva y, si corresponde, qué manda el bot ("ejemplo" o "despedida"). */
-export function alRecibir(p, { texto, igsid, cuando }, activo) {
-  const clase = clasificar(texto), junto = p.quien === "ellos" && p.dijo ? `${p.dijo}\n` : "";
-  const q = { ...p, igsid, entro: cuando, dijo: (junto + (texto || "(mandó una foto, un audio o una reacción)")).slice(-600) };
-  const esperando = p.propuesta && !p.demoEnviada && !p.precio && (p.estado === "Contactado" || (p.estado === "Respondió" && p.saludo === true));
-  if (clase === "auto") return { p: { ...cambiar({ ...p, igsid }, { automatico: true }, cuando) } };
-  const puede = activo && esperando && !p.bot && !p.humano;
-  if (puede && clase === "no") return { p: { ...cambiar(q, { contestado: true, estado: "Descartado" }, cuando), bot: "despedida", saludo: false }, manda: "despedida" };
-  if (puede && clase === "si" && EJEMPLOS[p.rubro]) return { p: { ...cambiar({ ...q, estado: "Contactado" }, { estado: "Respondió" }, cuando), quien: "yo", bot: "ejemplo", saludo: false }, manda: "ejemplo" };
+export const TOPE_CHAT = 6, TOPE_IA = 300;
+/** Con lo que quiere la tienda y en qué paso está, qué mensaje aprobado va. Nada = contesta una persona. */
+export function elegir(p, intencion) {
+  if (p.humano || p.estado === "Cerrado" || p.estado === "Descartado" || !p.propuesta) return;
+  // Las charlas que ya venías llevando antes de conectar el bot siguen siendo tuyas.
+  if (p.estado !== "Contactado" && !p.charla?.length) return;
+  const dichas = p.dichas ?? [], paso = dichas.at(-1), vioAlgo = !!(p.demoEnviada || p.bot === "ejemplo");
+  let m = intencion;
+  if (m === "si") m = !vioAlgo && !paso && !p.precio ? "ejemplo" : paso === "ejemplo" ? "muestra" : paso === "plazo" ? "arrancar" : "";
+  // Un "no" después de ver algo merece que lo mires vos.
+  if (m === "no") m = vioAlgo || paso || p.precio ? "" : "despedida";
+  if (m === "caro" && !p.precio) m = "";
+  if (m === "precio" && p.precio) m = "";
+  if (m === "ejemplo" && !EJEMPLOS[p.rubro]) m = "";
+  return Object.hasOwn(RESPUESTAS, m) && !dichas.includes(m) && dichas.length < TOPE_CHAT ? m : undefined;
+}
+const CHARLA = 14;
+const sumar = (p, de, texto, cuando) => [...(p.charla ?? []), { de, t: String(texto || "(foto, audio o reacción)").slice(0, 600), c: cuando }].slice(-CHARLA);
+
+/** Qué hace un mensaje que entró: la ficha nueva y, si corresponde, qué mensaje aprobado manda el bot. */
+export function alRecibir(p, { texto, igsid, cuando }, activo, intencion = clasificar(texto)) {
+  const junto = p.quien === "ellos" && p.dijo ? `${p.dijo}\n` : "";
+  const q = { ...p, igsid, entro: cuando, charla: sumar(p, "tienda", texto, cuando), dijo: (junto + (texto || "(mandó una foto, un audio o una reacción)")).slice(-600) };
+  if (intencion === "auto") return { p: { ...cambiar({ ...p, igsid, charla: q.charla }, { automatico: true }, cuando) } };
+  const manda = activo ? elegir(p, intencion) : undefined;
   // Contesta una persona. Una cuenta con demo o precio no vuelve atrás de estado.
   const vuelve = ["Contactado", "Pregunta hecha", "Descartado", "Por contactar"].includes(p.estado);
-  const r = vuelve ? cambiar(q, { estado: "Respondió" }, cuando) : { ...q, ultimo: cuando, proximo: 0, visto: false, respondio: p.respondio || !!p.propuesta };
-  return { p: { ...r, quien: "ellos", seguimientos: 0, saludo: clase === "saludo" && (esperando || p.estado === "Contactado") } };
+  const espera = { ...(vuelve ? cambiar(q, { estado: "Respondió" }, cuando) : { ...q, ultimo: cuando, proximo: 0, visto: false, respondio: p.respondio || !!p.propuesta }), quien: "ellos", seguimientos: 0 };
+  if (!manda) return { p: espera };
+  const dichas = [...(p.dichas ?? []), manda];
+  // Estos dos te necesitan a vos: el bot avisa que seguís vos, y la cuenta queda primera en Hoy.
+  if (manda === "muestra" || manda === "arrancar") return { p: { ...espera, dichas, pide: manda }, manda };
+  const estado = { despedida: "Descartado", precio: "Precio enviado" }[manda] ?? (vuelve ? "Respondió" : p.estado);
+  return { p: { ...cambiar(q, { contestado: true, estado }, cuando), dichas, ...(manda === "ejemplo" && { bot: "ejemplo" }), ...(p.pide && { pide: p.pide, quien: "ellos", dijo: q.dijo }) }, manda };
 }
 
-/** Mensaje escrito a mano en Instagram: el panel lo da por contestado y el bot no se mete más en ese chat. */
-export function alEscribirVos(p, { texto, cuando }) {
+/** Mensaje escrito a mano en Instagram: el panel lo da por contestado y el bot no se mete más en ese chat, salvo que sea uno de los aprobados. */
+export function alEscribirVos(p, { texto, cuando }, aprobado = false) {
   if (p.envie && plano(p.envie) === plano(texto)) return p;
-  return { ...p, humano: true, saludo: false, ...(p.quien === "ellos" && cuando >= (p.entro ?? 0) ? { quien: "yo", ultimo: cuando, visto: false } : {}) };
+  return { ...p, charla: sumar(p, "vos", texto, cuando), ...(!aprobado && { humano: true }), ...(p.quien === "ellos" && cuando >= (p.entro ?? 0) ? { quien: "yo", ultimo: cuando, visto: false, pide: "" } : {}) };
 }
 
-export const armarTexto = (p, m) => String(m).replaceAll("[nombre de la tienda]", p.nombre || p.cuenta).replaceAll("[rubro]", String(p.rubro ?? "").toLowerCase()).replaceAll("(link del ejemplo)", `${SITIO}/${EJEMPLOS[p.rubro]}`);
+const NEGOCIO = { Calzado: "calzado", Carteras: "carteras y accesorios", Joyería: "joyería", Relojería: "relojería", Perfumería: "perfumería" };
+/** Mismos reemplazos que hace el panel. */
+export function armarTexto(p, m, ahora = Date.now()) {
+  const local = (t, op) => new Date(t).toLocaleDateString("es-UY", { timeZone: "America/Montevideo", ...op }), semana = local(ahora, { weekday: "long" });
+  const hoy = new Date(ahora - 3 * 3600000), mes = Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() + (hoy.getUTCDate() > 20 ? 2 : 1), 1, 12);
+  let s = String(m).replaceAll("[nombre de la tienda]", p.nombre || p.cuenta).replaceAll("[detalle]", p.detalle || (p.ciudad ? `Vi que están en ${p.ciudad}.` : "")).replaceAll("[rubro]", NEGOCIO[p.rubro] ?? "indumentaria")
+    .replaceAll("[día]", local(ahora + (semana === "viernes" ? 3 : 2) * 86400000, { weekday: "long" })).replaceAll("[mes]", local(mes, { month: "long" }).toLowerCase());
+  if (NEGOCIO[p.rubro] && p.rubro !== "Calzado") s = s.replace("stock, talles y cobro", "stock y cobro");
+  if (EJEMPLOS[p.rubro]) s = s.replaceAll("(link del ejemplo)", `${SITIO}/${EJEMPLOS[p.rubro]}`);
+  if (p.demo) s = s.replaceAll("(link de la demo)", `${SITIO}/${p.demo}`);
+  return s.replace(/ {2,}/g, " ").trim();
+}
+const incompleto = (t) => !t || /\(link |\[[^\]]+\]/.test(t) || new TextEncoder().encode(t).length > 1000;
+const esAprobado = (p, texto, embudo) => { const s = plano(texto); return !!embudo && Object.values(embudo).flat().some((x) => plano(armarTexto(p, x.m)) === s); };
 export const puedeResponder = (p, ahora = Date.now()) => !!p?.igsid && ahora - (p.entro ?? 0) < VENTANA;
 
 /* ---- Firma y clave ---- */
@@ -70,7 +105,7 @@ export async function descifrar(v, secreto) {
 
 /* ---- Instagram ---- */
 const JSON_ = { httpMetadata: { contentType: "application/json" } };
-const CRM = "crm/prospectos.json", BOT = "crm/bot.json", CLAVE = "crm/ig-token.json";
+const CRM = "crm/prospectos.json", BOT = "crm/bot.json", CLAVE = "crm/ig-token.json", EMBUDO = "crm/embudo.json", USO_IA = "crm/uso-bot.json";
 export const conectado = (env) => !!(env.IG_TOKEN && env.IG_APP_SECRET && env.IG_VERIFY);
 const leer = async (env, k) => (await env.R2.get(k))?.json() ?? null;
 /** Cambia un archivo sin pisar otro guardado: si alguien escribió en el medio, se vuelve a leer y se repite. */
@@ -82,6 +117,8 @@ async function cambiarArchivo(env, k, f) {
   }
   throw new Error(`No se pudo guardar ${k}`);
 }
+/** Tope diario propio: lejos de la cuota gratis de la IA. Pasado el tope, contestás vos. */
+const cupoIA = async (env) => { if (!env.AI) return false; const dia = new Date().toISOString().slice(0, 10); return !!(await cambiarArchivo(env, USO_IA, (u) => (u.dia === dia && u.n >= TOPE_IA ? null : { nuevo: { dia, n: u.dia === dia ? u.n + 1 : 1 } }))); };
 const cambiarBot = (env, x) => cambiarArchivo(env, BOT, (b) => ({ nuevo: { ...b, ...x } }));
 export const estadoDelBot = async (env) => { const b = (await leer(env, BOT)) ?? {}; return { ejemplos: EJEMPLOS, conectado: conectado(env), activo: !!b.activo, error: b.error ?? "", ultimo: b.ultimo ?? 0 }; };
 export const prender = async (env, activo) => { await cambiarBot(env, { activo: activo === true }); return estadoDelBot(env); };
@@ -116,7 +153,7 @@ export async function responder(env, cuenta, texto) {
   const falla = (m, status) => Object.assign(new Error(m), { status }), t = String(texto ?? "").trim();
   if (!conectado(env)) throw falla("Instagram no está conectado.", 503);
   if (!t || bytes(t).length > 1000) throw falla("El mensaje está vacío o es demasiado largo para enviarlo desde acá.", 400);
-  const r = await cambiarArchivo(env, CRM, (todos) => { const p = Object.hasOwn(todos, cuenta) ? todos[cuenta] : null; return puedeResponder(p) ? { nuevo: { ...todos, [cuenta]: { ...p, envie: t, humano: true } }, igsid: p.igsid } : null; });
+  const embudo = await leer(env, EMBUDO), r = await cambiarArchivo(env, CRM, (todos) => { const p = Object.hasOwn(todos, cuenta) ? todos[cuenta] : null; return puedeResponder(p) ? { nuevo: { ...todos, [cuenta]: { ...p, envie: t, pide: "", charla: sumar(p, "vos", t, Date.now()), ...(!esAprobado(p, t, embudo) && { humano: true }) } }, igsid: p.igsid } : null; });
   if (!r) throw falla("Pasaron más de 24 horas desde su último mensaje. Copialo y enviálo desde Instagram.", 409);
   try { await enviar(env, r.igsid, t); } catch (e) { console.error("responder", e.message); throw falla("Instagram no aceptó el mensaje. Copialo y enviálo desde el chat.", 502); }
 }
@@ -132,21 +169,26 @@ async function procesar(env, m) {
   // Solo se atiende a quien ya está en la lista. De los demás no se guarda nada.
   if (!cuenta && !eco) { const u = String((await instagram(env, `${igsid}?fields=username`)).username ?? "").toLowerCase(); if (Object.hasOwn(fichas, u)) cuenta = u; }
   if (cuenta) {
+    const embudo = await leer(env, EMBUDO);
+    // La consulta a la IA va antes de guardar, y solo si el bot podría contestar.
+    let intencion = clasificar(dato.texto);
+    const f = fichas[cuenta];
+    if (!eco && ["otro", "saludo"].includes(intencion)) intencion = intencion === "otro" && dato.texto && bot.activo && !f.humano && f.propuesta && (await cupoIA(env)) ? await preguntar(env, dato.texto, f.charla?.findLast((x) => x.de !== "tienda")?.t ?? "").catch((e) => { console.error("ia", e.message); return "otro"; }) : "otro";
     // La ficha guarda qué va a mandar el bot antes de mandarlo: si Instagram repite el aviso, no sale dos veces.
-    const r = await cambiarArchivo(env, CRM, async (todos) => {
+    const r = await cambiarArchivo(env, CRM, (todos) => {
       const p = todos[cuenta]; if (!p || p.mid === mid) return null;
-      if (eco) return { nuevo: { ...todos, [cuenta]: alEscribirVos(p, dato) } };
-      const x = alRecibir(p, dato, bot.activo), textos = x.manda && (await leer(env, "crm/embudo.json"))?.bot, m_ = textos?.[x.manda === "ejemplo" ? 0 : 1]?.m;
-      if (x.manda && !m_) { const s = alRecibir(p, dato, false); return { nuevo: { ...todos, [cuenta]: { ...s.p, mid } } }; }
-      const envie = x.manda ? armarTexto(p, m_) : p.envie;
-      return { nuevo: { ...todos, [cuenta]: { ...x.p, mid, ...(envie && { envie }) } }, manda: x.manda && envie };
+      if (eco) return { nuevo: { ...todos, [cuenta]: alEscribirVos(p, dato, esAprobado(p, dato.texto, embudo)) } };
+      let x = alRecibir(p, dato, bot.activo, intencion);
+      const [g, i] = RESPUESTAS[x.manda] ?? [], texto = x.manda && embudo?.[g]?.[i] ? armarTexto(p, embudo[g][i].m) : "";
+      if (x.manda && incompleto(texto)) x = alRecibir(p, dato, false, intencion);
+      return { nuevo: { ...todos, [cuenta]: { ...x.p, mid, ...(x.manda && { envie: texto, charla: sumar(x.p, "bot", texto, Date.now()) }) } }, manda: x.manda && texto };
     });
     if (r?.manda) {
       try { await enviar(env, igsid, r.manda); }
       catch (e) {
         console.error("bot", e.message);
-        // No salió: vuelve a tu lista como si el bot no existiera.
-        await cambiarArchivo(env, CRM, (todos) => ({ nuevo: { ...todos, [cuenta]: { ...todos[cuenta], estado: "Respondió", quien: "ellos", bot: "falló" } } }));
+        // No salió: queda como si el bot no hubiera contestado, y te toca a vos.
+        await cambiarArchivo(env, CRM, (todos) => { const p = todos[cuenta]; return { nuevo: { ...todos, [cuenta]: { ...alRecibir(f, dato, false, intencion).p, mid, igsid, humano: p.humano, bot: f.bot } } }; });
       }
     }
   }

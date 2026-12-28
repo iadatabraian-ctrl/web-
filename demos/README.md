@@ -12,6 +12,10 @@ Los estilos, el código del navegador y las letras están en `public/demo-app` y
 
 Primera publicación: crear el bucket, crear la aplicación de Access para `demos.deployuy.com/panel`, poner su AUD en `ACCESS_AUD` y recién ahí publicar. Con `ACCESS_AUD` vacío el panel queda cerrado.
 
+## Bot de Instagram
+
+`src/bot.js` recibe los avisos oficiales de Instagram en `/ig`, y `src/cierre.js` decide qué quiere la tienda. La IA solo elige una intención de una lista: lo que se envía sale siempre de `crm/embudo.json`, cada texto una vez por chat. Se calla si escribe una persona, en las charlas anteriores a la conexión y ante cualquier duda. Necesita los secretos `IG_TOKEN`, `IG_APP_SECRET` e `IG_VERIFY`, y se prende desde Hoy.
+
 ## Buscar tiendas para contactar
 
 1. Correr en Apify `apify/instagram-search-scraper` con `searchType: "user"`, los términos en `search` (rubro y ciudad, separados por coma) y un tope de gasto. Cada perfil cuesta US$0,0027 y llega completo, no hace falta leerlo aparte.

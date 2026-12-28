@@ -21,6 +21,9 @@ export function cambiar(antes, x, ahora = Date.now()) {
   if (typeof x.demo === "string" && /^[a-z0-9-]{0,60}$/.test(x.demo)) p.demo = x.demo;
   // Ya vio la tienda de muestra: lo próximo es su demo, y el bot no se la manda otra vez.
   if (x.muestra === true) p.bot = "ejemplo";
+  // "Que siga el bot" / "Lo sigo yo", por chat.
+  if (typeof x.humano === "boolean") return { ...p, humano: x.humano };
+  if (x.contestado || x.seguimiento) p.pide = "";
   if (typeof x.wsp === "string") p.wsp = celular(x.wsp);
   // "Otro día": la cuenta sale de Hoy hasta esa fecha. Cualquier movimiento nuevo la borra.
   if (Number.isFinite(x.proximo)) return { ...p, proximo: Math.max(0, x.proximo) };

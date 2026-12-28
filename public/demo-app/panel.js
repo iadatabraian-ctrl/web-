@@ -847,21 +847,23 @@ function redactar(p, m) {
   if (muestraDe(p)) s = s.replace("(link del ejemplo)", `${SITIO}/${muestraDe(p)}`);
   return s.replace(/ {2,}/g, " ").trim();
 }
+const PIDE = { arrancar: "Quiere arrancar", muestra: "Quiere su demo" };
 /** Qué le toca a esta cuenta hoy, o nada. */
 function tareaDe(p) {
   if (p.estado === "Cerrado" || p.estado === "Descartado" || p.estado === "Pregunta hecha" || p.proximo > Date.now()) return;
   if (p.estado === "Por contactar") return { p, tipo: "nueva", titulo: "Primer mensaje", msj: ["pasos", 0], cambio: { estado: "Contactado" } };
-  if (teToca(p)) return { p, tipo: "contestar", titulo: "Te contestó" };
+  if (teToca(p)) return { p, tipo: "contestar", titulo: PIDE[p.pide] ?? "Te contestó" };
   const n = p.seguimientos || 0, sinRespuesta = p.estado === "Contactado", dias = (Date.now() - p.ultimo) / DIA;
   if (n >= (sinRespuesta ? 1 : 2) || (!p.proximo && dias < (n ? 7 : sinRespuesta ? 3 : 2))) return;
   return { p, tipo: "seguir", titulo: `Seguimiento · hace ${Math.floor(dias)} ${Math.floor(dias) === 1 ? "día" : "días"}`, msj: ["seguimientos", cualSeguimiento(p)], cambio: { seguimiento: true } };
 }
+const URGE = (p) => ({ arrancar: 2, muestra: 1 })[p.pide] ?? 0;
 function tareas() {
   const todas = fichas.map(tareaDe).filter(Boolean), de = (t) => todas.filter((x) => x.tipo === t);
   const ayer = medianoche(), nuevasHoy = fichas.filter((p) => p.contacto >= ayer).length;
   const orden = (a, b) => (a.p.proximo || Infinity) - (b.p.proximo || Infinity) || conDudas(a.p) - conDudas(b.p) || puntaje(b.p) - puntaje(a.p) || (b.p.seguidores || 0) - (a.p.seguidores || 0);
   const nuevas = de("nueva").sort(orden), fijas = nuevas.filter((x) => x.p.proximo).length;
-  return { nuevasHoy, lista: [...de("contestar"), ...de("seguir").sort((a, b) => puntaje(b.p) - puntaje(a.p)), ...nuevas.slice(0, Math.max(fijas, TOPE_NUEVAS - nuevasHoy))], hechas: fichas.filter((p) => p.ultimo >= ayer && p.quien === "yo" && p.estado !== "Descartado").length };
+  return { nuevasHoy, lista: [...de("contestar").sort((a, b) => URGE(b.p) - URGE(a.p)), ...de("seguir").sort((a, b) => puntaje(b.p) - puntaje(a.p)), ...nuevas.slice(0, Math.max(fijas, TOPE_NUEVAS - nuevasHoy))], hechas: fichas.filter((p) => p.ultimo >= ayer && p.quien === "yo" && p.estado !== "Descartado").length };
 }
 const FALTA_LINK = /\(link (de la demo|del ejemplo)\)/;
 /** Copia el mensaje y abre el chat en el mismo toque; al volver pregunta si se envió. */
@@ -918,7 +920,7 @@ async function hoy(sentido) {
   const llave = el("div", { className: "llave", hidden: true });
   const pintarLlave = () => {
     llave.hidden = !bot?.conectado; if (llave.hidden) return;
-    llave.replaceChildren(el("div", {}, el("b", { textContent: "Respuestas automáticas" }), el("small", { textContent: bot.error || (bot.activo ? "Manda la muestra a quien dice que sí" : "Apagadas: contestás vos") })),
+    llave.replaceChildren(el("div", {}, el("b", { textContent: "Respuestas automáticas" }), el("small", { textContent: bot.error || (bot.activo ? "Contesta y te avisa cuando quieren arrancar" : "Apagadas: contestás vos") })),
       el("button", { type: "button", className: "interruptor", attr: { role: "switch", "aria-checked": String(!!bot.activo), "aria-label": "Respuestas automáticas" }, on: { click: async (e) => { const b = e.currentTarget; b.disabled = true; try { bot = await api("bot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ activo: !bot.activo }) }); navigator.vibrate?.(12); } catch (err) { avisar(err.message, true); } pintarLlave(); } } }));
     llave.classList.toggle("falla", !!bot.error);
   };
@@ -938,6 +940,8 @@ function posponer(p, fin) {
 /** Lee la respuesta y sugiere el mensaje del embudo que corresponde. Son reglas simples: la última palabra es de quien envía. */
 function sugerir(texto, p) {
   const s = texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (p.pide === "muestra") return ["pasos", 1];
+  if (p.pide === "arrancar") return ["pasos", 6];
   if (/\bcar[oa]s?\b|mucha plata|no (me )?da el presupuesto/.test(s)) return ["objeciones", 0];
   if (/precio|costo|tarifa|cuanto (sale|cuesta|vale|es|seria|cobr|me|estaria)|valor|cobras|cobran/.test(s)) return ["pasos", 4];
   if (/shopify|tiendanube|tienda nube|fenicio|ya (tengo|tenemos) (una )?(web|tienda|pagina)/.test(s)) return ["objeciones", 3];
@@ -948,6 +952,8 @@ function sugerir(texto, p) {
   if (/no (me |nos )?interesa|no,? gracias|por ahora no|^\s*no\b/.test(s)) return "no";
   if (/\bsi\b|\bdale\b|\bok\b|mand|pasa|quiero|interesa|bueno|claro|a ver/.test(s)) return vaMuestra(p) ? ["bot", 0] : ["pasos", p.demoEnviada ? 2 : 1];
 }
+/** Lo último que se escribieron, plegado para no tapar la respuesta. */
+const charla = (p) => p.charla?.length > 1 && el("details", { className: "charla" }, el("summary", { textContent: "Ver la charla" }), ...p.charla.map((x) => el("p", { className: `de-${x.de}` }, el("small", { textContent: { tienda: "Ella", bot: "Bot", vos: "Vos" }[x.de].replace("Ella", p.nombre || p.cuenta) }), x.t)));
 /** Lista corta para decir quién contestó. */
 function elegirCuenta(armar) {
   const cuerpo = el("div", { className: "cuentas" });
@@ -979,7 +985,7 @@ function contestar(p, armar) {
     if (!demos_) api("demos").then((d) => { demos_ = d; pintar_(); }).catch((e) => avisar(e.message, true));
     return el("label", { className: "campo" }, el("span", { textContent: "Su demo" }), s, el("small", { textContent: "Si todavía no está hecha, armala ahora." }), boton("Armar su demo", () => { h.close(); empezar(p); }));
   };
-  const h = hoja("prospecto", el("div", { className: "ficha-cuerpo" }, el("div", { className: "quien" }, inicial(p), el("div", {}, el("h2", { textContent: p.nombre || p.cuenta }), el("small", { textContent: p.estado }))), el("label", { className: "campo" }, el("span", { textContent: "¿Qué te dijo?" }), dijo), sale));
+  const h = hoja("prospecto", el("div", { className: "ficha-cuerpo" }, el("div", { className: "quien" }, inicial(p), el("div", {}, el("h2", { textContent: p.nombre || p.cuenta }), el("small", { textContent: p.estado }))), charla(p) || "", el("label", { className: "campo" }, el("span", { textContent: "¿Qué te dijo?" }), dijo), sale));
   if (p.dijo && p.quien === "ellos") { dijo.value = p.dijo; dijo.dispatchEvent(new Event("input")); }
 }
 async function prospectos(sentido) {
@@ -1103,6 +1109,8 @@ function ficha(p, armar) {
       p.estado === "Por contactar" && el("div", { className: "toques" }, toque("Le mandé la propuesta", { estado: "Contactado" }, undefined, "Pasó a Contactados"), toque("Le hice una pregunta", { estado: "Pregunta hecha" }, undefined, "Pasó a Contactados")),
       ["Pregunta hecha", "Contactado", "Respondió"].includes(p.estado) && el("div", { className: "toques" }, ...[p.estado !== "Respondió" && toque("Me contestó", { estado: "Respondió" }, undefined, "Respuesta anotada"), toque("Contestó un automático", { automatico: !p.automatico }, !!p.automatico, p.automatico ? "Marca quitada" : "Anotado: no cuenta como respuesta")].filter(Boolean)),
       ["Pregunta hecha", "Respondió"].includes(p.estado) && !p.propuesta && el("div", { className: "toques" }, toque("Le mandé la propuesta", { estado: "Contactado" }, undefined, "Propuesta anotada")),
+      charla(p),
+      bot?.conectado && p.igsid && !cerrada(p) && el("div", { className: "toques" }, toque("Contesta el bot", { humano: false }, !p.humano, "El bot sigue esta charla"), toque("Contesto yo", { humano: true }, !!p.humano, "El bot no escribe más en esta charla")),
       mensajes(p),
       el("label", { className: "campo" }, el("span", { textContent: "Estado" }), el("select", { on: { change: (e) => guardarFicha({ estado: e.target.value }, e.target.value) } }, ...ESTADOS.map((e) => el("option", { value: e, textContent: e, selected: e === p.estado })))),
       el("label", { className: "campo" }, el("span", { textContent: "Nota" }), el("input", { value: p.nota ?? "", maxLength: 300, placeholder: "Qué dijo, qué le prometiste", enterKeyHint: "done", on: { change: (e) => guardarFicha({ nota: e.target.value }, "Nota guardada") } })),
