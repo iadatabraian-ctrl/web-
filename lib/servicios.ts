@@ -95,6 +95,7 @@ export const SERVICIOS: Servicio[] = [
       { q: "¿Puedo vender algo que ya no tengo?", a: "El stock baja con cada venta y el talle agotado no se puede comprar." },
       { q: "¿Qué pasa si eligen transferencia y no pagan?", a: "El pedido queda en espera hasta que confirmes que la plata entró. Los de Mercado Pago entran ya pagos." },
       { q: "¿Cuánto cuesta una tienda online en Uruguay?", a: "En DeployUY, el precio de lanzamiento para los primeros 10 clientes es de $12.000 UYU, más $1.000 por año. Se paga un adelanto para arrancar y el resto contra entrega." },
+      { q: "¿Qué cubren los $1.000 por año?", a: "El hosting, el dominio y el mantenimiento de cosas chicas. Los cambios más grandes se cotizan aparte, antes de empezar." },
       { q: "¿Cuánto demora?", a: "Hasta 20 días, según el alcance acordado en la propuesta." },
       { q: "¿Hay garantía?", a: "Sí. Después de la entrega hay 30 días de garantía: los errores se corrigen sin costo." },
     ],

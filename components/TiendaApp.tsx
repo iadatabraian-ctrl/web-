@@ -602,7 +602,7 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
         <div id="valor" className={css.oferta}>
           <h2 className={css.titulo}>La calle está cerrada. Tu tienda, abierta.</h2>
           <p className={css.precio}><b>$12.000</b> más $1.000 por año</p>
-          <p className={css.texto}>Precio de lanzamiento para los primeros 10 clientes. Quedan {CUPOS}. Se paga un adelanto para arrancar y el resto contra entrega. Lo que exceda este alcance se cotiza aparte, antes de empezar.</p>
+          <p className={css.texto}>Precio de lanzamiento para los primeros 10 clientes. Quedan {CUPOS}. Se paga un adelanto para arrancar y el resto contra entrega. Los $1.000 anuales cubren hosting, dominio y mantenimiento de cosas chicas. Lo que exceda este alcance se cotiza aparte, antes de empezar.</p>
           <a href={wa} target="_blank" rel="noopener" className={`${BOTON} ${css.naranja}`}>{quiero} <ArrowRight className="h-4 w-4" /></a>
         </div>
       </section>
