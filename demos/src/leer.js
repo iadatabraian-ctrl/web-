@@ -1,6 +1,6 @@
 /* Nombre y precio de cada producto: el nombre sale de la foto (Workers AI) y el precio, del texto de la publicación. */
 export const MODELO = "@cf/google/gemma-4-26b-a4b-it";
-/** Fotos por día. Cada una usa 5 neuronas (medido): son 2.000 de las 10.000 gratis diarias, no se llega al uso pago. */
+/** Fotos por día. Cada consulta (nombre o ubicación) usa de 5 a 7 neuronas (medido): son hasta 2.800 de las 10.000 gratis diarias, no se llega al uso pago. */
 export const TOPE = 400;
 
 export const TIPOS = ["remera", "musculosa", "top", "camisa", "blusa", "buzo", "campera", "vestido", "conjunto", "pollera", "short", "pantalón", "jean", "calzado", "cartera", "lentes", "reloj", "joya", "perfume", "accesorio"];
@@ -15,6 +15,26 @@ export const consulta = (foto) => ({
   messages: [{ role: "user", content: [{ type: "text", text: PEDIDO }, { type: "image_url", image_url: { url: foto } }] }],
   max_tokens: 200, temperature: 0.1, chat_template_kwargs: { enable_thinking: false },
 });
+
+const PEDIDO_CAJAS = `Encontrá los productos de moda que se venden en esta foto. Si la foto muestra calzado de cerca, el producto es solo el calzado: no incluyas piernas ni pantalón. Un par de zapatos es un solo producto.
+Respondé solo con JSON: [{"box_2d":[y0,x0,y1,x1],"label":"..."}] con coordenadas de 0 a 1000 y label uno de: calzado, cartera, ropa, joya, lentes, otro. Como máximo 6.`;
+export const consultaCajas = (foto) => ({
+  messages: [{ role: "user", content: [{ type: "text", text: PEDIDO_CAJAS }, { type: "image_url", image_url: { url: foto } }] }],
+  max_tokens: 400, temperature: 0, chat_template_kwargs: { enable_thinking: false },
+});
+/** Dónde está cada producto, en fracciones de la foto. Lo que ocupa menos de un tercio que el más grande se toma como detalle (una pulsera en una foto de botas). */
+export function entenderCajas(r) {
+  const texto = String(r?.choices?.[0]?.message?.content ?? r?.response ?? "");
+  let lista;
+  try { lista = JSON.parse(texto.match(/\[[\s\S]*\]/)?.[0] ?? ""); } catch { return []; }
+  const cajas = (Array.isArray(lista) ? lista : []).slice(0, 6).flatMap((o) => {
+    const v = Array.isArray(o?.box_2d) && o.box_2d.length === 4 ? o.box_2d.map((n) => Math.min(1, Math.max(0, Number(n) / 1000))) : [NaN];
+    const [y0, x0, y1, x1] = v;
+    return v.every(Number.isFinite) && x1 - x0 > 0.05 && y1 - y0 > 0.05 ? [{ x: x0, y: y0, w: x1 - x0, h: y1 - y0, tipo: String(o.label ?? "").toLowerCase().slice(0, 12) }] : [];
+  });
+  const mayor = Math.max(0, ...cajas.map((c) => c.w * c.h));
+  return cajas.filter((c) => c.w * c.h > mayor / 3).sort((a, b) => a.x - b.x);
+}
 
 /** Lo que responde el modelo no se usa tal cual: solo letras, hasta cinco palabras, y un tipo de la lista. */
 export function entender(r) {

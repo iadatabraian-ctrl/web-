@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import servicio from "../src/index.js";
-import { entender, MODELO, precioDe, tallesDe, TOPE } from "../src/leer.js";
+import servicio, { insistir } from "../src/index.js";
+import { entender, entenderCajas, MODELO, precioDe, tallesDe, TOPE } from "../src/leer.js";
 
 test("precio: toma el de la unidad y se saltea lo que no lo es", () => {
   for (const [t, n] of [
@@ -46,4 +46,31 @@ test("ruta de nombres: usa el modelo, cuenta el uso y corta en el tope gratis", 
   assert.equal((await pedir("nombre", "hola, no soy una foto")).status, 400);
   assert.equal((await pedir("nombre", jpg, { ...env, AI: undefined })).status, 503);
   assert.deepEqual(await (await pedir("texto", "Jean $1.990\nTalles 36 al 38")).json(), { precio: 1990, talles: "36, 37, 38" });
+});
+
+test("ubicación: fracciones válidas, sin detalles chicos ni basura", () => {
+  const r = (content) => entenderCajas({ choices: [{ message: { content } }] });
+  // Respuesta real para una foto de zuecos con una pulsera.
+  const c = r('```json\n[{"box_2d":[557,121,724,744],"label":"calzado"},{"box_2d":[431,789,637,1000],"label":"calzado"},{"box_2d":[285,717,383,923],"label":"joya"}]\n```');
+  assert.deepEqual(c.map((x) => x.tipo), ["calzado", "calzado"]);
+  assert.ok(Math.abs(c[0].x - 0.121) < 1e-9 && Math.abs(c[0].h - 0.167) < 1e-9);
+  for (const t of ["", "no sé", "[]", '[{"box_2d":[0,0,10,10]}]', '[{"box_2d":["a",0,1,1]}]', "{}"]) assert.deepEqual(r(t), [], t);
+});
+
+test("errores pasajeros: repite, y corta cuando no tiene sentido repetir", async () => {
+  let n = 0;
+  assert.equal(await insistir(async () => { if (++n < 3) throw new Error("10001"); return "ok"; }, undefined, [0, 0, 0]), "ok");
+  n = 0;
+  await assert.rejects(insistir(async () => { n++; throw new Error("cupo"); }, () => true, [0, 0, 0]));
+  assert.equal(n, 1);
+  n = 0;
+  await assert.rejects(insistir(async () => { n++; throw new Error("10001"); }, undefined, [0, 0]));
+  assert.equal(n, 3);
+});
+
+test("si el almacenamiento no responde, el panel recibe un aviso claro y no una página de error", async () => {
+  let n = 0;
+  const env = { DEV_SIN_LOGIN: "1", ACTIVOS: "https://a", R2: { get: async () => { n++; throw new Error("get: 10001"); } } };
+  const r = await servicio.fetch(new Request("http://localhost/panel/api/embudo"), env);
+  assert.equal(r.status, 503); assert.match((await r.json()).error, /sigue guardado/); assert.equal(n, 4);
 });

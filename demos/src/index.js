@@ -1,7 +1,7 @@
 import { verificar } from "./access.js";
 import { hacerSlug, idValido, limpiar, nuevoVencimiento, paraBorrar, SITIO, slugLibre, slugValido, vencida } from "./datos.js";
 import { cliente } from "./clientes.js";
-import { consulta, entender, MODELO, precioDe, tallesDe, TOPE } from "./leer.js";
+import { consulta, consultaCajas, entender, entenderCajas, MODELO, precioDe, tallesDe, TOPE } from "./leer.js";
 import { cambiar, editarEmbudo, usuario } from "./prospectos.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
@@ -24,6 +24,17 @@ const paginaHtml = (activos) => (cuerpo, origen, status = 200, privada = false) 
     },
   });
 const datos = (v, status = 200) => Response.json(v, { status, headers: { ...FIJAS, "Cache-Control": "no-store" } });
+
+/** Cloudflare a veces devuelve un error interno pasajero: se repite antes de avisar. `cortar` marca los que no se arreglan repitiendo. */
+export async function insistir(f, cortar = () => false, esperas = [250, 800, 1800]) {
+  for (let i = 0; ; i++) {
+    try { return await f(); } catch (e) {
+      if (i >= esperas.length || cortar(e)) throw e;
+      await new Promise((ok) => setTimeout(ok, esperas[i]));
+    }
+  }
+}
+const firme = (r2) => Object.fromEntries(["get", "put", "head", "list", "delete"].map((k) => [k, (...a) => insistir(() => r2[k](...a))]));
 
 const leer = async (env, clave) => (await env.R2.get(clave))?.json() ?? null;
 const demoKey = (slug) => `d/${slug}.json`;
@@ -131,29 +142,33 @@ async function api(req, env, url) {
     const b = await req.arrayBuffer();
     if (!(b.byteLength > 12 && b.byteLength <= 4e6 && tipoDeFoto(b))) return datos({ error: "Ese archivo no es una foto válida." }, 400);
     try {
-      const r = await env.IMAGES.input(new Blob([b]).stream()).transform({ segment: "foreground" }).output({ format: "image/webp" });
+      const r = await insistir(() => env.IMAGES.input(new Blob([b]).stream()).transform({ segment: "foreground" }).output({ format: "image/webp" }), (e) => e.code === 9422);
       return new Response(r.response().body, { headers: { ...FIJAS, "Content-Type": "image/webp", "Cache-Control": "no-store" } });
     } catch (e) {
       console.error("recorte", e.code, e.message);
-      return e.code === 9422 ? datos({ error: "Se usaron los 5.000 recortes gratis del mes. La foto queda con fondo." }, 429) : datos({ error: "No pude quitar el fondo de esa foto." }, 502);
+      return e.code === 9422 ? datos({ error: "Se usaron los 5.000 recortes gratis del mes. La foto queda con fondo." }, 429) : datos({ error: e.code === 9529 ? "El quitafondos está ocupado. Probá de nuevo en un minuto." : "No pude quitar el fondo de esa foto." }, 502);
     }
   }
 
-  // Nombre sugerido para un producto. El teléfono manda la foto ya achicada.
-  if (ruta === "nombre" && req.method === "POST") {
+  // Nombre sugerido y ubicación del producto en la foto. El teléfono manda la foto ya achicada.
+  if ((ruta === "nombre" || ruta === "ubicar") && req.method === "POST") {
+    const esNombre = ruta === "nombre";
     if (Number(req.headers.get("Content-Length")) > 4e5) return datos({ error: "La foto pesa demasiado." }, 413);
     const b = await req.arrayBuffer();
     if (!(b.byteLength > 12 && b.byteLength <= 4e5 && tipoDeFoto(b))) return datos({ error: "Ese archivo no es una foto válida." }, 400);
-    if (!env.AI) return datos({ error: "Los nombres desde la foto todavía no están activados." }, 503);
+    if (!env.AI) return datos({ error: "La lectura de fotos todavía no está activada." }, 503);
     const hoy = new Date().toISOString().slice(0, 10), o = await env.R2.get(USO), uso = o ? await o.json() : {}, n = uso.dia === hoy ? uso.n : 0;
-    if (n >= TOPE) return datos({ error: "Se llegó al tope gratis de nombres por hoy. Escribilos a mano." }, 429);
+    if (n >= TOPE) return datos({ error: esNombre ? "Se llegó al tope gratis de nombres por hoy. Escribilos a mano." : "Se llegó al tope gratis de fotos por hoy. Recortá a mano." }, 429);
     await env.R2.put(USO, JSON.stringify({ dia: hoy, n: n + 1 }), { httpMetadata: { contentType: "application/json" } });
     try {
-      const r = entender(await env.AI.run(MODELO, consulta(`data:${tipoDeFoto(b)[1]};base64,${btoa(new Uint8Array(b).reduce((s, x) => s + String.fromCharCode(x), ""))}`)));
-      return r ? datos(r) : datos({ error: "No reconocí el producto de esa foto. Escribí el nombre." }, 422);
+      const foto = `data:${tipoDeFoto(b)[1]};base64,${btoa(new Uint8Array(b).reduce((s, x) => s + String.fromCharCode(x), ""))}`;
+      const r = await insistir(() => env.AI.run(MODELO, (esNombre ? consulta : consultaCajas)(foto)));
+      if (!esNombre) return datos({ cajas: entenderCajas(r) });
+      const x = entender(r);
+      return x ? datos(x) : datos({ error: "No reconocí el producto de esa foto. Escribí el nombre." }, 422);
     } catch (e) {
-      console.error("nombre", e.message);
-      return datos({ error: "No pude leer esa foto. Escribí el nombre." }, 502);
+      console.error(ruta, e.message);
+      return datos({ error: esNombre ? "No pude leer esa foto. Escribí el nombre." : "No pude ubicar el producto en esa foto." }, 502);
     }
   }
 
@@ -201,7 +216,8 @@ async function api(req, env, url) {
 }
 
 const servicio = {
-  async fetch(req, env) {
+  async fetch(req, entorno) {
+    const env = { ...entorno, R2: firme(entorno.R2) };
     const url = new URL(req.url);
     const { pathname: ruta, origin } = url;
     const html = paginaHtml(env.ACTIVOS);
@@ -210,7 +226,10 @@ const servicio = {
     if (ruta === "/panel" || ruta.startsWith("/panel/")) {
       const local = env.DEV_SIN_LOGIN === "1" && url.hostname === "localhost";
       if (!local && !(await verificar(req.headers.get("Cf-Access-Jwt-Assertion"), env.ACCESS_TEAM, env.ACCESS_AUD))) return html(avisoHtml("Entrada privada", "Ingresá con tu correo para usar el panel.", origin, env.ACTIVOS), origin, 403, true);
-      if (ruta.startsWith("/panel/api/")) return api(req, env, url);
+      if (ruta.startsWith("/panel/api/")) return api(req, env, url).catch((e) => {
+        console.error(ruta, e.message);
+        return datos({ error: "El servidor no respondió. Lo que cargaste sigue guardado: tocá de nuevo." }, 503);
+      });
       return lee ? html(panelHtml(origin, env.ACTIVOS), origin, 200, true) : new Response(null, { status: 405 });
     }
 
@@ -243,7 +262,8 @@ const servicio = {
   },
 
   /** Todos los días: borra las demos vencidas hace más de 30 días y las fotos que quedaron sin demo. */
-  async scheduled(_evento, env) {
+  async scheduled(_evento, entorno) {
+    const env = { ...entorno, R2: firme(entorno.R2) };
     const usadas = new Set();
     for (const d of await todas(env)) {
       if (paraBorrar(d)) await borrarDemo(env, d.slug, d.id);
