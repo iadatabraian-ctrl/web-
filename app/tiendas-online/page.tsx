@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
+import { Inter_Tight } from "next/font/google";
 import { ServicePage } from "@/components/ServicePage";
 import { getServicio } from "@/lib/servicios";
+
+// La letra de la portada, con todos los grosores.
+const grot = Inter_Tight({ variable: "--font-grot", subsets: ["latin"] });
 
 const s = getServicio("tiendas-online");
 const url = "https://deployuy.com/tiendas-online";
@@ -27,5 +31,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <ServicePage slug="tiendas-online" />;
+  return <div className={grot.variable}><ServicePage slug="tiendas-online" /></div>;
 }

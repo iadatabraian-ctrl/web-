@@ -12,7 +12,7 @@ import { TiendaApp } from "@/components/TiendaApp";
 import { ArteServicio } from "@/components/servicios/ArteServicio";
 import { NotasPaso } from "@/components/NotasPaso";
 import { CasoCard } from "@/components/casos/CasoCard";
-import { CASOS, casosDe, type TemaCaso } from "@/lib/casos";
+import { CASOS, casosDe } from "@/lib/casos";
 import { Niveles } from "@/components/servicios/Niveles";
 import { SERVICIOS, getServicio, type ServicioSlug } from "@/lib/servicios";
 
@@ -33,18 +33,6 @@ const GUIAS: Partial<Record<ServicioSlug, { slug: string; titulo: string }[]>> =
     { slug: "cuanto-cuesta-un-software-a-medida-en-uruguay", titulo: "Cuánto cuesta un software a medida en Uruguay en 2026" },
   ],
 };
-
-const TEMA_NARANJA: TemaCaso = { fondo: "#ff5c1a", tinta: "#ffffff", suave: "#ffffff", acento: "#ffffff", sobreAcento: "#c2410c", pastilla: "#ffffff", sobrePastilla: "#c2410c" };
-
-function Plegado({ activo, children }: { activo: boolean; children: React.ReactNode }) {
-  if (!activo) return children;
-  return (
-    <details className="bg-white py-6">
-      <summary className="mx-5 flex min-h-14 cursor-pointer items-center justify-center rounded-full border border-neutral-300 font-body text-sm font-bold text-[#0a0a0a]">Más detalles y preguntas</summary>
-      {children}
-    </details>
-  );
-}
 
 export function ServicePage({ slug }: { slug: ServicioSlug }) {
   const s = getServicio(slug);
@@ -111,7 +99,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
       {!blanco && <Nav naranja />}
       <main>
         {blanco ? (
-          <TiendaApp titulo={s.h1} whatsapp="https://wa.me/59898648853" texto={s.whatsappTexto} />
+          <TiendaApp titulo={s.h1} whatsapp="https://wa.me/59898648853" texto={s.whatsappTexto} faq={s.faq} guia={GUIAS[s.slug]![0]} />
         ) : (
         <section className="relative overflow-hidden bg-[linear-gradient(165deg,#FF7A1F_0%,#FF5C1A_50%,#E14A10_100%)] px-5 pb-12 pt-[4.75rem] text-white sm:px-8 sm:pb-24 sm:pt-36 lg:px-[6vw]">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -154,8 +142,9 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
         </section>
         )}
 
-        {/* En tiendas online el resto queda plegado: está para quien quiera leer y para los buscadores. */}
-        <Plegado activo={blanco}>
+        {/* La página de tiendas ya explica todo esto dentro de su recorrido. */}
+        {!blanco && (
+        <>
         {/* Qué incluye (lista desplegable) */}
         <div id="incluye" className="scroll-mt-16">
           <IncluyeLista items={s.incluye} grupo={`incluye-${s.slug}`} />
@@ -179,7 +168,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
             <FadeIn>
               <h2 className={H2}>Cómo se trabaja</h2>
             </FadeIn>
-            <NotasPaso pasos={s.proceso} blancas={blanco} />
+            <NotasPaso pasos={s.proceso} />
           </div>
         </section>
 
@@ -229,7 +218,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
         </section>
 
         {casosDe(s.slug).map((c) => (
-          <CasoCard key={c.slug} href={`/casos/${c.slug}`} etiqueta={c.etiqueta} titulo={c.titulo} destacado={c.destacado} texto={c.texto} imagen={c.imagen} alt={c.alt} tema={blanco ? TEMA_NARANJA : c.tema} />
+          <CasoCard key={c.slug} href={`/casos/${c.slug}`} etiqueta={c.etiqueta} titulo={c.titulo} destacado={c.destacado} texto={c.texto} imagen={c.imagen} alt={c.alt} tema={c.tema} />
         ))}
         {casosDe(s.slug).length > 0 && CASOS.length > casosDe(s.slug).length && (
           <div className="bg-brand-cream px-5 pt-4 text-[#0a0a0a] sm:px-8 lg:px-[6vw]">
@@ -264,7 +253,8 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
             <OtrosServicios items={otros.map((o) => ({ slug: o.slug, nombre: o.nombre, arte: o.visual }))} />
           </div>
         </section>
-        </Plegado>
+        </>
+        )}
       </main>
       <CtaFooter contacto={!blanco} />
     </div>
