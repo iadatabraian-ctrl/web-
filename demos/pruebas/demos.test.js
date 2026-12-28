@@ -2,7 +2,7 @@ import { cliente } from "../src/clientes.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { verificar } from "../src/access.js";
-import { cambiar, editarEmbudo, usuario } from "../src/prospectos.js";
+import { cambiar, editarEmbudo, usuario, celular } from "../src/prospectos.js";
 import { esc, hacerSlug, json, limpiar, losQueRotan, paraBorrar, slugLibre, tintaSobre, vencida } from "../src/datos.js";
 import { tiendaHtml } from "../src/paginas.js";
 
@@ -134,4 +134,25 @@ test("rotan los elegidos, o los cuatro primeros, y la foto entera reemplaza al p
   assert.ok(pagina.includes('class="capa entera" style="--c:#e8dcd0;--ct:#17120f"'));
   assert.equal(limpiar({ ...base(), productos: p.map((x) => ({ ...x, escena: "../x", fondo: "red" })) }).demo.productos[4].escena, "");
   assert.equal(tintaSobre("#3a2418"), "#ffffff");
+});
+
+test("contestado: anota la respuesta y el paso enviado en un solo guardado", () => {
+  const antes = { cuenta: "x", estado: "Contactado", propuesta: true, quien: "yo", contacto: 1, ultimo: 1, seguimientos: 1, proximo: 99 };
+  const p = cambiar(antes, { contestado: true, estado: "Precio enviado" }, 50);
+  assert.deepEqual([p.estado, p.respondio, p.precio, p.quien, p.ultimo, p.seguimientos, p.proximo], ["Precio enviado", true, true, "yo", 50, 0, 0]);
+  const q = cambiar(antes, { contestado: true }, 50);
+  assert.deepEqual([q.estado, q.respondio, q.quien], ["Respondió", true, "yo"]);
+  // Quien ya tenía precio no retrocede de etapa por contestar.
+  assert.equal(cambiar({ ...antes, estado: "Precio enviado" }, { contestado: true }, 50).estado, "Precio enviado");
+});
+
+test("otro día: guarda la fecha y un movimiento nuevo la borra", () => {
+  const p = cambiar({ cuenta: "x", estado: "Por contactar" }, { proximo: 500 });
+  assert.equal(p.proximo, 500);
+  assert.equal(cambiar(p, { nota: "hola" }).proximo, 500);
+  assert.equal(cambiar(p, { estado: "Contactado" }).proximo, 0);
+});
+
+test("celular: acepta formato uruguayo e internacional", () => {
+  assert.deepEqual(["099 123 456", "+598 99 123 456", "hola", "123"].map(celular), ["59899123456", "59899123456", "", ""]);
 });

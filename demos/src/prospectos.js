@@ -7,11 +7,28 @@ export function usuario(v) {
   return /^[a-z0-9._]{1,30}$/.test(s) ? s : "";
 }
 
+/** "099 123 456" -> "59899123456"; "" si no parece un celular. */
+export function celular(v) {
+  const n = String(v).replace(/\D/g, "").replace(/^0(?=9\d{7}$)/, "598");
+  return /^\d{10,15}$/.test(n) ? n : "";
+}
+
 /** Aplica un cambio hecho desde el celular. `antes` es la ficha guardada, o null si es nueva. */
 export function cambiar(antes, x, ahora = Date.now()) {
   const p = antes ? { ...antes } : { cuenta: x.cuenta, estado: "Por contactar", empezo: "yo", nota: "" };
   if (typeof x.nota === "string") p.nota = x.nota.trim().slice(0, 300);
   if (typeof x.destacado === "boolean") p.destacado = x.destacado;
+  if (typeof x.demo === "string" && /^[a-z0-9-]{0,60}$/.test(x.demo)) p.demo = x.demo;
+  if (typeof x.wsp === "string") p.wsp = celular(x.wsp);
+  // "Otro día": la cuenta sale de Hoy hasta esa fecha. Cualquier movimiento nuevo la borra.
+  if (Number.isFinite(x.proximo)) return { ...p, proximo: Math.max(0, x.proximo) };
+  if (x.seguimiento || x.contestado || (ESTADOS.includes(x.estado) && x.estado !== p.estado)) p.proximo = 0;
+  // Contestó y ya le respondiste, en un solo paso. El estado que venga además se aplica abajo.
+  if (x.contestado) {
+    Object.assign(p, { ultimo: ahora, quien: "yo", visto: false, automatico: false, seguimientos: 0 });
+    if (p.propuesta) p.respondio = true;
+    if (p.estado === "Contactado" || p.estado === "Pregunta hecha" || p.estado === "Descartado") p.estado = "Respondió";
+  }
   // "Me dejó en visto": leyó y no contestó. Se borra cuando hay un movimiento nuevo.
   if (typeof x.visto === "boolean") return { ...p, visto: x.visto, quien: "yo" };
   // Solo cuenta como seguimiento si el último mensaje ya era tuyo; contestarle no suma.
