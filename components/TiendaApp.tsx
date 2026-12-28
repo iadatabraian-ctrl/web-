@@ -12,7 +12,7 @@ import css from "./TiendaApp.module.css";
 
 // Cupos al precio de lanzamiento que siguen libres. Bajarlo cuando se cierre un cliente.
 const CUPOS = 8;
-const TICKETS = [800, 1500, 3000];
+const TICKETS = [1500, 2000, 2500];
 
 const TABS = [
   { id: "dia", nombre: "Tu día", icono: MessageCircle },
@@ -112,7 +112,7 @@ const BOTON = "flex min-h-14 w-full items-center justify-center gap-2 rounded-fu
 export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsapp: string; texto: string }) {
   const [tab, setTab] = useState<Tab>("dia");
   const [lado, setLado] = useState(1);
-  const [perdidas, setPerdidas] = useState(3);
+  const [perdidas, setPerdidas] = useState(2);
   const [ticket, setTicket] = useState(1500);
   const [junta, setJunta] = useState(false);
   const [nombre, setNombre] = useState("");
@@ -171,27 +171,27 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
     <MotionConfig reducedMotion="user">
       <Nav naranja={naranja} claro={!naranja} />
       <div className={`${css.app} ${naranja ? css.naranja : css.blanco} font-body`}>
-        <h1 className={`${tab === "dia" ? "mx-auto mb-2 max-w-[27rem] !font-body text-[10.5px] font-bold uppercase tracking-normal text-[#170a03]" : "sr-only"}`}>{titulo}</h1>
+        <h1 className={`${tab === "dia" ? "mx-auto mb-2 w-full max-w-[27rem] !font-body text-[10.5px] font-bold uppercase tracking-normal text-[#170a03]" : "sr-only"}`}>{titulo}</h1>
 
         {/* 1. Su día a día */}
         <section {...props("dia")}>
-          <p className={css.titulo}>Te preguntan, tardás y compran en otro lado</p>
-          <Secuencia base="/img/tienda3d/chat" total={CHAT} cuadro={tab !== "dia" || junta ? 0 : Math.round(((perdidas + 2) / 14) * (CHAT - 1))} ancho={640} alto={540} alt="Un celular tapado de mensajes que preguntan precio, talle y envíos" className={css.chat} prioridad />
+          <p className={css.titulo}>Tardás y compran en otro lado</p>
+          <Secuencia base="/img/tienda3d/chat" total={CHAT} cuadro={tab !== "dia" || junta ? 0 : Math.round(((perdidas + 5) / 17) * (CHAT - 1))} ancho={640} alto={540} alt="Un celular tapado de mensajes que preguntan precio, talle y envíos" className={css.chat} prioridad />
+          <p className="relative mb-1 flex items-end gap-2.5 text-[#170a03]" aria-live="polite">
+            <b className="block font-impact text-[2.6rem] font-black not-italic leading-none text-white tabular-nums [font-stretch:80%]">{pesos(perdidas * ticket * 30)}</b>
+            <span className="text-[13px] font-semibold leading-tight">por mes en ventas<br />que no se cerraron</span>
+          </p>
           <label className="flex items-baseline justify-between gap-3 text-[15px] font-semibold text-[#170a03]" htmlFor="perdidas">
-            ¿Cuántos preguntan y no compran, por día? <b className="text-2xl tabular-nums">{perdidas}</b>
+            Preguntan y no compran, por día <b className="text-2xl tabular-nums">{perdidas}</b>
           </label>
           <input id="perdidas" type="range" min={1} max={12} value={perdidas} onChange={(e) => setPerdidas(Number(e.target.value))} className={css.rango} style={{ "--v": `${((perdidas - 1) / 11) * 100}%` } as CSSProperties} />
-          <div role="group" aria-label="Tu venta promedio" className="flex items-center gap-2 text-[#170a03]">
-            <span className="mr-auto text-sm font-semibold leading-tight">Tu venta promedio</span>
+          <div role="group" aria-label="Tu venta promedio" className="flex items-center gap-1.5 text-[#170a03]">
+            <span className="mr-auto text-sm font-semibold leading-tight">Tu venta</span>
             {TICKETS.map((x) => (
-              <button key={x} type="button" aria-pressed={x === ticket} onClick={() => setTicket(x)} className={`h-11 rounded-full px-3.5 text-sm font-bold tabular-nums transition-colors ${x === ticket ? "bg-white" : "border-2 border-[#170a03]/30"}`}>{pesos(x)}</button>
+              <button key={x} type="button" aria-pressed={x === ticket} onClick={() => setTicket(x)} className={`h-11 whitespace-nowrap rounded-full px-2.5 text-[13px] font-bold tabular-nums transition-colors ${x === ticket ? "bg-white" : "border-2 border-[#170a03]/30"}`}>{pesos(x)}</button>
             ))}
           </div>
-          <p className="mt-3 text-[#170a03]" aria-live="polite">
-            <b className="block font-impact text-[2.6rem] font-black not-italic leading-none text-white tabular-nums [font-stretch:80%]">{pesos(perdidas * ticket * 30)}</b>
-            <span className="text-sm font-semibold">por mes en ventas que no se cerraron</span>
-          </p>
-          <button type="button" onClick={ordenar} className={`${BOTON} mt-4 bg-[#170a03] text-white`}>Mirá cómo cerrarlas <ArrowRight className="h-4 w-4" /></button>
+          <button type="button" onClick={ordenar} className={`${BOTON} mt-3 bg-[#170a03] text-white`}>Mirá cómo cerrarlas <ArrowRight className="h-4 w-4" /></button>
         </section>
 
         {/* 2. Su tienda */}
@@ -269,24 +269,24 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
           <div key={vendidos} className="relative -mt-3">
             <div className={`${css.aviso} flex items-center gap-3 rounded-2xl bg-[#170a03] p-3 text-white shadow-[0_16px_34px_-14px_rgba(60,18,0,0.6)]`}>
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#ff5c1a] text-[#170a03]"><Bell className="h-5 w-5" /></span>
-              <p className="min-w-0 text-sm leading-tight"><b className="block truncate text-[15px]">{tienda}</b>Vendiste {pesos(p.precio)}. Ya está pago.</p>
-              <span className="ml-auto self-start text-xs text-white/70">dom. 23:47</span>
+              <p className="min-w-0 text-sm leading-tight"><b className="block truncate text-[15px]">{tienda}</b>Venta paga: {pesos(p.precio)}</p>
+              <span className="ml-auto self-start whitespace-nowrap text-xs text-white/70">dom. 23:47</span>
             </div>
-            <div className={`${css.ficha} mt-3 rounded-[1.5rem] border-2 border-[#170a03]/12 bg-white p-4`}>
+            <div className={`${css.ficha} mt-3 rounded-[1.5rem] border-2 border-[#170a03]/12 bg-white p-3.5`}>
               <div className="flex items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img(p.id)} alt="" className="h-20 w-20 rounded-xl bg-[#fff1ea] object-contain p-1" />
+                <img src={img(p.id)} alt="" className="h-16 w-16 rounded-xl bg-[#fff1ea] object-contain p-1" />
                 <div className="min-w-0 flex-1 leading-snug">
                   <b className="block">{p.nombre}</b>
                   <span className="text-sm">{elegido ? `Talle ${elegido}` : "Talle único"} · 1 unidad</span>
-                  <span className="block text-sm text-neutral-600">Cliente de ejemplo, Montevideo</span>
+                  <span className="block text-sm text-neutral-600">Cliente de ejemplo</span>
                 </div>
               </div>
-              <p className="mt-3 flex items-center justify-between rounded-xl bg-[#fff1ea] px-3 py-2.5 text-sm">
+              <p className="mt-2.5 flex items-center justify-between rounded-xl bg-[#fff1ea] px-3 py-1.5 text-sm">
                 <span>Stock{elegido ? `, talle ${elegido}` : ""}</span>
                 <span><s className="text-neutral-500">5</s> <b className={`${css.cambia} ml-1 inline-block text-lg text-[#c2410c]`}>4</b></span>
               </p>
-              <ol className="mt-4 flex text-center text-xs font-bold" aria-label="Estado del pedido">
+              <ol className="mt-3 flex text-center text-xs font-bold" aria-label="Estado del pedido">
                 {["Pagado", "Preparado", "Enviado"].map((x, i) => {
                   const listo = i === 0 || enviado;
                   return (
@@ -300,11 +300,11 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
               </ol>
               {enviado ? (
                 <>
-                  <p className="mt-3 text-center text-sm font-semibold" role="status">Listo: tu cliente recibe el aviso.</p>
-                  <button type="button" onClick={() => ir("precio")} className={`${BOTON} mt-3 bg-[#ff5c1a] text-[#170a03]`}>¿Cuánto cuesta? <ArrowRight className="h-4 w-4" /></button>
+                  <p className="mt-1.5 text-center text-sm font-semibold" role="status">Listo: tu cliente recibe el aviso.</p>
+                  <button type="button" onClick={() => ir("precio")} className={`${BOTON} mt-2 bg-[#ff5c1a] text-[#170a03]`}>¿Cuánto cuesta? <ArrowRight className="h-4 w-4" /></button>
                 </>
               ) : (
-                <button type="button" onClick={() => { setEnviado(true); navigator.vibrate?.(10); }} className={`${BOTON} mt-4 bg-[#170a03] text-white`}>Marcar como enviado</button>
+                <button type="button" onClick={() => { setEnviado(true); navigator.vibrate?.(10); }} className={`${BOTON} mt-3 bg-[#170a03] text-white`}>Marcar como enviado</button>
               )}
             </div>
           </div>
