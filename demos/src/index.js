@@ -4,12 +4,14 @@ import { cliente } from "./clientes.js";
 import { consulta, consultaCajas, entender, entenderCajas, MODELO, precioDe, tallesDe, TOPE } from "./leer.js";
 import { cambiar, editarEmbudo, usuario } from "./prospectos.js";
 import { anotarUso, leerPerfil, paraElPanel, sumarPerfil, vigente } from "./traer.js";
+import { avisoDeInstagram, estadoDelBot, prender, renovarClave, responder } from "./bot.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
 /* Rutas:
    /d/<slug>          tienda de demostración (se ve como deployuy.com/demo/<slug>)
    /d/<slug>/panel    panel de ejemplo de esa tienda, sin datos en el servidor
    /f/<id>/<foto>     fotos · /v/<slug> cuenta una visita
+   /ig                avisos de Instagram, solo con la firma de Meta (src/bot.js)
    /panel             panel privado para crear demos (Cloudflare Access)
    Los estilos, el código del navegador y las letras están en deployuy.com/demo-app (variable ACTIVOS). */
 
@@ -96,6 +98,14 @@ async function api(req, env, url) {
     const ok = await env.R2.put(CRM, JSON.stringify(todos), { httpMetadata: { contentType: "application/json" }, onlyIf: o ? { etagMatches: o.etag } : undefined });
     if (!ok) return datos({ error: "Se guardó otro cambio al mismo tiempo. Probá otra vez." }, 409);
     return datos(todos[cuenta]);
+  }
+
+  if (ruta === "bot" && req.method === "GET") return datos(await estadoDelBot(env));
+  if (ruta === "bot" && req.method === "POST") return datos(await prender(env, (await req.json().catch(() => null))?.activo));
+  if (ruta === "responder" && req.method === "POST") {
+    const x = await req.json().catch(() => null);
+    try { await responder(env, usuario(x?.cuenta), x?.texto); return datos({ ok: true }); }
+    catch (e) { if (!e.status) throw e; return datos({ error: e.message }, e.status); }
   }
 
   // Nombre, logo y últimas fotos públicas de una tienda, para no subirlas a mano.
@@ -276,6 +286,8 @@ const servicio = {
       return lee ? html(panelHtml(origin, env.ACTIVOS), origin, 200, true) : new Response(null, { status: 405 });
     }
 
+    if (ruta === "/ig") return avisoDeInstagram(req, env, url).catch((e) => { console.error("ig", e.message); return new Response(null, { status: 500 }); });
+
     if (ruta.startsWith("/v/") && req.method === "POST") {
       const slug = ruta.slice(3);
       if (slugValido(slug) && (await env.R2.head(demoKey(slug)))) {
@@ -307,6 +319,7 @@ const servicio = {
   /** Todos los días: borra las demos vencidas hace más de 30 días y las fotos que quedaron sin demo. */
   async scheduled(_evento, entorno) {
     const env = { ...entorno, R2: firme(entorno.R2) };
+    await renovarClave(env).catch((e) => console.error("clave de Instagram", e.message));
     const usadas = new Set();
     for (const d of await todas(env)) {
       if (paraBorrar(d)) await borrarDemo(env, d.slug, d.id);

@@ -3,6 +3,8 @@
   // Casa Lima es fija y no lleva datos en la página.
   const D = JSON.parse(document.getElementById("datos")?.textContent ?? "null") ?? (document.getElementById("vista") && { slug: "casa-lima", nombre: "Casa Lima" });
   if (!D) return;
+  // Tiendas de muestra por rubro: las ve cualquiera, así que no saludan como si fueran suyas.
+  const muestra = ["casa-lima", "casa-nacar", "casa-anden"].includes(D.slug);
   const $ = (s) => document.querySelector(s);
   const el = (tag, clase, texto) => Object.assign(document.createElement(tag), { className: clase, textContent: texto ?? "" });
   const boton = (texto, clase, f) => { const b = el("button", clase, texto); b.type = "button"; b.addEventListener("click", (e) => { e.stopPropagation(); f(); }); return b; };
@@ -110,8 +112,8 @@
     const ya = () => { if (hecho) return; hecho = true; removeEventListener("scroll", ya); if (paso < 0 && !$("dialog[open]")) setTimeout(() => mostrar(0), 500); };
     addEventListener("scroll", ya, { passive: true }); setTimeout(ya, 5000);
   };
-  hola.append(el("p", "guia-chico", "Demo preparada por DeployUY"), el("h2", "", `Hola, ${D.nombre}.`), el("p", "", "Armamos esta tienda especialmente para vos. Entrá y probala como si fueras tu cliente."),
-    boton("Ver mi demo", "guia-sigue", () => entrar(true)), boton("Entrar sin guía", "guia-cerrar", () => entrar(false)));
+  hola.append(el("p", "guia-chico", "Demo preparada por DeployUY"), el("h2", "", muestra ? "Así puede ser tu tienda." : `Hola, ${D.nombre}.`), el("p", "", muestra ? `${D.nombre} es una tienda de ejemplo. Entrá y probala como si fueras tu cliente.` : "Armamos esta tienda especialmente para vos. Entrá y probala como si fueras tu cliente."),
+    boton(muestra ? "Ver el ejemplo" : "Ver mi demo", "guia-sigue", () => entrar(true)), boton("Entrar sin guía", "guia-cerrar", () => entrar(false)));
   hola.setAttribute("role", "dialog");
   document.body.append(hola);
 })();
