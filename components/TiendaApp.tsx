@@ -471,6 +471,7 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
       {/* 3. La compra */}
       <section id="compra" className={css.compraEscena}>
         <EscenaCompra
+          lineas={lineas}
           titulo={<h2 className={css.titulo}>Tu cliente compra sin esperar respuesta</h2>}
           venta={{ nombre: p.nombre, precio: pesos(p.precio), talles: p.talles, foto: img(p, true), alto: p.alto }}
           tienda={tienda}

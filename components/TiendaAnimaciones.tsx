@@ -72,7 +72,7 @@ export function Mensajes({ corre }: { corre: boolean }) {
                 <motion.li
                   key={i}
                   initial={{ y: "-30%", x: "0%", z: 2, scale: 0.55, opacity: 0, rotate: 0 }}
-                  animate={{ y: `${k * 114}%`, x: `${lado * (5 + (i % 3))}%`, z: 78 - k * 11, scale: 1, opacity: 1, rotate: lado * 1.4 }}
+                  animate={{ y: `${k * 122}%`, x: `${lado * (5 + (i % 3))}%`, z: 78 - k * 11, scale: 1, opacity: 1, rotate: lado * 1.4 }}
                   exit={{ y: "640%", z: 10, opacity: 0, rotate: lado * 12, transition: { duration: 0.7, ease: [0.5, 0, 0.9, 0.6] } }}
                   transition={{ type: "spring", stiffness: 130, damping: 17, delay: k * 0.035 }}
                 >
@@ -137,7 +137,7 @@ export function useInclinar(caja: React.RefObject<HTMLElement | null>) {
 const CUADROS = 18;
 
 /** La caja de cartón: 18 renders que se pasan con el scroll. Se bajan cuando la escena se acerca. */
-function Caja({ avance }: { avance: MotionValue<number> }) {
+function Caja({ avance, lineas }: { avance: MotionValue<number>; lineas: string[] }) {
   const lienzo = useRef<HTMLCanvasElement>(null);
   const fotos = useRef<HTMLImageElement[]>([]);
   const pintar = (v: number) => {
@@ -147,15 +147,32 @@ function Caja({ avance }: { avance: MotionValue<number> }) {
     if (!c || !fotos.current[i]?.naturalWidth) return;
     c.clearRect(0, 0, c.canvas.width, c.canvas.height);
     c.drawImage(fotos.current[i], 0, 0);
+    // Ya cerrada, el nombre del negocio se imprime en la etiqueta con la misma perspectiva del render.
+    const tinta = Math.min(1, Math.max(0, (v - 0.78) / 0.14));
+    if (!tinta) return;
+    const letra = getComputedStyle(c.canvas).fontFamily, alto = 42 / lineas.length;
+    c.save();
+    c.transform(0.993, 0.12, 0.083, 0.996, 244, 301);
+    c.globalAlpha = tinta;
+    c.fillStyle = "#170a03";
+    c.textBaseline = "middle";
+    c.font = `700 100px ${letra}`;
+    const cuerpo = Math.min(alto * 0.95, 34, 18000 / Math.max(...lineas.map((l) => c.measureText(l).width)));
+    c.font = `700 ${cuerpo}px ${letra}`;
+    lineas.forEach((l, k) => c.fillText(l, 0, 1 + alto * (k + 0.5)));
+    c.restore();
   };
   useMotionValueEvent(avance, "change", pintar);
+  // Las fotos terminan de cargar más tarde: siempre pintan con el nombre vigente.
+  const ultima = useRef(pintar);
+  useEffect(() => { ultima.current = pintar; pintar(avance.get()); });
   useEffect(() => {
     const o = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       o.disconnect();
       fotos.current = [...Array(CUADROS).keys()].map((i) => {
         const f = new Image();
-        f.onload = () => pintar(avance.get());
+        f.onload = () => ultima.current(avance.get());
         f.src = `/img/tienda3d/caja/${String(i).padStart(2, "0")}.webp`;
         return f;
       });
@@ -177,7 +194,7 @@ export const PASOS_COMPRA = [
 type Venta = { nombre: string; precio: string; talles: string[]; foto: string; alto: number };
 
 /** La compra: se queda quieta en la pantalla y avanza con el dedo, del celular a la caja cerrada. */
-export function EscenaCompra({ titulo, venta, tienda, tono }: { titulo: ReactNode; venta: Venta; tienda: string; tono: { fondo: string; tinta: string } }) {
+export function EscenaCompra({ titulo, venta, tienda, lineas, tono }: { titulo: ReactNode; venta: Venta; tienda: string; lineas: string[]; tono: { fondo: string; tinta: string } }) {
   const pista = useRef<HTMLDivElement>(null);
   const { scrollYProgress: v } = useScroll({ target: pista, offset: ["start start", "end end"] });
   const [paso, setPaso] = useState(0);
@@ -187,15 +204,17 @@ export function EscenaCompra({ titulo, venta, tienda, tono }: { titulo: ReactNod
     setPagado(x > 0.47);
   });
   // Las opacidades cubren de 0 a 1 completo: framer las pasa al navegador y, fuera del rango, volverían a verse.
-  // El celular se va hacia arriba y atrás; el producto queda en el aire y cae en la caja que sube.
-  const telY = useTransform(v, [0.57, 0.72], ["0%", "-46%"]), telZ = useTransform(v, [0.57, 0.72], [1, 0.72]), telO = useTransform(v, [0, 0.6, 0.71, 1], [1, 1, 0, 0]);
+  // El celular se va hacia atrás sin pisar el texto; el producto queda en el aire y cae en la caja que sube.
+  const telY = useTransform(v, [0.57, 0.72], ["0%", "-13%"]), telZ = useTransform(v, [0.57, 0.72], [1, 0.72]), telO = useTransform(v, [0, 0.59, 0.67, 1], [1, 1, 0, 0]);
   const telG = useTransform(v, [0, 0.17, 0.34, 0.5, 0.7], [16, -10, 10, 0, -24]);
   const sube = useTransform(v, [0.55, 0.64, 0.73, 0.85], [1, 1.1, 1.06, 0]);
   const y = useTransform(sube, (k) => `calc(var(--sube) * ${k})`);
   const scale = useTransform(v, [0.55, 0.65, 0.73, 0.85], [1, 1.5, 1.42, 0.8]);
   const rotate = useTransform(v, [0.55, 0.65, 0.76, 0.85], [0, -7, -10, 5]);
   const rotateY = useTransform(v, [0, 0.17, 0.34, 0.5, 0.65, 0.8], [16, -10, 10, 0, 26, 0]);
-  const cajaY = useTransform(v, [0.58, 0.72], ["75%", "0%"]), cajaO = useTransform(v, [0, 0.58, 0.64, 1], [0, 0, 1, 1]);
+  // Cerrada, la caja se levanta al centro y queda como protagonista.
+  const cajaP = useTransform(v, [0.58, 0.72, 0.88, 1], [75, 0, 0, -1]), cajaZ = useTransform(v, [0.88, 1], [1, 1.12]);
+  const cajaY = useTransform(cajaP, (k) => (k < 0 ? `calc(var(--centro) * ${-k})` : `${k}%`)), cajaO = useTransform(v, [0, 0.58, 0.64, 1], [0, 0, 1, 1]);
   const cierra = useTransform(v, [0.83, 0.97], [0, 1]);
   const guardado = useTransform(v, [0, 0.85, 0.87, 1], [1, 1, 0, 0]);
   return (
@@ -203,6 +222,7 @@ export function EscenaCompra({ titulo, venta, tienda, tono }: { titulo: ReactNod
       <div className={css.fija}>
         <div className={css.relato}>
           {titulo}
+          <div aria-hidden="true" className={css.avance}><motion.i style={{ scaleX: v }} /></div>
           <ol className={css.momentos}>
             {PASOS_COMPRA.map(([q, d], i) => <li key={q} data-va={i === paso || undefined} data-fue={i < paso || undefined}><b>{q}</b><span>{d}</span></li>)}
           </ol>
@@ -226,13 +246,13 @@ export function EscenaCompra({ titulo, venta, tienda, tono }: { titulo: ReactNod
                           : (paso === 1 ? ["Envío a domicilio", "Retiro en el local"] : ["Mercado Pago", "Tarjeta", "Transferencia"]).map((x, i) => <i key={x} data-e={i ? undefined : "si"}>{x}</i>)}
                       </motion.div>
                     </AnimatePresence>
-                    <span style={{ background: tono.fondo, color: tono.tinta }}>{pagado ? "Listo" : ["Agregar al carrito", "Continuar", `Pagar ${venta.precio}`, "Listo"][paso]}</span>
+                    <span key={pagado ? "ok" : paso} style={{ background: tono.fondo, color: tono.tinta }}>{pagado ? "Listo" : ["Agregar al carrito", "Continuar", `Pagar ${venta.precio}`, "Listo"][paso]}</span>
                   </div>
                 </div>
               </div>
             </div>
           </motion.div>
-          <motion.div className={css.cajon} style={{ y: cajaY, opacity: cajaO }}><Caja avance={cierra} /></motion.div>
+          <motion.div className={css.cajon} style={{ y: cajaY, scale: cajaZ, opacity: cajaO }}><Caja avance={cierra} lineas={lineas} /></motion.div>
           <div className={css.boca}>
             <motion.div className={css.vuela} style={{ y, scale, rotate, rotateY, opacity: guardado, transformPerspective: 700 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -252,8 +272,9 @@ export function EscenaLocal({ local, tienda, lineas }: { local: string; tienda: 
   const [prende, setPrende] = useState(false);
   // Las luces van por tiempo, no por scroll: si la persona frena a mitad de camino, igual terminan de prenderse.
   useMotionValueEvent(v, "change", (x) => setPrende((antes) => (antes ? x > 0.05 : x > 0.16)));
-  const scale = useTransform(v, [0, 0.35, 1], [1, 1.06, 1.62]);
-  const y = useTransform(v, [0.35, 1], ["0%", "-5%"]);
+  const scale = useTransform(v, [0, 0.3, 1], [1, 1.06, 1.5]);
+  // El cartel con el nombre queda a la vista hasta el final: el CSS dice cuánto sube en cada pantalla.
+  const camina = useTransform(v, [0.3, 1], [0, 1]), y = useTransform(camina, (k) => `calc(var(--camina) * ${k})`);
   return (
     <div ref={pista} className={css.pistaLocal}>
       <div className={css.fijaLocal} data-prende={prende || undefined}>
