@@ -7,6 +7,7 @@ import { Bar } from "@/components/Bar";
 import { CuandoConviene } from "@/components/servicios/CuandoConviene";
 import { IncluyeLista } from "@/components/servicios/IncluyeLista";
 import { OtrosServicios } from "@/components/servicios/OtrosServicios";
+import { Splash } from "@/components/Splash";
 import { TiendaApp } from "@/components/TiendaApp";
 import { ArteServicio } from "@/components/servicios/ArteServicio";
 import { NotasPaso } from "@/components/NotasPaso";
@@ -106,6 +107,7 @@ export function ServicePage({ slug }: { slug: ServicioSlug }) {
         }}
       />
       {/* La página de tiendas pone su propio menú: cambia de color con cada pantalla. */}
+      {blanco && <Splash frase="Hacemos tiendas online para negocios como el tuyo." />}
       {!blanco && <Nav naranja />}
       <main>
         {blanco ? (

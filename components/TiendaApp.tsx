@@ -142,7 +142,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
   const [tab, setTab] = useState<Tab>("dia");
   const [lado, setLado] = useState(1);
   const [junta, setJunta] = useState(false);
-  // Saludo de entrada: una vez por visita, se va solo o con un toque.
+  // Mientras está el saludo de entrada (Splash), los mensajes esperan para caer.
   const [saluda, setSaluda] = useState(true);
   const [nombre, setNombre] = useState("");
   const [escribe, setEscribe] = useState(false);
@@ -165,12 +165,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
   const toque = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    let visto = false;
-    try {
-      visto = sessionStorage.getItem("saludo-tiendas") === "1";
-      sessionStorage.setItem("saludo-tiendas", "1");
-    } catch {}
-    const id = setTimeout(() => setSaluda(false), visto || matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1900);
+    const id = setTimeout(() => setSaluda(false), document.documentElement.classList.contains("splash-on") ? 2600 : 0);
     return () => clearTimeout(id);
   }, []);
 
@@ -289,16 +284,6 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
   return (
     <MotionConfig reducedMotion="user">
       <Nav claro={tab !== "panel"} />
-      <AnimatePresence>
-        {saluda && (
-          <motion.div key="saludo" className={`${css.saludo} font-body`} onClick={() => setSaluda(false)} exit={{ clipPath: "inset(0% 0% 100% 0% round 0px 0px 48px 48px)" }} transition={{ duration: 0.65, ease: [0.7, 0, 0.2, 1] }}>
-            <p className={css.titulo}>
-              <span>Hola,</span> <span>somos</span> <span>DeployUY</span>
-            </p>
-            <p>Hacemos tiendas online para negocios como el tuyo.</p>
-          </motion.div>
-        )}
-      </AnimatePresence>
       <div className={`${css.app} ${css[tab]} font-body`} onTouchStart={empieza} onTouchEnd={termina}>
         <h1 className="sr-only">{titulo}</h1>
 
@@ -391,17 +376,17 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
               <button key={x} type="button" aria-pressed={x === rubro} onClick={() => setRubro(x)} className={`h-11 shrink-0 rounded-full px-5 text-[15px] font-bold transition-colors ${x === rubro ? "bg-[#170a03] text-white" : "bg-white"}`}>{x}</button>
             ))}
           </div>
-          <ul className="mt-4 grid grid-cols-2 gap-3">
+          <ul className="mt-6 grid grid-cols-2 gap-x-5 gap-y-9">
             <AnimatePresence initial={false} mode="popLayout">
               {visibles.map((x) => (
                 <motion.li key={x.id} layout initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={{ type: "spring", stiffness: 380, damping: 34 }}>
-                  <button type="button" onClick={() => abrir(x)} className="block w-full overflow-hidden rounded-[1.4rem] bg-white p-2 pb-3.5 text-left transition-transform active:scale-[0.97]">
-                    <span className={css.celda} style={{ "--tono": COLORES[color].fondo } as CSSProperties}>
+                  <button type="button" onClick={() => abrir(x)} className="block w-full text-left transition-transform active:scale-[0.97]">
+                    <span className={css.celda}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={img(x)} alt="" loading="lazy" className={x.foto ? css.llena : undefined} />
                     </span>
-                    <span className="mt-2.5 block truncate px-1.5 text-[15px] font-semibold">{x.nombre}</span>
-                    <span className="block px-1.5 font-bold tabular-nums">{pesos(x.precio)}</span>
+                    <span className="mt-3 block text-[15px] font-semibold leading-tight">{x.nombre}</span>
+                    <span className="mt-0.5 block font-bold tabular-nums">{pesos(x.precio)}</span>
                   </button>
                 </motion.li>
               ))}
@@ -422,7 +407,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
             <div className={`${css.ficha} mt-6 rounded-[1.8rem] bg-white p-5 text-[#170a03]`}>
               <div className="flex items-center gap-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img(pedido[0].prenda)} alt="" className={`h-20 w-20 rounded-2xl bg-[#fff1e8] ${pedido[0].prenda.foto ? "object-cover" : "object-contain p-1.5"}`} />
+                <img src={img(pedido[0].prenda)} alt="" className={`h-20 w-20 rounded-2xl ${pedido[0].prenda.foto ? "object-cover" : css.suelta}`} />
                 <div className="min-w-0 flex-1 leading-snug">
                   <b className="block text-[17px]">{pedido[0].prenda.nombre}{pedido.length > 1 ? ` y ${pedido.length - 1} más` : ""}</b>
                   <span className="text-[15px] text-neutral-700">{pedido[0].talle ? `Talle ${pedido[0].talle}, quedan ` : "Quedan "}<b className={`${css.cambia} inline-block text-[#c2410c]`}>4</b></span>
@@ -563,7 +548,7 @@ export function TiendaApp({ titulo, whatsapp, texto }: { titulo: string; whatsap
                 {carro.map((x, i) => (
                   <li key={i} className="flex items-center gap-4 py-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img(x.prenda)} alt="" className={`h-16 w-16 rounded-2xl bg-[#fff1e8] ${x.prenda.foto ? "object-cover" : "object-contain p-1.5"}`} />
+                    <img src={img(x.prenda)} alt="" className={`h-16 w-16 rounded-2xl ${x.prenda.foto ? "object-cover" : css.suelta}`} />
                     <p className="min-w-0 flex-1 leading-snug"><b className="block truncate">{x.prenda.nombre}</b><span className="text-sm text-neutral-700">{x.talle ? `Talle ${x.talle}` : "Talle único"}</span></p>
                     <b className="tabular-nums">{pesos(x.prenda.precio)}</b>
                     <button type="button" aria-label={`Quitar ${x.prenda.nombre}`} disabled={pago !== "no"} onClick={() => { if (carro.length === 1) setVerCarro(false); setCarro(carro.filter((_, k) => k !== i)); }} className="-mr-2 grid h-11 w-9 place-items-center text-neutral-600"><X className="h-4 w-4" /></button>

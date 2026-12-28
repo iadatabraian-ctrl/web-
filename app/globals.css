@@ -357,6 +357,9 @@ html.no-splash .splash { display: none; }
 .splash .s1 { grid-area: 1 / 1; animation: splash-txt 0.7s ease 0.15s both, splash-txt-out 0.35s ease 0.85s forwards; }
 .splash .s2 { grid-area: 1 / 1; animation: splash-txt 0.7s ease 0.9s both; }
 .splash b { font-family: var(--font-saira), sans-serif; font-weight: 900; font-style: italic; letter-spacing: 0; }
+.splash-frase { animation-delay: 2.75s; }
+.splash-frase .s2 { text-align: center; }
+.splash i { display: block; max-width: 17rem; margin: 0.6rem auto 0; font-style: normal; line-height: 1.4; color: rgb(244 239 228 / 0.72); animation: splash-txt 0.7s ease 1.35s both; }
 @keyframes splash-txt { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes incluye-abre { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @keyframes splash-txt-out { to { opacity: 0; transform: translateY(-8px); } }

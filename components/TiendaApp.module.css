@@ -16,15 +16,6 @@
 /* Cada renglón entra a medida que se baja (donde el navegador lo permite). */
 @supports (animation-timeline: view()) { .asoma { animation: sube linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; } }
 
-.saludo { position: fixed; z-index: 80; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.1rem; padding: 1.75rem; background: linear-gradient(135deg, #ff7e38, #ff6a28); color: #170a03; clip-path: inset(0% 0% 0% 0% round 0px); }
-.saludo > * { width: 100%; max-width: 27rem; margin-inline: auto; }
-.saludo .titulo { font-size: clamp(3.4rem, 18vw, 5.5rem); }
-.saludo .titulo span { display: block; animation: sube .55s cubic-bezier(.2,.8,.2,1) both; }
-.saludo .titulo span:nth-child(2) { animation-delay: .1s; }
-.saludo .titulo span:nth-child(3) { animation-delay: .2s; color: #fff; }
-.saludo > p:last-child { font-size: 1.15rem; line-height: 1.35; animation: sube .55s .45s cubic-bezier(.2,.8,.2,1) both; }
-@media (prefers-reduced-motion: reduce) { .saludo { display: none; } }
-
 /* Escenas 3D renderizadas */
 .chat { display: block; width: 100%; height: clamp(14rem, 42svh, 26rem); object-fit: contain; background: center / contain no-repeat; }
 .vidriera { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; mix-blend-mode: hard-light; }
@@ -63,11 +54,14 @@
 @keyframes salta { from { scale: 1.6; } }
 
 /* Pegado abajo mientras se ve la página; al llegar a los detalles queda atrás y no tapa el pie. */
-.foto { aspect-ratio: 4 / 5; object-fit: cover !important; border: .3rem solid #fff; border-radius: 1.2rem; }
+.foto { aspect-ratio: 4 / 5; object-fit: cover !important; border-radius: 1.2rem; }
 .llena { width: 100% !important; height: 100% !important; object-fit: cover !important; padding: 0 !important; }
 .rubros { display: flex; gap: .5rem; margin-inline: -1.25rem; padding-inline: 1.25rem; overflow-x: auto; scrollbar-width: none; }
-.celda { display: grid; place-items: center; overflow: hidden; aspect-ratio: 1 / 1.08; border-radius: 1rem; background: color-mix(in oklab, var(--tono) 20%, #fff); transition: background-color .5s; }
-.celda img { width: 100%; height: 100%; object-fit: contain; padding: .9rem; filter: drop-shadow(0 10px 9px rgb(40 15 0 / .28)); }
+/* Solo la prenda y su sombra, sin tarjeta alrededor. */
+.celda { display: grid; place-items: center; aspect-ratio: 1 / 1.12; }
+.celda img { width: 100%; height: 100%; min-height: 0; object-fit: contain; filter: drop-shadow(0 16px 12px rgb(60 25 5 / .32)); }
+.celda .llena { border-radius: 1.2rem; }
+.suelta { object-fit: contain; filter: drop-shadow(0 6px 5px rgb(60 25 5 / .3)); }
 .subir input:focus-visible { outline: none; }
 .subir:has(input:focus-visible) { outline: 3px solid #170a03; outline-offset: 3px; }
 .barra { position: sticky; z-index: 39; bottom: calc(5.1rem + env(safe-area-inset-bottom)); flex: none; display: flex; align-items: center; gap: .75rem; width: 100%; max-width: 27rem; min-height: 3.6rem; margin: auto auto .6rem; padding: .5rem 1.25rem .5rem .6rem; border-radius: 9rem; background: #170a03; color: #fff; box-shadow: 0 14px 30px -10px rgb(60 18 0 / .6); }
