@@ -83,11 +83,11 @@ export const SERVICIOS: Servicio[] = [
       detalle: "Según la cantidad de productos, los medios de pago y los envíos.",
       desde: "$12.000",
       factores: ["Cantidad de productos y variantes", "Medios de pago", "Envíos y zonas de entrega"],
-      plazo: "Hasta 20 días",
+      plazo: "7 a 10 días",
       nota: "Precio de lanzamiento para los primeros 10 clientes, más $1.000 por año. Lo que exceda ese alcance se cotiza aparte.",
     },
     niveles: [
-      { nombre: "Tienda online", etiqueta: "Lanzamiento", precio: "$12.000", sufijo: "UYU", plazo: "hasta 20 días", resumen: "Lista para recibir pedidos.", incluye: ["Catálogo, carrito y stock", "Medios de pago", "Panel de pedidos, productos y stock", "Capacitación para cargar productos"] },
+      { nombre: "Tienda online", etiqueta: "Lanzamiento", precio: "$12.000", sufijo: "UYU", plazo: "7 a 10 días", resumen: "Lista para recibir pedidos.", incluye: ["Catálogo, carrito y stock", "Medios de pago", "Panel de pedidos, productos y stock", "Capacitación para cargar productos"] },
     ],
     faq: [
       { q: "¿Tengo que dejar de vender por Instagram?", a: "No. Instagram sigue siendo donde te encuentran; la tienda es adonde los mandás para elegir y comprar." },
@@ -96,7 +96,7 @@ export const SERVICIOS: Servicio[] = [
       { q: "¿Qué pasa si eligen transferencia y no pagan?", a: "El pedido queda en espera hasta que confirmes que la plata entró. Los de Mercado Pago entran ya pagos." },
       { q: "¿Cuánto cuesta una tienda online en Uruguay?", a: "En DeployUY, el precio de lanzamiento para los primeros 10 clientes es de $12.000 UYU, más $1.000 por año. Se paga un adelanto para arrancar y el resto contra entrega." },
       { q: "¿Qué cubren los $1.000 por año?", a: "El hosting, el dominio y el mantenimiento de cosas chicas. Los cambios más grandes se cotizan aparte, antes de empezar." },
-      { q: "¿Cuánto demora?", a: "Hasta 20 días, según el alcance acordado en la propuesta." },
+      { q: "¿Cuánto demora?", a: "Entre 7 y 10 días desde que tengo tus fotos, precios y accesos." },
       { q: "¿Hay garantía?", a: "Sí. Después de la entrega hay 30 días de garantía: los errores se corrigen sin costo." },
     ],
     whatsappTexto: "Hola, quiero consultar por una tienda online",

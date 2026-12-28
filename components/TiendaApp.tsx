@@ -65,7 +65,7 @@ const TRAE = [
 const PASOS = [
   ["Me escribís", "Me contás qué vendés, cuántos productos tenés y cómo cobrás y entregás hoy."],
   ["Recibís la propuesta", "Alcance, plazo y valor por escrito, antes de empezar."],
-  ["Armo la tienda", "La vas viendo mientras avanza y corregimos en cada etapa. El plazo es de hasta 20 días."],
+  ["Armo la tienda", "La vas viendo mientras avanza y corregimos en cada etapa. El plazo es de 7 a 10 días desde que tengo tus fotos, precios y accesos."],
   ["La publicamos", "Conecto tu dominio, te enseño a usar el panel y quedan 30 días de garantía."],
 ];
 const pesos = (n: number) => `$ ${n.toLocaleString("es-UY")}`;
@@ -429,7 +429,7 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
         <Telefono className={css.telInicio} etiqueta="Un celular bloqueado que recibe mensajes de clientes sin responder"><Bloqueo corre={!saluda} /></Telefono>
         <dl className={css.datos}>
           <div><dt>Lanzamiento</dt><dd>$12.000</dd></div>
-          <div><dt>Entrega</dt><dd>Hasta 20 días</dd></div>
+          <div><dt>Entrega</dt><dd>De 7 a 10 días</dd></div>
           <div><dt>Garantía</dt><dd>30 días</dd></div>
         </dl>
       </section>
