@@ -24,6 +24,9 @@ const PRODUCTOS = D ? D.productos.map((p) => ({ ...p, nombre: limpio(p.nombre), 
   ["rosa", "Cartera con cadena", 1890, "extra", "m", { Único: 4 }],
   ["mochila", "Mochila urbana", 2290, "extra", "h", { Único: 3 }],
   ["gorra", "Gorra lisa", 790, "extra", "mh", { Único: 5 }],
+  ["sandalia", "Sandalia de cuero", 1990, "calzado", "m", { 35: 2, 36: 3, 37: 3, 38: 1, 39: 0 }],
+  ["lentes", "Lentes con patilla de madera", 1290, "extra", "mh", { Único: 4 }],
+  ["vino", "Lentes color vino", 1190, "extra", "m", { Único: 3 }],
 ].map(([id, nombre, precio, zona, genero, stock]) => {
   const c = cambiado(id);
   return { id, nombre, precio: c.precio ?? precio, zona, genero, stock: Object.fromEntries(Object.entries(stock).map(([t, n]) => [t, (t === "Único" ? c.stock : c.porTalle?.[t]) ?? n])), sinFondo: true };
@@ -41,7 +44,7 @@ const CONJUNTOS = D ? { m: armados("m"), h: armados("h") } : {
   h: [["denim", "jean", "botas", "mochila"], ["campera", "jean", "zapa", "gorra"], ["remera", "jean", "running", "mochila"]],
 };
 // El fondo toma un tono de la prenda que se está mirando.
-const TONOS = { campera: "#ecd0bf", camisa: "#c6d5e2", poncho: "#dbd8c6", blanca: "#dcd6e6", denim: "#dfcda6", remera: "#d0d4cf", jean: "#c8d1dc", short: "#d3e0ea", zapa: "#e8caca", running: "#f3d3bd", botas: "#dccabb", cartera: "#f3d2b3", roja: "#f2c6bd", rosa: "#f1d2d9", mochila: "#c5cddf", gorra: "#d6dedc" };
+const TONOS = { campera: "#ecd0bf", camisa: "#c6d5e2", poncho: "#dbd8c6", blanca: "#dcd6e6", denim: "#dfcda6", remera: "#d0d4cf", jean: "#c8d1dc", short: "#d3e0ea", zapa: "#e8caca", running: "#f3d3bd", botas: "#dccabb", cartera: "#f3d2b3", roja: "#f2c6bd", rosa: "#f1d2d9", mochila: "#c5cddf", gorra: "#d6dedc", sandalia: "#ecd0bf", lentes: "#c6d5e2", vino: "#f1d2d9" };
 /* Talles por grupo: un pantalón 42 no usa el mismo talle que una remera M. */
 PRODUCTOS.forEach((p) => { const t = Object.keys(p.stock); p.grupo = t[0] === "Único" ? "" : p.zona === "calzado" ? "pie" : p.zona === "abajo" && t.every((x) => /^\d/.test(x)) ? "pant" : "ropa"; });
 const LETRAS = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"];

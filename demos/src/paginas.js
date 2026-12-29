@@ -68,7 +68,7 @@ export function tiendaHtml(d, o, v) {
 <dialog id="producto" class="hoja producto" aria-labelledby="p-nombre"><button type="button" class="cerrar" data-cerrar aria-label="Cerrar">${equis}</button><div class="p-rollo"><div class="p-foto"><button type="button" id="p-zoom" aria-label="Acercar la foto"><img id="p-foto" alt=""></button><p id="p-lugar" class="p-lugar"></p></div><div class="p-datos"><h2 id="p-nombre"></h2><p id="p-precio" class="p-precio"></p><p id="p-ejemplo" class="chico" hidden>Precio de ejemplo</p><fieldset id="p-talles"><legend>Talle</legend><div class="talles"></div></fieldset><p id="p-stock" class="chico"></p><div class="p-pasar"><button type="button" class="boton linea" data-pasar="-1">Anterior</button><button type="button" class="boton linea" data-pasar="1">Siguiente</button></div><h3>También te puede gustar</h3><div id="p-otros" class="otros"></div></div></div><div class="p-comprar"><p id="p-error" class="error" role="alert"></p><button type="button" class="boton lleno" id="p-agregar">Agregar al carrito</button></div></dialog>
 <dialog id="carrito" class="hoja lateral" aria-labelledby="c-titulo"><button type="button" class="cerrar" data-cerrar aria-label="Cerrar">${equis}</button><div id="c-cuerpo"></div></dialog>
 <p id="aviso" role="status" class="aviso"></p>
-<script type="application/json" id="datos">${json(publicos)}</script><link rel="stylesheet" href="${v}/guia.css?v=2"><script src="${v}/guia.js?v=3" defer></script></body></html>`;
+<script type="application/json" id="datos">${json(publicos)}</script><link rel="stylesheet" href="${v}/guia.css?v=3"><script src="${v}/guia.js?v=4" defer></script></body></html>`;
 }
 
 /** Modelo Probador: prendas sin fondo que se combinan. Las pantallas las arma probador/tienda.js con estos datos. */
@@ -77,13 +77,13 @@ export function probadorHtml(d, o, v) {
   const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, logo: d.logo, wa: WA, fondo: c.s, portada: d.portada, foco: d.foco, titulo: d.titulo || "Tu estilo empieza acá.", texto: d.titulo ? d.frase : "", productos: d.productos.map(({ id, foto, sinFondo, nombre, precio, ejemplo, talles, zona, genero, tono }) => ({ id, foto, sinFondo, nombre, precio, ejemplo, talles, zona, genero, tono })) };
   const seccion = (ir, texto, dibujo, extra = "") => `<button type="button" data-ir="${ir}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${dibujo}"/></svg>${texto}${extra}</button>`;
   const talles = (g, t) => `<fieldset><legend>${t}</legend><div class="opciones" data-grupo="${g}"></div></fieldset>`;
-  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${oracion(d.frase)} Desde ${pesos(Math.min(...d.productos.map((p) => p.precio)))}. Demostración hecha por DeployUY.`, css: "probador/estilo.css?v=3", js: "probador/tienda.js?v=4", og: d.og ? `${o}/f/${d.og}` : "", url, color: c.s })}
+  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${oracion(d.frase)} Desde ${pesos(Math.min(...d.productos.map((p) => p.precio)))}. Demostración hecha por DeployUY.`, css: "probador/estilo.css?v=3", js: "probador/tienda.js?v=5", og: d.og ? `${o}/f/${d.og}` : "", url, color: c.s })}
 <body class="de-panel" data-origen="${o}" style="--a:${c.p};--t:${c.t};--asa:${c.s};--asa2:color-mix(in srgb,${c.s} 68%,#000);--hondo:color-mix(in srgb,${c.p} 62%,#000)">
 <header class="barra"><button type="button" class="volver" data-atras aria-label="Volver" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="marca" data-ir="inicio">${esc(d.nombre)}</button><button type="button" class="pastilla" data-talles><span id="talle-actual"></span></button></header>
 <main id="vista" tabindex="-1"></main>
 <nav aria-label="Secciones">${seccion("inicio", "Inicio", "M4 11l8-7 8 7v9h-5v-6H9v6H4z")}${seccion("tienda", "Productos", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z")}${seccion("conjunto", "Combinar", "M9 4l-6 3 2 4 2-1v10h10V10l2 1 2-4-6-3c-1 2-5 2-6 0z")}${seccion("bolsa", "Bolsa", "M5 8h14l-1 12H6zM9 8c0-5 6-5 6 0", '<b id="cuenta" hidden></b>')}</nav>
 <dialog id="talles" aria-labelledby="t-titulo"><h2 id="t-titulo">¿Qué talle usás?</h2><p>Te mostramos primero lo que hay para vos.</p>${talles("ropa", "Ropa")}${talles("pant", "Pantalones")}${talles("pie", "Calzado")}<button type="button" class="boton" data-cerrar>Listo</button></dialog>
-<p id="aviso" role="status"></p><script type="application/json" id="datos">${json(publicos)}</script><link rel="stylesheet" href="${v}/guia.css?v=2"><script src="${v}/guia.js?v=3" defer></script></body></html>`;
+<p id="aviso" role="status"></p><script type="application/json" id="datos">${json(publicos)}</script><link rel="stylesheet" href="${v}/guia.css?v=3"><script src="${v}/guia.js?v=4" defer></script></body></html>`;
 }
 
 /** Precio con el signo más chico, para que se lea primero el número. */
@@ -99,7 +99,7 @@ export function gestionHtml(d, o, v) {
 <div role="tablist" class="solapas"><button type="button" role="tab" aria-selected="true" aria-controls="pedidos" id="t-pedidos">Pedidos</button><button type="button" role="tab" aria-selected="false" aria-controls="productos" id="t-productos">Productos</button></div>
 <section id="pedidos" role="tabpanel" aria-labelledby="t-pedidos"></section><section id="productos" role="tabpanel" aria-labelledby="t-productos" hidden></section>
 <a class="boton lleno" href="${esc(wa(`Hola, vi la demo de la tienda para ${d.nombre} y la quiero.`))}" target="_blank" rel="noopener">Quiero esta tienda</a></main>
-<p id="aviso" role="status" class="aviso"></p><script type="application/json" id="datos">${json(publicos)}</script><link rel="stylesheet" href="${v}/guia.css?v=2"><script src="${v}/guia.js?v=3" defer></script></body></html>`;
+<p id="aviso" role="status" class="aviso"></p><script type="application/json" id="datos">${json(publicos)}</script><link rel="stylesheet" href="${v}/guia.css?v=3"><script src="${v}/guia.js?v=4" defer></script></body></html>`;
 }
 
 export function panelHtml(o, v) {

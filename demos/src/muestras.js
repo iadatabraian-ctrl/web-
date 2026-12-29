@@ -1,18 +1,20 @@
 /* Tiendas de muestra por rubro: las ve cualquier prospecto. Viven en el código, así no vencen ni se borran desde el panel.
-   Fotos de Pexels sin marcas a la vista (public/demo-app/portadas/LEEME.md). Casa Lima es aparte. */
+   Productos recortados de fotos de Pexels, sin marcas a la vista (public/demo-app/portadas/LEEME.md). Casa Lima es aparte. */
 import { limpiar } from "./datos.js";
 
+// Si cambian las fotos, cambia también el id: el navegador guarda para siempre a qué foto lleva cada dirección.
 const TIENDAS = {
-  "casa-nacar": { id: "ca5a00000000aca0", nombre: "Casa Nácar", titulo: "Brillo para todos los días", frase: "Collares, aros y relojes para usar y regalar.", rubro: "joyas", paleta: "noche", portada: "joyas-1", foco: [45, 35], datos: ["Aros", "Collares", "Relojes", "Para regalar"],
-    p: [["joyas-5", "Collar de eslabones y perlas", 1690], ["joyas-2", "Collar de cadena doble", 1490], ["relojes-2", "Reloj de malla dorada", 2890], ["joyas-4", "Gargantilla con piedra verde", 2190], ["joyas-3", "Aros de cadena", 890], ["relojes-4", "Reloj de malla plateada", 2690], ["relojes-1", "Reloj negro", 3190], ["joyas-1", "Collar de eslabones gruesos", 1590]] },
-  "casa-anden": { id: "ca5a0000000a0de0", nombre: "Casa Andén", titulo: "Cuero para todo el año", frase: "Botas y carteras que combinan entre sí.", rubro: "calzado", paleta: "chocolate", portada: "botas-3", foco: [55, 60], datos: ["Botas", "Carteras", "Del 35 al 40", "Comprá online"],
-    p: [["calzado-4", "Bota caña media", 4290, 1], ["carteras-1", "Cartera con dos bolsillos", 3290], ["calzado-5", "Bota texana marrón", 3990, 1], ["carteras-2", "Cartera de hombro", 2890], ["botas-3", "Botineta bordó", 3790, 1], ["botas-5", "Botineta con gamuza", 3590, 1], ["carteras-5", "Bolso grande marrón", 3490], ["carteras-3", "Bolso redondo", 3190]] },
+  "casa-nacar": { id: "ca5a00000001aca0", nombre: "Casa Nácar", titulo: "Brillo para todos los días", frase: "Anillos, aros y relojes para usar y regalar.", rubro: "joyas", paleta: "noche", portada: "joyas-1", foco: [45, 35], datos: ["Aros", "Anillos", "Relojes", "Para regalar"],
+    p: [["corte-reloj-malla", "Reloj de malla plateada", 2690], ["corte-anillo", "Anillo con piedra negra", 1290], ["corte-aros-hoja", "Aros hoja dorados", 990], ["corte-dije-moneda", "Collar con dije moneda", 1490], ["corte-pulsera-cruzada", "Pulsera cruzada", 1390], ["corte-aros-conc", "Aros concha", 890], ["corte-anillo-serpiente", "Anillo serpiente", 1190], ["corte-aros-azules", "Aros con piedra azul", 1090], ["corte-reloj-metal", "Reloj de acero negro", 3190], ["corte-pulsera-rombos", "Pulsera de rombos", 1790], ["corte-aro-gota", "Dije gota", 1190], ["corte-dije-sol", "Dije sol", 1290], ["corte-aros-ave", "Aros geométricos", 1090], ["corte-aros-largos", "Aros largos con cadena", 990], ["corte-anillo-nudo", "Anillo nudo", 1090]] },
+  "casa-anden": { id: "ca5a000000010de0", nombre: "Casa Andén", titulo: "Cuero para todo el año", frase: "Botas y carteras que combinan entre sí.", rubro: "calzado", paleta: "chocolate", portada: "botas-3", foco: [55, 60], datos: ["Botas", "Carteras", "Del 35 al 40", "Comprá online"],
+    p: [["corte-cartera-mano", "Cartera de mano", 3490], ["corte-bota-taco", "Bota de taco fino", 4290, 1], ["corte-cartera-hebilla", "Cartera con hebilla", 2990], ["corte-bota-otono", "Bota con apliques", 4990, 1], ["corte-cartera-negra", "Bandolera negra", 2690], ["corte-bota-marfil", "Botineta marfil", 3990, 1], ["corte-monedero", "Monedero de cuero", 1190], ["corte-bota-hebilla", "Botineta con hebilla", 4190, 1], ["corte-bolso-viaje", "Bolso de fin de semana", 3790], ["corte-botineta", "Botineta con gamuza", 3590, 1], ["corte-mochila-tejida", "Mochila tejida", 2890], ["corte-zueco", "Zueco con tachas", 3290, 1], ["corte-sandalia-plata", "Sandalia plateada", 2990, 1], ["corte-bota-motera", "Bota de caña corta", 4590, 1], ["corte-zapato", "Zapato acordonado", 3690, 1], ["corte-mula-roja", "Mule roja", 2790, 1]] },
 };
-const archivos = {};
+// Zapatillas agregadas a la demo de Nike: el resto de esa tienda se armó desde el panel y vive en R2.
+const archivos = Object.fromEntries(["n-fuerza", "n-pino", "n-vapor", "n-polen", "n-morada"].map((n, i) => [`688d85a3531160d7/${String(i + 1).padStart(12, "0")}.webp`, `corte-${n}`]));
 export const MUESTRAS = Object.fromEntries(Object.entries(TIENDAS).map(([slug, t]) => {
   // Cada foto recibe un nombre con el mismo formato que las subidas; /f/ la busca en las portadas publicadas.
   const foto = (n) => { const i = t.p.findIndex((x) => x[0] === n), k = `${t.id}/${String(i + 1).padStart(12, "0")}.webp`; archivos[k] = n; return k; };
-  const r = limpiar({ ...t, portada: foto(t.portada), productos: t.p.map(([n, nombre, precio, bota], i) => ({ foto: foto(n), nombre, precio, ejemplo: true, talles: bota ? ["35", "36", "37", "38", "39", "40"] : [], zona: bota ? "calzado" : "extra", rota: i < 4 })) });
+  const r = limpiar({ ...t, portada: foto(t.portada), productos: t.p.map(([n, nombre, precio, bota], i) => ({ foto: foto(n), nombre, precio, ejemplo: true, sinFondo: true, talles: bota ? ["35", "36", "37", "38", "39", "40"] : [], zona: bota ? "calzado" : "extra", rota: i < 4 })) });
   return [slug, { ...r.demo, slug, creada: 0, vence: Infinity }];
 }));
 export const fotoDeMuestra = (k) => (Object.hasOwn(archivos, k) ? `portadas/${archivos[k]}.webp` : "");

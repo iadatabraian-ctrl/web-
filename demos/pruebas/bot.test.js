@@ -115,7 +115,7 @@ test("cierre por /ig: pregunta a la IA, manda el texto aprobado y respeta el cor
 
 test("muestras: existen para cada rubro, no vencen, sus fotos están publicadas y el nombre queda reservado", async () => {
   const { existsSync } = await import("node:fs"), { MUESTRAS, fotoDeMuestra } = await import("../src/muestras.js"), { EJEMPLOS } = await import("../src/bot.js"), { slugLibre, vencida } = await import("../src/datos.js");
-  for (const s of new Set(Object.values(EJEMPLOS))) { assert.equal(slugLibre(s), false); if (s === "casa-lima") continue; const d = MUESTRAS[s]; assert.equal(d.productos.length, 8); assert.equal(vencida(d), false); for (const p of d.productos) assert.ok(existsSync(new URL(`../../public/demo-app/${fotoDeMuestra(p.foto)}`, import.meta.url)), p.nombre); }
+  for (const s of new Set(Object.values(EJEMPLOS))) { assert.equal(slugLibre(s), false); if (s === "casa-lima") continue; const d = MUESTRAS[s]; assert.ok(d.productos.length >= 15); assert.ok(d.productos.every((p) => p.sinFondo)); assert.equal(vencida(d), false); for (const p of d.productos) assert.ok(existsSync(new URL(`../../public/demo-app/${fotoDeMuestra(p.foto)}`, import.meta.url)), p.nombre); }
   const env = { ACTIVOS: "https://x/demo-app", R2: { get: async () => null, head: async () => null, put: async () => ({}), list: async () => ({ objects: [] }), delete: async () => {} } };
   const r = await servicio.fetch(new Request("https://demos.deployuy.com/d/casa-nacar"), env); assert.equal(r.status, 200); assert.match(await r.text(), /Tienda de ejemplo/);
   const f = await servicio.fetch(new Request(`https://demos.deployuy.com/f/${MUESTRAS["casa-nacar"].portada}`), env); assert.equal(f.headers.get("Location"), "https://x/demo-app/portadas/joyas-1.webp");
