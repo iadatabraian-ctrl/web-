@@ -215,7 +215,8 @@ if (!quieto) {
 
 /* Vistas */
 /* Puntaje de ejemplo: sale del producto, así cada uno muestra siempre el mismo. */
-const estrellas = (id) => { const n = (45 + [...String(id)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 997, 7) % 6) / 10; return `<span class="estrellas" style="--v:${n * 20}%" role="img" aria-label="Puntaje de ejemplo: ${n.toLocaleString("es-UY")} de 5"></span>`; };
+const puntaje = (id) => { const h = [...String(id)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 9973, 7); return { n: [3.6, 4.1, 4.7, 3.9, 4.4, 5, 4.2, 4.8, 3.4, 4.5, 4, 4.6][h % 12], de: 6 + (h * 7) % 83 }; };
+const estrellas = (id) => { const { n, de } = puntaje(id), t = n.toFixed(1).replace(".", ","); return `<span class="estrellas" style="--v:${n * 20}%" role="img" aria-label="Puntaje de ejemplo: ${t} de 5, ${de} opiniones">${t} (${de})</span>`; };
 const prenda = (p) => {
   const n = quedan(p);
   return `<li><button type="button" class="prenda ${n > 0 ? "" : "sin"}" data-producto="${p.id}"><span class="marco">${foto(p, D ? 'loading="lazy"' : "")}</span><b>${p.nombre}</b><span class="vale">${plata(p.precio)}</span>${estrellas(p.id)}${notaStock(n) ? `<span class="no">${notaStock(n)}</span>` : ""}</button></li>`;

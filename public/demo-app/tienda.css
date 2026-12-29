@@ -112,4 +112,4 @@ h1,h2,b{overflow-wrap:anywhere}.p-datos,.ficha>div,.linea-c>div{min-width:0}
 /* Fundido al pasar de la tienda al panel y al volver */
 @media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
 /* Puntaje de ejemplo */
-.estrellas{display:block;width:max-content;margin-top:.3rem;font:.95rem/1 system-ui,sans-serif;letter-spacing:.08em}.estrellas::before{content:"★★★★★";color:transparent;background:linear-gradient(90deg,#e08a00 var(--v),rgb(0 0 0/.2) 0);-webkit-background-clip:text;background-clip:text}
+.estrellas{display:flex;align-items:center;gap:.35rem;width:max-content;margin-top:.3rem;font-size:.8rem;line-height:1.1;font-variant-numeric:tabular-nums}.estrellas::before{content:"★★★★★";font:.95rem/1 system-ui,sans-serif;letter-spacing:.04em;color:transparent;background:linear-gradient(90deg,#e08a00 var(--v),rgb(0 0 0/.2) 0);-webkit-background-clip:text;background-clip:text}
