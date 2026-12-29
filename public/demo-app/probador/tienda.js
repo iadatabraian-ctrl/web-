@@ -8,16 +8,25 @@ const leerDemo = (k, v) => { try { return JSON.parse(localStorage.getItem(`demo-
 /* Precio y stock que se hayan tocado en el panel de ejemplo o gastado en compras anteriores. */
 const cambiado = (id) => leerDemo("cambios", {})[id] ?? {};
 const PRODUCTOS = D ? D.productos.map((p) => ({ ...p, nombre: limpio(p.nombre), stock: Object.fromEntries((p.talles.length ? p.talles.map(limpio) : ["Único"]).map((t) => [t, p.talles.length ? cambiado(p.id).porTalle?.[t] ?? 5 : cambiado(p.id).stock ?? 5])), precio: cambiado(p.id).precio ?? p.precio })) : [
+  ["lisa", "Remera lisa blanca", 890, "arriba", "mh", { S: 5, M: 6, L: 4, XL: 3 }],
+  ["negra", "Remera lisa negra", 890, "arriba", "mh", { S: 4, M: 5, L: 3, XL: 2 }],
+  ["arena", "Remera lisa arena", 890, "arriba", "mh", { S: 3, M: 4, L: 4, XL: 2 }],
+  ["marino", "Remera lisa azul", 890, "arriba", "h", { S: 2, M: 5, L: 4, XL: 3 }],
+  ["verde", "Remera lisa verde", 890, "arriba", "h", { S: 2, M: 3, L: 3, XL: 1 }],
+  ["corta", "Remera corta blanca", 950, "arriba", "m", { S: 4, M: 4, L: 2, XL: 1 }],
+  ["cortarosa", "Remera corta rosa", 950, "arriba", "m", { S: 3, M: 4, L: 2, XL: 1 }],
   ["campera", "Campera bomber", 2890, "arriba", "mh", { S: 2, M: 4, L: 3, XL: 1 }],
   ["camisa", "Camisa de lunares", 1690, "arriba", "m", { S: 3, M: 1, L: 2, XL: 0 }],
   ["poncho", "Poncho tejido", 2190, "arriba", "m", { S: 2, M: 3, L: 2, XL: 2 }],
-  ["blanca", "Remera lisa", 890, "arriba", "mh", { S: 5, M: 6, L: 4, XL: 3 }],
   ["denim", "Campera de jean", 3290, "arriba", "h", { S: 0, M: 2, L: 3, XL: 1 }],
-  ["remera", "Remera estampada", 990, "arriba", "h", { S: 2, M: 4, L: 1, XL: 2 }],
-  ["jean", "Jean recto", 1990, "abajo", "mh", { S: 3, M: 3, L: 2, XL: 2 }],
+  ["jeanceleste", "Jean recto celeste", 1990, "abajo", "mh", { S: 3, M: 4, L: 2, XL: 2 }],
+  ["jeanazul", "Jean recto azul", 1990, "abajo", "mh", { S: 2, M: 4, L: 3, XL: 1 }],
+  ["bermuda", "Bermuda arena", 1390, "abajo", "mh", { S: 3, M: 4, L: 3, XL: 2 }],
+  ["bermudaazul", "Bermuda azul", 1390, "abajo", "mh", { S: 2, M: 5, L: 3, XL: 2 }],
+  ["bermudaverde", "Bermuda verde", 1390, "abajo", "h", { S: 2, M: 3, L: 2, XL: 1 }],
   ["short", "Short de jean", 1390, "abajo", "m", { S: 2, M: 2, L: 0, XL: 1 }],
+  ["blancos", "Champion blanco", 2990, "calzado", "mh", { 37: 2, 39: 3, 41: 3, 43: 1 }],
   ["zapa", "Championes de lona", 2590, "calzado", "mh", { 37: 2, 39: 3, 41: 2, 43: 1 }],
-  ["running", "Championes deportivos", 3490, "calzado", "mh", { 37: 1, 39: 2, 41: 2, 43: 0 }],
   ["botas", "Botas de cuero", 4690, "calzado", "mh", { 37: 1, 39: 1, 41: 3, 43: 2 }],
   ["cartera", "Cartera de mimbre", 2490, "extra", "m", { Único: 3 }],
   ["roja", "Cartera de mano", 2790, "extra", "m", { Único: 1 }],
@@ -40,11 +49,13 @@ const COMBO = Object.keys(ZONAS).filter((z) => z !== "entera"), COMBINA = COMBO.
 /** Para una tienda del panel: el primero de cada grupo, el segundo de cada grupo, y así. */
 const armados = (g) => Array.from({ length: 4 }, (_, i) => COMBO.map((z) => PRODUCTOS.filter((p) => p.zona === z && p.genero.includes(g))).filter((l) => l.length).map((l) => l[i % l.length].id));
 const CONJUNTOS = D ? { m: armados("m"), h: armados("h") } : {
-  m: [["campera", "jean", "zapa", "cartera"], ["poncho", "jean", "botas", "roja"], ["camisa", "short", "running", "rosa"]],
-  h: [["denim", "jean", "botas", "mochila"], ["campera", "jean", "zapa", "gorra"], ["remera", "jean", "running", "mochila"]],
+  m: [["corta", "jeanceleste", "blancos", "rosa"], ["arena", "jeanazul", "blancos", "lentes"], ["cortarosa", "bermuda", "zapa", "vino"], ["lisa", "short", "blancos", "gorra"]],
+  h: [["marino", "bermuda", "blancos", "lentes"], ["lisa", "jeanazul", "zapa", "gorra"], ["negra", "jeanceleste", "blancos", "mochila"], ["arena", "bermudaverde", "blancos", "gorra"]],
 };
+// En Casa Lima se combinan solo básicos de un mismo estilo: cualquier remera queda bien con cualquier pantalón. El resto se ve en la tienda.
+const BASICOS = D ? null : new Set([...Object.values(CONJUNTOS).flat(2), "negra", "verde", "bermudaazul"]);
 // El fondo toma un tono de la prenda que se está mirando.
-const TONOS = { campera: "#ecd0bf", camisa: "#c6d5e2", poncho: "#dbd8c6", blanca: "#dcd6e6", denim: "#dfcda6", remera: "#d0d4cf", jean: "#c8d1dc", short: "#d3e0ea", zapa: "#e8caca", running: "#f3d3bd", botas: "#dccabb", cartera: "#f3d2b3", roja: "#f2c6bd", rosa: "#f1d2d9", mochila: "#c5cddf", gorra: "#d6dedc", sandalia: "#ecd0bf", lentes: "#c6d5e2", vino: "#f1d2d9" };
+const TONOS = { campera: "#ecd0bf", camisa: "#c6d5e2", poncho: "#dbd8c6", lisa: "#dcd6e6", negra: "#d8d3cc", arena: "#e6d9c4", marino: "#c9d3e4", verde: "#d3dbc9", corta: "#e9d6d3", cortarosa: "#f1d9d6", denim: "#dfcda6", jeanceleste: "#cfdcea", jeanazul: "#c8d1e2", bermuda: "#e8dccb", bermudaazul: "#cbd4e4", bermudaverde: "#d6dcc6", blancos: "#dde2e6", short: "#d3e0ea", zapa: "#e8caca", botas: "#dccabb", cartera: "#f3d2b3", roja: "#f2c6bd", rosa: "#f1d2d9", mochila: "#c5cddf", gorra: "#d6dedc", sandalia: "#ecd0bf", lentes: "#c6d5e2", vino: "#f1d2d9" };
 /* Talles por grupo: un pantalón 42 no usa el mismo talle que una remera M. */
 PRODUCTOS.forEach((p) => { const t = Object.keys(p.stock); p.grupo = t[0] === "Único" ? "" : p.zona === "calzado" ? "pie" : p.zona === "abajo" && t.every((x) => /^\d/.test(x)) ? "pant" : "ropa"; });
 const LETRAS = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"];
@@ -74,7 +85,7 @@ const guardar = () => { try { localStorage.setItem(MEMORIA, JSON.stringify({ rop
 
 const talleDe = (p) => (p.grupo ? E[p.grupo] : "Único");
 const quedan = (p, t = talleDe(p)) => (p.stock[t] || 0) - (E.bolsa.find((x) => x.id === p.id && x.talle === t)?.cant || 0);
-const opciones = (zona) => PRODUCTOS.filter((p) => p.zona === zona && p.genero.includes(E.genero) && p.stock[talleDe(p)] > 0);
+const opciones = (zona) => PRODUCTOS.filter((p) => p.zona === zona && p.genero.includes(E.genero) && p.stock[talleDe(p)] > 0 && (!BASICOS || BASICOS.has(p.id)));
 const notaStock = (n) => (n <= 0 ? "No queda en tu talle" : n === 1 ? "Queda 1" : "");
 
 function avisar(t, callado) {
@@ -181,9 +192,11 @@ if (!quieto) {
 }
 
 /* Vistas */
+/* Puntaje de ejemplo: sale del producto, así cada uno muestra siempre el mismo. */
+const estrellas = (id) => { const n = (45 + [...String(id)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 997, 7) % 6) / 10; return `<span class="estrellas" style="--v:${n * 20}%" role="img" aria-label="Puntaje de ejemplo: ${n.toLocaleString("es-UY")} de 5"></span>`; };
 const prenda = (p) => {
   const n = quedan(p);
-  return `<li><button type="button" class="prenda ${n > 0 ? "" : "sin"}" data-producto="${p.id}"><span class="marco">${foto(p, D ? 'loading="lazy"' : "")}</span><b>${p.nombre}</b><span class="vale">${plata(p.precio)}</span>${notaStock(n) ? `<span class="no">${notaStock(n)}</span>` : ""}</button></li>`;
+  return `<li><button type="button" class="prenda ${n > 0 ? "" : "sin"}" data-producto="${p.id}"><span class="marco">${foto(p, D ? 'loading="lazy"' : "")}</span><b>${p.nombre}</b><span class="vale">${plata(p.precio)}</span>${estrellas(p.id)}${notaStock(n) ? `<span class="no">${notaStock(n)}</span>` : ""}</button></li>`;
 };
 const generos = () => !SEPARA ? "" : `<div class="genero" role="group" aria-label="Para quién"><button type="button" data-genero="m" aria-pressed="${E.genero === "m"}">Mujer</button><button type="button" data-genero="h" aria-pressed="${E.genero === "h"}">Hombre</button></div>`;
 
@@ -240,12 +253,12 @@ function desfile() {
 }
 /* Cierre para el dueño de la tienda que está mirando su demo. */
 const quiero = () => `<a class="boton" href="https://wa.me/${D.wa}?text=${encodeURIComponent(`Hola, vi la demo de la tienda para ${D.nombre} y la quiero.`)}" target="_blank" rel="noopener">Quiero esta tienda</a>`;
-const cierre = () => `<section class="cierre"><p>Demostración para ${TIENDA}</p><h2>Así se vería tu tienda.</h2><p>Los precios, los talles y el stock son de ejemplo. Probá comprar: no se cobra nada y tus datos no salen de este teléfono.</p><div class="pila">${quiero()}<a class="boton claro" href="${location.pathname.replace(/\/$/, "")}/panel">Ver el panel del negocio</a></div><p class="pie">Demostración de DeployUY</p></section>`;
+const cierre = () => `<section class="cierre"><p>Demostración para ${TIENDA}</p><h2>Así se vería tu tienda.</h2><p>Los precios, los talles, el stock y las estrellas son de ejemplo. Probá comprar: no se cobra nada y tus datos no salen de este teléfono.</p><div class="pila">${quiero()}<a class="boton claro" href="${location.pathname.replace(/\/$/, "")}/panel">Ver el panel del negocio</a></div><p class="pie">Demostración de DeployUY</p></section>`;
 
 const VISTAS = {
   inicio: () => `${portada()}<div class="ancho inicio">
-    <section class="seccion"><h2>Destacados</h2><ul class="grilla">${(D ? PRODUCTOS.slice(0, 4) : ["camisa", "botas", "cartera", "remera"].map(de)).map(prenda).join("")}</ul></section>
-    ${COMBINA ? `<section class="arma"><div class="fijo"><h2>¿No sabés con qué combinarlo?</h2><div class="junta${DOS}" aria-hidden="true">${CONJUNTOS[E.genero][0].map((i) => foto(de(i), `data-p="${de(i).zona}" data-i="${i}"`)).join("")}</div><button type="button" class="pausa" aria-label="Pausar" hidden>${PAUSA}</button><p>Probá prendas juntas y llevate solo las que te gusten.</p><button type="button" class="boton" data-ir="conjunto">Combinar prendas</button></div></section>` : ""}${D ? cierre() : `<p class="pie">Tienda de demostración de DeployUY. Productos y precios inventados.</p>`}</div>`,
+    <section class="seccion"><h2>Destacados</h2><ul class="grilla">${(D ? PRODUCTOS.slice(0, 4) : ["lisa", "jeanceleste", "bermudaazul", "cartera"].map(de)).map(prenda).join("")}</ul></section>
+    ${COMBINA ? `<section class="arma"><div class="fijo"><h2>¿No sabés con qué combinarlo?</h2><div class="junta${DOS}" aria-hidden="true">${CONJUNTOS[E.genero][0].map((i) => foto(de(i), `data-p="${de(i).zona}" data-i="${i}"`)).join("")}</div><button type="button" class="pausa" aria-label="Pausar" hidden>${PAUSA}</button><p>Probá prendas juntas y llevate solo las que te gusten.</p><button type="button" class="boton" data-ir="conjunto">Combinar prendas</button></div></section>` : ""}${D ? cierre() : `<p class="pie">Tienda de demostración de DeployUY. Productos, precios y estrellas inventados.</p>`}</div>`,
 
   tienda: () => `<div class="ancho">${generos()}
     <div class="saltos" ${conProductos().length > 1 ? "" : "hidden"}>${conProductos().map(([z, t]) => `<button type="button" class="pastilla" data-salto="${z}">${t}</button>`).join("")}</div>
@@ -256,7 +269,7 @@ const VISTAS = {
     const grupo = p.grupo, junta = COMBINA && COMBO.includes(p.zona);
     const g = p.genero.includes(E.genero) ? E.genero : p.genero[0];
     const con = !junta ? PRODUCTOS.filter((x) => x.id !== p.id && x.genero.includes(g)).slice(0, 3) : (CONJUNTOS[g].find((c) => c.includes(p.id)) || CONJUNTOS[g][0]).map(de).filter((x) => x.zona !== p.zona);
-    return `<div class="ancho"><div class="ficha"><button type="button" class="foto" data-zoom aria-label="Ampliar la foto" aria-pressed="false">${foto(p, 'id="grande"')}</button><div><h1>${p.nombre}</h1><p class="precio">${plata(p.precio)}</p>${p.ejemplo ? '<p class="nota">Precio de ejemplo</p>' : ""}
+    return `<div class="ancho"><div class="ficha"><button type="button" class="foto" data-zoom aria-label="Ampliar la foto" aria-pressed="false">${foto(p, 'id="grande"')}</button><div><h1>${p.nombre}</h1><p class="precio">${plata(p.precio)}</p>${estrellas(p.id)}<p class="nota">${p.ejemplo ? "Precio y puntaje" : "Puntaje"} de ejemplo</p>
       ${!grupo ? "" : `<div class="opciones" style="margin-top:1rem" role="group" aria-label="Talle">${(D ? Object.keys(p.stock) : TALLES[grupo]).map((x) => `<button type="button" data-talle="${x}" data-de="${grupo}" aria-pressed="${x === t}" ${p.stock[x] ? "" : "disabled"}>${x}</button>`).join("")}</div>`}
       <p class="nota">${n > 0 ? notaStock(n) : p.stock[t] === undefined ? "Elegí un talle" : "No queda más en este talle"}</p>
       <div class="pila"><button type="button" class="boton" data-sumar="${p.id}" ${n > 0 ? "" : "disabled"}>Agregar a la bolsa</button>${junta ? `<button type="button" class="boton claro" data-probar="${p.id}">Ver con qué combina</button>` : ""}</div></div></div>

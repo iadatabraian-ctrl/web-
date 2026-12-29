@@ -337,6 +337,8 @@ const DIA = 86400000;
 const dia = (ms) => new Date(ms).toLocaleDateString("es-UY", { day: "numeric", month: "short" }).replace(".", "");
 const linkDe = (d) => `${SITIO}/${d.slug}`;
 const portadaDe = (d) => (d.mini ? `https://deployuy.com/demo-app/mini-${d.mini}.webp` : src(d.portada));
+/** Las genéricas se mandan seguido y no vencen: su fecha está a años de hoy. */
+const sinFecha = (d) => d.vence > Date.now() + 366 * DIA;
 const faltan = (d) => Math.ceil((d.vence - Date.now()) / DIA);
 /** "hoy 21:36", "ayer 9:05" o "28 dic 21:36". */
 const cuando = (ms) => { const f = new Date(ms), h = f.toLocaleTimeString("es-UY", { hour: "numeric", minute: "2-digit", hour12: false }), d = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / DIA); return `${d === 0 ? "hoy" : d === 1 ? "ayer" : dia(ms)} ${h}`; };
@@ -451,7 +453,7 @@ function detalle(d) {
   const fila = (ic, titulo, sub, accion, clase = "") => el("button", { type: "button", className: `fila-accion ${clase}`, on: { click: accion } }, icono(ic), el("span", {}, el("b", { textContent: titulo }), sub && el("small", { textContent: sub })), icono("sigue"));
   const h = hoja("detalle", el("div", { className: "tapa", style: colores(d.paleta) }, el("img", { src: portadaDe(d), alt: "", style: d.mini ? "" : `object-position:${d.foco[0]}% ${d.foco[1]}%` }), el("h2", { textContent: d.nombre })),
     el("p", { className: "link", textContent: link.replace("https://", "") }),
-    !d.fija && el("dl", {}, el("div", {}, el("dt", { textContent: "Aperturas" }), veces), el("div", {}, el("dt", { textContent: "Última" }), ultima), el("div", { className: f <= 3 ? "ojo" : "" }, el("dt", { textContent: f > 0 ? "Vence" : "Venció" }), el("dd", { textContent: dia(d.vence) }))),
+    !d.fija && el("dl", {}, el("div", {}, el("dt", { textContent: "Aperturas" }), veces), el("div", {}, el("dt", { textContent: "Última" }), ultima), el("div", { className: f <= 3 ? "ojo" : "" }, el("dt", { textContent: f > 0 ? "Vence" : "Venció" }), el("dd", { textContent: sinFecha(d) ? "Nunca" : dia(d.vence) }))),
     (!d.fija || d.visitas?.filas?.length > 0) && entradas(d, cifras),
     tecla("copiar", "Copiar link", () => copiar(link), "b1 grande"),
     el("div", { className: "par" }, el("a", { className: "b2", href: d.fija ? link : `${link}#yo`, target: "_blank" }, icono("ver"), "Ver"), navigator.share ? tecla("compartir", "Compartir", () => navigator.share({ url: link }).catch(() => {}), "b2") : d.panel && el("a", { className: "b2", href: `${link}/panel`, target: "_blank" }, icono("panel"), "Ver panel")),
@@ -461,7 +463,7 @@ function detalle(d) {
         if (b && b.id !== d.id && !(await confirmar("¿Editar esta?", "Tenés otra demo sin terminar. Si seguís, se pierde.", "Editar"))) return;
         F = { ...vacia(), ...d, rubro: RUBROS[d.rubro] ? d.rubro : "mujer", propio: true, datos: d.datos.join(", "), productos: d.productos.map((p) => ({ foto: p.foto, sinFondo: p.sinFondo, nombre: p.nombre, precio: p.precio, ejemplo: p.ejemplo, talles: p.talles.join(", "), zona: p.zona, genero: p.genero, tono: p.tono, original: p.original, rota: p.rota, vista: p.vista, cortado: p.cortado, escena: p.escena, escenaDe: p.escenaDe, fondo: p.fondo })) }; guardar(); h.close(); ir(1);
       }),
-      fila("renovar", "Renovar", "El mismo link sigue abierto 15 días más", async () => { try { await api(`demo/${d.slug}/renovar`, { method: "POST" }); h.close(); avisar("Renovada por 15 días"); lista(); } catch (e) { avisar(e.message, true); } }),
+      !sinFecha(d) && fila("renovar", "Renovar", "El mismo link sigue abierto 15 días más", async () => { try { await api(`demo/${d.slug}/renovar`, { method: "POST" }); h.close(); avisar("Renovada por 15 días"); lista(); } catch (e) { avisar(e.message, true); } }),
       fila("borrar", "Borrar", "Se borran el link y las fotos", async () => { if (!(await confirmar(`¿Borrar ${d.nombre}?`, "El link deja de funcionar y se borran las fotos. No se puede deshacer.", "Borrar"))) return; try { await api(`demo/${d.slug}`, { method: "DELETE" }); if (borrador()?.id === d.id) tirar(); h.close(); avisar("Demo borrada"); memoria = memoria.filter((x) => x.slug !== d.slug); lista(); } catch (e) { avisar(e.message, true); } }, "rojo")])));
 }
 

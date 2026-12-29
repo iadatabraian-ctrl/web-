@@ -100,3 +100,5 @@ dialog{border:0;padding:1.5rem 1.2rem calc(1.2rem + env(safe-area-inset-bottom))
 
 /* Fundido al pasar de la tienda al panel y al volver */
 @media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+/* Puntaje de ejemplo */
+.estrellas{display:block;width:max-content;margin-top:.3rem;font:.95rem/1 system-ui,sans-serif;letter-spacing:.08em}.estrellas::before{content:"★★★★★";color:transparent;background:linear-gradient(90deg,#e08a00 var(--v),rgb(0 0 0/.2) 0);-webkit-background-clip:text;background-clip:text}

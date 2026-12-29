@@ -30,7 +30,7 @@ img{display:block;max-width:100%}button{font:inherit;color:inherit;background:no
 .pista{position:absolute;inset:0;z-index:2;display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none}.pista::-webkit-scrollbar{display:none}.pista button{flex:none;width:100%;scroll-snap-align:start;scroll-snap-stop:always}.pista :focus-visible{outline-offset:-6px;outline-color:var(--f)}
 .capa{position:absolute;inset:0}.capa.propio{background:radial-gradient(ellipse 95% 62% at 50% 50%,var(--a),var(--b));color:#fff}
 .vuelo{position:absolute;z-index:1;left:50%;top:54%;width:min(70cqw,42svh);aspect-ratio:4/5;margin:calc(min(70cqw,42svh)*-.625) 0 0 calc(min(70cqw,42svh)*-.5);will-change:transform}.vuelo img{width:100%;height:100%;object-fit:cover;object-position:50% 25%;border-radius:1.4rem;box-shadow:0 40px 60px -30px rgb(0 0 0/.65)}
-.vuelo.suelta{width:min(98cqw,52svh);aspect-ratio:1;margin:calc(min(98cqw,52svh)*-.5) 0 0 calc(min(98cqw,52svh)*-.5)}.vuelo.suelta img{object-fit:contain;border-radius:0;box-shadow:none;filter:drop-shadow(0 34px 26px rgb(0 0 0/.42))}
+.vuelo.suelta{top:60%;width:min(82cqw,37svh);aspect-ratio:1;margin:calc(min(82cqw,37svh)*-.5) 0 0 calc(min(82cqw,37svh)*-.5)}.vuelo.suelta img{object-fit:contain;border-radius:0;box-shadow:none;filter:drop-shadow(0 34px 26px rgb(0 0 0/.42))}
 .mando{position:absolute;z-index:2;inset:auto 1.1rem .5rem;display:flex;align-items:center;justify-content:space-between;min-height:2.75rem;pointer-events:none}.puntos{display:flex;gap:.45rem;padding:.5rem .7rem;border-radius:99px;background:var(--f)}.puntos i{width:.5rem;height:.5rem;border-radius:9px;background:color-mix(in srgb,var(--t) 28%,transparent);transition:width .3s,background .3s}.puntos .va{width:1.4rem;background:var(--p)}.pausa{pointer-events:auto;display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;background:var(--f);color:var(--t)}
 /* Menú fijo del teléfono */
 .menu{position:fixed;z-index:30;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom);background:var(--f);box-shadow:0 -10px 24px -18px rgb(0 0 0/.45)}.menu>*{position:relative;display:grid;justify-items:center;align-content:center;gap:.15rem;height:4.1rem;font-size:.8rem;text-decoration:none;opacity:.78}.menu .ic{width:1.45rem;height:1.45rem}.menu [aria-current]{opacity:1;color:var(--p);font-weight:600}.menu b{position:absolute;top:.4rem;left:calc(50% + .45rem);min-width:1.2rem;height:1.2rem;padding:0 .3rem;border-radius:9px;background:var(--p);color:var(--sp);font-size:.7rem;line-height:1.2rem;text-align:center}
@@ -94,7 +94,7 @@ fieldset{border:0;padding:0;min-width:0}legend{padding:0;margin-bottom:.5rem;fon
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 h1,h2,b{overflow-wrap:anywhere}.p-datos,.ficha>div,.linea-c>div{min-width:0}
 @media(max-width:340px){.hero-pie{flex-wrap:wrap}.p-datos h2{font-size:1.45rem}}
-@media(max-height:660px) and (max-width:759px){.lema .hero-velo{background:linear-gradient(to top,var(--p) 46%,color-mix(in srgb,var(--p) 72%,transparent) 62%,transparent 84%)}.lema h1{font-size:calc(var(--n)*.8)}.lema .etiqueta{display:none}.gigante{font-size:min(var(--n),20svh/var(--l))}.vuelo.suelta{width:42svh;margin:-21svh 0 0 -21svh}}
+@media(max-height:660px) and (max-width:759px){.lema .hero-velo{background:linear-gradient(to top,var(--p) 46%,color-mix(in srgb,var(--p) 72%,transparent) 62%,transparent 84%)}.lema h1{font-size:calc(var(--n)*.8)}.lema .etiqueta{display:none}.gigante{font-size:min(var(--n),20svh/var(--l))}.vuelo.suelta{width:34svh;margin:-17svh 0 0 -17svh}}
 
 @media(max-width:759px){.vuelo{translate:0 -2.6svh}}
 .cuentas-p{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem}.cuentas-p button{display:grid;justify-items:center;align-content:start;gap:.1rem;min-height:4.2rem;padding:.5rem .2rem;border-radius:1rem;background:#fff;font-size:.75rem;line-height:1.15}.cuentas-p b{font-size:1.35rem}.cuentas-p [aria-pressed=true]{background:var(--t);color:var(--f)}
@@ -111,3 +111,5 @@ h1,h2,b{overflow-wrap:anywhere}.p-datos,.ficha>div,.linea-c>div{min-width:0}
 
 /* Fundido al pasar de la tienda al panel y al volver */
 @media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+/* Puntaje de ejemplo */
+.estrellas{display:block;width:max-content;margin-top:.3rem;font:.95rem/1 system-ui,sans-serif;letter-spacing:.08em}.estrellas::before{content:"★★★★★";color:transparent;background:linear-gradient(90deg,#e08a00 var(--v),rgb(0 0 0/.2) 0);-webkit-background-clip:text;background-clip:text}

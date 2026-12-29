@@ -58,7 +58,7 @@ function verProducto(id) {
   $(".p-foto").classList.toggle("suelto", !!actual.sinFondo);
   $("#p-lugar").textContent = `${D.productos.findIndex((p) => p.id === id) + 1} de ${D.productos.length}`;
   $("#p-otros").replaceChildren(...otros([id], 3));
-  $("#p-nombre").textContent = actual.nombre; $("#p-precio").replaceChildren(...cifra(actual.precio)); $("#p-ejemplo").hidden = !actual.ejemplo; $("#p-error").textContent = "";
+  $("#p-nombre").textContent = actual.nombre; $("#p-precio").replaceChildren(...cifra(actual.precio)); $("#p-estrellas").style.setProperty("--v", document.querySelector(`.grilla [data-ver="${actual.id}"] .estrellas`)?.style.getPropertyValue("--v") || "100%"); $("#p-ejemplo").textContent = `${actual.ejemplo ? "Precio y puntaje" : "Puntaje"} de ejemplo`; $("#p-error").textContent = "";
   $("#p-talles").hidden = !actual.talles.length;
   $("#p-talles .talles").replaceChildren(...actual.talles.map((x) => el("label", {}, el("input", { type: "radio", name: "talle", value: x, disabled: !quedan(actual, x) }), el("span", { textContent: x }))));
   const hay = actual.stock > 0;

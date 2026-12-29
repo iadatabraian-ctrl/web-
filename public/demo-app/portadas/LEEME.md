@@ -20,4 +20,5 @@ Los archivos `corte-*` son productos recortados para las tiendas de ejemplo (dem
 - joyas y relojes: 20118030, 29502932, 33222147, 7566940, 29502314, 12194360, 15727970, 5370641, 20197657, 40397446, 19869444, 7419521
 - calzado y carteras: 23223838, 26712437, 8502477, 6046235, 22432986, 26772100, 28086459, 27274307, 22434773, 27256457, 10820406, 26965814, 39457483, 26851197, 15059775, 38417952
 - zapatillas de la demo de Nike: 12891493, 5413294, 6540998, 10195371, 15632274
-- Casa Lima (probador/img): lentes 25389283, vino 40474280, sandalia 26965818
+- Casa Lima (probador/img): lentes 25389283, vino 40474280, sandalia 26965818, remeras lisas 12039633, remeras cortas 8148576, bermudas 30710041, jeans 7764611, blancos 6705219 (los colores se cambiaron a partir de la misma foto)
+- argollas: 12145309, 7882737, 12144978, 32797485

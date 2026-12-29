@@ -277,7 +277,7 @@ async function api(req, env, url) {
     const d = await leer(env, demoKey(m[1]));
     if (!d) return datos({ error: "Esa demo ya no existe." }, 404);
     if (m[2] && req.method === "POST") {
-      d.vence = nuevoVencimiento();
+      d.vence = Math.max(d.vence, nuevoVencimiento()); // una genérica no vence: renovar no la acorta
       await env.R2.put(demoKey(d.slug), JSON.stringify(d), { httpMetadata: { contentType: "application/json" } });
       return datos({ vence: d.vence });
     }
