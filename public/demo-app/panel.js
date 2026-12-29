@@ -1106,7 +1106,7 @@ function verEmbudo() {
     leer();
     return caja;
   };
-  const pintar = () => cuerpo.replaceChildren(el("h2", { textContent: "Embudo de ventas" }), ...[["bot", "Respuestas automáticas"], ["pasos", "Paso a paso"], ["seguimientos", "Si no contesta"], ["objeciones", "Si pone un pero"]].filter(([g]) => embudo[g]).flatMap(([g, t]) => [el("h3", { textContent: t }), ...(embudo[g] ?? []).map((_, i) => tarjeta(g, i))]));
+  const pintar = () => cuerpo.replaceChildren(el("h2", { textContent: "Embudo de ventas" }), ...[["bot", "Respuestas automáticas"], ["datos", "Datos que puede usar el bot"], ["pasos", "Paso a paso"], ["seguimientos", "Si no contesta"], ["objeciones", "Si pone un pero"]].filter(([g]) => embudo[g]).flatMap(([g, t]) => [el("h3", { textContent: t }), ...(embudo[g] ?? []).map((_, i) => tarjeta(g, i))]));
   api("embudo").then((e) => { embudo = e; pintar(); }).catch((e) => avisar(e.message, true));
 }
 function mensajes(p) {

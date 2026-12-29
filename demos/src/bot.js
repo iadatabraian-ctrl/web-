@@ -1,7 +1,8 @@
 /* Respuestas de Instagram por la vía oficial (API de Instagram con Unified Login).
-   El bot solo manda mensajes aprobados del embudo, cada uno una vez por chat y hasta TOPE_CHAT. Lo que no entiende queda en el panel, y si escribís vos se calla.
+   El bot manda mensajes aprobados del embudo, cada uno una vez por chat y hasta TOPE_CHAT. Puede sumar una frase propia o contestar una pregunta suelta, siempre con los controles de libre.js. Lo que no entiende queda en el panel, y si escribís vos se calla.
    Secretos en Cloudflare: IG_TOKEN, IG_APP_SECRET, IG_VERIFY. IG_APP_SECRET es la clave secreta de la app de Meta (Configuración > Básica). Estado en R2 privado: crm/bot.json. */
 import { preguntar, RESPUESTAS } from "./cierre.js";
+import { contestarSuelta, esDelicado, frasePropia, pideFrase, unir } from "./libre.js";
 import { cambiar } from "./prospectos.js";
 
 const API = "https://graph.facebook.com/v27.0", CUENTA = "deploy.uy", SITIO = "https://deployuy.com/demo";
@@ -37,7 +38,8 @@ export function elegir(p, intencion) {
   const dichas = p.dichas ?? [], paso = dichas.at(-1), vioAlgo = !!(p.demoEnviada || p.bot === "ejemplo");
   let m = intencion;
   // El orden es ejemplo, precio y muestra: la muestra a medida se ofrece solo a quien ya sabe cuánto sale.
-  if (m === "ver") m = p.demoEnviada ? "" : !vioAlgo ? "ejemplo" : p.precio ? "muestra" : "precio";
+  // Si lo pide justo después del precio, habla de la muestra que ese mensaje le ofreció, no del ejemplo.
+  if (m === "ver") m = p.demoEnviada ? "" : paso === "precio" ? "muestra" : !vioAlgo ? "ejemplo" : p.precio ? "muestra" : "precio";
   // El ejemplo termina preguntando cómo toma los pedidos. Lo que conteste lleva al precio.
   if (m === "pedidos") m = paso === "ejemplo" ? "precio" : "";
   if (m === "si") m = !vioAlgo && !paso && !p.precio ? "ejemplo" : paso === "ejemplo" ? (p.precio ? "muestra" : "precio") : paso === "incluye" ? "precio" : paso === "precio" ? (p.demoEnviada ? "arrancar" : "muestra") : paso === "plazo" ? "arrancar" : "";
@@ -49,6 +51,16 @@ export function elegir(p, intencion) {
   if (m === "precio" && p.precio) m = "";
   if (m === "ejemplo" && !EJEMPLOS[p.rubro]) m = "";
   return Object.hasOwn(RESPUESTAS, m) && !dichas.includes(m) && (dichas.length < TOPE_CHAT || m === "arrancar") ? m : undefined;
+}
+/** Preguntas sueltas que contesta por chat antes de pasártela a vos. */
+export const TOPE_SUELTAS = 2;
+const puedeSuelta = (p) => puede(p) && !p.pide && !["muestra", "instagram"].includes(p.dichas?.at(-1)) && (p.sueltas ?? 0) < TOPE_SUELTAS;
+/** Después de una respuesta suelta, la pregunta que retoma el paso. Un "sí" a cada una lleva a donde dice. */
+export function retomar(p) {
+  const paso = p.dichas?.at(-1);
+  if (!paso) return p.precio || p.demoEnviada || p.bot || !EJEMPLOS[p.rubro] ? "" : "¿Te paso un ejemplo de tienda de tu rubro?";
+  if (paso === "ejemplo" || paso === "incluye") return p.precio ? "" : "¿Querés que te pase el precio?";
+  return paso === "precio" ? (p.demoEnviada ? "¿Arrancamos?" : "¿Te preparo la muestra con tu marca?") : "";
 }
 const CHARLA = 14;
 const sumar = (p, de, texto, cuando) => [...(p.charla ?? []), { de, t: String(texto || "(foto, audio o reacción)").slice(0, 600), c: cuando }].sort((a, b) => a.c - b.c).slice(-CHARLA);
@@ -206,10 +218,23 @@ export async function atender(env, ahora = Date.now()) {
     let intencion = ahora - espera.c > ATRASO ? "" : clasificar(espera.t);
     if (intencion === "saludo") intencion = "";
     if (intencion === "otro" && (await cupoIA(env))) intencion = await preguntar(env, espera.t, f.charla?.findLast((x) => x.de !== "tienda")?.t ?? "").catch((e) => { console.error("ia", e.message); return ""; });
+    // Parte libre: una frase propia antes del mensaje aprobado, o una respuesta corta con los datos aprobados.
+    const antes = f.charla?.findLast((x) => x.de !== "tienda")?.t ?? "", datos = embudo?.datos ?? [];
+    const armado = (p, m) => { const [g, i] = RESPUESTAS[m] ?? []; return m && embudo?.[g]?.[i] ? armarTexto(p, p.precio ? embudo[g][i].m.replace(YA_TIENE, "") : embudo[g][i].m) : ""; };
+    const previsto = elegir(f, intencion);
+    let frase = "", suelta = "";
+    if (datos.length && ahora - espera.c <= ATRASO) try {
+      if (previsto) { if (pideFrase(espera.t, intencion) && (await cupoIA(env))) frase = await frasePropia(env, espera.t, antes, armado(f, previsto)); }
+      else if (["otro", "incluye", "plazo", "precio"].includes(intencion) && puedeSuelta(f) && !esDelicado(espera.t) && (await cupoIA(env))) suelta = await contestarSuelta(env, espera.t, antes, datos);
+    } catch (e) { console.error("ia", e.message); }
     // Se anota antes de mandar: si dos pasadas se cruzan, o escribís vos en el medio, no sale dos veces.
     const r = await cambiarArchivo(env, FICHAS, (todos) => {
       const p = todos[f.cuenta]; if (p?.espera?.c !== espera.c) return null;
-      const manda = elegir(p, intencion), [g, i] = RESPUESTAS[manda] ?? [], texto = manda && embudo?.[g]?.[i] ? armarTexto(p, p.precio ? embudo[g][i].m.replace(YA_TIENE, "") : embudo[g][i].m) : "";
+      const manda = elegir(p, intencion), base = armado(p, manda), texto = frase && manda === previsto && !incompleto(base) && !incompleto(unir(frase, base)) ? unir(frase, base) : base;
+      if (!manda && suelta && puedeSuelta(p)) {
+        const { espera: _, ...q } = p, t = [suelta, retomar(p)].filter(Boolean).join("\n\n");
+        return { nuevo: { ...todos, [f.cuenta]: { ...cambiar(q, { contestado: true, estado: p.estado }, Date.now()), sueltas: (p.sueltas ?? 0) + 1, charla: sumar(q, "bot", t, Date.now()) } }, texto: t };
+      }
       if (!manda || incompleto(texto)) return { nuevo: { ...todos, [f.cuenta]: { ...p, espera: undefined } } };
       const q = contestar(p, manda, Date.now());
       return { nuevo: { ...todos, [f.cuenta]: { ...q, charla: sumar(q, "bot", texto, Date.now()) } }, texto };

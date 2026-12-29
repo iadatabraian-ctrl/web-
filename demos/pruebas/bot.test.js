@@ -156,7 +156,7 @@ test("bot: el precio cierra según lo que ya vio, y lo que cuentan de su tienda 
 });
 test("bot: contesta bien en cualquier orden", () => {
   const en = (...orden) => { let p = ficha({}); return orden.map((x) => { p = { ...p, charla: [{ de: "tienda", t: "x", c: 1 }] }; const m = elegir(p, x); if (m) p = contestar(p, m, 1); return m ?? ""; }); };
-  assert.deepEqual(en("precio", "ver", "si"), ["precio", "ejemplo", "muestra"]);
+  assert.deepEqual(en("precio", "ver", "si"), ["precio", "muestra", ""]);
   assert.deepEqual(en("plazo", "incluye", "precio", "caro", "ver", "ver", "arrancar"), ["plazo", "incluye", "precio", "caro", "ejemplo", "muestra", "arrancar"]);
   assert.deepEqual(en("arrancar", "precio", "incluye"), ["arrancar", "precio", "incluye"]);
   assert.equal(elegir(ficha({ demoEnviada: true, charla: [{ de: "vos", t: "x", c: 1 }] }), "ver"), undefined);

@@ -6,7 +6,7 @@ import { MODELO } from "./leer.js";
 export const RESPUESTAS = { ejemplo: ["bot", 0], despedida: ["bot", 1], muestra: ["bot", 2], arrancar: ["bot", 3], incluye: ["pasos", 2], precio: ["pasos", 4], plazo: ["pasos", 5], caro: ["objeciones", 0], pensar: ["objeciones", 1], instagram: ["objeciones", 2], web: ["objeciones", 3] };
 const OPCIONES = {
   si: "acepta lo que se le ofreció, sin preguntar nada más",
-  ver: "pide ver un ejemplo, una muestra o cómo quedaría",
+  ver: "pide o acepta ver un ejemplo, una demo, una muestra o cómo quedaría, aunque diga que recién después decide",
   no: "rechaza o dice que no le interesa",
   precio: "pregunta cuánto cuesta o cómo se paga",
   incluye: "pregunta qué trae, cómo funciona o pide más información",
@@ -18,7 +18,7 @@ const OPCIONES = {
   web: "dice que ya tiene página, tienda online, Shopify, Fenicio o Tiendanube",
   arrancar: "dice que quiere comprar, empezar o avanzar",
   despues: "le interesa pero no ahora: por fechas, por cierre, por viaje o por falta de tiempo",
-  otro: "cualquier otra cosa, dos preguntas distintas a la vez, un enojo, una broma, o pide hablar con una persona",
+  otro: "cualquier otra cosa, pregunta qué pasa si no le gusta o se arrepiente, dos preguntas distintas a la vez, un enojo, una broma, o pide hablar con una persona",
 };
 export const INTENCIONES = Object.keys(OPCIONES);
 
