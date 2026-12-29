@@ -8,34 +8,51 @@ const leerDemo = (k, v) => { try { return JSON.parse(localStorage.getItem(`demo-
 /* Precio y stock que se hayan tocado en el panel de ejemplo o gastado en compras anteriores. */
 const cambiado = (id) => leerDemo("cambios", {})[id] ?? {};
 const PRODUCTOS = D ? D.productos.map((p) => ({ ...p, nombre: limpio(p.nombre), stock: Object.fromEntries((p.talles.length ? p.talles.map(limpio) : ["Único"]).map((t) => [t, p.talles.length ? cambiado(p.id).porTalle?.[t] ?? 5 : cambiado(p.id).stock ?? 5])), precio: cambiado(p.id).precio ?? p.precio })) : [
-  ["lisa", "Remera lisa blanca", 890, "arriba", "mh", { S: 5, M: 6, L: 4, XL: 3 }],
-  ["negra", "Remera lisa negra", 890, "arriba", "mh", { S: 4, M: 5, L: 3, XL: 2 }],
-  ["arena", "Remera lisa arena", 890, "arriba", "mh", { S: 3, M: 4, L: 4, XL: 2 }],
-  ["marino", "Remera lisa azul", 890, "arriba", "h", { S: 2, M: 5, L: 4, XL: 3 }],
-  ["verde", "Remera lisa verde", 890, "arriba", "h", { S: 2, M: 3, L: 3, XL: 1 }],
   ["corta", "Remera corta blanca", 950, "arriba", "m", { S: 4, M: 4, L: 2, XL: 1 }],
   ["cortarosa", "Remera corta rosa", 950, "arriba", "m", { S: 3, M: 4, L: 2, XL: 1 }],
-  ["campera", "Campera bomber", 2890, "arriba", "mh", { S: 2, M: 4, L: 3, XL: 1 }],
+  ["cortanegra", "Remera corta negra", 950, "arriba", "m", { S: 3, M: 5, L: 3, XL: 2 }],
+  ["top", "Top de morley blanco", 890, "arriba", "m", { S: 3, M: 4, L: 2, XL: 1 }],
+  ["topnegro", "Top de morley negro", 890, "arriba", "m", { S: 2, M: 4, L: 3, XL: 1 }],
   ["camisa", "Camisa de lunares", 1690, "arriba", "m", { S: 3, M: 1, L: 2, XL: 0 }],
   ["poncho", "Poncho tejido", 2190, "arriba", "m", { S: 2, M: 3, L: 2, XL: 2 }],
-  ["denim", "Campera de jean", 3290, "arriba", "h", { S: 0, M: 2, L: 3, XL: 1 }],
-  ["jeanceleste", "Jean recto celeste", 1990, "abajo", "mh", { S: 3, M: 4, L: 2, XL: 2 }],
-  ["jeanazul", "Jean recto azul", 1990, "abajo", "mh", { S: 2, M: 4, L: 3, XL: 1 }],
-  ["bermuda", "Bermuda arena", 1390, "abajo", "mh", { S: 3, M: 4, L: 3, XL: 2 }],
-  ["bermudaazul", "Bermuda azul", 1390, "abajo", "mh", { S: 2, M: 5, L: 3, XL: 2 }],
-  ["bermudaverde", "Bermuda verde", 1390, "abajo", "h", { S: 2, M: 3, L: 2, XL: 1 }],
+  ["jeanancho", "Jean ancho tiro alto", 2190, "abajo", "m", { S: 3, M: 4, L: 3, XL: 1 }],
+  ["jeanchupin", "Jean chupín azul", 1990, "abajo", "m", { S: 3, M: 5, L: 2, XL: 2 }],
+  ["pollera", "Pollera blanca", 1490, "abajo", "m", { S: 2, M: 4, L: 3, XL: 1 }],
+  ["polleraarena", "Pollera arena", 1490, "abajo", "m", { S: 3, M: 3, L: 2, XL: 1 }],
   ["short", "Short de jean", 1390, "abajo", "m", { S: 2, M: 2, L: 0, XL: 1 }],
-  ["blancos", "Champion blanco", 2990, "calzado", "mh", { 37: 2, 39: 3, 41: 3, 43: 1 }],
-  ["zapa", "Championes de lona", 2590, "calzado", "mh", { 37: 2, 39: 3, 41: 2, 43: 1 }],
-  ["botas", "Botas de cuero", 4690, "calzado", "mh", { 37: 1, 39: 1, 41: 3, 43: 2 }],
+  ["floreado", "Pantalón floreado", 1890, "abajo", "m", { S: 2, M: 3, L: 2, XL: 1 }],
+  ["vestido", "Vestido de jean", 2690, "entera", "m", { S: 2, M: 3, L: 2, XL: 1 }],
+  ["enterito", "Enterito corto verde", 2290, "entera", "m", { S: 2, M: 2, L: 1, XL: 1 }],
+  ["blancos", "Champion blanco", 2990, "calzado", "m", { 36: 2, 37: 3, 38: 3, 39: 2 }],
+  ["zapa", "Championes de lona", 2590, "calzado", "m", { 36: 2, 37: 3, 38: 2, 39: 2 }],
+  ["sandalia", "Sandalia de cuero", 1990, "calzado", "m", { 35: 2, 36: 3, 37: 3, 38: 1, 39: 0 }],
   ["cartera", "Cartera de mimbre", 2490, "extra", "m", { Único: 3 }],
   ["roja", "Cartera de mano", 2790, "extra", "m", { Único: 1 }],
   ["rosa", "Cartera con cadena", 1890, "extra", "m", { Único: 4 }],
-  ["mochila", "Mochila urbana", 2290, "extra", "h", { Único: 3 }],
-  ["gorra", "Gorra lisa", 790, "extra", "mh", { Único: 5 }],
-  ["sandalia", "Sandalia de cuero", 1990, "calzado", "m", { 35: 2, 36: 3, 37: 3, 38: 1, 39: 0 }],
-  ["lentes", "Lentes con patilla de madera", 1290, "extra", "mh", { Único: 4 }],
   ["vino", "Lentes color vino", 1190, "extra", "m", { Único: 3 }],
+  ["lisa", "Remera lisa blanca", 890, "arriba", "h", { S: 5, M: 6, L: 4, XL: 3 }],
+  ["negra", "Remera lisa negra", 890, "arriba", "h", { S: 4, M: 5, L: 3, XL: 2 }],
+  ["arena", "Remera lisa arena", 890, "arriba", "h", { S: 3, M: 4, L: 4, XL: 2 }],
+  ["marino", "Remera lisa azul", 890, "arriba", "h", { S: 2, M: 5, L: 4, XL: 3 }],
+  ["verde", "Remera lisa verde", 890, "arriba", "h", { S: 2, M: 3, L: 3, XL: 1 }],
+  ["linoblanca", "Lino manga corta", 1690, "arriba", "h", { S: 2, M: 4, L: 3, XL: 2 }],
+  ["camisalino", "Lino manga larga", 1890, "arriba", "h", { S: 2, M: 3, L: 1, XL: 1 }],
+  ["buzogris", "Buzo liso gris", 1790, "arriba", "h", { S: 3, M: 4, L: 4, XL: 2 }],
+  ["buzobordo", "Buzo liso bordó", 1790, "arriba", "h", { S: 2, M: 3, L: 3, XL: 1 }],
+  ["campera", "Campera bomber", 2890, "arriba", "h", { S: 2, M: 4, L: 3, XL: 1 }],
+  ["denim", "Campera de jean", 3290, "arriba", "h", { S: 0, M: 2, L: 3, XL: 1 }],
+  ["jeanoscuro", "Jean recto azul", 1990, "abajo", "h", { S: 2, M: 4, L: 3, XL: 1 }],
+  ["jeanclaro", "Jean recto celeste", 1990, "abajo", "h", { S: 3, M: 4, L: 2, XL: 2 }],
+  ["jeangris", "Jean recto gris", 1990, "abajo", "h", { S: 2, M: 3, L: 3, XL: 2 }],
+  ["bermuda", "Bermuda arena", 1390, "abajo", "h", { S: 3, M: 4, L: 3, XL: 2 }],
+  ["bermudaazul", "Bermuda azul", 1390, "abajo", "h", { S: 2, M: 5, L: 3, XL: 2 }],
+  ["bermudaverde", "Bermuda verde", 1390, "abajo", "h", { S: 2, M: 3, L: 2, XL: 1 }],
+  ["urbanas", "Championes beige", 3490, "calzado", "h", { 39: 2, 40: 2, 41: 3, 42: 2, 43: 1 }],
+  ["mocasin", "Mocasín de cuero", 3990, "calzado", "h", { 39: 1, 40: 2, 41: 2, 42: 2, 43: 1 }],
+  ["botas", "Botas de cuero", 4690, "calzado", "h", { 39: 1, 40: 1, 41: 3, 42: 2, 43: 2 }],
+  ["mochila", "Mochila urbana", 2290, "extra", "h", { Único: 3 }],
+  ["gorra", "Gorra lisa", 790, "extra", "h", { Único: 5 }],
+  ["lentes", "Lentes de madera", 1290, "extra", "h", { Único: 4 }],
 ].map(([id, nombre, precio, zona, genero, stock]) => {
   const c = cambiado(id);
   return { id, nombre, precio: c.precio ?? precio, zona, genero, stock: Object.fromEntries(Object.entries(stock).map(([t, n]) => [t, (t === "Único" ? c.stock : c.porTalle?.[t]) ?? n])), sinFondo: true };
@@ -43,27 +60,29 @@ const PRODUCTOS = D ? D.productos.map((p) => ({ ...p, nombre: limpio(p.nombre), 
 // Mujer y Hombre se separan solo si la tienda marcó productos de cada uno.
 const SEPARA = PRODUCTOS.some((p) => !p.genero.includes("h")) && PRODUCTOS.some((p) => !p.genero.includes("m"));
 if (!SEPARA) PRODUCTOS.forEach((p) => { p.genero = "mh"; });
-const ZONAS = Object.fromEntries(Object.entries({ arriba: "Parte de arriba", abajo: D ? "Parte de abajo" : "Pantalones y shorts", entera: "Enterizos y conjuntos", calzado: "Calzado", extra: "Carteras y accesorios" }).filter(([z]) => PRODUCTOS.some((p) => p.zona === z)));
+const ZONAS = Object.fromEntries(Object.entries({ arriba: "Parte de arriba", abajo: D ? "Parte de abajo" : "Pantalones y shorts", entera: D ? "Enterizos y conjuntos" : "Vestidos y enteritos", calzado: "Calzado", extra: "Carteras y accesorios" }).filter(([z]) => PRODUCTOS.some((p) => p.zona === z)));
 // Lo que se puede combinar: un vestido o un conjunto ya viene armado.
 const COMBO = Object.keys(ZONAS).filter((z) => z !== "entera"), COMBINA = COMBO.length > 1, DOS = COMBO.some((z) => z === "calzado" || z === "extra") ? "" : " dos";
 /** Para una tienda del panel: el primero de cada grupo, el segundo de cada grupo, y así. */
 const armados = (g) => Array.from({ length: 4 }, (_, i) => COMBO.map((z) => PRODUCTOS.filter((p) => p.zona === z && p.genero.includes(g))).filter((l) => l.length).map((l) => l[i % l.length].id));
 const CONJUNTOS = D ? { m: armados("m"), h: armados("h") } : {
-  m: [["corta", "jeanceleste", "blancos", "rosa"], ["arena", "jeanazul", "blancos", "lentes"], ["cortarosa", "bermuda", "zapa", "vino"], ["lisa", "short", "blancos", "gorra"]],
-  h: [["marino", "bermuda", "blancos", "lentes"], ["lisa", "jeanazul", "zapa", "gorra"], ["negra", "jeanceleste", "blancos", "mochila"], ["arena", "bermudaverde", "blancos", "gorra"]],
+  m: [["corta", "jeanancho", "blancos", "rosa"], ["topnegro", "pollera", "zapa", "vino"], ["cortarosa", "jeanchupin", "blancos", "vino"], ["top", "polleraarena", "blancos", "rosa"]],
+  h: [["marino", "bermuda", "urbanas", "lentes"], ["lisa", "jeanoscuro", "urbanas", "gorra"], ["negra", "jeanclaro", "botas", "mochila"], ["linoblanca", "jeangris", "mocasin", "lentes"]],
 };
 // En Casa Lima se combinan solo básicos de un mismo estilo: cualquier remera queda bien con cualquier pantalón. El resto se ve en la tienda.
-const BASICOS = D ? null : new Set([...Object.values(CONJUNTOS).flat(2), "negra", "verde", "bermudaazul"]);
+const BASICOS = D ? null : new Set([...Object.values(CONJUNTOS).flat(2), "cortanegra", "short", "arena", "verde", "bermudaazul", "bermudaverde"]);
 // El fondo toma un tono de la prenda que se está mirando.
-const TONOS = { campera: "#ecd0bf", camisa: "#c6d5e2", poncho: "#dbd8c6", lisa: "#dcd6e6", negra: "#d8d3cc", arena: "#e6d9c4", marino: "#c9d3e4", verde: "#d3dbc9", corta: "#e9d6d3", cortarosa: "#f1d9d6", denim: "#dfcda6", jeanceleste: "#cfdcea", jeanazul: "#c8d1e2", bermuda: "#e8dccb", bermudaazul: "#cbd4e4", bermudaverde: "#d6dcc6", blancos: "#dde2e6", short: "#d3e0ea", zapa: "#e8caca", botas: "#dccabb", cartera: "#f3d2b3", roja: "#f2c6bd", rosa: "#f1d2d9", mochila: "#c5cddf", gorra: "#d6dedc", sandalia: "#ecd0bf", lentes: "#c6d5e2", vino: "#f1d2d9" };
+const TONOS = { corta: "#e9d6d3", cortarosa: "#f1d9d6", cortanegra: "#e3d3d6", top: "#ead9cf", topnegro: "#dfd2dc", camisa: "#c6d5e2", poncho: "#dbd8c6", jeanancho: "#c9dbe6", jeanchupin: "#cdd3e3", pollera: "#e3d5dc", polleraarena: "#ecdcc3", short: "#d3e0ea", floreado: "#f0d5d2", vestido: "#cfdaea", enterito: "#d0d9cd", blancos: "#dde2e6", zapa: "#e8caca", sandalia: "#ecd0bf", cartera: "#f3d2b3", roja: "#f2c6bd", rosa: "#f1d2d9", vino: "#f1d2d9", lisa: "#dcd6e6", negra: "#d8d3cc", arena: "#e6d9c4", marino: "#c9d3e4", verde: "#d3dbc9", linoblanca: "#cfdcdc", camisalino: "#e0d3c0", buzogris: "#d3d7dd", buzobordo: "#e6cccd", campera: "#ecd0bf", denim: "#dfcda6", jeanoscuro: "#c8d1e2", jeanclaro: "#cfdcea", jeangris: "#d5d7da", bermuda: "#e8dccb", bermudaazul: "#cbd4e4", bermudaverde: "#d6dcc6", urbanas: "#ecd9c0", mocasin: "#ecccb4", botas: "#dccabb", mochila: "#c5cddf", gorra: "#d6dedc", lentes: "#c6d5e2" };
 /* Talles por grupo: un pantalón 42 no usa el mismo talle que una remera M. */
 PRODUCTOS.forEach((p) => { const t = Object.keys(p.stock); p.grupo = t[0] === "Único" ? "" : p.zona === "calzado" ? "pie" : p.zona === "abajo" && t.every((x) => /^\d/.test(x)) ? "pant" : "ropa"; });
 const LETRAS = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 const orden = (t) => { const i = LETRAS.indexOf(t.toUpperCase()); return i < 0 ? parseFloat(t) || 999 : i; };
 const TALLES = Object.fromEntries(["ropa", "pant", "pie"].map((g) => [g, [...new Set(PRODUCTOS.filter((p) => p.grupo === g).flatMap((p) => Object.keys(p.stock)))].sort((a, b) => orden(a) - orden(b))]));
+/** Los talles que usa cada género: el calzado de mujer y el de hombre no comparten numeración. */
+const tallesDe = (g) => TALLES[g].filter((t) => PRODUCTOS.some((p) => p.grupo === g && p.genero.includes(E.genero) && t in p.stock));
 const GRUPOS = Object.keys(TALLES).filter((g) => TALLES[g].length);
 /** Talle de arranque: el que tienen más productos. */
-const comun = (g) => TALLES[g].map((t) => [t, PRODUCTOS.filter((p) => p.grupo === g && p.stock[t]).length]).sort((a, b) => b[1] - a[1])[0]?.[0];
+const comun = (g, de = "mh") => TALLES[g].map((t) => [t, PRODUCTOS.filter((p) => p.grupo === g && p.stock[t] && (de === "mh" || p.genero.includes(de))).length]).sort((a, b) => b[1] - a[1])[0]?.[0];
 
 const $ = (s, d = document) => d.querySelector(s);
 const plata = (n) => "$ " + n.toLocaleString("es-UY");
@@ -80,6 +99,9 @@ let guardado = {};
 try { guardado = JSON.parse(localStorage.getItem(MEMORIA)) || {}; } catch { /* sin memoria: arranca de cero */ }
 const E = { ropa: D ? comun("ropa") : "M", pant: comun("pant"), pie: D ? comun("pie") : "39", genero: "m", bolsa: [], ...guardado, vista: "inicio", id: null, activa: COMBO[0], n: 0, puesto: null, entrega: "casa", pedido: null };
 for (const g in TALLES) if (!TALLES[g].includes(E[g])) E[g] = comun(g);
+/** Cambia de género; si el talle elegido no existe para ese género, toma el que tienen más productos. */
+const vestirDe = (genero) => { E.genero = genero; for (const g in TALLES) if (tallesDe(g).length && !tallesDe(g).includes(E[g])) E[g] = comun(g, genero); };
+vestirDe(E.genero);
 E.bolsa = E.bolsa.filter((x) => de(x.id)?.stock[x.talle]);
 const guardar = () => { try { localStorage.setItem(MEMORIA, JSON.stringify({ ropa: E.ropa, pant: E.pant, pie: E.pie, genero: E.genero, bolsa: E.bolsa, sabe: E.sabe })); } catch { /* sin memoria */ } };
 
@@ -207,7 +229,7 @@ const PORTADA = D ? { foto: D.base + D.portada, foco: D.foco, titulo: limpio(D.t
 function entradas() {
   if (SEPARA) return [['data-entrar="m"', "Mujer"], ['data-entrar="h"', "Hombre"]];
   const cuantos = (z) => PRODUCTOS.filter((p) => p.zona === z).length, z = Object.keys(ZONAS).sort((a, b) => cuantos(b) - cuantos(a)).slice(0, 2);
-  return z.length < 2 ? [['data-ir="tienda"', "Ver productos"]] : z.map((k) => [`data-entrar="${E.genero}" data-zona="${k}"`, { arriba: "Partes de arriba", abajo: "Partes de abajo", extra: "Accesorios", entera: "Conjuntos" }[k] ?? ZONAS[k]]);
+  return z.length < 2 ? [['data-ir="tienda"', "Ver productos"]] : z.map((k) => [`data-entrar="${E.genero}" data-zona="${k}"`, { arriba: "Partes de arriba", abajo: "Partes de abajo", extra: "Accesorios", entera: D ? "Conjuntos" : "Vestidos" }[k] ?? ZONAS[k]]);
 }
 let estreno = true; // la animación de entrada se ve una sola vez
 function portada() {
@@ -257,7 +279,7 @@ const cierre = () => `<section class="cierre"><p>Demostración para ${TIENDA}</p
 
 const VISTAS = {
   inicio: () => `${portada()}<div class="ancho inicio">
-    <section class="seccion"><h2>Destacados</h2><ul class="grilla">${(D ? PRODUCTOS.slice(0, 4) : ["lisa", "jeanceleste", "bermudaazul", "cartera"].map(de)).map(prenda).join("")}</ul></section>
+    <section class="seccion"><h2>Destacados</h2><ul class="grilla">${(D ? PRODUCTOS.slice(0, 4) : ["vestido", "linoblanca", "jeanancho", "jeanoscuro"].map(de)).map(prenda).join("")}</ul></section>
     ${COMBINA ? `<section class="arma"><div class="fijo"><h2>¿No sabés con qué combinarlo?</h2><div class="junta${DOS}" aria-hidden="true">${CONJUNTOS[E.genero][0].map((i) => foto(de(i), `data-p="${de(i).zona}" data-i="${i}"`)).join("")}</div><button type="button" class="pausa" aria-label="Pausar" hidden>${PAUSA}</button><p>Probá prendas juntas y llevate solo las que te gusten.</p><button type="button" class="boton" data-ir="conjunto">Combinar prendas</button></div></section>` : ""}${D ? cierre() : `<p class="pie">Tienda de demostración de DeployUY. Productos, precios y estrellas inventados.</p>`}</div>`,
 
   tienda: () => `<div class="ancho">${generos()}
@@ -270,7 +292,7 @@ const VISTAS = {
     const g = p.genero.includes(E.genero) ? E.genero : p.genero[0];
     const con = !junta ? PRODUCTOS.filter((x) => x.id !== p.id && x.genero.includes(g)).slice(0, 3) : (CONJUNTOS[g].find((c) => c.includes(p.id)) || CONJUNTOS[g][0]).map(de).filter((x) => x.zona !== p.zona);
     return `<div class="ancho"><div class="ficha"><button type="button" class="foto" data-zoom aria-label="Ampliar la foto" aria-pressed="false">${foto(p, 'id="grande"')}</button><div><h1>${p.nombre}</h1><p class="precio">${plata(p.precio)}</p>${estrellas(p.id)}<p class="nota">${p.ejemplo ? "Precio y puntaje" : "Puntaje"} de ejemplo</p>
-      ${!grupo ? "" : `<div class="opciones" style="margin-top:1rem" role="group" aria-label="Talle">${(D ? Object.keys(p.stock) : TALLES[grupo]).map((x) => `<button type="button" data-talle="${x}" data-de="${grupo}" aria-pressed="${x === t}" ${p.stock[x] ? "" : "disabled"}>${x}</button>`).join("")}</div>`}
+      ${!grupo ? "" : `<div class="opciones" style="margin-top:1rem" role="group" aria-label="Talle">${Object.keys(p.stock).map((x) => `<button type="button" data-talle="${x}" data-de="${grupo}" aria-pressed="${x === t}" ${p.stock[x] ? "" : "disabled"}>${x}</button>`).join("")}</div>`}
       <p class="nota">${n > 0 ? notaStock(n) : p.stock[t] === undefined ? "Elegí un talle" : "No queda más en este talle"}</p>
       <div class="pila"><button type="button" class="boton" data-sumar="${p.id}" ${n > 0 ? "" : "disabled"}>Agregar a la bolsa</button>${junta ? `<button type="button" class="boton claro" data-probar="${p.id}">Ver con qué combina</button>` : ""}</div></div></div>
       <section class="seccion" ${con.length ? "" : "hidden"}><h2>${junta ? "Queda bien con" : "También te puede gustar"}</h2><div>${con.map((x) => `<div class="junto"><button type="button" class="mini" data-producto="${x.id}" aria-label="Ver ${x.nombre}">${foto(x)}</button><button type="button" class="dato" data-producto="${x.id}"><b>${x.nombre}</b>${plata(x.precio)}</button><button type="button" class="pastilla" data-sumar="${x.id}" ${quedan(x) > 0 ? "" : "disabled"} aria-label="Agregar ${x.nombre}">${quedan(x) > 0 ? "Agregar" : "Sin talle"}</button></div>`).join("")}</div></section></div>`;
@@ -481,14 +503,14 @@ addEventListener("popstate", (e) => {
 // Link compartido: abre el conjunto que armó la otra persona.
 const pedido = new URLSearchParams(location.search), ids = (pedido.get("c") || "").split(".").filter(de);
 if (ids.length) {
-  E.genero = pedido.get("g") === "h" ? "h" : "m"; E.puesto = {};
+  vestirDe(pedido.get("g") === "h" ? "h" : "m"); E.puesto = {};
   for (const z of COMBO) E.puesto[z] = ids.find((i) => de(i).zona === z && de(i).genero.includes(E.genero)) || null;
   if (Object.values(E.puesto).some(Boolean)) { E.vista = "conjunto"; E.activa = COMBO.find((k) => E.puesto[k]); } else E.puesto = null;
 }
 try { history.replaceState({ vista: E.vista, id: null }, ""); } catch { /* visor sin historial */ }
 
 function pintarTalles() {
-  document.querySelectorAll("#talles .opciones").forEach((o) => { const g = o.dataset.grupo; o.closest("fieldset").hidden = !TALLES[g].length; o.innerHTML = TALLES[g].map((t) => `<button type="button" data-talle="${t}" data-de="${g}" aria-pressed="${E[g] === t}">${t}</button>`).join(""); });
+  document.querySelectorAll("#talles .opciones").forEach((o) => { const g = o.dataset.grupo; o.closest("fieldset").hidden = !tallesDe(g).length; o.innerHTML = tallesDe(g).map((t) => `<button type="button" data-talle="${t}" data-de="${g}" aria-pressed="${E[g] === t}">${t}</button>`).join(""); });
 }
 
 document.addEventListener("click", (e) => {
@@ -496,12 +518,12 @@ document.addEventListener("click", (e) => {
   const d = b.dataset;
   if (d.ir) ir(d.ir);
   else if ("atras" in d) { if (profundidad) history.back(); else ir("tienda"); }
-  else if (d.entrar) abrir(b, () => { E.genero = d.entrar; E.puesto = null; E.n = 0; guardar(); ir("tienda", null, null, false); if (d.zona) $(`#z-${d.zona}`)?.scrollIntoView({ behavior: "instant" }); });
-  else if (d.genero) { const cambia = d.genero !== E.genero, lado = d.genero === "h" ? 1 : -1; E.genero = d.genero; E.puesto = null; E.n = 0; E.activa = COMBO[0]; guardar(); pintar(E.vista === "tienda"); $(`[data-genero=${d.genero}]`).focus({ preventScroll: true }); if (cambia) { mover($(".genero"), [{ "--tab": lado > 0 ? "0%" : "100%" }, { "--tab": lado > 0 ? "100%" : "0%" }], 280); if (E.vista === "conjunto") apoyar(); else document.querySelectorAll(".estante").forEach((x) => mover(x, [{ transform: `translateX(${lado * 70}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 340)); } }
+  else if (d.entrar) abrir(b, () => { vestirDe(d.entrar); E.puesto = null; E.n = 0; guardar(); ir("tienda", null, null, false); if (d.zona) $(`#z-${d.zona}`)?.scrollIntoView({ behavior: "instant" }); });
+  else if (d.genero) { const cambia = d.genero !== E.genero, lado = d.genero === "h" ? 1 : -1; vestirDe(d.genero); E.puesto = null; E.n = 0; E.activa = COMBO[0]; guardar(); pintar(E.vista === "tienda"); $(`[data-genero=${d.genero}]`).focus({ preventScroll: true }); if (cambia) { mover($(".genero"), [{ "--tab": lado > 0 ? "0%" : "100%" }, { "--tab": lado > 0 ? "100%" : "0%" }], 280); if (E.vista === "conjunto") apoyar(); else document.querySelectorAll(".estante").forEach((x) => mover(x, [{ transform: `translateX(${lado * 70}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 340)); } }
   else if (d.salto) $(`#z-${d.salto}`).scrollIntoView({ behavior: quieto ? "auto" : "smooth" });
   else if (d.producto) ir("producto", d.producto, $("img", b.closest(".junto") || b));
   else if (d.sumar) { const p = de(d.sumar), y = scrollY; if (meter(p)) { avisar(`${p.nombre} en tu bolsa`, true); pintar(false); scrollTo({ top: y, behavior: "instant" }); const bb = $(`[data-sumar="${p.id}"]`); if (!bb.disabled) bb.focus({ preventScroll: true }); embolsar([bb.closest(".junto") ? $("img", bb.closest(".junto")) : $("#grande")], p.nombre); } }
-  else if (d.probar) { const p = de(d.probar); if (!p.genero.includes(E.genero)) E.genero = p.genero[0]; armar(CONJUNTOS[E.genero].find((c) => c.includes(p.id)) || CONJUNTOS[E.genero][0], p); ir("conjunto", null, $("#grande")); }
+  else if (d.probar) { const p = de(d.probar); if (!p.genero.includes(E.genero)) vestirDe(p.genero[0]); armar(CONJUNTOS[E.genero].find((c) => c.includes(p.id)) || CONJUNTOS[E.genero][0], p); ir("conjunto", null, $("#grande")); }
   else if ("otro" in d) { if (!quieto) COMBO.forEach(despejar); toque(); E.n = (E.n + 1) % CONJUNTOS[E.genero].length; armar(CONJUNTOS[E.genero][E.n]); pintarMesa(); apoyar(); }
   else if (d.activar) { E.activa = d.activar; pintarPanel(); }
   else if (d.pasar) { const s = d.pasar; pasar(E.activa, Number(s)); $(`[data-pasar="${s}"]`)?.focus({ preventScroll: true }); }
