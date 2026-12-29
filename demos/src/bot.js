@@ -17,18 +17,18 @@ const SUAVE = "hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|grac
 const ENTERO = new RegExp(`^(?:(?:${FUERTE}|${SUAVE})(?: |$))+$`), HAY_SI = new RegExp(`(?:^| )(?:${FUERTE})(?: |$)`), SALUDO = /^(?:(?:hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|que tal|como estas|como estan)(?: |$))+\??$/;
 const NO = /^(?:(?:hola|buenas|gracias|muchas gracias|pero)(?: |$))*no(?: (?:muchas gracias|gracias|(?:me|nos) interesa|interesa|por ahora|por el momento|de momento|igual|igualmente|estamos interesad[oa]s|estoy interesad[oa]))*$/;
 
-/** "si", "no", "saludo", "auto" u "otro". Ante cualquier palabra de más, "otro": contesta una persona. */
+/** "si", "ver", "no", "saludo", "auto" u "otro". Ante cualquier palabra de más, "otro": contesta una persona. */
 export function clasificar(texto) {
   const s = plano(texto);
   if (AUTOMATICO.test(s)) return "auto";
   if (NO.test(s)) return "no";
   if (SALUDO.test(s)) return "saludo";
-  return !s.includes("?") && ENTERO.test(s) && HAY_SI.test(s) ? "si" : "otro";
+  return !s.includes("?") && ENTERO.test(s) && HAY_SI.test(s) ? (/mostra|(?:quiero|queremos|quisiera) ver/.test(s) ? "ver" : "si") : "otro";
 }
 
 export const TOPE_CHAT = 6, TOPE_IA = 300;
-/** El bot contesta cuando la tienda dejó de escribir por ESPERA (el reloj pasa una vez por minuto). Lo que llega con más de ATRASO queda para vos. */
-export const ESPERA = 45000, ATRASO = 10 * 60000;
+/** El bot contesta cuando la tienda dejó de escribir por ESPERA, más un rato al azar de hasta AZAR (el reloj pasa una vez por minuto). Lo que llega con más de ATRASO queda para vos. */
+export const ESPERA = 45000, AZAR = 200000, ATRASO = 10 * 60000;
 /** Las charlas que ya venías llevando antes de conectar el bot siguen siendo tuyas. */
 const puede = (p) => !p.humano && !!p.propuesta && p.estado !== "Cerrado" && p.estado !== "Descartado" && (p.estado === "Contactado" || !!p.charla?.length);
 /** Con lo que quiere la tienda y en qué paso está, qué mensaje aprobado va. Nada = contesta una persona. */
@@ -36,13 +36,15 @@ export function elegir(p, intencion) {
   if (!puede(p)) return;
   const dichas = p.dichas ?? [], paso = dichas.at(-1), vioAlgo = !!(p.demoEnviada || p.bot === "ejemplo");
   let m = intencion;
+  // Pide ver algo, en cualquier momento de la charla: primero el ejemplo y después su muestra.
+  if (m === "ver") m = p.demoEnviada ? "" : vioAlgo ? "muestra" : "ejemplo";
   if (m === "si") m = !vioAlgo && !paso && !p.precio ? "ejemplo" : paso === "ejemplo" ? "muestra" : paso === "incluye" ? "precio" : paso === "plazo" ? "arrancar" : "";
   // Un "no" después de ver algo merece que lo mires vos.
   if (m === "no") m = vioAlgo || paso || p.precio ? "" : "despedida";
   if (m === "caro" && !p.precio) m = "";
   if (m === "precio" && p.precio) m = "";
   if (m === "ejemplo" && !EJEMPLOS[p.rubro]) m = "";
-  return Object.hasOwn(RESPUESTAS, m) && !dichas.includes(m) && dichas.length < TOPE_CHAT ? m : undefined;
+  return Object.hasOwn(RESPUESTAS, m) && !dichas.includes(m) && (dichas.length < TOPE_CHAT || m === "arrancar") ? m : undefined;
 }
 const CHARLA = 14;
 const sumar = (p, de, texto, cuando) => [...(p.charla ?? []), { de, t: String(texto || "(foto, audio o reacción)").slice(0, 600), c: cuando }].sort((a, b) => a.c - b.c).slice(-CHARLA);
@@ -55,7 +57,7 @@ export function alRecibir(p, { texto, igsid, cuando }, activo, ahora = Date.now(
   // Una cuenta con demo o precio no vuelve atrás de estado.
   const vuelve = ["Contactado", "Pregunta hecha", "Descartado", "Por contactar"].includes(p.estado);
   const ficha = { ...(vuelve ? cambiar(q, { estado: "Respondió" }, cuando) : { ...q, ultimo: cuando, proximo: 0, visto: false, respondio: p.respondio || !!p.propuesta }), quien: "ellos", seguimientos: 0 };
-  if (activo && puede(p) && ahora - cuando < ATRASO) ficha.espera = { t: [p.espera?.t, dice].filter(Boolean).join("\n").slice(-600), c: ahora };
+  if (activo && puede(p) && ahora - cuando < ATRASO) ficha.espera = { t: [p.espera?.t, dice].filter(Boolean).join("\n").slice(-600), c: ahora, h: ahora + ESPERA + Math.random() * AZAR };
   return ficha;
 }
 
@@ -182,10 +184,12 @@ async function procesar(env, m) {
   await cambiarArchivo(env, BOT, (b) => ({ nuevo: { ...b, ultimo: Date.now(), ...(b.error && !eco && { error: "" }), vistos: [...(b.vistos ?? []), mid].slice(-200) } }));
 }
 
+/** Si ya le pasó el precio, no se lo vuelve a ofrecer. */
+const YA_TIENE = "¿Querés que te pase el precio?";
 /** Pasa una vez por minuto: contesta a quien dejó de escribir. */
 export async function atender(env, ahora = Date.now()) {
   if (!conClaves(env) || !(await leerR2(env, BOT))?.activo) return;
-  const fichas = Object.values((await leerR2(env, FICHAS)) ?? {}).filter((p) => p.espera && ahora - p.espera.c >= ESPERA);
+  const fichas = Object.values((await leerR2(env, FICHAS)) ?? {}).filter((p) => p.espera && ahora >= (p.espera.h ?? p.espera.c + ESPERA));
   if (!fichas.length) return;
   const embudo = await leerR2(env, EMBUDO);
   for (const f of fichas) {
@@ -196,7 +200,7 @@ export async function atender(env, ahora = Date.now()) {
     // Se anota antes de mandar: si dos pasadas se cruzan, o escribís vos en el medio, no sale dos veces.
     const r = await cambiarArchivo(env, FICHAS, (todos) => {
       const p = todos[f.cuenta]; if (p?.espera?.c !== espera.c) return null;
-      const manda = elegir(p, intencion), [g, i] = RESPUESTAS[manda] ?? [], texto = manda && embudo?.[g]?.[i] ? armarTexto(p, embudo[g][i].m) : "";
+      const manda = elegir(p, intencion), [g, i] = RESPUESTAS[manda] ?? [], texto = manda && embudo?.[g]?.[i] ? armarTexto(p, p.precio ? embudo[g][i].m.replace(YA_TIENE, "") : embudo[g][i].m) : "";
       if (!manda || incompleto(texto)) return { nuevo: { ...todos, [f.cuenta]: { ...p, espera: undefined } } };
       const q = contestar(p, manda, Date.now());
       return { nuevo: { ...todos, [f.cuenta]: { ...q, charla: sumar(q, "bot", texto, Date.now()) } }, texto };

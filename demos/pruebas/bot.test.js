@@ -2,15 +2,16 @@ import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
 import servicio from "../src/index.js";
-import { alEscribirVos, alRecibir as recibir, contestar, ESPERA, armarTexto, clasificar, elegir, firmaValida } from "../src/bot.js";
+import { alEscribirVos, alRecibir as recibir, contestar, AZAR, ESPERA, armarTexto, clasificar, elegir, firmaValida } from "../src/bot.js";
 import { entenderIntencion } from "../src/cierre.js";
 
 /** Recibe y contesta en un paso, con la intención dada. */
 const alRecibir = (p, dato, activo, intencion = clasificar(dato.texto)) => { const q = recibir(p, dato, activo, dato.cuando), manda = q.espera ? elegir(q, intencion) : undefined; return { p: manda ? contestar(q, manda, dato.cuando) : q, manda }; };
 /** El reloj del bot, un minuto después. */
-const minuto = async (t, env) => { const real = Date.now; const d = t.mock.method(Date, "now", () => real() + ESPERA + 1000); try { await servicio.scheduled({ cron: "* * * * *" }, env); } finally { d.mock.restore(); } };
+const minuto = async (t, env) => { const real = Date.now; const d = t.mock.method(Date, "now", () => real() + ESPERA + AZAR + 1000); try { await servicio.scheduled({ cron: "* * * * *" }, env); } finally { d.mock.restore(); } };
 test("bot: solo un sí o un no sin dudas", () => {
-  for (const t of ["Sí", "si!!", "Dale, pasala", "Hola! Sí, mandame", "ok 👍", "Claro, quiero verla", "Bueno dale gracias", "Siii"]) assert.equal(clasificar(t), "si", t);
+  for (const t of ["Sí", "si!!", "Dale, pasala", "Hola! Sí, mandame", "ok 👍", "Bueno dale gracias", "Siii"]) assert.equal(clasificar(t), "si", t);
+  for (const t of ["Claro, quiero verla", "Dale, mostrame", "mostrame", "Sí, quiero ver"]) assert.equal(clasificar(t), "ver", t);
   for (const t of ["No", "no gracias", "Hola, no me interesa", "Gracias pero no", "No, por ahora no"]) assert.equal(["no", "otro"].includes(clasificar(t)), true, t);
   assert.equal(clasificar("no gracias"), "no");
   for (const t of ["Sí, pero ya tengo web", "sí? cuánto sale", "Cuánto cuesta?", "ok pero no tengo plata", "gracias", "👍", "", "si claro como no", "no sé, contame", "dale y de dónde sos", "ok, ¿es gratis?"]) assert.equal(clasificar(t), "otro", t);
@@ -141,6 +142,13 @@ test("bot: un sí después de 'qué incluye' pasa el precio, una sola vez", () =
   const p = ficha({ charla: [{ de: "bot", t: "x", c: 1 }], dichas: ["ejemplo", "incluye"], bot: "ejemplo", estado: "Respondió" });
   assert.equal(elegir(p, "si"), "precio"); assert.equal(elegir({ ...p, precio: true }, "si"), undefined);
 });
+test("bot: contesta bien en cualquier orden", () => {
+  const en = (...orden) => { let p = ficha({}); return orden.map((x) => { p = { ...p, charla: [{ de: "tienda", t: "x", c: 1 }] }; const m = elegir(p, x); if (m) p = contestar(p, m, 1); return m ?? ""; }); };
+  assert.deepEqual(en("precio", "ver", "si"), ["precio", "ejemplo", "muestra"]);
+  assert.deepEqual(en("plazo", "incluye", "precio", "caro", "ver", "ver", "arrancar"), ["plazo", "incluye", "precio", "caro", "ejemplo", "muestra", "arrancar"]);
+  assert.deepEqual(en("arrancar", "precio", "incluye"), ["arrancar", "precio", "incluye"]);
+  assert.equal(elegir(ficha({ demoEnviada: true, charla: [{ de: "vos", t: "x", c: 1 }] }), "ver"), undefined);
+});
 test("bot: junta lo que escriben seguido, no contesta mensajes viejos, se corta si te ocupás y el eco no borra 'Quiere su demo'", async (t) => {
   const M = new Map(); let n = 0;
   const poner = (k, v) => M.set(k, { b: JSON.stringify(v), e: String(++n) }), ver = () => JSON.parse(M.get("crm/prospectos.json").b)["tienda.uy"];
@@ -151,9 +159,13 @@ test("bot: junta lo que escriben seguido, no contesta mensajes viejos, se corta 
   const salio = []; t.mock.method(globalThis, "fetch", async (u, op) => { salio.push(JSON.parse(op.body).message.text); return Response.json({}); });
   let i = 0; const manda = (m) => { const b = JSON.stringify({ entry: [{ messaging: [m] }] }); return servicio.fetch(new Request("https://demos.deployuy.com/ig", { method: "POST", body: b, headers: { "X-Hub-Signature-256": `sha256=${createHmac("sha256", "sec").update(b).digest("hex")}` } }), env); };
   const escribe = (text, atras = 0) => manda({ sender: { id: "11111" }, recipient: { id: "9" }, timestamp: Date.now() - atras, message: { mid: `x${i++}`, text } }), eco = (text) => manda({ sender: { id: "9" }, recipient: { id: "11111" }, timestamp: Date.now() + 60000, message: { mid: `x${i++}`, text, is_echo: true } });
+  const azar = t.mock.method(Math, "random", () => 1); nueva(); await escribe("Dale"); const h = ver().espera.h - ver().espera.c; assert.equal(h, ESPERA + AZAR); assert.ok(h + 60000 <= 5.1 * 60000, "nunca pasa de unos 5 minutos");
+  { const real = Date.now, d = t.mock.method(Date, "now", () => real() + ESPERA + 60000); await servicio.scheduled({ cron: "* * * * *" }, env); d.mock.restore(); assert.equal(salio.length, 0, "respeta el rato al azar"); } azar.mock.restore();
   nueva(); await escribe("Hola!"); await escribe("Dale"); await escribe("mostrame"); await minuto(t, env); assert.deepEqual(salio, ["Ejemplo"]);
   await escribe("sí, dale"); await minuto(t, env); assert.deepEqual(salio, ["Ejemplo", "La preparamos"]);
   await eco("Ejemplo"); await eco("La preparamos"); assert.equal(ver().pide, "muestra"); assert.equal(ver().quien, "ellos"); assert.equal(ver().humano, undefined);
+  nueva(); await escribe("sí"); await minuto(t, env); salio.length = 0; { const o = JSON.parse(M.get("crm/embudo.json").b); poner("crm/embudo.json", { ...o, pasos: [null, null, { m: "Incluye todo.\n\n¿Querés que te pase el precio?" }].map((x) => x ?? { m: "-" }) }); poner("crm/prospectos.json", { "tienda.uy": { ...ver(), precio: true } }); }
+  env.AI = { run: async () => ({ response: '{"intencion":"incluye"}' }) }; await escribe("qué trae?"); await minuto(t, env); assert.deepEqual(salio, ["Incluye todo."]); salio.push("-");
   nueva(); await escribe("Dale", 20 * 60000); await minuto(t, env); assert.equal(salio.length, 2); assert.equal(ver().quien, "ellos");
   nueva(); await escribe("Dale"); await eco("Hola, soy Braian"); await minuto(t, env); assert.equal(salio.length, 2); assert.equal(ver().humano, true);
   nueva(); await escribe("Dale"); await servicio.fetch(new Request("http://localhost/panel/api/prospecto", { method: "POST", body: JSON.stringify({ cuenta: "tienda.uy", contestado: true }), headers: { "X-Panel": "1", Origin: "http://localhost" } }), env); await minuto(t, env); assert.equal(salio.length, 2);

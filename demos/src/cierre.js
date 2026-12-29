@@ -6,6 +6,7 @@ import { MODELO } from "./leer.js";
 export const RESPUESTAS = { ejemplo: ["bot", 0], despedida: ["bot", 1], muestra: ["bot", 2], arrancar: ["bot", 3], incluye: ["pasos", 2], precio: ["pasos", 4], plazo: ["pasos", 5], caro: ["objeciones", 0], pensar: ["objeciones", 1], instagram: ["objeciones", 2], web: ["objeciones", 3] };
 const OPCIONES = {
   si: "acepta lo que se le ofreció, sin preguntar nada más",
+  ver: "pide ver un ejemplo, una muestra o cómo quedaría",
   no: "rechaza o dice que no le interesa",
   precio: "pregunta cuánto cuesta o cómo se paga",
   incluye: "pregunta qué trae, cómo funciona o pide más información",
