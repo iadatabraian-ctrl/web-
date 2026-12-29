@@ -27,6 +27,8 @@ test("visitas por /v y 'Soy yo' desde el panel", async () => {
   const v = (q, ua) => servicio.fetch(new Request(`https://demos.deployuy.com/v/una-tienda${q}`, { method: "POST", headers: { "User-Agent": ua } }), env);
   assert.equal((await v("", A)).status, 204); await v("?panel", B); await v("?yo", A);
   const g = JSON.parse(M.get("v/una-tienda.json")); assert.equal(g.n, 1); assert.deepEqual(Object.keys(g.equipos).sort(), ["Samsung SM-G981U1", "Xiaomi 22101316G", "yo"]);
+  const robot = new Request("https://demos.deployuy.com/v/una-tienda", { method: "POST", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/159" } }); Object.defineProperty(robot, "cf", { value: { asn: 32934 } });
+  assert.equal((await servicio.fetch(robot, env)).status, 204); assert.equal(JSON.parse(M.get("v/una-tienda.json")).n, 1, "el robot de Meta no cuenta");
   const p = (x, h = { "X-Panel": "1", Origin: "http://localhost" }) => servicio.fetch(new Request("http://localhost/panel/api/equipo", { method: "POST", body: JSON.stringify(x), headers: h }), env);
   assert.equal((await p({ quien: "Xiaomi 22101316G", mio: true })).status, 200); assert.equal(M.get("crm/mis-equipos.json"), '["Xiaomi 22101316G"]');
   await p({ quien: "Xiaomi 22101316G", mio: false }); assert.equal(M.get("crm/mis-equipos.json"), "[]");

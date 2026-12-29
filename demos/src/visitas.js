@@ -41,3 +41,6 @@ export function resumir(v, mios = []) {
   filas.sort((a, b) => b.ultima - a.ultima); if (yo.ultima) filas.push(yo);
   return { n: Math.max(0, v.n - propias), ultima: filas.find((f) => !f.yo)?.ultima ?? (viejas ? v.ultima : 0), filas, viejas };
 }
+
+/** Al mandar un link, Instagram lo abre solo desde los servidores de Meta y se hace pasar por una computadora. No es una persona. */
+export const deMeta = (req) => req.cf?.asn === 32934 || /facebookexternal|meta-external/i.test(req.headers.get("User-Agent") ?? "");

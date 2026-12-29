@@ -5,7 +5,7 @@ import { consulta, consultaCajas, entender, entenderCajas, MODELO, precioDe, tal
 import { cambiar, editarEmbudo, usuario } from "./prospectos.js";
 import { anotarUso, leerPerfil, paraElPanel, sumarPerfil, vigente } from "./traer.js";
 import { fotoDeMuestra, muestra, paraElListado } from "./muestras.js";
-import { resumir, sumarVisita } from "./visitas.js";
+import { deMeta, resumir, sumarVisita } from "./visitas.js";
 import { atender, avisoDeInstagram, conectar, EJEMPLOS, estadoDelBot, prender, responder } from "./bot.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
@@ -311,7 +311,7 @@ const servicio = {
 
     if (ruta.startsWith("/v/") && req.method === "POST") {
       const slug = ruta.slice(3);
-      if (slugValido(slug) && (muestra(slug) || (await env.R2.head(demoKey(slug))))) {
+      if (!deMeta(req) && slugValido(slug) && (muestra(slug) || (await env.R2.head(demoKey(slug))))) {
         const v = sumarVisita(await leer(env, `v/${slug}.json`), req.headers.get("User-Agent"), { yo: url.searchParams.has("yo"), panel: url.searchParams.has("panel") });
         // Tope: nadie puede usar el contador para generar escrituras sin fin.
         if (v.t <= 1000) await env.R2.put(`v/${slug}.json`, JSON.stringify(v)).catch(() => {});
