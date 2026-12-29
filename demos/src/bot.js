@@ -38,7 +38,9 @@ export function elegir(p, intencion) {
   let m = intencion;
   // Pide ver algo, en cualquier momento de la charla: primero el ejemplo y después su muestra.
   if (m === "ver") m = p.demoEnviada ? "" : vioAlgo ? "muestra" : "ejemplo";
-  if (m === "si") m = !vioAlgo && !paso && !p.precio ? "ejemplo" : paso === "ejemplo" ? "muestra" : paso === "incluye" ? "precio" : paso === "plazo" ? "arrancar" : "";
+  if (m === "si") m = !vioAlgo && !paso && !p.precio ? "ejemplo" : paso === "ejemplo" ? "muestra" : paso === "incluye" ? "precio" : paso === "precio" ? (p.demoEnviada ? "arrancar" : "muestra") : paso === "plazo" ? "arrancar" : "";
+  // Esos dos mensajes terminan preguntando cómo trabaja la tienda: lo que cuente lo sigue una persona.
+  if (["muestra", "instagram"].includes(paso) && ["si", "ver", "no", "instagram", "web"].includes(intencion)) m = "";
   // Un "no" después de ver algo merece que lo mires vos.
   if (m === "no") m = vioAlgo || paso || p.precio ? "" : "despedida";
   if (m === "caro" && !p.precio) m = "";
@@ -79,6 +81,7 @@ export function alEscribirVos(p, { texto, cuando }, aprobado = false) {
 }
 
 const NEGOCIO = { Calzado: "calzado", Carteras: "carteras y accesorios", Joyería: "joyería", Relojería: "relojería", Perfumería: "perfumería" };
+const CON_MUESTRA = "La muestra con tu marca la ves antes de pagar. ¿Te la preparo?";
 /** Mismos reemplazos que hace el panel. */
 export function armarTexto(p, m, ahora = Date.now()) {
   const local = (t, op) => new Date(t).toLocaleDateString("es-UY", { timeZone: "America/Montevideo", ...op }), semana = local(ahora, { weekday: "long" });
@@ -87,6 +90,8 @@ export function armarTexto(p, m, ahora = Date.now()) {
     .replaceAll("[día]", local(ahora + (semana === "viernes" ? 3 : 2) * 86400000, { weekday: "long" })).replaceAll("[mes]", local(mes, { month: "long" }).toLowerCase());
   if (NEGOCIO[p.rubro] && p.rubro !== "Calzado") s = s.replace("stock, talles y cobro", "stock y cobro");
   if (EJEMPLOS[p.rubro]) s = s.replaceAll("(link del ejemplo)", `${SITIO}/${EJEMPLOS[p.rubro]}`);
+  // El precio cierra según lo que ya vio de su muestra.
+  if (p.demoEnviada) s = s.replace(CON_MUESTRA, "¿Arrancamos?"); else if (p.dichas?.includes("muestra")) s = s.replace(" ¿Te la preparo?", "");
   if (p.demo) s = s.replaceAll("(link de la demo)", `${SITIO}/${p.demo}`);
   return s.replace(/ {2,}/g, " ").trim();
 }

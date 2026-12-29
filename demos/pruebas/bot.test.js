@@ -142,6 +142,16 @@ test("bot: un sí después de 'qué incluye' pasa el precio, una sola vez", () =
   const p = ficha({ charla: [{ de: "bot", t: "x", c: 1 }], dichas: ["ejemplo", "incluye"], bot: "ejemplo", estado: "Respondió" });
   assert.equal(elegir(p, "si"), "precio"); assert.equal(elegir({ ...p, precio: true }, "si"), undefined);
 });
+test("bot: el precio cierra según lo que ya vio, y lo que cuentan de su tienda lo sigue Braian", () => {
+  const t = "Sale $1.\n\nLa muestra con tu marca la ves antes de pagar. ¿Te la preparo?", c = [{ de: "bot", t: "x", c: 1 }];
+  assert.equal(armarTexto(ficha({}), t), t);
+  assert.equal(armarTexto(ficha({ demoEnviada: true }), t), "Sale $1.\n\n¿Arrancamos?");
+  assert.equal(armarTexto(ficha({ dichas: ["muestra"] }), t), "Sale $1.\n\nLa muestra con tu marca la ves antes de pagar.");
+  const p = ficha({ charla: c, dichas: ["precio"], precio: true, estado: "Precio enviado" });
+  assert.equal(elegir(p, "si"), "muestra"); assert.equal(elegir({ ...p, demoEnviada: true }, "si"), "arrancar");
+  for (const x of ["si", "instagram", "web", "no"]) assert.equal(elegir(ficha({ charla: c, dichas: ["ejemplo", "muestra"], bot: "ejemplo" }), x), undefined, x);
+  assert.equal(elegir(ficha({ charla: c, dichas: ["ejemplo", "muestra"], bot: "ejemplo" }), "precio"), "precio");
+});
 test("bot: contesta bien en cualquier orden", () => {
   const en = (...orden) => { let p = ficha({}); return orden.map((x) => { p = { ...p, charla: [{ de: "tienda", t: "x", c: 1 }] }; const m = elegir(p, x); if (m) p = contestar(p, m, 1); return m ?? ""; }); };
   assert.deepEqual(en("precio", "ver", "si"), ["precio", "ejemplo", "muestra"]);

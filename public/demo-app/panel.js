@@ -843,6 +843,8 @@ function redactar(p, m) {
   let s = m.replaceAll("[nombre de la tienda]", p.nombre || p.cuenta).replaceAll("[detalle]", p.detalle || (p.ciudad ? `Vi que están en ${p.ciudad}.` : "")).replaceAll("[rubro]", NEGOCIO[p.rubro] ?? "indumentaria")
     .replaceAll("[día]", f.toLocaleDateString("es-UY", { weekday: "long" })).replaceAll("[mes]", mes.toLocaleDateString("es-UY", { month: "long" }).toLowerCase());
   if (!TALLES.has(p.rubro)) s = s.replace("stock, talles y cobro", "stock y cobro");
+  // El precio cierra según lo que ya vio de su muestra (igual que en demos/src/bot.js).
+  if (p.demoEnviada) s = s.replace("La muestra con tu marca la ves antes de pagar. ¿Te la preparo?", "¿Arrancamos?"); else if (p.dichas?.includes("muestra")) s = s.replace(" ¿Te la preparo?", "");
   if (p.demo) s = s.replace("(link de la demo)", `${SITIO}/${p.demo}`);
   if (muestraDe(p)) s = s.replace("(link del ejemplo)", `${SITIO}/${muestraDe(p)}`);
   return s.replace(/ {2,}/g, " ").trim();
