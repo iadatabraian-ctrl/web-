@@ -96,6 +96,6 @@ setTimeout(() => {
   try {
     if (document.visibilityState !== "visible" || sessionStorage.getItem(`p-${D.slug}`)) return;
     sessionStorage.setItem(`p-${D.slug}`, "1");
-    navigator.sendBeacon(`${document.body.dataset.origen}/v/${D.slug}?panel${leer("yo", 0) || localStorage.getItem(`yo-${D.slug}`) ? "&yo" : ""}`);
+    navigator.sendBeacon(`${document.body.dataset.origen}/v/${D.slug}?panel${localStorage.getItem("demo-yo") || leer("yo", 0) || localStorage.getItem(`yo-${D.slug}`) ? "&yo" : ""}`);
   } catch { /* modo privado */ }
 }, 3000);

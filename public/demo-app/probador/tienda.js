@@ -521,6 +521,6 @@ pintar();
 if (D) {
   // Cuenta la visita a los 3 segundos, con el modelo del dispositivo. Los links abiertos desde el panel propio llevan #yo y no suman como apertura.
   const leer = (a, k) => { try { return a.getItem(k); } catch { return null; } }, poner = (a, k) => { try { a.setItem(k, "1"); } catch { /* sin memoria */ } };
-  if (location.hash === "#yo") { poner(localStorage, `yo-${SLUG}`); history.replaceState(history.state, "", location.pathname); }
-  if (!leer(sessionStorage, `v-${SLUG}`)) setTimeout(() => { if (document.visibilityState !== "visible") return; poner(sessionStorage, `v-${SLUG}`); navigator.sendBeacon(`${document.body.dataset.origen}/v/${SLUG}${leer(localStorage, `yo-${SLUG}`) ? "?yo" : ""}`); }, 3000);
+  if (location.hash === "#yo") { poner(localStorage, `yo-${SLUG}`); poner(localStorage, "demo-yo"); history.replaceState(history.state, "", location.pathname); }
+  if (!leer(sessionStorage, `v-${SLUG}`)) setTimeout(() => { if (document.visibilityState !== "visible") return; poner(sessionStorage, `v-${SLUG}`); navigator.sendBeacon(`${document.body.dataset.origen}/v/${SLUG}${leer(localStorage, "demo-yo") || leer(localStorage, `yo-${SLUG}`) ? "?yo" : ""}`); }, 3000);
 }
