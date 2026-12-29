@@ -157,6 +157,13 @@ async function instagram(env, ruta, op = {}) {
   if (r.status === 401 || x.error?.code === 190) await cambiarBot(env, { error: "Instagram se desconectó. Hay que cargar un IG_TOKEN nuevo en Cloudflare." });
   throw Object.assign(new Error(`Instagram ${r.status} ${x.error?.code ?? ""}`), { codigo: x.error?.code });
 }
+/** Un link solo en su línea sale primero y aparte: así Instagram lo muestra como recuadro con foto. */
+export function partes(texto) {
+  const m = /^https?:\/\/\S+$/m.exec(texto), resto = m ? (texto.slice(0, m.index) + texto.slice(m.index + m[0].length)).replace(/\n{3,}/g, "\n\n").trim() : "";
+  return resto ? [m[0], resto] : [texto];
+}
+/** La charla guarda cada parte como salió, para reconocer su eco y no tomarlo como escrito a mano. */
+const anotar = (p, de, texto) => partes(texto).reduce((charla, t, i) => sumar({ charla }, de, t, Date.now() + i), p.charla ?? []);
 const enviar = async (env, igsid, texto) => {
   const id = await cuentaIG(env, await leerR2(env, BOT)); if (!id) throw new Error("Instagram sin conectar");
   return instagram(env, `${id}/messages`, { method: "POST", body: JSON.stringify({ recipient: { id: igsid }, message: { text: texto } }) });
@@ -180,9 +187,9 @@ export async function responder(env, cuenta, texto) {
   const falla = (m, status) => Object.assign(new Error(m), { status }), t = String(texto ?? "").trim();
   if (!(await cuentaIG(env, await leerR2(env, BOT)))) throw falla("Instagram no está conectado.", 503);
   if (!t || bytes(t).length > 1000) throw falla("El mensaje está vacío o es demasiado largo para enviarlo desde acá.", 400);
-  const embudo = await leerR2(env, EMBUDO), r = await cambiarArchivo(env, FICHAS, (todos) => { const p = Object.hasOwn(todos, cuenta) ? todos[cuenta] : null; return puedeResponder(p) ? { nuevo: { ...todos, [cuenta]: { ...p, espera: undefined, pide: "", charla: sumar(p, "vos", t, Date.now()), ...(!esAprobado(p, t, embudo) && { humano: true }) } }, igsid: p.igsid } : null; });
+  const embudo = await leerR2(env, EMBUDO), r = await cambiarArchivo(env, FICHAS, (todos) => { const p = Object.hasOwn(todos, cuenta) ? todos[cuenta] : null; return puedeResponder(p) ? { nuevo: { ...todos, [cuenta]: { ...p, espera: undefined, pide: "", charla: anotar(p, "vos", t), ...(!esAprobado(p, t, embudo) && { humano: true }) } }, igsid: p.igsid } : null; });
   if (!r) throw falla("Pasaron más de 24 horas desde su último mensaje. Copialo y enviálo desde Instagram.", 409);
-  try { await enviar(env, r.igsid, t); } catch (e) { console.error("responder", e.message); throw falla("Instagram no aceptó el mensaje. Copialo y enviálo desde el chat.", 502); }
+  try { for (const x of partes(t)) await enviar(env, r.igsid, x); } catch (e) { console.error("responder", e.message); throw falla("Instagram no aceptó el mensaje. Copialo y enviálo desde el chat.", 502); }
 }
 
 async function procesar(env, m) {
@@ -233,16 +240,18 @@ export async function atender(env, ahora = Date.now()) {
       const manda = elegir(p, intencion), base = armado(p, manda), texto = frase && manda === previsto && !incompleto(base) && !incompleto(unir(frase, base)) ? unir(frase, base) : base;
       if (!manda && suelta && puedeSuelta(p)) {
         const { espera: _, ...q } = p, t = [suelta, retomar(p)].filter(Boolean).join("\n\n");
-        return { nuevo: { ...todos, [f.cuenta]: { ...cambiar(q, { contestado: true, estado: p.estado }, Date.now()), sueltas: (p.sueltas ?? 0) + 1, charla: sumar(q, "bot", t, Date.now()) } }, texto: t };
+        return { nuevo: { ...todos, [f.cuenta]: { ...cambiar(q, { contestado: true, estado: p.estado }, Date.now()), sueltas: (p.sueltas ?? 0) + 1, charla: anotar(q, "bot", t) } }, texto: t };
       }
       if (!manda || incompleto(texto)) return { nuevo: { ...todos, [f.cuenta]: { ...p, espera: undefined } } };
       const q = contestar(p, manda, Date.now());
-      return { nuevo: { ...todos, [f.cuenta]: { ...q, charla: sumar(q, "bot", texto, Date.now()) } }, texto };
+      return { nuevo: { ...todos, [f.cuenta]: { ...q, charla: anotar(q, "bot", texto) } }, texto };
     });
     if (!r?.texto) continue;
-    try { await enviar(env, f.igsid, r.texto); }
+    let salieron = 0;
+    try { for (const x of partes(r.texto)) { await enviar(env, f.igsid, x); salieron++; } }
     catch (e) {
       console.error("bot", e.message);
+      if (salieron) continue; // El link ya llegó: repetirlo sería peor que dejar el texto sin salir.
       // No salió: queda como si el bot no hubiera contestado, y te toca a vos.
       await cambiarArchivo(env, FICHAS, (todos) => { const p = todos[f.cuenta]; return { nuevo: { ...todos, [f.cuenta]: { ...sola, mid: p.mid, humano: p.humano } } }; });
     }

@@ -2,13 +2,19 @@ import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
 import servicio from "../src/index.js";
-import { alEscribirVos, alRecibir as recibir, contestar, AZAR, ESPERA, armarTexto, clasificar, elegir, firmaValida } from "../src/bot.js";
+import { alEscribirVos, alRecibir as recibir, contestar, AZAR, ESPERA, armarTexto, clasificar, elegir, firmaValida, partes } from "../src/bot.js";
 import { entenderIntencion } from "../src/cierre.js";
 
 /** Recibe y contesta en un paso, con la intención dada. */
 const alRecibir = (p, dato, activo, intencion = clasificar(dato.texto)) => { const q = recibir(p, dato, activo, dato.cuando), manda = q.espera ? elegir(q, intencion) : undefined; return { p: manda ? contestar(q, manda, dato.cuando) : q, manda }; };
 /** El reloj del bot, un minuto después. */
 const minuto = async (t, env) => { const real = Date.now; const d = t.mock.method(Date, "now", () => real() + ESPERA + AZAR + 1000); try { await servicio.scheduled({ cron: "* * * * *" }, env); } finally { d.mock.restore(); } };
+test("un link solo en su línea sale aparte y primero", () => {
+  assert.deepEqual(partes("Este es un ejemplo.\nhttps://deployuy.com/demo/x\n\n¿Cómo cobran?"), ["https://deployuy.com/demo/x", "Este es un ejemplo.\n\n¿Cómo cobran?"]);
+  assert.deepEqual(partes("Mirá https://deployuy.com/demo/x ahí"), ["Mirá https://deployuy.com/demo/x ahí"]);
+  assert.deepEqual(partes("https://deployuy.com/demo/x"), ["https://deployuy.com/demo/x"]);
+});
+
 test("bot: solo un sí o un no sin dudas", () => {
   for (const t of ["Sí", "si!!", "Dale, pasala", "Hola! Sí, mandame", "ok 👍", "Bueno dale gracias", "Siii"]) assert.equal(clasificar(t), "si", t);
   for (const t of ["Claro, quiero verla", "Dale, mostrame", "mostrame", "Sí, quiero ver"]) assert.equal(clasificar(t), "ver", t);
