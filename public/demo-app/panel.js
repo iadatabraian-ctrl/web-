@@ -336,7 +336,7 @@ addEventListener("appinstalled", () => { instalar.hidden = true; avisar("Instala
 const DIA = 86400000;
 const dia = (ms) => new Date(ms).toLocaleDateString("es-UY", { day: "numeric", month: "short" }).replace(".", "");
 const linkDe = (d) => `${SITIO}/${d.slug}`;
-const portadaDe = (d) => (d.fija ? `https://deployuy.com/demo-app/mini-${d.mini}.webp` : src(d.portada));
+const portadaDe = (d) => (d.mini ? `https://deployuy.com/demo-app/mini-${d.mini}.webp` : src(d.portada));
 const faltan = (d) => Math.ceil((d.vence - Date.now()) / DIA);
 /** "hoy 21:36", "ayer 9:05" o "28 dic 21:36". */
 const cuando = (ms) => { const f = new Date(ms), h = f.toLocaleTimeString("es-UY", { hour: "numeric", minute: "2-digit", hour12: false }), d = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / DIA); return `${d === 0 ? "hoy" : d === 1 ? "ayer" : dia(ms)} ${h}`; };
@@ -360,6 +360,7 @@ async function copiar(texto) {
   catch { avisar("No pude copiarlo. Mantené apretado el link para copiarlo.", true); }
 }
 function estadoDe(d) {
+  if (d.bot) return ["", `Ejemplo de ${d.bot}`];
   if (d.fija) return ["", d.modelo ? `Modelo ${d.modelo}` : "Diseño anterior"];
   const f = faltan(d), n = d.visitas?.n;
   if (f <= 0) return ["vencida", "Vencida"];
@@ -439,20 +440,20 @@ async function lista(sentido) {
 }
 function afiche(d) {
   const [clase, texto] = estadoDe(d);
-  return el("button", { type: "button", className: "afiche", style: colores(d.paleta), on: { click: () => detalle(d) } }, el("img", { src: portadaDe(d), alt: "", loading: "lazy", style: d.fija ? "" : `object-position:${d.foco[0]}% ${d.foco[1]}%` }), el("span", { className: "pie-afiche" }, el("b", { textContent: d.nombre }), el("small", { className: clase, textContent: texto })));
+  return el("button", { type: "button", className: "afiche", style: colores(d.paleta), on: { click: () => detalle(d) } }, el("img", { src: portadaDe(d), alt: "", loading: "lazy", style: d.mini ? "" : `object-position:${d.foco[0]}% ${d.foco[1]}%` }), el("span", { className: "pie-afiche" }, el("b", { textContent: d.nombre }), el("small", { className: clase, textContent: texto })));
 }
 function detalle(d) {
   const link = linkDe(d), f = faltan(d), veces = el("dd"), ultima = el("dd");
   const cifras = () => { const v = d.visitas; veces.textContent = v?.n ?? 0; ultima.textContent = v?.n && v.ultima ? dia(v.ultima) : "Ninguna"; };
   cifras();
   const fila = (ic, titulo, sub, accion, clase = "") => el("button", { type: "button", className: `fila-accion ${clase}`, on: { click: accion } }, icono(ic), el("span", {}, el("b", { textContent: titulo }), sub && el("small", { textContent: sub })), icono("sigue"));
-  const h = hoja("detalle", el("div", { className: "tapa", style: colores(d.paleta) }, el("img", { src: portadaDe(d), alt: "", style: d.fija ? "" : `object-position:${d.foco[0]}% ${d.foco[1]}%` }), el("h2", { textContent: d.nombre })),
+  const h = hoja("detalle", el("div", { className: "tapa", style: colores(d.paleta) }, el("img", { src: portadaDe(d), alt: "", style: d.mini ? "" : `object-position:${d.foco[0]}% ${d.foco[1]}%` }), el("h2", { textContent: d.nombre })),
     el("p", { className: "link", textContent: link.replace("https://", "") }),
     !d.fija && el("dl", {}, el("div", {}, el("dt", { textContent: "Aperturas" }), veces), el("div", {}, el("dt", { textContent: "Última" }), ultima), el("div", { className: f <= 3 ? "ojo" : "" }, el("dt", { textContent: f > 0 ? "Vence" : "Venció" }), el("dd", { textContent: dia(d.vence) }))),
-    !d.fija && entradas(d, cifras),
+    (!d.fija || d.visitas?.filas?.length > 0) && entradas(d, cifras),
     tecla("copiar", "Copiar link", () => copiar(link), "b1 grande"),
     el("div", { className: "par" }, el("a", { className: "b2", href: d.fija ? link : `${link}#yo`, target: "_blank" }, icono("ver"), "Ver"), navigator.share ? tecla("compartir", "Compartir", () => navigator.share({ url: link }).catch(() => {}), "b2") : d.panel && el("a", { className: "b2", href: `${link}/panel`, target: "_blank" }, icono("panel"), "Ver panel")),
-    el("div", { className: "acciones" }, ...(d.fija ? [d.panel && navigator.share && fila("panel", "Ver el panel de ejemplo", "", () => open(`${link}/panel`, "_blank")), el("p", { className: "ayuda", textContent: d.modelo ? "Tienda de muestra con productos inventados. No vence y no se edita desde acá." : "Hecha antes de esta app: no vence y no se edita desde acá." })] : [
+    el("div", { className: "acciones" }, ...(d.fija ? [d.panel && navigator.share && fila("panel", "Ver el panel de ejemplo", "", () => open(`${link}/panel`, "_blank")), el("p", { className: "ayuda", textContent: d.bot ? `La manda el bot a las tiendas de ${d.bot} que quieren ver un ejemplo. Productos inventados. No vence y no se edita desde acá.` : d.modelo ? "Tienda de muestra con productos inventados. No vence y no se edita desde acá." : "Hecha antes de esta app: no vence y no se edita desde acá." })] : [
       fila("editar", "Editar", "Fotos, precios y colores", async () => {
         const b = borrador();
         if (b && b.id !== d.id && !(await confirmar("¿Editar esta?", "Tenés otra demo sin terminar. Si seguís, se pierde.", "Editar"))) return;
@@ -1006,7 +1007,7 @@ function contestar(p, armar) {
     sale.replaceChildren(...[cual, elegido_ === "pasos,1" && !p.demo && cualDemo(), area, envio(p, () => area.value, async () => { await mandar({ cuenta: p.cuenta, contestado: true, ...(estado && { estado }), ...(elegido_ === "bot,0" && { muestra: true }) }); h.close(); armar(); avisar("Respuesta anotada"); })].filter(Boolean));
   };
   const cualDemo = () => {
-    const s = el("select", { on: { change: async (e) => { try { p = await mandar({ cuenta: p.cuenta, demo: e.target.value }); pintar_(); } catch (err) { avisar(err.message, true); } } } }, el("option", { value: "", textContent: "Elegí su demo" }), ...(demos_ ?? []).map((d) => el("option", { value: d.slug, textContent: d.nombre })));
+    const s = el("select", { on: { change: async (e) => { try { p = await mandar({ cuenta: p.cuenta, demo: e.target.value }); pintar_(); } catch (err) { avisar(err.message, true); } } } }, el("option", { value: "", textContent: "Elegí su demo" }), ...(demos_ ?? []).filter((d) => !d.bot).map((d) => el("option", { value: d.slug, textContent: d.nombre })));
     if (!demos_) api("demos").then((d) => { demos_ = d; pintar_(); }).catch((e) => avisar(e.message, true));
     return el("label", { className: "campo" }, el("span", { textContent: "Su demo" }), s, el("small", { textContent: "Si todavía no está hecha, armala ahora." }), boton("Armar su demo", () => { h.close(); empezar(p); }));
   };

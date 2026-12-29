@@ -4,9 +4,9 @@ import { cliente } from "./clientes.js";
 import { consulta, consultaCajas, entender, entenderCajas, MODELO, precioDe, tallesDe, TOPE } from "./leer.js";
 import { cambiar, editarEmbudo, usuario } from "./prospectos.js";
 import { anotarUso, leerPerfil, paraElPanel, sumarPerfil, vigente } from "./traer.js";
-import { fotoDeMuestra, muestra } from "./muestras.js";
+import { fotoDeMuestra, muestra, paraElListado } from "./muestras.js";
 import { resumir, sumarVisita } from "./visitas.js";
-import { atender, avisoDeInstagram, conectar, estadoDelBot, prender, responder } from "./bot.js";
+import { atender, avisoDeInstagram, conectar, EJEMPLOS, estadoDelBot, prender, responder } from "./bot.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
 /* Rutas:
@@ -76,6 +76,9 @@ function tipoDeFoto(b) {
   return null;
 }
 
+/** "joyería y relojería": para qué rubros manda el bot esta tienda. */
+const rubrosDe = (slug) => Object.keys(EJEMPLOS).filter((r) => EJEMPLOS[r] === slug).join(" y ").toLowerCase();
+
 async function api(req, env, url) {
   const ruta = url.pathname.slice("/panel/api/".length);
   // Solo la propia página puede escribir: un sitio ajeno no puede mandar este encabezado sin permiso.
@@ -84,7 +87,9 @@ async function api(req, env, url) {
   if (ruta === "demos" && req.method === "GET") {
     const mios = (await leer(env, EQUIPOS)) ?? [];
     const lista = await Promise.all((await todas(env)).map(async (d) => ({ ...d, visitas: resumir(await leer(env, `v/${d.slug}.json`), mios) })));
-    return datos(lista.sort((a, b) => b.creada - a.creada));
+    // Las de ejemplo que viven en el código también se ven en el panel, con el rubro para el que las manda el bot.
+    const ejemplos = await Promise.all(paraElListado().map(async (d) => ({ ...d, visitas: resumir(await leer(env, `v/${d.slug}.json`), mios) })));
+    return datos([...lista.map((d) => ({ ...d, bot: rubrosDe(d.slug) })), ...ejemplos.map((d) => ({ ...d, bot: rubrosDe(d.slug) }))].sort((a, b) => b.creada - a.creada));
   }
 
   // "Soy yo": ese modelo de teléfono es tuyo en todas las demos.

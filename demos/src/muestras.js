@@ -17,3 +17,5 @@ export const MUESTRAS = Object.fromEntries(Object.entries(TIENDAS).map(([slug, t
 }));
 export const fotoDeMuestra = (k) => (Object.hasOwn(archivos, k) ? `portadas/${archivos[k]}.webp` : "");
 export const muestra = (slug) => (Object.hasOwn(MUESTRAS, slug) ? MUESTRAS[slug] : null);
+/** Para la lista del panel: se ven y se comparten, no se editan ni vencen. */
+export const paraElListado = () => Object.values(MUESTRAS).map(({ slug, nombre, paleta, portada, foco }) => ({ slug, nombre, paleta, portada, foco, fija: true, panel: true, creada: 0, vence: 0 }));

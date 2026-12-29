@@ -32,3 +32,9 @@ test("visitas por /v y 'Soy yo' desde el panel", async () => {
   await p({ quien: "Xiaomi 22101316G", mio: false }); assert.equal(M.get("crm/mis-equipos.json"), "[]");
   assert.equal((await p({ quien: "yo", mio: true })).status, 400); assert.equal((await p({ quien: "a", mio: true }, {})).status, 403);
 });
+
+test("el panel muestra las tiendas de ejemplo con su rubro", async () => {
+  const R2 = { get: async () => null, put: async () => ({}), head: async () => null, list: async () => ({ objects: [] }), delete: async () => {} };
+  const l = await (await servicio.fetch(new Request("http://localhost/panel/api/demos"), { R2, ACTIVOS: "https://x", DEV_SIN_LOGIN: "1" })).json();
+  assert.deepEqual(l.map((d) => [d.slug, d.bot, d.fija]).sort(), [["casa-anden", "calzado y carteras", true], ["casa-nacar", "joyería y relojería", true]]);
+});
