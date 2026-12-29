@@ -325,7 +325,8 @@ const servicio = {
 
     if (ruta.startsWith("/f/")) {
       const deMuestra = fotoDeMuestra(ruta.slice(3));
-      if (deMuestra) return Response.redirect(`${env.ACTIVOS}/${deMuestra}`, 301);
+      // Con permiso de lectura entre sitios: tienda.js lee el color de la foto y sin esto el navegador corta la redirección.
+      if (deMuestra) return new Response(null, { status: 301, headers: { Location: `${env.ACTIVOS}/${deMuestra}`, "Access-Control-Allow-Origin": "*" } });
       const o = /^\/f\/[a-f0-9]{16}\/[a-f0-9]{12}\.(webp|jpg)$/.test(ruta) && (await env.R2.get(ruta.slice(1)));
       if (!o) return new Response("No existe", { status: 404 });
       return new Response(o.body, { headers: { ...FIJAS, "Content-Type": o.httpMetadata.contentType, "Cache-Control": "public, max-age=1296000, immutable", "Access-Control-Allow-Origin": "*", ETag: o.httpEtag } });
