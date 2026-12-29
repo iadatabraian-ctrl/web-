@@ -79,7 +79,8 @@ test("cierre: cada respuesta una vez, los pasos en orden y a vos te llega quien 
   assert.equal(va("arrancar"), "arrancar"); assert.equal(p.pide, "arrancar"); assert.equal(p.quien, "ellos"); assert.equal(p.estado, "Precio enviado");
   assert.equal(va("plazo"), "plazo"); assert.equal(p.pide, "arrancar"); assert.equal(p.quien, "ellos");
   assert.equal(va("pensar"), undefined, "tope por charla");
-  p = ficha(); va("si"); assert.equal(va("si"), "muestra"); assert.equal(p.pide, "muestra"); assert.equal(va("precio"), "precio"); assert.equal(p.quien, "ellos");
+  p = ficha(); va("si"); assert.equal(va("pedidos"), "precio"); assert.equal(va("si"), "muestra"); assert.equal(p.pide, "muestra"); assert.equal(p.quien, "ellos"); assert.equal(va("pedidos"), undefined);
+  p = ficha(); va("si"); assert.equal(va("ver"), "precio", "la muestra se ofrece después del precio"); assert.equal(elegir(ficha(), "pedidos"), undefined);
   p = ficha(); va("precio"); assert.equal(va("no"), undefined); assert.equal(p.estado, "Precio enviado");
   for (const x of ["despues", "otro", "toString", "__proto__"]) assert.equal(elegir(ficha(), x), undefined);
   assert.equal(elegir(ficha(), "caro"), undefined, "no contesta 'es caro' si no vio el precio");
@@ -143,10 +144,11 @@ test("bot: un sí después de 'qué incluye' pasa el precio, una sola vez", () =
   assert.equal(elegir(p, "si"), "precio"); assert.equal(elegir({ ...p, precio: true }, "si"), undefined);
 });
 test("bot: el precio cierra según lo que ya vio, y lo que cuentan de su tienda lo sigue Braian", () => {
-  const t = "Sale $1.\n\nLa muestra con tu marca la ves antes de pagar. ¿Te la preparo?", c = [{ de: "bot", t: "x", c: 1 }];
+  const t = "Va con tu logo y más.\n\nSale $1.\n\nSi el precio te sirve, te armo gratis una muestra con tu marca antes de que pagues nada. ¿Te sirve?", c = [{ de: "bot", t: "x", c: 1 }];
   assert.equal(armarTexto(ficha({}), t), t);
-  assert.equal(armarTexto(ficha({ demoEnviada: true }), t), "Sale $1.\n\n¿Arrancamos?");
-  assert.equal(armarTexto(ficha({ dichas: ["muestra"] }), t), "Sale $1.\n\nLa muestra con tu marca la ves antes de pagar.");
+  assert.equal(armarTexto(ficha({ demoEnviada: true }), t), "Va con tu logo y más.\n\nSale $1.\n\n¿Arrancamos?");
+  assert.equal(armarTexto(ficha({ dichas: ["incluye"] }), t), t.slice(t.indexOf("Sale")));
+  assert.equal(armarTexto(ficha({ dichas: ["muestra"] }), t), "Va con tu logo y más.\n\nSale $1.\n\nLa muestra con tu marca la ves antes de pagar.");
   const p = ficha({ charla: c, dichas: ["precio"], precio: true, estado: "Precio enviado" });
   assert.equal(elegir(p, "si"), "muestra"); assert.equal(elegir({ ...p, demoEnviada: true }, "si"), "arrancar");
   for (const x of ["si", "instagram", "web", "no"]) assert.equal(elegir(ficha({ charla: c, dichas: ["ejemplo", "muestra"], bot: "ejemplo" }), x), undefined, x);
@@ -165,15 +167,15 @@ test("bot: junta lo que escriben seguido, no contesta mensajes viejos, se corta 
   const R2 = { get: async (k) => { const o = M.get(k); return o ? { etag: o.e, json: async () => JSON.parse(o.b) } : null; }, put: async (k, b, op = {}) => { if (op.onlyIf && M.get(k)?.e !== op.onlyIf.etagMatches) return null; M.set(k, { b, e: String(++n) }); return {}; }, head: async () => null, list: async () => ({ objects: [] }), delete: async () => {} };
   const env = { R2, ACTIVOS: "https://x", IG_TOKEN: "tk", IG_APP_SECRET: "sec", IG_VERIFY: "ver", DEV_SIN_LOGIN: "1" };
   const nueva = () => { poner("crm/prospectos.json", { "tienda.uy": ficha({ igsid: "11111" }) }); poner("crm/bot.json", { activo: true, ig: { id: "9", de: createHash("sha256").update("tk").digest("hex").slice(0, 16) } }); };
-  poner("crm/embudo.json", { bot: [{ m: "Ejemplo" }, { m: "Chau" }, { m: "La preparamos" }, { m: "Avisado" }] });
+  poner("crm/embudo.json", { bot: [{ m: "Ejemplo" }, { m: "Chau" }, { m: "La preparamos" }, { m: "Avisado" }], pasos: [{ m: "-" }, { m: "-" }, { m: "-" }, { m: "-" }, { m: "Sale tanto" }] });
   const salio = []; t.mock.method(globalThis, "fetch", async (u, op) => { salio.push(JSON.parse(op.body).message.text); return Response.json({}); });
   let i = 0; const manda = (m) => { const b = JSON.stringify({ entry: [{ messaging: [m] }] }); return servicio.fetch(new Request("https://demos.deployuy.com/ig", { method: "POST", body: b, headers: { "X-Hub-Signature-256": `sha256=${createHmac("sha256", "sec").update(b).digest("hex")}` } }), env); };
   const escribe = (text, atras = 0) => manda({ sender: { id: "11111" }, recipient: { id: "9" }, timestamp: Date.now() - atras, message: { mid: `x${i++}`, text } }), eco = (text) => manda({ sender: { id: "9" }, recipient: { id: "11111" }, timestamp: Date.now() + 60000, message: { mid: `x${i++}`, text, is_echo: true } });
   const azar = t.mock.method(Math, "random", () => 1); nueva(); await escribe("Dale"); const h = ver().espera.h - ver().espera.c; assert.equal(h, ESPERA + AZAR); assert.ok(h + 60000 <= 5.1 * 60000, "nunca pasa de unos 5 minutos");
   { const real = Date.now, d = t.mock.method(Date, "now", () => real() + ESPERA + 60000); await servicio.scheduled({ cron: "* * * * *" }, env); d.mock.restore(); assert.equal(salio.length, 0, "respeta el rato al azar"); } azar.mock.restore();
   nueva(); await escribe("Hola!"); await escribe("Dale"); await escribe("mostrame"); await minuto(t, env); assert.deepEqual(salio, ["Ejemplo"]);
-  await escribe("sí, dale"); await minuto(t, env); assert.deepEqual(salio, ["Ejemplo", "La preparamos"]);
-  await eco("Ejemplo"); await eco("La preparamos"); assert.equal(ver().pide, "muestra"); assert.equal(ver().quien, "ellos"); assert.equal(ver().humano, undefined);
+  await escribe("sí, dale"); await minuto(t, env); await escribe("sí"); await minuto(t, env); assert.deepEqual(salio, ["Ejemplo", "Sale tanto", "La preparamos"]);
+  await eco("Ejemplo"); await eco("Sale tanto"); await eco("La preparamos"); assert.equal(ver().pide, "muestra"); assert.equal(ver().quien, "ellos"); assert.equal(ver().humano, undefined);
   nueva(); await escribe("sí"); await minuto(t, env); salio.length = 0; { const o = JSON.parse(M.get("crm/embudo.json").b); poner("crm/embudo.json", { ...o, pasos: [null, null, { m: "Incluye todo.\n\n¿Querés que te pase el precio?" }].map((x) => x ?? { m: "-" }) }); poner("crm/prospectos.json", { "tienda.uy": { ...ver(), precio: true } }); }
   env.AI = { run: async () => ({ response: '{"intencion":"incluye"}' }) }; await escribe("qué trae?"); await minuto(t, env); assert.deepEqual(salio, ["Incluye todo."]); salio.push("-");
   nueva(); await escribe("Dale", 20 * 60000); await minuto(t, env); assert.equal(salio.length, 2); assert.equal(ver().quien, "ellos");

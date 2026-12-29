@@ -866,7 +866,9 @@ function redactar(p, m) {
     .replaceAll("[día]", f.toLocaleDateString("es-UY", { weekday: "long" })).replaceAll("[mes]", mes.toLocaleDateString("es-UY", { month: "long" }).toLowerCase());
   if (!TALLES.has(p.rubro)) s = s.replace("stock, talles y cobro", "stock y cobro");
   // El precio cierra según lo que ya vio de su muestra (igual que en demos/src/bot.js).
-  if (p.demoEnviada) s = s.replace("La muestra con tu marca la ves antes de pagar. ¿Te la preparo?", "¿Arrancamos?"); else if (p.dichas?.includes("muestra")) s = s.replace(" ¿Te la preparo?", "");
+  const conMuestra = "Si el precio te sirve, te armo gratis una muestra con tu marca antes de que pagues nada. ¿Te sirve?";
+  if (p.dichas?.includes("incluye") && s.includes(conMuestra)) s = s.replace(/^Va con tu logo[^\n]*\n+/, "");
+  if (p.demoEnviada) s = s.replace(conMuestra, "¿Arrancamos?"); else if (p.dichas?.includes("muestra")) s = s.replace(conMuestra, "La muestra con tu marca la ves antes de pagar.");
   if (p.demo) s = s.replace("(link de la demo)", `${SITIO}/${p.demo}`);
   if (muestraDe(p)) s = s.replace("(link del ejemplo)", `${SITIO}/${muestraDe(p)}`);
   return s.replace(/ {2,}/g, " ").trim();
@@ -975,10 +977,13 @@ function sugerir(texto, p) {
   if (/shopify|tiendanube|tienda nube|fenicio|ya (tengo|tenemos) (una )?(web|tienda|pagina)/.test(s)) return ["objeciones", 3];
   if (/pensar|cualquier cos|te aviso|te escribo|mas adelante|lo veo|lo vemos|despues/.test(s)) return ["objeciones", 1];
   if (/cuanto (demora|tarda|tiempo)|plazo|para cuando|demora/.test(s)) return ["pasos", 5];
+  // Vio el ejemplo y cuenta cómo toma los pedidos: sigue el precio.
+  const sinPrecio = p.bot === "ejemplo" && !p.precio && !p.demoEnviada;
+  if (sinPrecio && /instagram|\big\b|whats|\bwsp|\bwpp|mensaje|por (los|las) dos|ambos|local/.test(s) && !/no (me |nos )?(interesa|necesit)|alcanza|estamos bien|gracias/.test(s)) return ["pasos", 4];
   if (/(vendo|vendemos|manej|trabaj).{0,20}(instagram|whatsapp|redes)/.test(s)) return ["objeciones", 2];
   if (/que incluye|en que consiste|como (es|funciona|seria)|mas info|informacion|contame|explic|de que se trata/.test(s)) return ["pasos", 2];
   if (/no (me |nos )?interesa|no,? gracias|por ahora no|^\s*no\b/.test(s)) return "no";
-  if (/\bsi\b|\bdale\b|\bok\b|mand|pasa|quiero|interesa|bueno|claro|a ver/.test(s)) return vaMuestra(p) ? ["bot", 0] : ["pasos", p.demoEnviada ? 2 : 1];
+  if (/\bsi\b|\bdale\b|\bok\b|mand|pasa|quiero|interesa|bueno|claro|a ver/.test(s)) return vaMuestra(p) ? ["bot", 0] : sinPrecio ? ["pasos", 4] : p.precio && !p.demoEnviada ? ["bot", 2] : ["pasos", p.demoEnviada ? (p.precio ? 6 : 4) : 1];
 }
 /** Lo último que se escribieron, plegado para no tapar la respuesta. */
 const charla = (p) => p.charla?.length > 1 && el("details", { className: "charla" }, el("summary", { textContent: "Ver la charla" }), ...p.charla.map((x) => el("p", { className: `de-${x.de}` }, el("small", { textContent: { tienda: "Ella", bot: "Bot", vos: "Vos" }[x.de].replace("Ella", p.nombre || p.cuenta) }), x.t)));
@@ -1072,6 +1077,7 @@ function toca(p) {
   if (p.estado === "Por contactar") return ["pasos", 0];
   // Contestó una consulta pero todavía no recibió la propuesta: va la apertura, no el link.
   if (p.estado === "Respondió" && p.propuesta && vaMuestra(p)) return ["bot", 0];
+  if (p.estado === "Respondió" && p.bot === "ejemplo" && !p.precio && !p.demo) return ["pasos", 4];
   if (p.estado === "Respondió") return ["pasos", p.demo || p.propuesta ? 1 : 0];
   if (p.estado === "Demo enviada") return p.visto || (p.quien === "yo" && dias >= 2) ? insistir : ["pasos", 2];
   if (p.estado === "Precio enviado" && p.quien !== "ellos") return insistir;
