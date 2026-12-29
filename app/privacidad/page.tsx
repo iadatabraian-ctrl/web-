@@ -23,6 +23,7 @@ const SECCIONES: { t: string; p: string[] }[] = [
     p: [
       "Formulario de contacto: nombre, medio de contacto y mensaje que escribas. Se usan solo para responder tu consulta y, si avanzamos, para preparar la propuesta. No se venden ni se ceden a terceros.",
       "WhatsApp, correo e Instagram: si nos escribís por esos medios, tratamos los datos que nos envíes dentro de esas plataformas, con sus propias condiciones.",
+      "Mensajes de Instagram con @deploy.uy: si conversamos por una propuesta, guardamos tu usuario, los últimos mensajes de la charla y en qué paso quedó. Se usan solo para responderte y darle seguimiento. Algunas respuestas pueden ser automáticas: un sistema de inteligencia artificial identifica qué estás preguntando y se envía un texto escrito por DeployUY. Podés pedir hablar con una persona o que borremos la charla cuando quieras.",
       "Visitas al sitio: se miden de forma agregada con Google Analytics 4 (páginas vistas, origen del tráfico, clics en los botones de contacto y envío del formulario). No se registra ningún dato que te identifique por nombre o correo.",
     ],
   },
@@ -38,6 +39,7 @@ const SECCIONES: { t: string; p: string[] }[] = [
     t: "Terceros",
     p: [
       "Google LLC (Analytics y Ads) trata datos técnicos de la visita según su propia política. Podés controlar los anuncios personalizados en adssettings.google.com.",
+      "Meta Platforms (Instagram) entrega los mensajes. Cloudflare aloja la información de esas charlas y procesa la clasificación automática.",
     ],
   },
   {
@@ -48,7 +50,7 @@ const SECCIONES: { t: string; p: string[] }[] = [
   },
   {
     t: "Cambios en este texto",
-    p: ["Última actualización: 8 de diciembre de 2026. Si cambia algo relevante, se actualiza esta página."],
+    p: ["Última actualización: 28 de diciembre de 2026. Si cambia algo relevante, se actualiza esta página."],
   },
 ];
 
