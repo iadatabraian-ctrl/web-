@@ -1090,7 +1090,20 @@ const botonCopiar = (texto) => boton("Copiar", async () => {
 });
 /** Todo el embudo junto, para leerlo de corrido y corregir cualquier mensaje. */
 /* ---- Análisis: por qué se frenó cada charla. Es una lectura de los chats a una fecha y no toca las métricas de Prospectos. ---- */
-const TIEMPOS = [["Menos de 10 minutos", (m) => m < 10], ["Entre 1 y 3 horas", (m) => m >= 10 && m <= 180], ["Entre 3 y 5 horas", (m) => m > 180]];
+const CORTO = { silencio: "Silencio total", trasconsulta: "Contestó la consulta", precio: "Vio el precio", no: "Dijo que no", sinpropuesta: "Sin propuesta", automatico: "Auto\u00adrespuesta", demo: "Vio demo", espera: "En espera" };
+/** Reparte un rectángulo en bloques del tamaño de cada valor. Devuelve [x, y, ancho, alto] en porcentaje. */
+function mosaico(valores, proporcion) {
+  let x = 0, y = 0, w = 100, h = 100 * proporcion, resto = [...valores];
+  const salida = [], total = valores.reduce((a, b) => a + b, 0), area = (v) => (v / total) * 100 * 100 * proporcion;
+  while (resto.length) {
+    const lado = Math.min(w, h), peor = (fila) => { const s = fila.reduce((a, v) => a + area(v), 0), g = s / lado; return Math.max(...fila.map((v) => Math.max(area(v) / g / g, (g * g) / area(v)))); };
+    let n = 1; while (n < resto.length && peor(resto.slice(0, n + 1)) <= peor(resto.slice(0, n))) n++;
+    const fila = resto.slice(0, n), g = fila.reduce((a, v) => a + area(v), 0) / lado; let p = 0; resto = resto.slice(n);
+    for (const v of fila) { const l = area(v) / g; salida.push(w > h ? [x, y + p, g, l] : [x + p, y, l, g]); p += l; }
+    if (w > h) { x += g; w -= g; } else { y += g; h -= g; }
+  }
+  return salida.map(([a, b, c, d]) => [a, b / proporcion, c, d / proporcion]);
+}
 const fechaCorta = (f) => `${+f.slice(8)}/${+f.slice(5, 7)}`;
 async function analisis(sentido) {
   const cuerpo = el("div", { className: "analisis" }, ...[0, 1, 2].map(() => el("i", { className: "cuenta-fila hueso" })));
@@ -1101,26 +1114,53 @@ async function analisis(sentido) {
   const motivo = Object.fromEntries(a.motivos), prop = a.cuentas.filter((c) => c.propuesta), resp = prop.filter((c) => c.minutos);
   const cuenta_ = (c) => el("div", { className: "caso" }, el("b", { textContent: `@${c.cuenta}` }), el("small", { textContent: [fechaCorta(c.fecha), motivo[c.motivo]].filter(Boolean).join(" · ") }), c.dijo && el("blockquote", { className: "dijo", textContent: c.dijo }), el("p", { textContent: c.que }));
   const abrir = (titulo, cs) => hoja("prospecto", el("div", { className: "ficha-cuerpo" }, el("h2", { textContent: titulo }), ...cs.map(cuenta_)));
-  /** Barras sobre una misma base; al tocar una se ven sus cuentas. `de` agrega el total de esa fila como fondo. */
-  const barras = (titulo, nota, filas) => {
-    const tope = Math.max(...filas.map((f) => f.de ?? f.cs.length), 1);
-    return el("section", { className: "grafica" }, el("h2", { textContent: titulo }), nota && el("small", { textContent: nota }), ...filas.map(({ t, cs, de }) => {
-      const n = cs.length, b = el("button", { type: "button", className: "barra", disabled: !n, attr: { "aria-label": `${t}: ${n}${de ? ` de ${de}` : ""}` }, on: { click: () => abrir(`${t} · ${n}`, cs) } }, el("span", { textContent: t }), el("b", { textContent: de ? `${n} de ${de}` : n }), el("i", { className: de ? "con-base" : "" }));
-      b.style.setProperty("--x", n / tope); b.style.setProperty("--de", (de ?? n) / tope);
-      return b;
-    }));
-  };
-  const llego = (...e) => prop.filter((c) => e.includes(c.llego));
+  const poner = (e, v) => { for (const k in v) e.style.setProperty(`--${k}`, v[k]); return e; };
+  const seccion = (clase, titulo, nota, ...h) => el("section", { className: `grafica ${clase}` }, el("h2", { textContent: titulo }), nota && el("small", { textContent: nota }), ...h);
+  const toque = (clase, titulo, cs, ...h) => el("button", { type: "button", className: clase, disabled: !cs.length, attr: { "aria-label": `${titulo}: ${cs.length}` }, on: { click: () => abrir(`${titulo} · ${cs.length}`, cs) } }, ...h);
+  const estado = (c) => (c.minutos ? "si" : c.motivo === "espera" ? "falta" : "no");
+  const punto = (c) => el("i", { className: `pto ${estado(c)}` });
+  const llego = (...e) => prop.filter((c) => e.includes(c.llego)), pct = (n, d) => (d ? Math.round((n / d) * 100) : 0);
+
+  // Un punto por tienda
+  const orden = { si: 0, falta: 1, no: 2 }, grupos = [["si", "Contestaron"], ["falta", "En espera"], ["no", "Sin respuesta"]];
+  const portada = el("section", { className: "tablero" }, el("p", { className: "cifra" }, el("b", { textContent: `${pct(resp.length, prop.length)}%` }), el("span", { textContent: `Te contestaron ${resp.length} de ${prop.length} propuestas. Cada punto es una tienda.` })),
+    el("div", { className: "ptos", attr: { "aria-hidden": "true" } }, ...[...prop].sort((x, y) => orden[estado(x)] - orden[estado(y)]).map(punto)),
+    el("div", { className: "leyenda" }, ...grupos.map(([k, t]) => { const cs = prop.filter((c) => estado(c) === k); return toque("", t, cs, el("i", { className: `pto ${k}` }), el("b", { textContent: cs.length }), el("span", { textContent: t })); })));
+
+  // Embudo: el ancho de cada tramo es la cantidad de tiendas
+  const pasos = [["Propuesta", prop], ["Contestaron", resp], ["Demo", llego("demo", "precio", "cerro")], ["Precio", llego("precio", "cerro")], ["Compraron", llego("cerro")]];
+  const tubo = el("div", { className: "tubo" }, ...pasos.map(([t, cs], i) => poner(toque("", t, cs, el("i"), el("b", { textContent: cs.length }), el("span", {}, t, i > 0 && el("small", { textContent: pasos[i - 1][1].length ? `pasó el ${pct(cs.length, pasos[i - 1][1].length)}%` : "" }))), { a: cs.length / prop.length, z: (pasos[i + 1]?.[1] ?? cs).length / prop.length })));
+
+  // Mosaico de motivos
+  const mot = a.motivos.map(([k, t]) => ({ k, t, cs: a.cuentas.filter((c) => c.motivo === k) })).filter((f) => f.cs.length).sort((x, y) => y.cs.length - x.cs.length);
+  const mosa = el("div", { className: "mosaico" }, ...mosaico(mot.map((f) => f.cs.length), 1.45).map(([x, y, w, h], i) => poner(toque(`${mot[i].k === "espera" ? "falta" : i ? "" : "mayor"}`, mot[i].t, mot[i].cs, el("b", { textContent: mot[i].cs.length }), el("span", { textContent: CORTO[mot[i].k] ?? mot[i].t })), { x: `${x}%`, y: `${y}%`, w: `${w}%`, h: `${h}%` })));
+
+  // Calendario: cuántas propuestas salieron cada día
+  const dias = []; for (let d = new Date(`${a.desde}T12:00Z`); d <= new Date(`${a.hasta}T12:00Z`); d.setUTCDate(d.getUTCDate() + 1)) dias.push(d.toISOString().slice(0, 10));
+  const porDia = dias.map((f) => a.cuentas.filter((c) => c.fecha === f));
+  let hueco = 0, racha = 0; for (const cs of porDia) { racha = cs.length ? 0 : racha + 1; hueco = Math.max(hueco, racha); }
+  const cal = el("div", { className: "dias" }, ...dias.map((f, i) => toque("", `Escritas el ${fechaCorta(f)}`, porDia[i], ...[...porDia[i]].sort((x, y) => orden[estado(y)] - orden[estado(x)]).map(punto), el("small", { textContent: +f.slice(8) }))));
+
+  // Un anillo por tipo de primer mensaje
+  const anillos = el("div", { className: "anillos" }, ...a.aperturas.map(([k, t]) => { const de = prop.filter((c) => c.apertura === k), si = de.filter((c) => c.minutos); return poner(toque("", t, de, el("i", {}, el("b", { textContent: `${pct(si.length, de.length)}%` })), el("span", { textContent: t }), el("small", { textContent: `${si.length} de ${de.length}` })), { v: `${pct(si.length, de.length)}%` }); }));
+
+  // Reloj: a cuántos minutos contestó cada una. La escala se estira al principio, donde está la mayoría.
+  const tope = Math.max(360, ...resp.map((c) => c.minutos)), lugar = (m) => `${(Math.log(1 + m) / Math.log(1 + tope)) * 100}%`, filas = [];
+  const marcas = [...resp].sort((x, y) => x.minutos - y.minutos).map((c) => { const x = parseFloat(lugar(c.minutos)); let f = filas.findIndex((u) => x - u > 7.5); if (f < 0) f = filas.length; filas[f] = x; return poner(el("i", { className: "pto si" }), { x: `${x}%`, f }); });
+  const rapidas = resp.filter((c) => c.minutos <= 10);
+  const reloj = toque("reloj", "Cuánto tardaron en contestar", resp, poner(el("span", { className: "pista" }, ...marcas), { filas: filas.length }), el("span", { className: "horas" }, ...[[1, "1 min"], [10, "10 min"], [60, "1 h"], [300, "5 h"]].map(([m, t]) => poner(el("small", { textContent: t }), { x: lugar(m) }))));
+
   cuerpo.replaceChildren(
-    el("p", { className: "ayuda", textContent: `${a.cuentas.length} tiendas a las que les escribiste del ${fechaCorta(a.desde)} al ${fechaCorta(a.hasta)}. Chats leídos el ${fechaCorta(a.leido)}. No cambia las métricas de Prospectos.` }),
+    portada,
     el("p", { className: "titular", textContent: a.titular }),
-    barras("Hasta dónde llegaron", "Tocá una barra para ver las cuentas", [{ t: "Recibieron la propuesta", cs: prop }, { t: "Contestaron", cs: resp }, { t: "Recibieron la demo", cs: llego("demo", "precio", "cerro") }, { t: "Recibieron el precio", cs: llego("precio", "cerro") }, { t: "Compraron", cs: llego("cerro") }]),
-    barras("Dónde se frenó cada una", "", a.motivos.map(([k, t]) => ({ t, cs: a.cuentas.filter((c) => c.motivo === k) })).filter((f) => f.cs.length).sort((x, y) => (x.t === motivo.espera) - (y.t === motivo.espera) || y.cs.length - x.cs.length)),
-    barras("Qué primer mensaje funcionó", "Cuántas contestaron la propuesta. Son pocas: sirve de pista, no de prueba. No cuenta las que recién la recibieron.", a.aperturas.map(([k, t]) => ({ t, cs: resp.filter((c) => c.apertura === k), de: prop.filter((c) => c.apertura === k).length }))),
-    barras("Cuánto tardaron en contestar", `Las ${resp.length} que contestaron la propuesta`, TIEMPOS.map(([t, f]) => ({ t, cs: resp.filter((c) => f(c.minutos)) }))),
-    el("section", { className: "grafica" }, el("h2", { textContent: "Qué hacer" }), el("ol", {}, ...a.hacer.map((t) => el("li", { textContent: t })))),
-    el("section", { className: "grafica" }, el("h2", { textContent: "Te escribieron ellos" }), el("small", { textContent: "Consultas que entraron solas; no suman arriba" }), ...a.entrantes.map(cuenta_)),
+    seccion("", "El embudo", "Tocá cualquier parte para ver las cuentas", tubo),
+    seccion("", "Dónde se frenaron", "Cuanto más grande el bloque, más tiendas", mosa),
+    seccion("", "Cuándo escribiste", hueco > 2 ? `Hubo ${hueco} días seguidos sin escribirle a ninguna tienda nueva` : "Cada punto es una tienda", cal),
+    seccion("", "Qué primer mensaje funcionó", "Son pocas: sirve de pista, no de prueba", anillos),
+    seccion("", "Cuánto tardan en contestar", `${rapidas.length} de las ${resp.length} que contestaron lo hicieron en menos de 10 minutos`, reloj),
+    seccion("", "Qué hacer", "", el("ol", {}, ...a.hacer.map((t) => el("li", { textContent: t })))),
     el("details", {}, el("summary", { textContent: `Las ${a.cuentas.length}, una por una` }), ...a.cuentas.map(cuenta_)),
+    el("p", { className: "ayuda", textContent: `Solo tiendas a las que les escribiste vos, del ${fechaCorta(a.desde)} al ${fechaCorta(a.hasta)}. Chats leídos el ${fechaCorta(a.leido)}; no se actualiza solo ni cambia las métricas de Prospectos.` }),
   );
 }
 function verEmbudo() {
