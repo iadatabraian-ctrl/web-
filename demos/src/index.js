@@ -173,6 +173,9 @@ async function api(req, env, url) {
   // Los mensajes del embudo llevan precio: viven en el almacén privado, no en el código.
   if (ruta === "embudo" && req.method === "GET") return datos((await leer(env, "crm/embudo.json")) ?? {});
 
+  // Lectura de los chats, cuenta por cuenta. Nombra tiendas: también vive solo en el almacén privado.
+  if (ruta === "analisis" && req.method === "GET") return datos((await leer(env, "crm/analisis.json")) ?? {});
+
   if (ruta === "embudo" && req.method === "POST") {
     const x = await req.json().catch(() => null);
     const o = await env.R2.get("crm/embudo.json");

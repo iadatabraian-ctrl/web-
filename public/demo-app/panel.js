@@ -800,7 +800,7 @@ function creada({ link }, hecha, nueva) {
 /* ---- Prospectos: cuentas contactadas y sus métricas ---- */
 const ESTADOS = ["Por contactar", "Pregunta hecha", "Contactado", "Respondió", "Demo enviada", "Precio enviado", "Cerrado", "Descartado"];
 /** Hoy es el inicio; lo demás son subpáginas, así el botón atrás vuelve al inicio. */
-const PANTALLAS = () => ({ prospectos, clientes, demos: lista });
+const PANTALLAS = () => ({ prospectos, clientes, demos: lista, analisis });
 function secciones(actual) {
   const ir_ = (id) => {
     if (id === actual) return;
@@ -1048,7 +1048,7 @@ async function prospectos(sentido) {
       return [titulos && (!i || TRAMO(ver[i - 1]) !== nivel) ? el("h2", { className: "tramo", textContent: nivel }) : null, fila(p, armar)];
     }).filter(Boolean) : [el("p", { className: "ayuda", textContent: fichas.length ? "Ninguna cuenta coincide con eso." : "Todavía no hay cuentas. Sumá la primera." })]));
   };
-  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos")), instalar, panel, boton("Ver el embudo completo", verEmbudo), solapas, el("div", { className: "buscar" }, busca, boton_), puestos, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva cuenta", () => nueva(armar), "b1 grande")));
+  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos")), instalar, panel, el("div", { className: "par" }, boton("Análisis", () => { history.pushState({ paso: 0, vista: "analisis" }, ""); analisis("va"); }), boton("Embudo", verEmbudo)), solapas, el("div", { className: "buscar" }, busca, boton_), puestos, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva cuenta", () => nueva(armar), "b1 grande")));
   if (fichas) armar(); else cuerpo.replaceChildren(...[0, 1, 2, 3].map(() => el("i", { className: "cuenta-fila hueso" })));
   try { fichas = await api("prospectos"); if (history.state?.vista === "prospectos") armar(); }
   catch (e) { if (!fichas) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
@@ -1089,6 +1089,40 @@ const botonCopiar = (texto) => boton("Copiar", async () => {
   catch { avisar("No se pudo copiar. Mantené apretado el texto.", true); }
 });
 /** Todo el embudo junto, para leerlo de corrido y corregir cualquier mensaje. */
+/* ---- Análisis: por qué se frenó cada charla. Es una lectura de los chats a una fecha y no toca las métricas de Prospectos. ---- */
+const TIEMPOS = [["Menos de 10 minutos", (m) => m < 10], ["Entre 1 y 3 horas", (m) => m >= 10 && m <= 180], ["Entre 3 y 5 horas", (m) => m > 180]];
+const fechaCorta = (f) => `${+f.slice(8)}/${+f.slice(5, 7)}`;
+async function analisis(sentido) {
+  const cuerpo = el("div", { className: "analisis" }, ...[0, 1, 2].map(() => el("i", { className: "cuenta-fila hueso" })));
+  mostrar(sentido, el("div", { className: "cabeza" }, el("h1", {}, "Análisis")), cuerpo, el("div", { className: "dedo" }, boton("Volver a Prospectos", () => history.back(), "b1 grande")));
+  let a;
+  try { a = await api("analisis"); } catch (e) { return cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => analisis()))); }
+  if (!a.cuentas) return cuerpo.replaceChildren(el("p", { className: "ayuda", textContent: "Todavía no hay ningún análisis cargado." }));
+  const motivo = Object.fromEntries(a.motivos), prop = a.cuentas.filter((c) => c.propuesta), resp = prop.filter((c) => c.minutos);
+  const cuenta_ = (c) => el("div", { className: "caso" }, el("b", { textContent: `@${c.cuenta}` }), el("small", { textContent: [fechaCorta(c.fecha), motivo[c.motivo]].filter(Boolean).join(" · ") }), c.dijo && el("blockquote", { className: "dijo", textContent: c.dijo }), el("p", { textContent: c.que }));
+  const abrir = (titulo, cs) => hoja("prospecto", el("div", { className: "ficha-cuerpo" }, el("h2", { textContent: titulo }), ...cs.map(cuenta_)));
+  /** Barras sobre una misma base; al tocar una se ven sus cuentas. `de` agrega el total de esa fila como fondo. */
+  const barras = (titulo, nota, filas) => {
+    const tope = Math.max(...filas.map((f) => f.de ?? f.cs.length), 1);
+    return el("section", { className: "grafica" }, el("h2", { textContent: titulo }), nota && el("small", { textContent: nota }), ...filas.map(({ t, cs, de }) => {
+      const n = cs.length, b = el("button", { type: "button", className: "barra", disabled: !n, attr: { "aria-label": `${t}: ${n}${de ? ` de ${de}` : ""}` }, on: { click: () => abrir(`${t} · ${n}`, cs) } }, el("span", { textContent: t }), el("b", { textContent: de ? `${n} de ${de}` : n }), el("i", { className: de ? "con-base" : "" }));
+      b.style.setProperty("--x", n / tope); b.style.setProperty("--de", (de ?? n) / tope);
+      return b;
+    }));
+  };
+  const llego = (...e) => prop.filter((c) => e.includes(c.llego));
+  cuerpo.replaceChildren(
+    el("p", { className: "ayuda", textContent: `${a.cuentas.length} tiendas a las que les escribiste del ${fechaCorta(a.desde)} al ${fechaCorta(a.hasta)}. Chats leídos el ${fechaCorta(a.leido)}. No cambia las métricas de Prospectos.` }),
+    el("p", { className: "titular", textContent: a.titular }),
+    barras("Hasta dónde llegaron", "Tocá una barra para ver las cuentas", [{ t: "Recibieron la propuesta", cs: prop }, { t: "Contestaron", cs: resp }, { t: "Recibieron la demo", cs: llego("demo", "precio", "cerro") }, { t: "Recibieron el precio", cs: llego("precio", "cerro") }, { t: "Compraron", cs: llego("cerro") }]),
+    barras("Dónde se frenó cada una", "", a.motivos.map(([k, t]) => ({ t, cs: a.cuentas.filter((c) => c.motivo === k) })).filter((f) => f.cs.length).sort((x, y) => (x.t === motivo.espera) - (y.t === motivo.espera) || y.cs.length - x.cs.length)),
+    barras("Qué primer mensaje funcionó", "Cuántas contestaron la propuesta. Son pocas: sirve de pista, no de prueba. No cuenta las que recién la recibieron.", a.aperturas.map(([k, t]) => ({ t, cs: resp.filter((c) => c.apertura === k), de: prop.filter((c) => c.apertura === k).length }))),
+    barras("Cuánto tardaron en contestar", `Las ${resp.length} que contestaron la propuesta`, TIEMPOS.map(([t, f]) => ({ t, cs: resp.filter((c) => f(c.minutos)) }))),
+    el("section", { className: "grafica" }, el("h2", { textContent: "Qué hacer" }), el("ol", {}, ...a.hacer.map((t) => el("li", { textContent: t })))),
+    el("section", { className: "grafica" }, el("h2", { textContent: "Te escribieron ellos" }), el("small", { textContent: "Consultas que entraron solas; no suman arriba" }), ...a.entrantes.map(cuenta_)),
+    el("details", {}, el("summary", { textContent: `Las ${a.cuentas.length}, una por una` }), ...a.cuentas.map(cuenta_)),
+  );
+}
 function verEmbudo() {
   const cuerpo = el("div", { className: "ficha-cuerpo todo" }, el("h2", { textContent: "Embudo de ventas" }), el("i", { className: "cuenta-fila hueso" }));
   hoja("prospecto", cuerpo);
