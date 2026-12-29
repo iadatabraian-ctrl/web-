@@ -137,6 +137,10 @@ test("bot: se conecta desde el panel solo con la cuenta propia, queda apagado y 
   assert.equal((await va("bot", "GET", { ...env, IG_TOKEN: "otra" }))[1].conectado, false);
 });
 
+test("bot: un sí después de 'qué incluye' pasa el precio, una sola vez", () => {
+  const p = ficha({ charla: [{ de: "bot", t: "x", c: 1 }], dichas: ["ejemplo", "incluye"], bot: "ejemplo", estado: "Respondió" });
+  assert.equal(elegir(p, "si"), "precio"); assert.equal(elegir({ ...p, precio: true }, "si"), undefined);
+});
 test("bot: junta lo que escriben seguido, no contesta mensajes viejos, se corta si te ocupás y el eco no borra 'Quiere su demo'", async (t) => {
   const M = new Map(); let n = 0;
   const poner = (k, v) => M.set(k, { b: JSON.stringify(v), e: String(++n) }), ver = () => JSON.parse(M.get("crm/prospectos.json").b)["tienda.uy"];

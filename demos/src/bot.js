@@ -36,7 +36,7 @@ export function elegir(p, intencion) {
   if (!puede(p)) return;
   const dichas = p.dichas ?? [], paso = dichas.at(-1), vioAlgo = !!(p.demoEnviada || p.bot === "ejemplo");
   let m = intencion;
-  if (m === "si") m = !vioAlgo && !paso && !p.precio ? "ejemplo" : paso === "ejemplo" ? "muestra" : paso === "plazo" ? "arrancar" : "";
+  if (m === "si") m = !vioAlgo && !paso && !p.precio ? "ejemplo" : paso === "ejemplo" ? "muestra" : paso === "incluye" ? "precio" : paso === "plazo" ? "arrancar" : "";
   // Un "no" después de ver algo merece que lo mires vos.
   if (m === "no") m = vioAlgo || paso || p.precio ? "" : "despedida";
   if (m === "caro" && !p.precio) m = "";
