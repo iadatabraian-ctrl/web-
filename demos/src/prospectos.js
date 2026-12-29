@@ -16,6 +16,8 @@ export function celular(v) {
 /** Aplica un cambio hecho desde el celular. `antes` es la ficha guardada, o null si es nueva. */
 export function cambiar(antes, x, ahora = Date.now()) {
   const p = antes ? { ...antes } : { cuenta: x.cuenta, estado: "Por contactar", empezo: "yo", nota: "" };
+  // Si te ocupás vos, el bot ya no contesta lo que tenía en espera.
+  if (x.contestado || x.seguimiento || x.humano === true || ESTADOS.includes(x.estado)) delete p.espera;
   if (typeof x.nota === "string") p.nota = x.nota.trim().slice(0, 300);
   if (typeof x.destacado === "boolean") p.destacado = x.destacado;
   if (typeof x.demo === "string" && /^[a-z0-9-]{0,60}$/.test(x.demo)) p.demo = x.demo;

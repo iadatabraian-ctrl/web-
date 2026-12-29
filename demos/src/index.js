@@ -5,7 +5,7 @@ import { consulta, consultaCajas, entender, entenderCajas, MODELO, precioDe, tal
 import { cambiar, editarEmbudo, usuario } from "./prospectos.js";
 import { anotarUso, leerPerfil, paraElPanel, sumarPerfil, vigente } from "./traer.js";
 import { fotoDeMuestra, muestra } from "./muestras.js";
-import { avisoDeInstagram, conectar, estadoDelBot, prender, responder } from "./bot.js";
+import { atender, avisoDeInstagram, conectar, estadoDelBot, prender, responder } from "./bot.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
 /* Rutas:
@@ -322,9 +322,10 @@ const servicio = {
     return html(avisoHtml("Página no encontrada", "Revisá que el link esté completo.", origin, env.ACTIVOS, true), origin, 404);
   },
 
-  /** Todos los días: borra las demos vencidas hace más de 30 días y las fotos que quedaron sin demo. */
-  async scheduled(_evento, entorno) {
+  /** Cada minuto: respuestas del bot. Todos los días: borra las demos vencidas hace más de 30 días y las fotos que quedaron sin demo. */
+  async scheduled(evento, entorno) {
     const env = { ...entorno, R2: firme(entorno.R2) };
+    if (evento.cron === "* * * * *") return atender(env);
     const usadas = new Set();
     for (const d of await todas(env)) {
       if (paraBorrar(d)) await borrarDemo(env, d.slug, d.id);

@@ -27,11 +27,13 @@ export function clasificar(texto) {
 }
 
 export const TOPE_CHAT = 6, TOPE_IA = 300;
+/** El bot contesta cuando la tienda dejó de escribir por ESPERA (el reloj pasa una vez por minuto). Lo que llega con más de ATRASO queda para vos. */
+export const ESPERA = 45000, ATRASO = 10 * 60000;
+/** Las charlas que ya venías llevando antes de conectar el bot siguen siendo tuyas. */
+const puede = (p) => !p.humano && !!p.propuesta && p.estado !== "Cerrado" && p.estado !== "Descartado" && (p.estado === "Contactado" || !!p.charla?.length);
 /** Con lo que quiere la tienda y en qué paso está, qué mensaje aprobado va. Nada = contesta una persona. */
 export function elegir(p, intencion) {
-  if (p.humano || p.estado === "Cerrado" || p.estado === "Descartado" || !p.propuesta) return;
-  // Las charlas que ya venías llevando antes de conectar el bot siguen siendo tuyas.
-  if (p.estado !== "Contactado" && !p.charla?.length) return;
+  if (!puede(p)) return;
   const dichas = p.dichas ?? [], paso = dichas.at(-1), vioAlgo = !!(p.demoEnviada || p.bot === "ejemplo");
   let m = intencion;
   if (m === "si") m = !vioAlgo && !paso && !p.precio ? "ejemplo" : paso === "ejemplo" ? "muestra" : paso === "plazo" ? "arrancar" : "";
@@ -43,29 +45,35 @@ export function elegir(p, intencion) {
   return Object.hasOwn(RESPUESTAS, m) && !dichas.includes(m) && dichas.length < TOPE_CHAT ? m : undefined;
 }
 const CHARLA = 14;
-const sumar = (p, de, texto, cuando) => [...(p.charla ?? []), { de, t: String(texto || "(foto, audio o reacción)").slice(0, 600), c: cuando }].slice(-CHARLA);
+const sumar = (p, de, texto, cuando) => [...(p.charla ?? []), { de, t: String(texto || "(foto, audio o reacción)").slice(0, 600), c: cuando }].sort((a, b) => a.c - b.c).slice(-CHARLA);
 
-/** Qué hace un mensaje que entró: la ficha nueva y, si corresponde, qué mensaje aprobado manda el bot. */
-export function alRecibir(p, { texto, igsid, cuando }, activo, intencion = clasificar(texto)) {
-  const junto = p.quien === "ellos" && p.dijo ? `${p.dijo}\n` : "";
-  const q = { ...p, igsid, entro: cuando, charla: sumar(p, "tienda", texto, cuando), dijo: (junto + (texto || "(mandó una foto, un audio o una reacción)")).slice(-600) };
-  if (intencion === "auto") return { p: { ...cambiar({ ...p, igsid, charla: q.charla }, { automatico: true }, cuando) } };
-  const manda = activo ? elegir(p, intencion) : undefined;
-  // Contesta una persona. Una cuenta con demo o precio no vuelve atrás de estado.
+/** Un mensaje que entró: la ficha pasa a "te toca" y, si el bot puede seguir, queda en espera junto con lo que escriban enseguida. */
+export function alRecibir(p, { texto, igsid, cuando }, activo, ahora = Date.now()) {
+  const dice = texto || "(mandó una foto, un audio o una reacción)", junto = p.quien === "ellos" && p.dijo ? `${p.dijo}\n` : "";
+  const q = { ...p, igsid, entro: Math.max(cuando, p.entro ?? 0), charla: sumar(p, "tienda", texto, cuando), dijo: (junto + dice).slice(-600) };
+  if (clasificar(texto) === "auto") return cambiar({ ...p, igsid, charla: q.charla }, { automatico: true }, cuando);
+  // Una cuenta con demo o precio no vuelve atrás de estado.
   const vuelve = ["Contactado", "Pregunta hecha", "Descartado", "Por contactar"].includes(p.estado);
-  const espera = { ...(vuelve ? cambiar(q, { estado: "Respondió" }, cuando) : { ...q, ultimo: cuando, proximo: 0, visto: false, respondio: p.respondio || !!p.propuesta }), quien: "ellos", seguimientos: 0 };
-  if (!manda) return { p: espera };
-  const dichas = [...(p.dichas ?? []), manda];
-  // Estos dos te necesitan a vos: el bot avisa que seguís vos, y la cuenta queda primera en Hoy.
-  if (manda === "muestra" || manda === "arrancar") return { p: { ...espera, dichas, pide: manda }, manda };
-  const estado = { despedida: "Descartado", precio: "Precio enviado" }[manda] ?? (vuelve ? "Respondió" : p.estado);
-  return { p: { ...cambiar(q, { contestado: true, estado }, cuando), dichas, ...(manda === "ejemplo" && { bot: "ejemplo" }), ...(p.pide && { pide: p.pide, quien: "ellos", dijo: q.dijo }) }, manda };
+  const ficha = { ...(vuelve ? cambiar(q, { estado: "Respondió" }, cuando) : { ...q, ultimo: cuando, proximo: 0, visto: false, respondio: p.respondio || !!p.propuesta }), quien: "ellos", seguimientos: 0 };
+  if (activo && puede(p) && ahora - cuando < ATRASO) ficha.espera = { t: [p.espera?.t, dice].filter(Boolean).join("\n").slice(-600), c: ahora };
+  return ficha;
 }
 
-/** Mensaje escrito a mano en Instagram: el panel lo da por contestado y el bot no se mete más en ese chat, salvo que sea uno de los aprobados. */
+/** La ficha después de que el bot manda `manda`. */
+export function contestar({ espera, ...p }, manda, ahora = Date.now()) {
+  const dichas = [...(p.dichas ?? []), manda];
+  // Estos dos te necesitan a vos: el bot avisa que seguís vos, y la cuenta queda primera en Hoy.
+  if (manda === "muestra" || manda === "arrancar") return { ...p, dichas, pide: manda };
+  const estado = { despedida: "Descartado", precio: "Precio enviado" }[manda] ?? p.estado;
+  return { ...cambiar(p, { contestado: true, estado }, ahora), dichas, ...(manda === "ejemplo" && { bot: "ejemplo" }), ...(p.pide && { pide: p.pide, quien: "ellos", dijo: p.dijo }) };
+}
+
+/** Mensaje que salió de la cuenta. Si es el eco de uno del bot o del panel no cambia nada; si lo escribiste a mano, el bot no se mete más en ese chat, salvo que sea uno de los aprobados. */
 export function alEscribirVos(p, { texto, cuando }, aprobado = false) {
-  if (p.envie && plano(p.envie) === plano(texto)) return p;
-  return { ...p, charla: sumar(p, "vos", texto, cuando), ...(!aprobado && { humano: true }), ...(p.quien === "ellos" && cuando >= (p.entro ?? 0) ? { quien: "yo", ultimo: cuando, visto: false, pide: "" } : {}) };
+  const s = plano(String(texto).slice(0, 600));
+  if (p.charla?.some((x) => x.de !== "tienda" && Math.abs(cuando - x.c) < ATRASO && plano(x.t) === s)) return p;
+  const { espera, ...q } = p;
+  return { ...q, charla: sumar(p, "vos", texto, cuando), ...(!aprobado && { humano: true }), ...(p.quien === "ellos" && cuando >= (p.entro ?? 0) ? { quien: "yo", ultimo: cuando, visto: false, pide: "" } : {}) };
 }
 
 const NEGOCIO = { Calzado: "calzado", Carteras: "carteras y accesorios", Joyería: "joyería", Relojería: "relojería", Perfumería: "perfumería" };
@@ -149,7 +157,7 @@ export async function responder(env, cuenta, texto) {
   const falla = (m, status) => Object.assign(new Error(m), { status }), t = String(texto ?? "").trim();
   if (!(await cuentaIG(env, await leerR2(env, BOT)))) throw falla("Instagram no está conectado.", 503);
   if (!t || bytes(t).length > 1000) throw falla("El mensaje está vacío o es demasiado largo para enviarlo desde acá.", 400);
-  const embudo = await leerR2(env, EMBUDO), r = await cambiarArchivo(env, FICHAS, (todos) => { const p = Object.hasOwn(todos, cuenta) ? todos[cuenta] : null; return puedeResponder(p) ? { nuevo: { ...todos, [cuenta]: { ...p, envie: t, pide: "", charla: sumar(p, "vos", t, Date.now()), ...(!esAprobado(p, t, embudo) && { humano: true }) } }, igsid: p.igsid } : null; });
+  const embudo = await leerR2(env, EMBUDO), r = await cambiarArchivo(env, FICHAS, (todos) => { const p = Object.hasOwn(todos, cuenta) ? todos[cuenta] : null; return puedeResponder(p) ? { nuevo: { ...todos, [cuenta]: { ...p, espera: undefined, pide: "", charla: sumar(p, "vos", t, Date.now()), ...(!esAprobado(p, t, embudo) && { humano: true }) } }, igsid: p.igsid } : null; });
   if (!r) throw falla("Pasaron más de 24 horas desde su último mensaje. Copialo y enviálo desde Instagram.", 409);
   try { await enviar(env, r.igsid, t); } catch (e) { console.error("responder", e.message); throw falla("Instagram no aceptó el mensaje. Copialo y enviálo desde el chat.", 502); }
 }
@@ -166,29 +174,41 @@ async function procesar(env, m) {
   if (!cuenta && !eco) { const u = String((await instagram(env, `${igsid}?fields=username`)).username ?? "").toLowerCase(); if (Object.hasOwn(fichas, u)) cuenta = u; }
   if (cuenta) {
     const embudo = await leerR2(env, EMBUDO);
-    // La consulta a la IA va antes de guardar, y solo si el bot podría contestar.
-    let intencion = clasificar(dato.texto);
-    const f = fichas[cuenta];
-    if (!eco && ["otro", "saludo"].includes(intencion)) intencion = intencion === "otro" && dato.texto && bot.activo && !f.humano && f.propuesta && (await cupoIA(env)) ? await preguntar(env, dato.texto, f.charla?.findLast((x) => x.de !== "tienda")?.t ?? "").catch((e) => { console.error("ia", e.message); return "otro"; }) : "otro";
-    // La ficha guarda qué va a mandar el bot antes de mandarlo: si Instagram repite el aviso, no sale dos veces.
-    const r = await cambiarArchivo(env, FICHAS, (todos) => {
+    await cambiarArchivo(env, FICHAS, (todos) => {
       const p = todos[cuenta]; if (!p || p.mid === mid) return null;
-      if (eco) return { nuevo: { ...todos, [cuenta]: alEscribirVos(p, dato, esAprobado(p, dato.texto, embudo)) } };
-      let x = alRecibir(p, dato, bot.activo, intencion);
-      const [g, i] = RESPUESTAS[x.manda] ?? [], texto = x.manda && embudo?.[g]?.[i] ? armarTexto(p, embudo[g][i].m) : "";
-      if (x.manda && incompleto(texto)) x = alRecibir(p, dato, false, intencion);
-      return { nuevo: { ...todos, [cuenta]: { ...x.p, mid, ...(x.manda && { envie: texto, charla: sumar(x.p, "bot", texto, Date.now()) }) } }, manda: x.manda && texto };
+      return { nuevo: { ...todos, [cuenta]: eco ? alEscribirVos(p, dato, esAprobado(p, dato.texto, embudo)) : { ...alRecibir(p, dato, bot.activo), mid } } };
     });
-    if (r?.manda) {
-      try { await enviar(env, igsid, r.manda); }
-      catch (e) {
-        console.error("bot", e.message);
-        // No salió: queda como si el bot no hubiera contestado, y te toca a vos.
-        await cambiarArchivo(env, FICHAS, (todos) => { const p = todos[cuenta]; return { nuevo: { ...todos, [cuenta]: { ...alRecibir(f, dato, false, intencion).p, mid, igsid, humano: p.humano, bot: f.bot } } }; });
-      }
-    }
   }
   await cambiarArchivo(env, BOT, (b) => ({ nuevo: { ...b, ultimo: Date.now(), ...(b.error && !eco && { error: "" }), vistos: [...(b.vistos ?? []), mid].slice(-200) } }));
+}
+
+/** Pasa una vez por minuto: contesta a quien dejó de escribir. */
+export async function atender(env, ahora = Date.now()) {
+  if (!conClaves(env) || !(await leerR2(env, BOT))?.activo) return;
+  const fichas = Object.values((await leerR2(env, FICHAS)) ?? {}).filter((p) => p.espera && ahora - p.espera.c >= ESPERA);
+  if (!fichas.length) return;
+  const embudo = await leerR2(env, EMBUDO);
+  for (const f of fichas) {
+    const { espera, ...sola } = f;
+    let intencion = ahora - espera.c > ATRASO ? "" : clasificar(espera.t);
+    if (intencion === "saludo") intencion = "";
+    if (intencion === "otro" && (await cupoIA(env))) intencion = await preguntar(env, espera.t, f.charla?.findLast((x) => x.de !== "tienda")?.t ?? "").catch((e) => { console.error("ia", e.message); return ""; });
+    // Se anota antes de mandar: si dos pasadas se cruzan, o escribís vos en el medio, no sale dos veces.
+    const r = await cambiarArchivo(env, FICHAS, (todos) => {
+      const p = todos[f.cuenta]; if (p?.espera?.c !== espera.c) return null;
+      const manda = elegir(p, intencion), [g, i] = RESPUESTAS[manda] ?? [], texto = manda && embudo?.[g]?.[i] ? armarTexto(p, embudo[g][i].m) : "";
+      if (!manda || incompleto(texto)) return { nuevo: { ...todos, [f.cuenta]: { ...p, espera: undefined } } };
+      const q = contestar(p, manda, Date.now());
+      return { nuevo: { ...todos, [f.cuenta]: { ...q, charla: sumar(q, "bot", texto, Date.now()) } }, texto };
+    });
+    if (!r?.texto) continue;
+    try { await enviar(env, f.igsid, r.texto); }
+    catch (e) {
+      console.error("bot", e.message);
+      // No salió: queda como si el bot no hubiera contestado, y te toca a vos.
+      await cambiarArchivo(env, FICHAS, (todos) => { const p = todos[f.cuenta]; return { nuevo: { ...todos, [f.cuenta]: { ...sola, mid: p.mid, humano: p.humano } } }; });
+    }
+  }
 }
 
 /** Dirección pública a la que avisa Instagram. Sin la firma de Meta no se lee nada. */

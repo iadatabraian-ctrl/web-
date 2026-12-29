@@ -2,9 +2,13 @@ import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
 import servicio from "../src/index.js";
-import { alEscribirVos, alRecibir, armarTexto, clasificar, elegir, firmaValida } from "../src/bot.js";
+import { alEscribirVos, alRecibir as recibir, contestar, ESPERA, armarTexto, clasificar, elegir, firmaValida } from "../src/bot.js";
 import { entenderIntencion } from "../src/cierre.js";
 
+/** Recibe y contesta en un paso, con la intención dada. */
+const alRecibir = (p, dato, activo, intencion = clasificar(dato.texto)) => { const q = recibir(p, dato, activo, dato.cuando), manda = q.espera ? elegir(q, intencion) : undefined; return { p: manda ? contestar(q, manda, dato.cuando) : q, manda }; };
+/** El reloj del bot, un minuto después. */
+const minuto = async (t, env) => { const real = Date.now; const d = t.mock.method(Date, "now", () => real() + ESPERA + 1000); try { await servicio.scheduled({ cron: "* * * * *" }, env); } finally { d.mock.restore(); } };
 test("bot: solo un sí o un no sin dudas", () => {
   for (const t of ["Sí", "si!!", "Dale, pasala", "Hola! Sí, mandame", "ok 👍", "Claro, quiero verla", "Bueno dale gracias", "Siii"]) assert.equal(clasificar(t), "si", t);
   for (const t of ["No", "no gracias", "Hola, no me interesa", "Gracias pero no", "No, por ahora no"]) assert.equal(["no", "otro"].includes(clasificar(t)), true, t);
@@ -46,14 +50,16 @@ test("bot: recorrido completo por /ig, con aviso repetido, eco, envío manual y 
 
   assert.equal(await aviso(entra("11111", "a", "dale"), `sha256=${"0".repeat(64)}`), 403); assert.equal(ver().dijo, undefined);
   await Promise.all([aviso(entra("11111", "a", "Dale, pasala")), aviso(entra("11111", "a", "Dale, pasala"))]); await aviso(entra("11111", "a", "Dale, pasala"));
+  assert.equal(salio.length, 0, "espera antes de contestar"); await servicio.scheduled({ cron: "* * * * *" }, env); assert.equal(salio.length, 0, "todavía no pasó el minuto");
+  await Promise.all([minuto(t, env), minuto(t, env)]); await minuto(t, env);
   assert.deepEqual(salio, [{ recipient: { id: "11111" }, message: { text: "Mirá: https://deployuy.com/demo/casa-lima indumentaria" } }]);
   await aviso({ sender: { id: "99999" }, recipient: { id: "11111" }, timestamp: Date.now(), message: { mid: "e", is_echo: true, text: salio[0].message.text } });
   assert.equal(ver().humano, undefined);
-  await aviso(entra("11111", "b", "Qué linda! cuánto sale?")); assert.equal(salio.length, 1); assert.equal(ver().quien, "ellos"); assert.match(ver().dijo, /cuánto sale/);
+  await aviso(entra("11111", "b", "Qué linda! cuánto sale?")); await minuto(t, env); assert.equal(salio.length, 1); assert.equal(ver().quien, "ellos"); assert.match(ver().dijo, /cuánto sale/);
   await aviso({ sender: { id: "99999" }, recipient: { id: "11111" }, timestamp: Date.now(), message: { mid: "f", is_echo: true, text: "Te cuento" } });
   assert.equal(ver().humano, true); assert.equal(ver().quien, "yo");
-  falla = true; await aviso(entra("22222", "c", "sí")); assert.equal(ver("otra.uy").quien, "ellos"); assert.equal(ver("otra.uy").bot, undefined); assert.equal(ver("otra.uy").dichas, undefined); falla = false;
-  await aviso(entra("33333", "d", "sí")); assert.equal(salio.length, 1); assert.equal(M.get("crm/prospectos.json").b.includes("33333"), false);
+  falla = true; await aviso(entra("22222", "c", "sí")); await minuto(t, env); assert.equal(ver("otra.uy").espera, undefined); assert.equal(ver("otra.uy").quien, "ellos"); assert.equal(ver("otra.uy").bot, undefined); assert.equal(ver("otra.uy").dichas, undefined); falla = false;
+  await aviso(entra("33333", "d", "sí")); await minuto(t, env); assert.equal(salio.length, 1); assert.equal(M.get("crm/prospectos.json").b.includes("33333"), false);
 
   const panel = (ruta, cuerpo) => servicio.fetch(new Request(`http://localhost/panel/api/${ruta}`, { method: "POST", body: JSON.stringify(cuerpo), headers: { "X-Panel": "1", Origin: "http://localhost" } }), env);
   assert.equal((await panel("responder", { cuenta: "tienda.uy", texto: "Sale tanto" })).status, 200); assert.equal(salio[1].message.text, "Sale tanto");
@@ -98,7 +104,7 @@ test("cierre por /ig: pregunta a la IA, manda el texto aprobado y respeta el cor
   const salio = []; t.mock.method(console, "error", () => {});
   t.mock.method(globalThis, "fetch", async (u, op) => { salio.push(JSON.parse(op.body).message.text); return Response.json({}); });
   const manda = (m) => { const b = JSON.stringify({ entry: [{ messaging: [m] }] }); return servicio.fetch(new Request("https://demos.deployuy.com/ig", { method: "POST", body: b, headers: { "X-Hub-Signature-256": `sha256=${createHmac("sha256", "sec").update(b).digest("hex")}` } }), env); };
-  let i = 0; const entra = (text) => manda({ sender: { id: "11111" }, recipient: { id: "9" }, timestamp: Date.now(), message: { mid: `m${i++}`, text } }), eco = (text) => manda({ sender: { id: "9" }, recipient: { id: "11111" }, timestamp: Date.now(), message: { mid: `m${i++}`, text, is_echo: true } });
+  let i = 0; const entra = async (text) => { await escribe(text); await minuto(t, env); }, escribe = (text, atras = 0) => manda({ sender: { id: "11111" }, recipient: { id: "9" }, timestamp: Date.now() - atras, message: { mid: `m${i++}`, text } }), eco = (text) => manda({ sender: { id: "9" }, recipient: { id: "11111" }, timestamp: Date.now(), message: { mid: `m${i++}`, text, is_echo: true } });
   await entra("y qué valor tiene?"); assert.deepEqual(salio, ["Sale tanto"]); assert.equal(ver().estado, "Precio enviado"); assert.deepEqual(ver().charla.map((x) => x.de), ["tienda", "bot"]);
   dice = "incluye"; await entra("cómo es?"); assert.equal(salio.length, 1, "un texto con un hueco sin completar no sale"); assert.equal(ver().quien, "ellos");
   dice = "falla"; await entra("ajá"); assert.equal(salio.length, 1);
@@ -129,4 +135,22 @@ test("bot: se conecta desde el panel solo con la cuenta propia, queda apagado y 
   ok = true; const [st, b] = await va("bot/conectar", "POST"); assert.equal(st, 200); assert.equal(b.conectado, true); assert.equal(b.activo, false);
   assert.equal(pedidos.at(-1), "POST https://graph.facebook.com/v27.0/178/subscribed_apps?subscribed_fields=messages"); assert.equal(JSON.stringify([...M]).includes("tk"), false);
   assert.equal((await va("bot", "GET", { ...env, IG_TOKEN: "otra" }))[1].conectado, false);
+});
+
+test("bot: junta lo que escriben seguido, no contesta mensajes viejos, se corta si te ocupás y el eco no borra 'Quiere su demo'", async (t) => {
+  const M = new Map(); let n = 0;
+  const poner = (k, v) => M.set(k, { b: JSON.stringify(v), e: String(++n) }), ver = () => JSON.parse(M.get("crm/prospectos.json").b)["tienda.uy"];
+  const R2 = { get: async (k) => { const o = M.get(k); return o ? { etag: o.e, json: async () => JSON.parse(o.b) } : null; }, put: async (k, b, op = {}) => { if (op.onlyIf && M.get(k)?.e !== op.onlyIf.etagMatches) return null; M.set(k, { b, e: String(++n) }); return {}; }, head: async () => null, list: async () => ({ objects: [] }), delete: async () => {} };
+  const env = { R2, ACTIVOS: "https://x", IG_TOKEN: "tk", IG_APP_SECRET: "sec", IG_VERIFY: "ver", DEV_SIN_LOGIN: "1" };
+  const nueva = () => { poner("crm/prospectos.json", { "tienda.uy": ficha({ igsid: "11111" }) }); poner("crm/bot.json", { activo: true, ig: { id: "9", de: createHash("sha256").update("tk").digest("hex").slice(0, 16) } }); };
+  poner("crm/embudo.json", { bot: [{ m: "Ejemplo" }, { m: "Chau" }, { m: "La preparamos" }, { m: "Avisado" }] });
+  const salio = []; t.mock.method(globalThis, "fetch", async (u, op) => { salio.push(JSON.parse(op.body).message.text); return Response.json({}); });
+  let i = 0; const manda = (m) => { const b = JSON.stringify({ entry: [{ messaging: [m] }] }); return servicio.fetch(new Request("https://demos.deployuy.com/ig", { method: "POST", body: b, headers: { "X-Hub-Signature-256": `sha256=${createHmac("sha256", "sec").update(b).digest("hex")}` } }), env); };
+  const escribe = (text, atras = 0) => manda({ sender: { id: "11111" }, recipient: { id: "9" }, timestamp: Date.now() - atras, message: { mid: `x${i++}`, text } }), eco = (text) => manda({ sender: { id: "9" }, recipient: { id: "11111" }, timestamp: Date.now() + 60000, message: { mid: `x${i++}`, text, is_echo: true } });
+  nueva(); await escribe("Hola!"); await escribe("Dale"); await escribe("mostrame"); await minuto(t, env); assert.deepEqual(salio, ["Ejemplo"]);
+  await escribe("sí, dale"); await minuto(t, env); assert.deepEqual(salio, ["Ejemplo", "La preparamos"]);
+  await eco("Ejemplo"); await eco("La preparamos"); assert.equal(ver().pide, "muestra"); assert.equal(ver().quien, "ellos"); assert.equal(ver().humano, undefined);
+  nueva(); await escribe("Dale", 20 * 60000); await minuto(t, env); assert.equal(salio.length, 2); assert.equal(ver().quien, "ellos");
+  nueva(); await escribe("Dale"); await eco("Hola, soy Braian"); await minuto(t, env); assert.equal(salio.length, 2); assert.equal(ver().humano, true);
+  nueva(); await escribe("Dale"); await servicio.fetch(new Request("http://localhost/panel/api/prospecto", { method: "POST", body: JSON.stringify({ cuenta: "tienda.uy", contestado: true }), headers: { "X-Panel": "1", Origin: "http://localhost" } }), env); await minuto(t, env); assert.equal(salio.length, 2);
 });
