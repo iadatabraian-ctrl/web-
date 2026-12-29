@@ -1192,7 +1192,12 @@ function verEmbudo() {
     leer();
     return caja;
   };
-  const pintar = () => cuerpo.replaceChildren(el("h2", { textContent: "Embudo de ventas" }), ...[["bot", "Respuestas automáticas"], ["datos", "Datos que puede usar el bot"], ["pasos", "Paso a paso"], ["seguimientos", "Si no contesta"], ["objeciones", "Si pone un pero"]].filter(([g]) => embudo[g]).flatMap(([g, t]) => [el("h3", { textContent: t }), ...(embudo[g] ?? []).map((_, i) => tarjeta(g, i))]));
+  // La charla de arriba abajo, con quién manda cada mensaje; lo que no es parte del camino va plegado.
+  const fila = ([g, i, quien, titulo]) => embudo[g]?.[i] && el("details", { className: "msj" }, el("summary", {}, el("span", { textContent: titulo ?? embudo[g][i].t }), el("em", { className: quien === "Bot" ? "bot" : "", textContent: quien })), tarjeta(g, i));
+  const todos = (g, quien) => (embudo[g] ?? []).map((_, i) => [g, i, quien]);
+  const pintar = () => cuerpo.replaceChildren(el("h2", { textContent: "Embudo de ventas" }),
+    ...[["1. Abrís", [["pasos", 0, "Vos", "Primer mensaje"]]], ["2. Te contesta", [["bot", 0, "Bot", "Dice que sí: ejemplo de su rubro"], ["bot", 1, "Bot", "Dice que no: despedida"]]], ["3. Precio", [["pasos", 4, "Bot", "Qué incluye y cuánto sale"]]], ["4. Muestra", [["bot", 2, "Bot", "Pide logo y fotos"], ["pasos", 1, "Vos", "Su muestra, lista"]]], ["5. Cierre", [["bot", 3, "Bot", "Quiere arrancar"], ["pasos", 6, "Vos", "Ponés el día"]]]].map(([t, fs]) => el("section", { className: "etapa" }, el("h3", { textContent: t }), ...fs.map(fila).filter(Boolean))),
+    ...[["Si pregunta algo", [["pasos", 2, "Bot"], ["pasos", 5, "Bot"], ...todos("datos", "Bot")]], ["Si pone un pero", todos("objeciones", "Bot")], ["Si no contesta", todos("seguimientos", "Vos")]].map(([t, fs]) => el("details", { className: "extra" }, el("summary", { textContent: t }), ...fs.map(fila).filter(Boolean))));
   api("embudo").then((e) => { embudo = e; pintar(); }).catch((e) => avisar(e.message, true));
 }
 function mensajes(p) {
