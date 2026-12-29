@@ -1,6 +1,7 @@
-/* Tiendas de muestra por rubro: las ve cualquier prospecto. Viven en el código, así no vencen ni se borran desde el panel.
+/* Tiendas de muestra por rubro: las ve cualquier prospecto. La versión original vive en el código, así no vencen ni se borran.
+   Al editarlas desde el panel se guarda una copia en R2 (d/<slug>.json), que tiene prioridad; «Volver a la original» borra esa copia.
    Productos recortados de fotos de Pexels, sin marcas a la vista (public/demo-app/portadas/LEEME.md). Casa Lima es aparte. */
-import { limpiar } from "./datos.js";
+import { limpiar, SIEMPRE } from "./datos.js";
 
 // Si cambian las fotos, cambia también el id: el navegador guarda para siempre a qué foto lleva cada dirección.
 const TIENDAS = {
@@ -15,9 +16,9 @@ export const MUESTRAS = Object.fromEntries(Object.entries(TIENDAS).map(([slug, t
   // Cada foto recibe un nombre con el mismo formato que las subidas; /f/ la busca en las portadas publicadas.
   const foto = (n) => { const i = t.p.findIndex((x) => x[0] === n), k = `${t.id}/${String(i + 1).padStart(12, "0")}.webp`; archivos[k] = n; return k; };
   const r = limpiar({ ...t, portada: foto(t.portada), productos: t.p.map(([n, nombre, precio, bota], i) => ({ foto: foto(n), nombre, precio, ejemplo: true, sinFondo: true, talles: bota ? ["35", "36", "37", "38", "39", "40"] : [], zona: bota ? "calzado" : "extra", rota: i < 4 })) });
-  return [slug, { ...r.demo, slug, creada: 0, vence: Infinity }];
+  return [slug, { ...r.demo, slug, creada: 0, vence: SIEMPRE }];
 }));
 export const fotoDeMuestra = (k) => (Object.hasOwn(archivos, k) ? `portadas/${archivos[k]}.webp` : "");
 export const muestra = (slug) => (Object.hasOwn(MUESTRAS, slug) ? MUESTRAS[slug] : null);
-/** Para la lista del panel: se ven y se comparten, no se editan ni vencen. */
-export const paraElListado = () => Object.values(MUESTRAS).map(({ slug, nombre, paleta, portada, foco }) => ({ slug, nombre, paleta, portada, foco, fija: true, panel: true, creada: 0, vence: 0 }));
+/** Para la lista del panel: las guardadas y, de las que nadie editó, la original. */
+export const conMuestras = (guardadas) => [...guardadas.map((d) => (muestra(d.slug) ? { ...d, muestra: true, editada: true, panel: true } : d)), ...Object.values(MUESTRAS).filter((m) => !guardadas.some((d) => d.slug === m.slug)).map((m) => ({ ...m, muestra: true, panel: true }))];
