@@ -425,10 +425,12 @@ async function lista(sentido) {
   const b = borrador(), cuerpo = el("div", { className: "afiches" }), filtros = el("div", { className: "filtros", attr: { role: "group", "aria-label": "Filtrar demos" } }), cuenta = el("span", { className: "cuenta" });
   const armar = () => {
     const demos = memoria, vista = (d) => !d.fija && d.visitas?.n > 0, porVencer = (d) => !d.fija && faltan(d) <= 3;
-    const grupos = { todas: ["Todas", demos], abiertas: ["Abiertas", demos.filter(vista)], vencen: ["Por vencer", demos.filter(porVencer)] };
+    // Genérica: tienda inventada que sirve para cualquiera del rubro. A medida: hecha para una tienda en particular.
+    const generica = (d) => !!d.bot || d.slug === "nike";
+    const grupos = { todas: ["Todas", demos], medida: ["A medida", demos.filter((d) => !generica(d))], genericas: ["Genéricas", demos.filter(generica)], abiertas: ["Abiertas", demos.filter(vista)], vencen: ["Por vencer", demos.filter(porVencer)] };
     if (!grupos[filtro][1].length) filtro = "todas";
     cuenta.textContent = demos.length || "";
-    filtros.replaceChildren(...(grupos.abiertas[1].length || grupos.vencen[1].length ? Object.entries(grupos).filter(([, g]) => g[1].length).map(([k, g]) => el("button", { type: "button", attr: { "aria-pressed": String(k === filtro) }, on: { click: () => { filtro = k; armar(); } } }, g[0], el("b", { textContent: g[1].length }))) : []));
+    filtros.replaceChildren(...(demos.length ? Object.entries(grupos).filter(([, g]) => g[1].length).map(([k, g]) => el("button", { type: "button", attr: { "aria-pressed": String(k === filtro) }, on: { click: () => { filtro = k; armar(); } } }, g[0], el("b", { textContent: g[1].length }))) : []));
     cuerpo.replaceChildren(...(demos.length ? grupos[filtro][1].map(afiche) : [el("div", { className: "estreno" }, el("img", { src: "https://deployuy.com/demo-app/estatua.webp", alt: "" }), el("h2", { textContent: "Armá la primera" }), el("p", { textContent: "Fotos, precios y un link para mandar." }))]));
   };
   mostrar(sentido, secciones("demos"), el("div", { className: "cabeza" }, el("h1", {}, "Demos"), cuenta),
