@@ -519,8 +519,8 @@ $(".barra [data-talles]").hidden = !GRUPOS.length;
 if (TIENDA.length > 13) $(".marca").classList.add("larga");
 pintar();
 if (D) {
-  // Cuenta la visita a los 3 segundos, sin guardar quién es. Los links abiertos desde el panel propio llevan #yo y no suman.
+  // Cuenta la visita a los 3 segundos, con el modelo del dispositivo. Los links abiertos desde el panel propio llevan #yo y no suman como apertura.
   const leer = (a, k) => { try { return a.getItem(k); } catch { return null; } }, poner = (a, k) => { try { a.setItem(k, "1"); } catch { /* sin memoria */ } };
   if (location.hash === "#yo") { poner(localStorage, `yo-${SLUG}`); history.replaceState(history.state, "", location.pathname); }
-  if (!leer(localStorage, `yo-${SLUG}`) && !leer(sessionStorage, `v-${SLUG}`)) setTimeout(() => { if (document.visibilityState !== "visible") return; poner(sessionStorage, `v-${SLUG}`); navigator.sendBeacon(`${document.body.dataset.origen}/v/${SLUG}`); }, 3000);
+  if (!leer(sessionStorage, `v-${SLUG}`)) setTimeout(() => { if (document.visibilityState !== "visible") return; poner(sessionStorage, `v-${SLUG}`); navigator.sendBeacon(`${document.body.dataset.origen}/v/${SLUG}${leer(localStorage, `yo-${SLUG}`) ? "?yo" : ""}`); }, 3000);
 }

@@ -338,6 +338,22 @@ const dia = (ms) => new Date(ms).toLocaleDateString("es-UY", { day: "numeric", m
 const linkDe = (d) => `${SITIO}/${d.slug}`;
 const portadaDe = (d) => (d.fija ? `https://deployuy.com/demo-app/mini-${d.mini}.webp` : src(d.portada));
 const faltan = (d) => Math.ceil((d.vence - Date.now()) / DIA);
+/** "hoy 21:36", "ayer 9:05" o "28 dic 21:36". */
+const cuando = (ms) => { const f = new Date(ms), h = f.toLocaleTimeString("es-UY", { hour: "numeric", minute: "2-digit", hour12: false }), d = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / DIA); return `${d === 0 ? "hoy" : d === 1 ? "ayer" : dia(ms)} ${h}`; };
+/** Una fila por dispositivo que abrió la demo. Los tuyos van juntos en "Vos". */
+function entradas(d, luego) {
+  const caja = el("section", { className: "entradas" });
+  const marcar = async (quien, mio) => { try { await api("equipo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quien, mio }) }); memoria = await api("demos"); d.visitas = memoria.find((x) => x.slug === d.slug)?.visitas; pintar(); luego(); avisar(mio ? "Listo: ese celular sos vos" : "Listo: ya no figura como tuyo"); } catch (e) { avisar(e.message, true); } };
+  const pintar = () => {
+    const v = d.visitas, filas = v?.filas ?? [];
+    caja.replaceChildren(...(filas.length || v?.viejas ? [el("h3", { textContent: "Quién entró" }), ...filas.map((f) => el("div", { className: "entrada" },
+      el("span", {}, el("b", { textContent: f.quien }), el("small", { textContent: [`Última: ${cuando(f.ultima)}`, f.n > 1 && `${f.n} veces`, f.panel && "miró el panel"].filter(Boolean).join(" · ") })),
+      !f.yo ? boton("Soy yo", () => marcar(f.quien, true)) : f.equipos.length > 0 && boton("Corregir", async () => { for (const q of f.equipos) await marcar(q, false); }))),
+      v.viejas > 0 && el("p", { className: "ayuda", textContent: `${v.viejas === 1 ? "Hay 1 apertura anterior" : `Hay ${v.viejas} aperturas anteriores`} sin dispositivo anotado.` })].filter(Boolean) : []));
+  };
+  pintar();
+  return caja;
+}
 const colores = (k) => { const p = PALETAS[k] ?? { p: "#0a0a0a", sp: "#ffffff", s: "#d9d6d1", f: "#fff", t: "#0a0a0a" }; return `--p:${p.p};--sp:${p.sp};--s:${p.s};--f:${p.f};--t:${p.t}`; };
 async function copiar(texto) {
   try { await navigator.clipboard.writeText(texto); navigator.vibrate?.(12); avisar("Link copiado"); }
@@ -426,11 +442,14 @@ function afiche(d) {
   return el("button", { type: "button", className: "afiche", style: colores(d.paleta), on: { click: () => detalle(d) } }, el("img", { src: portadaDe(d), alt: "", loading: "lazy", style: d.fija ? "" : `object-position:${d.foco[0]}% ${d.foco[1]}%` }), el("span", { className: "pie-afiche" }, el("b", { textContent: d.nombre }), el("small", { className: clase, textContent: texto })));
 }
 function detalle(d) {
-  const link = linkDe(d), v = d.visitas, f = faltan(d);
+  const link = linkDe(d), f = faltan(d), veces = el("dd"), ultima = el("dd");
+  const cifras = () => { const v = d.visitas; veces.textContent = v?.n ?? 0; ultima.textContent = v?.n && v.ultima ? dia(v.ultima) : "Ninguna"; };
+  cifras();
   const fila = (ic, titulo, sub, accion, clase = "") => el("button", { type: "button", className: `fila-accion ${clase}`, on: { click: accion } }, icono(ic), el("span", {}, el("b", { textContent: titulo }), sub && el("small", { textContent: sub })), icono("sigue"));
   const h = hoja("detalle", el("div", { className: "tapa", style: colores(d.paleta) }, el("img", { src: portadaDe(d), alt: "", style: d.fija ? "" : `object-position:${d.foco[0]}% ${d.foco[1]}%` }), el("h2", { textContent: d.nombre })),
     el("p", { className: "link", textContent: link.replace("https://", "") }),
-    !d.fija && el("dl", {}, el("div", {}, el("dt", { textContent: "Aperturas" }), el("dd", { textContent: v?.n ?? 0 })), el("div", {}, el("dt", { textContent: "Última" }), el("dd", { textContent: v?.n ? dia(v.ultima) : "Ninguna" })), el("div", { className: f <= 3 ? "ojo" : "" }, el("dt", { textContent: f > 0 ? "Vence" : "Venció" }), el("dd", { textContent: dia(d.vence) }))),
+    !d.fija && el("dl", {}, el("div", {}, el("dt", { textContent: "Aperturas" }), veces), el("div", {}, el("dt", { textContent: "Última" }), ultima), el("div", { className: f <= 3 ? "ojo" : "" }, el("dt", { textContent: f > 0 ? "Vence" : "Venció" }), el("dd", { textContent: dia(d.vence) }))),
+    !d.fija && entradas(d, cifras),
     tecla("copiar", "Copiar link", () => copiar(link), "b1 grande"),
     el("div", { className: "par" }, el("a", { className: "b2", href: d.fija ? link : `${link}#yo`, target: "_blank" }, icono("ver"), "Ver"), navigator.share ? tecla("compartir", "Compartir", () => navigator.share({ url: link }).catch(() => {}), "b2") : d.panel && el("a", { className: "b2", href: `${link}/panel`, target: "_blank" }, icono("panel"), "Ver panel")),
     el("div", { className: "acciones" }, ...(d.fija ? [d.panel && navigator.share && fila("panel", "Ver el panel de ejemplo", "", () => open(`${link}/panel`, "_blank")), el("p", { className: "ayuda", textContent: d.modelo ? "Tienda de muestra con productos inventados. No vence y no se edita desde acá." : "Hecha antes de esta app: no vence y no se edita desde acá." })] : [

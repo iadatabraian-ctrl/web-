@@ -247,6 +247,6 @@ filtrar();
 const enlaces = [...document.querySelectorAll(".menu a")];
 new IntersectionObserver(([e]) => { const i = e.isIntersecting || e.boundingClientRect.top < 0 ? 1 : 0; enlaces.forEach((a, j) => (i === j ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"))); }, { rootMargin: "0px 0px -45% 0px" }).observe($("#coleccion"));
 
-// Cuenta la visita a los 3 segundos, sin guardar quién es. Los links abiertos desde el panel propio llevan #yo y no suman.
+// Cuenta la visita a los 3 segundos, con el modelo del dispositivo. Los links abiertos desde el panel propio llevan #yo y no suman como apertura.
 if (location.hash === "#yo") { guardar("yo", 1); history.replaceState(null, "", location.pathname); }
-if (!leer("yo", 0) && !sessionStorage.getItem(`v-${D.slug}`)) setTimeout(() => { if (document.visibilityState !== "visible") return; sessionStorage.setItem(`v-${D.slug}`, "1"); navigator.sendBeacon(`${document.body.dataset.origen}/v/${D.slug}`); }, 3000);
+if (!sessionStorage.getItem(`v-${D.slug}`)) setTimeout(() => { if (document.visibilityState !== "visible") return; sessionStorage.setItem(`v-${D.slug}`, "1"); navigator.sendBeacon(`${document.body.dataset.origen}/v/${D.slug}${leer("yo", 0) ? "?yo" : ""}`); }, 3000);

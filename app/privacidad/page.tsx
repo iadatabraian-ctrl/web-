@@ -24,6 +24,7 @@ const SECCIONES: { t: string; p: string[] }[] = [
       "Formulario de contacto: nombre, medio de contacto y mensaje que escribas. Se usan solo para responder tu consulta y, si avanzamos, para preparar la propuesta. No se venden ni se ceden a terceros.",
       "WhatsApp, correo e Instagram: si nos escribís por esos medios, tratamos los datos que nos envíes dentro de esas plataformas, con sus propias condiciones.",
       "Mensajes de Instagram con @deploy.uy: si conversamos por una propuesta, guardamos tu usuario, los últimos mensajes de la charla y en qué paso quedó. Se usan solo para responderte y darle seguimiento. Algunas respuestas pueden ser automáticas: un sistema de inteligencia artificial identifica qué estás preguntando y se envía un texto escrito por DeployUY. Podés pedir hablar con una persona o que borremos la charla cuando quieras.",
+      "Tiendas de demostración: anotamos el modelo del dispositivo, cuántas veces abrió la demo, la hora de la última entrada y si miró el panel. Sirve para saber si la persona a la que se la enviamos pudo verla. En ese registro no guardamos nombre, ubicación ni dirección IP.",
       "Visitas al sitio: se miden de forma agregada con Google Analytics 4 (páginas vistas, origen del tráfico, clics en los botones de contacto y envío del formulario). No se registra ningún dato que te identifique por nombre o correo.",
     ],
   },

@@ -90,3 +90,12 @@ solapas.forEach((s, i) => {
   s.addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const o = solapas[1 - i]; o.click(); o.focus(); } });
 });
 pintarPedidos(); pintarProductos();
+
+// Anota que se miró el panel, como la tienda anota la visita.
+setTimeout(() => {
+  try {
+    if (document.visibilityState !== "visible" || sessionStorage.getItem(`p-${D.slug}`)) return;
+    sessionStorage.setItem(`p-${D.slug}`, "1");
+    navigator.sendBeacon(`${document.body.dataset.origen}/v/${D.slug}?panel${leer("yo", 0) || localStorage.getItem(`yo-${D.slug}`) ? "&yo" : ""}`);
+  } catch { /* modo privado */ }
+}, 3000);

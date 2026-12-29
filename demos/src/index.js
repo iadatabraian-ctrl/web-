@@ -5,13 +5,14 @@ import { consulta, consultaCajas, entender, entenderCajas, MODELO, precioDe, tal
 import { cambiar, editarEmbudo, usuario } from "./prospectos.js";
 import { anotarUso, leerPerfil, paraElPanel, sumarPerfil, vigente } from "./traer.js";
 import { fotoDeMuestra, muestra } from "./muestras.js";
+import { resumir, sumarVisita } from "./visitas.js";
 import { atender, avisoDeInstagram, conectar, estadoDelBot, prender, responder } from "./bot.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
 /* Rutas:
    /d/<slug>          tienda de demostración (se ve como deployuy.com/demo/<slug>)
    /d/<slug>/panel    panel de ejemplo de esa tienda, sin datos en el servidor
-   /f/<id>/<foto>     fotos · /v/<slug> cuenta una visita
+   /f/<id>/<foto>     fotos · /v/<slug> cuenta una visita y desde qué dispositivo (src/visitas.js)
    /ig                avisos de Instagram, solo con la firma de Meta (src/bot.js)
    /panel             panel privado para crear demos (Cloudflare Access)
    Los estilos, el código del navegador y las letras están en deployuy.com/demo-app (variable ACTIVOS). */
@@ -44,6 +45,7 @@ const leer = async (env, clave) => (await env.R2.get(clave))?.json() ?? null;
 const demoKey = (slug) => `d/${slug}.json`;
 const CRM = "crm/prospectos.json";
 const CLIENTES = "crm/clientes.json";
+const EQUIPOS = "crm/mis-equipos.json";
 const USO = "crm/uso-nombres.json";
 const TRAIDAS = "crm/traer.json";
 
@@ -80,8 +82,18 @@ async function api(req, env, url) {
   if (req.method !== "GET" && (req.headers.get("X-Panel") !== "1" || req.headers.get("Origin") !== url.origin)) return datos({ error: "Pedido no permitido." }, 403);
 
   if (ruta === "demos" && req.method === "GET") {
-    const lista = await Promise.all((await todas(env)).map(async (d) => ({ ...d, visitas: await leer(env, `v/${d.slug}.json`) })));
+    const mios = (await leer(env, EQUIPOS)) ?? [];
+    const lista = await Promise.all((await todas(env)).map(async (d) => ({ ...d, visitas: resumir(await leer(env, `v/${d.slug}.json`), mios) })));
     return datos(lista.sort((a, b) => b.creada - a.creada));
+  }
+
+  // "Soy yo": ese modelo de teléfono es tuyo en todas las demos.
+  if (ruta === "equipo" && req.method === "POST") {
+    const x = await req.json().catch(() => null), quien = typeof x?.quien === "string" ? x.quien.slice(0, 60) : "";
+    if (!quien || quien === "yo" || typeof x.mio !== "boolean") return datos({ error: "Ese dispositivo no es válido." }, 400);
+    const otros = ((await leer(env, EQUIPOS)) ?? []).filter((q) => q !== quien);
+    await env.R2.put(EQUIPOS, JSON.stringify((x.mio ? [...otros, quien] : otros).slice(-20)), { httpMetadata: { contentType: "application/json" } });
+    return datos({ ok: true });
   }
 
   if (ruta === "prospectos" && req.method === "GET") return datos(Object.values((await leer(env, CRM)) ?? {}));
@@ -295,9 +307,9 @@ const servicio = {
     if (ruta.startsWith("/v/") && req.method === "POST") {
       const slug = ruta.slice(3);
       if (slugValido(slug) && (muestra(slug) || (await env.R2.head(demoKey(slug))))) {
-        const v = (await leer(env, `v/${slug}.json`)) ?? { n: 0 };
+        const v = sumarVisita(await leer(env, `v/${slug}.json`), req.headers.get("User-Agent"), { yo: url.searchParams.has("yo"), panel: url.searchParams.has("panel") });
         // Tope: nadie puede usar el contador para generar escrituras sin fin.
-        if (v.n < 500) await env.R2.put(`v/${slug}.json`, JSON.stringify({ n: v.n + 1, ultima: Date.now() })).catch(() => {});
+        if (v.t <= 1000) await env.R2.put(`v/${slug}.json`, JSON.stringify(v)).catch(() => {});
       }
       return new Response(null, { status: 204 });
     }
