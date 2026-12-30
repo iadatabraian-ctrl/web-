@@ -35,6 +35,9 @@ export const idValido = (s) => /^[a-f0-9]{16}$/.test(s);
 /** Nombre de foto: la carpeta es el id de la demo; así una demo no puede apuntar a fotos de otra. */
 const fotoDe = (id, v) => (typeof v === "string" && new RegExp(`^${id}/[a-f0-9]{12}\\.(webp|jpg)$`).test(v) ? v : "");
 
+/** Video de portada: uno de demo-app/videos (solo el nombre) o uno subido desde el panel, guardado junto a las fotos de esa demo. */
+const videoDe = (id, v) => (typeof v === "string" && (/^[a-z]{2,12}$/.test(v) || new RegExp(`^${id}/[a-f0-9]{12}\\.(mp4|webm)$`).test(v)) ? v : "");
+
 /** Dónde va cada producto en el modelo Probador. "entera" es un vestido o un conjunto: se vende, pero no se combina por partes. */
 export const ZONAS = ["arriba", "abajo", "entera", "calzado", "extra"];
 
@@ -83,8 +86,8 @@ export function limpiar(x) {
       // Título de portada. Las demos anteriores no tienen: muestran el nombre de la tienda.
       titulo: texto(x.titulo, 40),
       rubro: /^[a-z]{2,12}$/.test(x.rubro) ? x.rubro : "",
-      // Video de portada: nombre de un archivo de demo-app/videos. La foto de portada queda para el panel y las vistas previas.
-      video: /^[a-z]{2,12}$/.test(x.video) ? x.video : "",
+      // La foto de portada queda para el panel y las vistas previas, y es el primer cuadro de los videos subidos.
+      video: videoDe(x.id, x.video),
       frase: texto(x.frase, 160) || "Lo nuevo ya está en la tienda",
       datos: (Array.isArray(x.datos) ? x.datos : []).map((d) => texto(d, 40)).filter(Boolean).slice(0, 4),
       paleta: Object.hasOwn(PALETAS, x.paleta) ? x.paleta : "bordo",
@@ -98,6 +101,8 @@ export function limpiar(x) {
 }
 
 export const nuevoVencimiento = (ahora = Date.now()) => ahora + DIAS * DIA;
+/** Fecha de las tiendas de ejemplo: el bot las manda siempre, así que no vencen. */
+export const SIEMPRE = Date.UTC(2100, 0, 1);
 export const vencida = (d, ahora = Date.now()) => d.vence < ahora;
 /** Las fotos son del prospecto: a los 30 días de vencida se borra todo. */
 export const paraBorrar = (d, ahora = Date.now()) => d.vence + 30 * DIA < ahora;

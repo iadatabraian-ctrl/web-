@@ -38,5 +38,5 @@ test("visitas por /v y 'Soy yo' desde el panel", async () => {
 test("el panel muestra las tiendas de ejemplo con su rubro", async () => {
   const R2 = { get: async () => null, put: async () => ({}), head: async () => null, list: async () => ({ objects: [] }), delete: async () => {} };
   const l = await (await servicio.fetch(new Request("http://localhost/panel/api/demos"), { R2, ACTIVOS: "https://x", DEV_SIN_LOGIN: "1" })).json();
-  assert.deepEqual(l.map((d) => [d.slug, d.bot, d.fija]).sort(), [["casa-anden", "calzado y carteras", true], ["casa-nacar", "joyería y relojería", true]]);
+  assert.deepEqual(l.map((d) => [d.slug, d.bot, d.muestra, !!d.editada]).sort(), [["casa-anden", "calzado y carteras", true, false], ["casa-nacar", "joyería y relojería", true, false]]);
 });

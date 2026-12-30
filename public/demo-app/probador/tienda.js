@@ -225,7 +225,7 @@ const generos = () => !SEPARA ? "" : `<div class="genero" role="group" aria-labe
 
 const conProductos = () => Object.entries(ZONAS).filter(([z]) => PRODUCTOS.some((p) => p.zona === z && p.genero.includes(E.genero)));
 /* Portada: una persona usando la ropa, la frase y las entradas más buscadas. */
-const PORTADA = D ? { foto: D.base + D.portada, foco: D.foco, titulo: limpio(D.titulo), texto: limpio(D.texto) } : { foto: "/demo-app/portadas/mujer-1.webp", foco: [50, 0], titulo: "Armá el look antes de comprarlo.", texto: "Combiná prendas, calzado y cartera en la pantalla, y llevate solo lo que te guste." };
+const PORTADA = D ? { foto: D.base + D.portada, foco: D.foco, titulo: limpio(D.titulo), texto: limpio(D.texto) } : { video: "/demo-app/videos/pasarela", foco: [50, 20], titulo: "Armá el look antes de comprarlo.", texto: "Combiná prendas, calzado y cartera en la pantalla, y llevate solo lo que te guste." };
 /** Mujer y Hombre si la tienda vende para los dos; si no, los dos grupos con más productos. */
 function entradas() {
   if (SEPARA) return [['data-entrar="m"', "Mujer"], ['data-entrar="h"', "Hombre"]];
@@ -235,7 +235,7 @@ function entradas() {
 let estreno = true; // la animación de entrada se ve una sola vez
 function portada() {
   const nueva = estreno; estreno = false;
-  return `<section class="portada${nueva ? " estreno" : ""}"><img src="${PORTADA.foto}" alt="" style="object-position:${PORTADA.foco[0]}% ${PORTADA.foco[1]}%" fetchpriority="high"><div class="lema"><p class="nuevo">Lo nuevo de ${TIENDA}</p><h1>${PORTADA.titulo}</h1>${PORTADA.texto ? `<p>${PORTADA.texto}</p>` : ""}<div class="entradas">${entradas().map(([d, t]) => `<button type="button" class="boton claro" ${d}>${t}</button>`).join("")}</div></div></section>`;
+  return `<section class="portada${nueva ? " estreno" : ""}">${PORTADA.video ? `<video src="${PORTADA.video}.mp4" poster="${PORTADA.video}.webp" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" style="object-position:${PORTADA.foco[0]}% ${PORTADA.foco[1]}%"></video><button type="button" class="pausa-video" aria-label="Pausar video"></button>` : `<img src="${PORTADA.foto}" alt="" style="object-position:${PORTADA.foco[0]}% ${PORTADA.foco[1]}%" fetchpriority="high">`}<div class="lema"><p class="nuevo">Lo nuevo de ${TIENDA}</p><h1>${PORTADA.titulo}</h1>${PORTADA.texto ? `<p>${PORTADA.texto}</p>` : ""}<div class="entradas">${entradas().map(([d, t]) => `<button type="button" class="boton claro" ${d}>${t}</button>`).join("")}</div></div></section>`;
 }
 /* Sobre la portada la barra va sin fondo y con letra clara. */
 const barra = () => document.body.classList.toggle("en-portada", E.vista === "inicio" && scrollY < ($(".portada")?.offsetHeight ?? 0) - 110);
@@ -245,6 +245,16 @@ addEventListener("scroll", barra, { passive: true });
 const PAUSA = '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>', SEGUIR = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>';
 const ENTRA = { arriba: [-75, -10, -30], abajo: [-80, 9, 24], extra: [70, -14, 36], calzado: [75, 16, -40] };
 let cortar = () => {};
+/** Video de portada: arranca si el teléfono no pide ahorrar datos ni reducir movimiento, y frena cuando no se ve. */
+let filmParado = navigator.connection?.saveData === true || matchMedia("(prefers-reduced-motion: reduce)").matches, filmMira = null;
+function filmar() {
+  filmMira?.disconnect();
+  const video = $(".portada video"), b = $(".pausa-video"); if (!video) return;
+  let visible = false;
+  const ver = () => { if (visible && !filmParado) video.play().catch(() => {}); else video.pause(); b.innerHTML = filmParado ? SEGUIR : PAUSA; b.setAttribute("aria-label", filmParado ? "Reproducir video" : "Pausar video"); };
+  video.muted = true; b.onclick = () => { filmParado = !filmParado; ver(); }; ver();
+  filmMira = new IntersectionObserver(([e]) => { visible = e.isIntersecting; ver(); }, { threshold: 0.15 }); filmMira.observe(video);
+}
 function desfile() {
   cortar();
   const caja = $(".junta"), pausa = $(".pausa");
@@ -460,6 +470,7 @@ function pintar(arriba = true) {
   $("#vista").innerHTML = VISTAS[E.vista]();
   if (E.vista !== "conjunto") tenir(E.vista === "producto" ? E.id : "");
   if (E.vista === "inicio") desfile(); else cortar();
+  filmar();
   if (E.vista === "conjunto") { pintarMesa(); pista(); }
   if (E.vista === "producto") { const id = E.id, g = new Image(); g.src = ruta(id, true); g.decode().then(() => { if (E.id === id && $("#grande")) $("#grande").src = g.src; }, () => {}); }
   $("#talle-actual").textContent = GRUPOS.length > 2 ? "Talles" : `Talle ${GRUPOS.map((g) => E[g]).join(" · ")}`;

@@ -4,7 +4,7 @@ import { cliente } from "./clientes.js";
 import { consulta, consultaCajas, entender, entenderCajas, MODELO, precioDe, tallesDe, TOPE } from "./leer.js";
 import { cambiar, editarEmbudo, usuario } from "./prospectos.js";
 import { anotarUso, leerPerfil, paraElPanel, sumarPerfil, vigente } from "./traer.js";
-import { fotoDeMuestra, muestra, paraElListado } from "./muestras.js";
+import { conMuestras, fotoDeMuestra, muestra } from "./muestras.js";
 import { deMeta, resumir, sumarVisita } from "./visitas.js";
 import { mcp } from "./mcp.js";
 import { atender, avisoDeInstagram, conectar, EJEMPLOS, estadoDelBot, prender, responder } from "./bot.js";
@@ -13,7 +13,7 @@ import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./p
 /* Rutas:
    /d/<slug>          tienda de demostración (se ve como deployuy.com/demo/<slug>)
    /d/<slug>/panel    panel de ejemplo de esa tienda, sin datos en el servidor
-   /f/<id>/<foto>     fotos · /v/<slug> cuenta una visita y desde qué dispositivo (src/visitas.js)
+   /f/<id>/<archivo>  fotos y videos de portada · /v/<slug> cuenta una visita y desde qué dispositivo (src/visitas.js)
    /ig                avisos de Instagram, solo con la firma de Meta (src/bot.js)
    /panel             panel privado para crear demos (Cloudflare Access)
    /mcp               consultar y anotar el CRM desde un chat (Cloudflare Access, src/mcp.js)
@@ -29,7 +29,7 @@ const paginaHtml = (activos) => (cuerpo, origen, status = 200, privada = false) 
       ...FIJAS,
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": privada ? "no-store" : "public, max-age=0, must-revalidate",
-      "Content-Security-Policy": `default-src 'none'; script-src ${activos}/; style-src ${activos}/ 'unsafe-inline'; font-src ${activos}/; img-src ${origen} ${activos}/ data: blob:; media-src ${activos}/; manifest-src ${activos}/; connect-src ${origen}; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
+      "Content-Security-Policy": `default-src 'none'; script-src ${activos}/; style-src ${activos}/ 'unsafe-inline'; font-src ${activos}/; img-src ${origen} ${activos}/ data: blob:; media-src ${origen} ${activos}/${privada ? " blob:" : ""}; manifest-src ${activos}/; connect-src ${origen}${privada ? ` ${activos}/` : ""}; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
     },
   });
 const datos = (v, status = 200) => Response.json(v, { status, headers: { ...FIJAS, "Cache-Control": "no-store" } });
@@ -47,6 +47,8 @@ const firme = (r2) => Object.fromEntries(["get", "put", "head", "list", "delete"
 
 const leer = async (env, clave) => (await env.R2.get(clave))?.json() ?? null;
 const demoKey = (slug) => `d/${slug}.json`;
+/** La demo guardada; si es una de ejemplo que nadie editó, la original del código. */
+const demoDe = async (env, slug) => (await leer(env, demoKey(slug))) ?? muestra(slug);
 const CRM = "crm/prospectos.json";
 const CLIENTES = "crm/clientes.json";
 const EQUIPOS = "crm/mis-equipos.json";
@@ -80,6 +82,16 @@ function tipoDeFoto(b) {
   return null;
 }
 
+/** Igual que las fotos: por sus primeros bytes. */
+function tipoDeVideo(b) {
+  const v = new Uint8Array(b, 0, 12);
+  if (String.fromCharCode(...v.slice(4, 8)) === "ftyp") return ["mp4", "video/mp4"];
+  if (v[0] === 0x1a && v[1] === 0x45 && v[2] === 0xdf && v[3] === 0xa3) return ["webm", "video/webm"];
+  return null;
+}
+const PESO_VIDEO = 6e6;
+const nombreNuevo = (id, ext) => `${id}/${[...crypto.getRandomValues(new Uint8Array(6))].map((x) => x.toString(16).padStart(2, "0")).join("")}.${ext}`;
+
 /** "joyería y relojería": para qué rubros manda el bot esta tienda. */
 const rubrosDe = (slug) => Object.keys(EJEMPLOS).filter((r) => EJEMPLOS[r] === slug).join(" y ").toLowerCase();
 
@@ -90,10 +102,9 @@ async function api(req, env, url) {
 
   if (ruta === "demos" && req.method === "GET") {
     const mios = (await leer(env, EQUIPOS)) ?? [];
-    const lista = await Promise.all((await todas(env)).map(async (d) => ({ ...d, visitas: resumir(await leer(env, `v/${d.slug}.json`), mios) })));
-    // Las de ejemplo que viven en el código también se ven en el panel, con el rubro para el que las manda el bot.
-    const ejemplos = await Promise.all(paraElListado().map(async (d) => ({ ...d, visitas: resumir(await leer(env, `v/${d.slug}.json`), mios) })));
-    return datos([...lista.map((d) => ({ ...d, bot: rubrosDe(d.slug) })), ...ejemplos.map((d) => ({ ...d, bot: rubrosDe(d.slug) }))].sort((a, b) => b.creada - a.creada));
+    // `bot`: el rubro para el que la manda el bot, si es una de ejemplo.
+    const lista = await Promise.all(conMuestras(await todas(env)).map(async (d) => ({ ...d, bot: rubrosDe(d.slug), visitas: resumir(await leer(env, `v/${d.slug}.json`), mios) })));
+    return datos(lista.sort((a, b) => b.creada - a.creada));
   }
 
   // "Soy yo": ese modelo de teléfono es tuyo en todas las demos.
@@ -212,9 +223,23 @@ async function api(req, env, url) {
     const b = await req.arrayBuffer();
     const t = b.byteLength > 12 && b.byteLength <= 4e6 && tipoDeFoto(b);
     if (!t) return datos({ error: "Ese archivo no es una foto válida." }, 400);
-    const nombre = `${id}/${[...crypto.getRandomValues(new Uint8Array(6))].map((x) => x.toString(16).padStart(2, "0")).join("")}.${t[0]}`;
+    const nombre = nombreNuevo(id, t[0]);
     await env.R2.put(`f/${nombre}`, b, { httpMetadata: { contentType: t[1] } });
     return datos({ foto: nombre });
+  }
+
+  // Video de portada: llega ya achicado y sin sonido desde el teléfono.
+  if (ruta === "video" && req.method === "POST") {
+    const id = url.searchParams.get("id") ?? "";
+    if (!idValido(id)) return datos({ error: "Demo no válida." }, 400);
+    if (Number(req.headers.get("Content-Length")) > PESO_VIDEO) return datos({ error: "El video pesa demasiado. Probá con uno más corto." }, 413);
+    const b = await req.arrayBuffer();
+    if (b.byteLength > PESO_VIDEO) return datos({ error: "El video pesa demasiado. Probá con uno más corto." }, 413);
+    const t = b.byteLength > 12 && tipoDeVideo(b);
+    if (!t) return datos({ error: "Ese archivo no es un video válido." }, 400);
+    const nombre = nombreNuevo(id, t[0]);
+    await env.R2.put(`f/${nombre}`, b, { httpMetadata: { contentType: t[1] } });
+    return datos({ video: nombre });
   }
 
   // Devuelve la foto sin fondo; el teléfono la termina de preparar y la sube como cualquier otra.
@@ -263,7 +288,7 @@ async function api(req, env, url) {
     const r = limpiar(entrada);
     if (r.error) return datos(r, 400);
     // Mismo borrador enviado dos veces (doble toque o mala señal): actualiza la demo que ya se creó en vez de duplicarla.
-    const editando = entrada.slug ? await leer(env, demoKey(String(entrada.slug))) : ((await todas(env)).find((d) => d.id === r.demo.id) ?? null);
+    const editando = entrada.slug ? await demoDe(env, String(entrada.slug)) : ((await todas(env)).find((d) => d.id === r.demo.id) ?? null);
     if (entrada.slug && (!editando || editando.id !== r.demo.id)) return datos({ error: "Esa demo ya no existe." }, 404);
     let slug = editando?.slug;
     if (!slug) {
@@ -280,7 +305,14 @@ async function api(req, env, url) {
   }
 
   const m = ruta.match(/^demo\/([a-z0-9-]+)(\/renovar)?$/);
+  const original = ruta.match(/^demo\/([a-z0-9-]+)\/original$/)?.[1];
+  if (original && req.method === "POST") {
+    if (!muestra(original)) return datos({ error: "Esa demo no tiene una versión original." }, 404);
+    await env.R2.delete(demoKey(original)); // las fotos subidas quedan sin uso y las borra la limpieza diaria
+    return datos({ ok: true });
+  }
   if (m && slugValido(m[1])) {
+    if (muestra(m[1]) && req.method === "DELETE") return datos({ error: "La manda el bot: no se puede borrar." }, 409);
     const d = await leer(env, demoKey(m[1]));
     if (!d) return datos({ error: "Esa demo ya no existe." }, 404);
     if (m[2] && req.method === "POST") {
@@ -294,6 +326,20 @@ async function api(req, env, url) {
     }
   }
   return datos({ error: "No existe." }, 404);
+}
+
+/** Los videos se piden por partes: el iPhone no los reproduce si el servidor no sabe responder así. */
+async function video(req, env, clave) {
+  const h = await env.R2.head(clave);
+  if (!h) return new Response("No existe", { status: 404 });
+  const cabeceras = { ...FIJAS, "Content-Type": h.httpMetadata.contentType, "Cache-Control": "public, max-age=1296000, immutable", "Access-Control-Allow-Origin": "*", "Accept-Ranges": "bytes", ETag: h.httpEtag };
+  const p = req.headers.get("Range")?.match(/^bytes=(\d+)-(\d*)$/), desde = p ? Number(p[1]) : 0, hasta = Math.min(p?.[2] ? Number(p[2]) : Infinity, h.size - 1);
+  if (p && (desde >= h.size || hasta < desde)) return new Response(null, { status: 416, headers: { ...cabeceras, "Content-Range": `bytes */${h.size}` } });
+  const largo = hasta - desde + 1;
+  if (p) Object.assign(cabeceras, { "Content-Range": `bytes ${desde}-${hasta}/${h.size}` });
+  cabeceras["Content-Length"] = String(largo);
+  const o = req.method === "HEAD" ? null : await env.R2.get(clave, p ? { range: { offset: desde, length: largo } } : undefined);
+  return new Response(o?.body ?? null, { status: p ? 206 : 200, headers: cabeceras });
 }
 
 const servicio = {
@@ -335,7 +381,9 @@ const servicio = {
 
     if (ruta.startsWith("/f/")) {
       const deMuestra = fotoDeMuestra(ruta.slice(3));
-      if (deMuestra) return Response.redirect(`${env.ACTIVOS}/${deMuestra}`, 301);
+      // Con permiso de lectura entre sitios: tienda.js lee el color de la foto y sin esto el navegador corta la redirección.
+      if (deMuestra) return new Response(null, { status: 301, headers: { Location: `${env.ACTIVOS}/${deMuestra}`, "Access-Control-Allow-Origin": "*" } });
+      if (/^\/f\/[a-f0-9]{16}\/[a-f0-9]{12}\.(mp4|webm)$/.test(ruta)) return video(req, env, ruta.slice(1));
       const o = /^\/f\/[a-f0-9]{16}\/[a-f0-9]{12}\.(webp|jpg)$/.test(ruta) && (await env.R2.get(ruta.slice(1)));
       if (!o) return new Response("No existe", { status: 404 });
       return new Response(o.body, { headers: { ...FIJAS, "Content-Type": o.httpMetadata.contentType, "Cache-Control": "public, max-age=1296000, immutable", "Access-Control-Allow-Origin": "*", ETag: o.httpEtag } });
@@ -343,7 +391,7 @@ const servicio = {
 
     const m = ruta.match(/^\/d\/([a-z0-9-]+)(\/panel)?\/?$/);
     if (m && slugValido(m[1])) {
-      const d = muestra(m[1]) ?? (await leer(env, demoKey(m[1])));
+      const d = await demoDe(env, m[1]);
       if (d?.fija) return Response.redirect(`${SITIO}/${d.slug}${m[2] ?? ""}`, 302);
       if (d && !vencida(d)) return html((m[2] ? gestionHtml : d.modelo === "probador" ? probadorHtml : tiendaHtml)(d, origin, env.ACTIVOS), origin);
       return html(avisoHtml(d ? "Esta demo venció" : "No encontramos esta demo", d ? "Escribinos y la volvemos a activar." : "Revisá que el link esté completo, o escribinos.", origin, env.ACTIVOS, true), origin, d ? 410 : 404);
