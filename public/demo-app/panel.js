@@ -899,8 +899,27 @@ const medianoche = () => new Date().setHours(0, 0, 0, 0);
 const enLa = (dias) => { const f = new Date(); f.setDate(f.getDate() + dias); return f.setHours(9, 0, 0, 0); };
 /** Estas necesitan que las mires antes: van al final y nunca se cuelan solas entre las primeras. */
 const conDudas = (p) => /originalidad|revisar antes|ya tiene web|parece relacionada|dudosa|mismo negocio|confirmá (el|que sea tu) rubro/i.test(`${p.nota ?? ""} ${p.aviso ?? ""}`);
-const TALLES = new Set(["Indumentaria", "Calzado", "Por confirmar", undefined, ""]);
 const NEGOCIO = { Calzado: "calzado", Carteras: "carteras y accesorios", Joyería: "joyería", Relojería: "relojería", Perfumería: "perfumería" };
+const sinRubro = (p) => !p.rubro || p.rubro === "Por confirmar";
+/** Cómo se nombra el rubro en un mensaje; "" si todavía no se sabe. Igual que en demos/src/bot.js. */
+const negocio = (p) => (sinRubro(p) ? "" : NEGOCIO[p.rubro] ?? p.rubro.toLowerCase().replace(/\s*\(.*?\)/g, ""));
+const VENDEN = ["Indumentaria", "Calzado", "Carteras", "Joyería", "Relojería", "Lentes", "Perfumería"];
+const PISTAS = [["Lentes", /lentes|optica|sunglass/], ["Calzado", /zapa|calza|shoes|sneaker|champion|botas|botin/], ["Relojería", /reloj|watch/], ["Joyería", /joya|joyer|plata|anillo|aros/], ["Perfumería", /perfum|fragan/], ["Carteras", /cartera|bolso|mochila|accesorio/], ["Indumentaria", /indument|ropa|vestim|boutique|moda|fashion|remera|jean|lencer|camiseta/]];
+/** Lo que sugieren el usuario, el nombre y la nota. Solo se marca: la elección la hace quien carga. */
+const pista = (...t) => { const s = t.join(" ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); return PISTAS.find(([, r]) => r.test(s))?.[0] ?? ""; };
+/** Botones para decir qué vende una tienda. "Otro" deja escribirlo. */
+function queVende(actual, elegir, sugerido = "") {
+  const zona = el("div", { className: "que-vende" });
+  const pintar = (otro) => {
+    const libre = actual && !VENDEN.includes(actual);
+    zona.replaceChildren(...[el("div", { className: "rubros", attr: { role: "group", "aria-label": "Qué vende" } }, ...VENDEN.map((r) => el("button", { type: "button", className: !actual && r === sugerido ? "sugerido" : "", textContent: r, attr: { "aria-pressed": String(r === actual) }, on: { click: () => { actual = r; pintar(); elegir(r); } } })), el("button", { type: "button", textContent: "Otro", attr: { "aria-pressed": String(!!(otro || libre)) }, on: { click: () => { pintar(true); zona.querySelector("input").focus(); } } })),
+      (otro || libre) && el("input", { value: libre ? actual : "", maxLength: 40, placeholder: "Ejemplo: camisetas de fútbol", enterKeyHint: "done", attr: { "aria-label": "Qué vende, con tus palabras" }, on: { change: (e) => { const v = e.target.value.trim(); if (v) { actual = v; elegir(v); } } } }),
+      !actual && sugerido && el("small", { textContent: `Por el nombre parece ${sugerido}. Confirmalo.` })].filter(Boolean));
+  };
+  zona.sugerir = (r) => { if (sugerido !== r) { sugerido = r; if (!actual && !zona.querySelector("input")) pintar(); } };
+  pintar();
+  return zona;
+}
 /** Bot de Instagram: si está conectado, si está prendido y qué tienda de muestra va con cada rubro. */
 let bot = null;
 const traerBot = () => api("bot").then((b) => { bot = b; }).catch(() => {});
@@ -913,9 +932,11 @@ const conUnToque = (p) => !!(bot?.conectado && p.igsid && Date.now() - (p.entro 
 function redactar(p, m) {
   const f = new Date(); f.setDate(f.getDate() + (f.getDay() === 5 ? 3 : 2));
   const mes = new Date(); mes.setMonth(mes.getMonth() + (mes.getDate() > 20 ? 2 : 1), 1);
-  let s = m.replaceAll("[nombre de la tienda]", p.nombre || p.cuenta).replaceAll("[detalle]", p.detalle || (p.ciudad ? `Vi que están en ${p.ciudad}.` : "")).replaceAll("[rubro]", NEGOCIO[p.rubro] ?? "indumentaria")
+  const rubro = negocio(p);
+  // Sin rubro o sin tienda de muestra de ese rubro, no se promete una.
+  let s = m.replaceAll("ejemplo de tienda de [rubro]", rubro && (!bot?.ejemplos || muestraDe(p)) ? `ejemplo de tienda de ${rubro}` : "ejemplo de tienda online").replaceAll("[nombre de la tienda]", p.nombre || p.cuenta).replaceAll("[detalle]", p.detalle || (p.ciudad ? `Vi que están en ${p.ciudad}.` : "")).replaceAll("[rubro]", rubro || "productos")
     .replaceAll("[día]", f.toLocaleDateString("es-UY", { weekday: "long" })).replaceAll("[mes]", mes.toLocaleDateString("es-UY", { month: "long" }).toLowerCase());
-  if (!TALLES.has(p.rubro)) s = s.replace("stock, talles y cobro", "stock y cobro");
+  if (rubro && !/^(indumentaria|calzado)/.test(rubro)) s = s.replace("stock, talles y cobro", "stock y cobro");
   // El precio cierra según lo que ya vio de su muestra (igual que en demos/src/bot.js).
   const conMuestra = "Si el precio te sirve, te armo gratis una muestra con tu marca antes de que pagues nada. ¿Te sirve?";
   if (p.dichas?.includes("incluye") && s.includes(conMuestra)) s = s.replace(/^Va con tu logo[^\n]*\n+/, "");
@@ -972,12 +993,13 @@ function envio(p, leer, enviar, abierto, alAbrir) {
 const enCurso = (v) => { try { if (v === undefined) return localStorage.enviando; if (v) localStorage.enviando = v; else delete localStorage.enviando; } catch { /* sin almacenamiento: solo se pierde el recordatorio */ } };
 async function hoy(sentido) {
   const cuerpo = el("div", { className: "hoy" }), cuenta = el("p", { className: "cuenta" });
-  let salteadas = [];
-  const seguir_ = () => { enCurso(""); armar(); };
+  // `primero`: a la que recién le elegiste el rubro, para que no se vaya de la vista.
+  let salteadas = [], primero = "";
+  const seguir_ = () => { primero = ""; enCurso(""); armar(); };
   const armar = () => {
     const { lista: todas, hechas, nuevasHoy } = tareas(), vuelve = enCurso();
     const orden = [...todas.filter((x) => !salteadas.includes(x.p.cuenta)), ...todas.filter((x) => salteadas.includes(x.p.cuenta))];
-    const i = orden.findIndex((x) => x.p.cuenta === vuelve); if (i > 0) orden.unshift(...orden.splice(i, 1));
+    const i = orden.findIndex((x) => x.p.cuenta === (vuelve || primero)); if (i > 0) orden.unshift(...orden.splice(i, 1));
     cuenta.textContent = todas.length || hechas ? `${hechas} de ${hechas + todas.length}` : "";
     const [x, ...resto] = orden;
     const avance = el("i", { className: "avance-hoy" }); avance.style.setProperty("--x", hechas / Math.max(hechas + todas.length, 1));
@@ -988,6 +1010,8 @@ async function hoy(sentido) {
     const nota = p.nota && !/^prioridad \d/i.test(p.nota) ? p.nota : "", ojo = x.tipo === "nueva" ? [p.aviso, nota].filter(Boolean).join(" ") : nota;
     let accion;
     if (x.tipo === "contestar") accion = [p.dijo ? el("blockquote", { className: "dijo", textContent: p.dijo }) : el("p", { className: "ojo-aviso", textContent: "Pegá lo que te dijo y te sugiero qué contestar." }), opciones, boton("Ver qué contestarle", () => contestar(p, armar), "b1 grande")];
+    // Sin saber qué vende, el primer mensaje saldría mal: primero se elige.
+    else if (x.tipo === "nueva" && sinRubro(p)) accion = [el("p", { className: "falta-rubro", textContent: "¿Qué vende? Miralo en su perfil y elegí: con eso se arma el mensaje." }), queVende("", async (rubro) => { try { await mandar({ cuenta: p.cuenta, rubro }); salteadas = salteadas.filter((c) => c !== p.cuenta); primero = p.cuenta; armar(); } catch (e) { avisar(e.message, true); } }, pista(p.cuenta, p.nombre, p.nota, p.detalle, p.aviso)), el("a", { className: "b2", href: `https://www.instagram.com/${p.cuenta}/`, target: "_blank", rel: "noopener" }, "Ver su perfil"), opciones];
     else {
       const plantilla = embudo?.[x.msj[0]]?.[x.msj[1]]?.m ?? "", area = el("textarea", { className: "globo", value: redactar(p, plantilla), attr: { "aria-label": `Mensaje para ${p.nombre || p.cuenta}` } });
       accion = [area, ojo && el("p", { className: "ojo-hoy", textContent: ojo }), opciones, envio(p, () => area.value, async () => { await mandar({ cuenta: p.cuenta, ...x.cambio }); avisar(x.tipo === "nueva" ? "Anotado. Si no contesta, vuelve en 3 días" : "Seguimiento anotado"); seguir_(); }, vuelve === p.cuenta, (no) => enCurso(no ? "" : p.cuenta))];
@@ -1280,14 +1304,17 @@ function ficha(p, armar) {
       el("a", { className: "b1 grande", href: `https://ig.me/m/${p.cuenta}`, target: "_blank", rel: "noopener" }, icono("ver"), "Abrir el chat"),
       p.aviso && p.estado === "Por contactar" && el("p", { className: "ojo-aviso", textContent: `Antes de escribir: ${p.aviso}` }),
       !cerrada(p) && p.estado !== "Por contactar" && el("div", { className: "toques" }, toque(teToca(p) ? "Ya le contesté" : "Le escribí hoy", { seguimiento: true }, undefined, "Seguimiento anotado"), toque("Me dejó en visto", { visto: !p.visto }, !!p.visto)),
+      sinRubro(p) && el("div", { className: "campo" }, el("span", { textContent: "¿Qué vende?" }), queVende("", (rubro) => guardarFicha({ rubro }, `Rubro: ${rubro}`), pista(p.cuenta, p.nombre, p.nota, p.detalle, p.aviso))),
       p.estado === "Por contactar" && el("div", { className: "toques" }, toque("Le mandé la propuesta", { estado: "Contactado" }, undefined, "Pasó a Contactados"), toque("Le hice una pregunta", { estado: "Pregunta hecha" }, undefined, "Pasó a Contactados")),
       ["Pregunta hecha", "Contactado", "Respondió"].includes(p.estado) && el("div", { className: "toques" }, ...[p.estado !== "Respondió" && toque("Me contestó", { estado: "Respondió" }, undefined, "Respuesta anotada"), toque("Contestó un automático", { automatico: !p.automatico }, !!p.automatico, p.automatico ? "Marca quitada" : "Anotado: no cuenta como respuesta")].filter(Boolean)),
       ["Pregunta hecha", "Respondió"].includes(p.estado) && !p.propuesta && el("div", { className: "toques" }, toque("Le mandé la propuesta", { estado: "Contactado" }, undefined, "Propuesta anotada")),
       charla(p),
       bot?.conectado && p.igsid && !cerrada(p) && el("div", { className: "toques" }, toque("Contesta el bot", { humano: false }, !p.humano, "El bot sigue esta charla"), toque("Contesto yo", { humano: true }, !!p.humano, "El bot no escribe más en esta charla")),
-      mensajes(p),
+      !(sinRubro(p) && p.estado === "Por contactar") && mensajes(p),
       el("label", { className: "campo" }, el("span", { textContent: "Estado" }), el("select", { on: { change: (e) => guardarFicha({ estado: e.target.value }, e.target.value) } }, ...ESTADOS.map((e) => el("option", { value: e, textContent: e, selected: e === p.estado })))),
       el("label", { className: "campo" }, el("span", { textContent: "Nota" }), el("input", { value: p.nota ?? "", maxLength: 300, placeholder: "Qué dijo, qué le prometiste", enterKeyHint: "done", on: { change: (e) => guardarFicha({ nota: e.target.value }, "Nota guardada") } })),
+      el("label", { className: "campo" }, el("span", { textContent: "Nombre de la tienda" }), el("input", { value: p.nombre ?? "", maxLength: 60, placeholder: "Como querés saludarla", enterKeyHint: "done", on: { change: (e) => e.target.value.trim() && guardarFicha({ nombre: e.target.value }, "Nombre guardado") } })),
+      !sinRubro(p) && el("details", { className: "cambia-rubro" }, el("summary", { textContent: `Vende: ${p.rubro}` }), queVende(p.rubro, (rubro) => guardarFicha({ rubro }, `Rubro: ${rubro}`))),
       el("label", { className: "campo" }, el("span", { textContent: "WhatsApp" }), el("input", { type: "tel", value: p.wsp ?? "", placeholder: "099 123 456", enterKeyHint: "done", on: { change: (e) => guardarFicha({ wsp: e.target.value }, "WhatsApp guardado") } })),
       p.contacto ? el("p", { className: "ayuda", textContent: `Primer mensaje: ${dia(p.contacto)}. Último movimiento: ${dia(p.ultimo)}.` }) : null,
       p.demo ? el("a", { className: "b2", href: `${SITIO}/${p.demo}#yo`, target: "_blank" }, icono("panel"), "Ver su demo") : !cerrada(p) && p.estado !== "Por contactar" && tecla("panel", "Armar su demo", () => { h.close(); empezar(p); }, "b2")].filter(Boolean));
@@ -1295,13 +1322,15 @@ function ficha(p, armar) {
   pintarFicha();
 }
 function nueva(armar) {
-  const d = { cuenta: "" };
+  const d = { cuenta: "", nombre: "", rubro: "" }, vende = queVende("", (r) => { d.rubro = r; });
+  const pistas = () => vende.sugerir(pista(d.cuenta, d.nombre));
   const crear = async (e) => {
     e.preventDefault();
-    try { const p = await mandar({ cuenta: d.cuenta, nueva: true }); h.close(); pestana = "nuevas"; grupo = "todas"; Object.assign(elegido, { rubro: "", ciudad: "" }); armar(); avisar(`Sumada: ${p.cuenta}`); }
+    if (!d.rubro) return avisar("Elegí qué vende.", true);
+    try { const p = await mandar({ ...d, nueva: true }); h.close(); pestana = "nuevas"; grupo = "todas"; Object.assign(elegido, { rubro: "", ciudad: "" }); armar(); avisar(`Sumada: ${p.cuenta}`); }
     catch (err) { avisar(err.message, true); }
   };
-  const h = hoja("nueva", el("h2", { textContent: "Nueva cuenta" }), el("form", { className: "ficha-cuerpo", on: { submit: crear } }, el("label", { className: "campo" }, el("span", { textContent: "Usuario o link de Instagram" }), el("input", { autocomplete: "off", autocapitalize: "none", required: true, placeholder: "@tienda", on: { input: (e) => { d.cuenta = e.target.value; } } })), el("button", { type: "submit", className: "b1 grande", textContent: "Sumar a la lista" })));
+  const h = hoja("nueva", el("h2", { textContent: "Nueva cuenta" }), el("form", { className: "ficha-cuerpo", on: { submit: crear } }, el("label", { className: "campo" }, el("span", { textContent: "Usuario o link de Instagram" }), el("input", { autocomplete: "off", autocapitalize: "none", required: true, placeholder: "@tienda", on: { input: (e) => { d.cuenta = e.target.value; pistas(); } } })), el("label", { className: "campo" }, el("span", { textContent: "Nombre de la tienda" }), el("input", { maxLength: 60, autocomplete: "off", placeholder: "Como querés saludarla", on: { input: (e) => { d.nombre = e.target.value; pistas(); } } })), el("div", { className: "campo" }, el("span", { textContent: "¿Qué vende?" }), vende), el("button", { type: "submit", className: "b1 grande", textContent: "Sumar a la lista" })));
 }
 
 /* Clientes: lo que ya está funcionando. Una cuenta marcada como Cerrado aparece sola. */

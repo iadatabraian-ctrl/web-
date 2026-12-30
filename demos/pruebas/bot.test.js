@@ -101,6 +101,11 @@ test("cierre: lo que diga la IA fuera de la lista no manda nada, y los textos sa
   assert.equal(entenderIntencion({ choices: [{ message: { content: '```json\n{"intencion":"precio"}\n```' } }] }), "precio");
   // Lunes 28/12/2026 -> miércoles, y pasado el 20 se propone el mes que sigue al próximo.
   assert.equal(armarTexto(ficha({ rubro: "Joyería" }), "[nombre de la tienda]: [rubro], stock, talles y cobro, el [día] o en [mes]", Date.UTC(2026, 11, 28, 15)), "Tienda: joyería, stock y cobro, el miércoles o en febrero");
+  const m = "¿Te paso un ejemplo de tienda de [rubro]?";
+  assert.equal(armarTexto(ficha({ rubro: "Calzado" }), m), "¿Te paso un ejemplo de tienda de calzado?");
+  // Sin rubro, o sin tienda de muestra para ese rubro, no dice "indumentaria" ni promete una que no existe.
+  for (const rubro of [undefined, "", "Por confirmar", "Lentes"]) assert.equal(armarTexto(ficha({ rubro }), m), "¿Te paso un ejemplo de tienda online?");
+  assert.equal(armarTexto(ficha({ rubro: "Lentes" }), "Venta de [rubro]"), "Venta de lentes");
 });
 test("cierre por /ig: pregunta a la IA, manda el texto aprobado y respeta el corte", async (t) => {
   const M = new Map(); let n = 0, consultas = 0, dice = "precio";

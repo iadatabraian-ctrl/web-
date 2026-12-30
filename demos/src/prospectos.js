@@ -19,6 +19,12 @@ export function cambiar(antes, x, ahora = Date.now()) {
   // Si te ocupás vos, el bot ya no contesta lo que tenía en espera.
   if (x.contestado || x.seguimiento || x.humano === true || ESTADOS.includes(x.estado)) delete p.espera;
   if (typeof x.nota === "string") p.nota = x.nota.trim().slice(0, 300);
+  if (typeof x.nombre === "string" && x.nombre.trim()) p.nombre = x.nombre.trim().slice(0, 60);
+  // Con el rubro elegido sobra el aviso que pedía confirmarlo.
+  if (typeof x.rubro === "string" && x.rubro.trim()) {
+    p.rubro = x.rubro.trim().slice(0, 40);
+    if (p.aviso) p.aviso = p.aviso.split(/(?<=\.)\s+/).filter((f) => !/rubro/i.test(f)).join(" ");
+  }
   if (typeof x.destacado === "boolean") p.destacado = x.destacado;
   if (typeof x.demo === "string" && /^[a-z0-9-]{0,60}$/.test(x.demo)) p.demo = x.demo;
   // Ya vio la tienda de muestra: lo próximo es su demo, y el bot no se la manda otra vez.

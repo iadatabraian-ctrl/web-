@@ -95,14 +95,18 @@ export function alEscribirVos(p, { texto, cuando }, aprobado = false) {
 }
 
 const NEGOCIO = { Calzado: "calzado", Carteras: "carteras y accesorios", Joyería: "joyería", Relojería: "relojería", Perfumería: "perfumería" };
+/** Cómo se nombra el rubro en un mensaje; "" si todavía no se sabe. Igual que en el panel. */
+const negocio = (r) => (!r || r === "Por confirmar" ? "" : NEGOCIO[r] ?? r.toLowerCase().replace(/\s*\(.*?\)/g, ""));
 const CON_MUESTRA = "Si el precio te sirve, te armo gratis una muestra con tu marca antes de que pagues nada. ¿Te sirve?";
 /** Mismos reemplazos que hace el panel. */
 export function armarTexto(p, m, ahora = Date.now()) {
   const local = (t, op) => new Date(t).toLocaleDateString("es-UY", { timeZone: "America/Montevideo", ...op }), semana = local(ahora, { weekday: "long" });
   const hoy = new Date(ahora - 3 * 3600000), mes = Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() + (hoy.getUTCDate() > 20 ? 2 : 1), 1, 12);
-  let s = String(m).replaceAll("[nombre de la tienda]", p.nombre || p.cuenta).replaceAll("[detalle]", p.detalle || (p.ciudad ? `Vi que están en ${p.ciudad}.` : "")).replaceAll("[rubro]", NEGOCIO[p.rubro] ?? "indumentaria")
+  const rubro = negocio(p.rubro);
+  // Sin rubro o sin tienda de muestra de ese rubro, no se promete una.
+  let s = String(m).replaceAll("ejemplo de tienda de [rubro]", rubro && EJEMPLOS[p.rubro] ? `ejemplo de tienda de ${rubro}` : "ejemplo de tienda online").replaceAll("[nombre de la tienda]", p.nombre || p.cuenta).replaceAll("[detalle]", p.detalle || (p.ciudad ? `Vi que están en ${p.ciudad}.` : "")).replaceAll("[rubro]", rubro || "productos")
     .replaceAll("[día]", local(ahora + (semana === "viernes" ? 3 : 2) * 86400000, { weekday: "long" })).replaceAll("[mes]", local(mes, { month: "long" }).toLowerCase());
-  if (NEGOCIO[p.rubro] && p.rubro !== "Calzado") s = s.replace("stock, talles y cobro", "stock y cobro");
+  if (rubro && !/^(indumentaria|calzado)/.test(rubro)) s = s.replace("stock, talles y cobro", "stock y cobro");
   if (EJEMPLOS[p.rubro]) s = s.replaceAll("(link del ejemplo)", `${SITIO}/${EJEMPLOS[p.rubro]}`);
   // El precio cuenta también qué incluye. Si ya se lo explicó, no se repite.
   if (p.dichas?.includes("incluye") && s.includes(CON_MUESTRA)) s = s.replace(/^Va con tu logo[^\n]*\n+/, "");
