@@ -6,6 +6,7 @@ import { cambiar, editarEmbudo, usuario } from "./prospectos.js";
 import { anotarUso, leerPerfil, paraElPanel, sumarPerfil, vigente } from "./traer.js";
 import { fotoDeMuestra, muestra, paraElListado } from "./muestras.js";
 import { deMeta, resumir, sumarVisita } from "./visitas.js";
+import { mcp } from "./mcp.js";
 import { atender, avisoDeInstagram, conectar, EJEMPLOS, estadoDelBot, prender, responder } from "./bot.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
@@ -15,6 +16,7 @@ import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./p
    /f/<id>/<foto>     fotos · /v/<slug> cuenta una visita y desde qué dispositivo (src/visitas.js)
    /ig                avisos de Instagram, solo con la firma de Meta (src/bot.js)
    /panel             panel privado para crear demos (Cloudflare Access)
+   /mcp               consultar y anotar el CRM desde un chat (Cloudflare Access, src/mcp.js)
    Los estilos, el código del navegador y las letras están en deployuy.com/demo-app (variable ACTIVOS). */
 
 const FIJAS = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Robots-Tag": "noindex, nofollow" };
@@ -308,6 +310,12 @@ const servicio = {
         return datos({ error: "El servidor no respondió. Lo que cargaste sigue guardado: tocá de nuevo." }, 503);
       });
       return lee ? html(panelHtml(origin, env.ACTIVOS), origin, 200, true) : new Response(null, { status: 405 });
+    }
+
+    if (ruta === "/mcp") {
+      const local = env.DEV_SIN_LOGIN === "1" && url.hostname === "localhost";
+      if (!local && !(await verificar(req.headers.get("Cf-Access-Jwt-Assertion"), env.ACCESS_TEAM, env.ACCESS_AUD_MCP))) return new Response(null, { status: 403 });
+      return mcp(req, env);
     }
 
     if (ruta === "/ig") return avisoDeInstagram(req, env, url).catch((e) => { console.error("ig", e.message); return new Response(null, { status: 500 }); });
