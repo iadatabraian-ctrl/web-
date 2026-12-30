@@ -1,0 +1,19 @@
+/* Portada de Casa Nácar (brillo.js): una joya cae en el agua y la enciende. Letra: Italiana (LICENSE-Italiana.txt), solo las letras del título. */
+@font-face{font-family:I;src:url(brillo.woff2) format("woff2");font-display:block}
+.hero.brillo{background:radial-gradient(60% 34% at 50% 34%,#2c4478,transparent),#0a1222}
+.agua,.chispas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.joya{position:absolute;top:0;padding:0;border:0;background:none;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}.joya canvas{position:absolute;top:0;will-change:transform}
+.joya img{position:absolute;inset:auto 0 0;width:100%;height:60%;object-fit:contain;opacity:0}.sola .joya{left:15%;width:70%;height:50%}.sola .joya img{opacity:1}
+.brillo .hero-texto{z-index:1;pointer-events:none}.brillo .hero-pie>*{pointer-events:auto}
+.hero h1.dorado{font:400 min(19.6cqw,10.4svh)/.92 I,"Cormorant Garamond",Didot,Georgia,serif;letter-spacing:-.025em;white-space:nowrap}
+.dorado span{display:block;width:max-content;padding:.04em .1em .1em 0;margin-bottom:-.1em;color:transparent;background:linear-gradient(105deg,#d9ac5c 0 34%,#fff6dc 46%,#f1cf8b 54%,#d2a352 66% 100%) 100% 0/320% 100%;-webkit-background-clip:text;background-clip:text;-webkit-mask:linear-gradient(105deg,#000 40%,transparent 60%) 100% 0/300% 100%;mask:linear-gradient(105deg,#000 40%,transparent 60%) 100% 0/300% 100%}
+.dorado span+span{font-size:1.24em}
+.brillo .etiqueta{text-align:left;opacity:0}.brillo .hero-pie{margin-top:max(1.2rem,4cqw)}
+.luce .dorado span{-webkit-mask-position:0 0;mask-position:0 0;transition:-webkit-mask-position 1.3s cubic-bezier(.3,.1,.2,1) .3s,mask-position 1.3s cubic-bezier(.3,.1,.2,1) .3s;animation:b-luz 6.5s cubic-bezier(.4,0,.3,1) .4s infinite}
+.luce .dorado span+span{transition-delay:.5s;animation-delay:.6s}
+.luce .etiqueta{opacity:1;transition:opacity .5s .9s}
+.lejos .dorado span{animation-play-state:paused}
+@keyframes b-luz{0%{background-position:100% 0}38%,100%{background-position:0 0}}
+@media(min-width:800px) and (min-aspect-ratio:1/1){.hero.brillo{background:radial-gradient(34% 56% at 72% 46%,#2c4478,transparent),#0a1222}.hero h1.dorado{font-size:min(9.6cqw,21svh)}.brillo .hero-pie{margin-top:2rem}}
+@media(max-height:660px) and (max-width:759px){.lema.brillo .etiqueta{display:block}}
+@media(prefers-reduced-motion:reduce){.luce .dorado span{animation:none;transition:none}}

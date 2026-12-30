@@ -30,3 +30,10 @@ test("Casa Ruta abre con un producto en luz de estudio, con su nombre y precio; 
   assert.match(con, /aria-label="Salí a romperla\."/); assert.match(con, /data-caen="\[\]"/); assert.match(con, /golpe\.js/); assert.doesNotMatch(sin, /golpe|data-caen/);
   assert.match(sin, /hero lema filmado/); assert.match(sin, /<video/); assert.match(sin, /Desde/);
 });
+
+test("Casa Nácar abre con joyas que caen en el agua, cada una con su nombre y precio; sin ellas vuelve la portada", async () => {
+  const { muestra } = await import("../src/muestras.js"), d = conPromos(muestra("casa-nacar")), con = tiendaHtml(d, "http://o", "http://v"), sin = tiendaHtml({ ...d, productos: d.productos.slice(4, 8) }, "http://o", "http://v");
+  assert.match(con, /hero lema brillo/); assert.match(con, /brillo\.js/); assert.match(con, /class="etiqueta" data-ver="000000000014"[^>]*><small>Dije gota<\/small>\$\s1\.190/); assert.doesNotMatch(con, /hero-velo|Lo nuevo de/);
+  assert.equal(con.match(/data-joyas="([^"]*)"/)[1].split("nombre").length - 1, 4);
+  assert.doesNotMatch(sin, /brillo|data-joyas/); assert.match(sin, /hero-velo/);
+});
