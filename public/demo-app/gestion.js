@@ -84,10 +84,80 @@ function pintarProductos() {
       el("div", { className: "stock" }, ...(p.talles.length ? p.talles.map((t) => contador(`Talle ${t}`, () => v.porTalle[t], (x) => { v.porTalle[t] = x; })) : [contador("Stock", () => v.stock, (x) => { v.stock = x; })])));
   }));
 }
+/* Cómo va el mes: cifras de ejemplo armadas con los productos de la tienda. Lo que se compra en la demo suma al día de hoy. */
+const suma = (l, f = (x) => x) => l.reduce((n, x) => n + f(x), 0);
+const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const svg = (t, p = {}) => { const e = document.createElementNS("http://www.w3.org/2000/svg", t); for (const [k, v] of Object.entries(p)) e.setAttribute(k, v); return e; };
+function subir(nodo, hasta, formato) {
+  if (quieto) return void (nodo.textContent = formato(hasta));
+  const desde = performance.now(), paso = (t) => { const x = Math.min(1, (t - desde) / 900); nodo.textContent = formato(hasta * (1 - (1 - x) ** 3)); if (x < 1) requestAnimationFrame(paso); };
+  requestAnimationFrame(paso);
+}
+/** 30 días con forma de venta real (fines de semana más altos), que suman `total`. */
+function dias(total, fase, subida) {
+  const hoy = new Date();
+  const pesosDia = Array.from({ length: 30 }, (_, i) => { const d = new Date(hoy - (29 - i) * 864e5).getDay(); return (1 + 0.3 * Math.sin(i * 1.7 + fase) + 0.18 * Math.sin(i * 0.6 + fase * 2) + (d === 5 || d === 6 ? 0.45 : 0)) * (1 + subida * (i / 29)); });
+  const k = total / suma(pesosDia);
+  return pesosDia.map((x) => x * k);
+}
+function grafico(actual, anterior) {
+  const W = 320, H = 132, tope = Math.max(...actual, ...anterior) * 1.08;
+  const x = (i) => (i * W) / 29, y = (v) => H - (v / tope) * (H - 8);
+  const linea = (l) => l.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join("");
+  const lienzo = svg("svg", { viewBox: `-6 0 ${W + 12} ${H}`, role: "img", "aria-label": "Ventas por día, últimos 30 días contra los 30 anteriores" });
+  const guia = svg("line", { y1: 0, y2: H, class: "guia" }), punto = svg("circle", { r: 5, class: "punto" });
+  lienzo.append(svg("path", { d: `${linea(actual)}L${W} ${H}L0 ${H}Z`, class: "area" }), svg("path", { d: linea(anterior), class: "antes" }), svg("path", { d: linea(actual), class: "ahora", pathLength: 1 }), guia, punto);
+  const lectura = el("p", { className: "lectura" });
+  const fecha = (i) => (i === 29 ? "Hoy" : new Date(Date.now() - (29 - i) * 864e5).toLocaleDateString("es-UY", { weekday: "short", day: "numeric", month: "short" }));
+  const marcar = (i) => {
+    guia.setAttribute("x1", x(i)); guia.setAttribute("x2", x(i)); punto.setAttribute("cx", x(i)); punto.setAttribute("cy", y(actual[i]));
+    lectura.replaceChildren(el("span", { textContent: fecha(i) }), el("b", { textContent: pesos(actual[i]) }));
+  };
+  const tocar = (e) => { const r = lienzo.getBoundingClientRect(); marcar(Math.max(0, Math.min(29, Math.round((((e.clientX - r.left) / r.width) * (W + 12) - 6) / (W / 29))))); };
+  lienzo.addEventListener("pointerdown", tocar); lienzo.addEventListener("pointermove", tocar);
+  marcar(29);
+  return el("div", { className: "grafico" }, lectura, lienzo, el("div", { className: "claves" }, el("span", { textContent: "Este período" }), el("span", { className: "c-antes", textContent: "30 días anteriores" })));
+}
+function pintarMes() {
+  const estados = leer("estados", {}), cambios = leer("cambios", {});
+  const pedidosTuyos = leer("pedidos", []).map((p) => ({ ...p, estado: estados[p.n] ?? (p.pago === "Mercado Pago" ? "enviar" : "pendiente") }));
+  const tuyos = pedidosTuyos.filter((p) => p.estado !== "pendiente");
+  const ventas = D.productos.slice(0, 12).map((p, i) => ({ p, u: [11, 9, 7, 6, 5, 4, 4, 3, 3, 2, 2, 1][i] }));
+  const base = suma(ventas, (x) => x.p.precio * x.u);
+  for (const l of tuyos.flatMap((p) => p.lineas)) { const v = ventas.find((x) => x.p.nombre === l.nombre); if (v) v.u += l.cant; }
+  const actual = dias(base, 1, 0.45), anterior = dias(base * 0.82, 3.4, 0.1);
+  actual[29] += suma(tuyos, (p) => p.total);
+  const total = suma(actual), antes = suma(anterior), cambio = Math.round((total / antes - 1) * 100), pedidos = Math.round(suma(ventas, (x) => x.u) / 1.4);
+  const porEnviar = [...leer("pedidos", []), ...EJEMPLOS].filter((p) => (estados[p.n] ?? (p.pago === "Mercado Pago" ? "enviar" : "pendiente")) === "enviar").length;
+  const cifra = el("strong"), nPedidos = el("b"), promedio = el("b");
+  const dato = (n, t, extra = {}) => el(extra.al ? "button" : "div", extra.al ? { type: "button", onclick: extra.al } : {}, n, el("span", { textContent: t }));
+  const bloque = (titulo, ...h) => el("article", { className: "bloque" }, el("h2", { textContent: titulo }), ...h);
+  const puestos = [...ventas].sort((x, y) => y.u - x.u).slice(0, 3);
+  const podio = el("ol", { className: "podio" }, ...puestos.map((x, i) => {
+    const barra = el("i"); barra.style.setProperty("--w", `${Math.round((x.u / puestos[0].u) * 100)}%`);
+    return el("li", {}, el("figure", {}, el("img", { src: D.base + x.p.foto, alt: "", loading: "lazy" }), el("em", { textContent: i + 1 })),
+      el("div", {}, el("b", { textContent: x.p.nombre }), el("span", { textContent: `${x.u} vendidos · ${pesos(x.u * x.p.precio)}` }), el("div", { className: "medida" }, barra)));
+  }));
+  const stock = (p) => { const v = cambios[p.id] ?? {}; return p.talles.length ? suma(p.talles, (t) => v.porTalle?.[t] ?? p.porTalle?.[t] ?? 5) : v.stock ?? p.stock ?? 5; };
+  const faltan = D.productos.filter((p) => stock(p) <= 2).slice(0, 5);
+  $("#mes").replaceChildren(
+    el("article", { className: "portada-mes" }, el("span", { textContent: "Vendido en los últimos 30 días" }), cifra,
+      el("p", {}, el("mark", { textContent: `${cambio >= 0 ? "▲" : "▼"} ${Math.abs(cambio)}%` }), ` contra los 30 días anteriores`), grafico(actual, anterior)),
+    el("div", { className: "datos-mes" }, dato(nPedidos, "Pedidos"), dato(promedio, "Promedio por pedido"),
+      dato(el("b", { textContent: porEnviar }), "Para enviar ahora ›", { al: () => { ver = "enviar"; pintarPedidos(); $("#t-pedidos").click(); scrollTo(0, 0); } }),
+      dato(el("b", { textContent: pesos(Math.max(...actual)) }), "Tu mejor día")),
+    bloque("Lo que más se vende", podio),
+    bloque("Para reponer", faltan.length
+      ? el("ul", { className: "faltan" }, ...faltan.map((p) => el("li", {}, el("img", { src: D.base + p.foto, alt: "", loading: "lazy" }), el("b", { textContent: p.nombre }), el("span", { textContent: stock(p) ? `Quedan ${stock(p)}` : "Agotado" }))))
+      : el("p", { className: "chico", textContent: "Nada por ahora. Cuando a un producto le queden 2 o menos, aparece acá." })),
+    el("p", { className: "chico", textContent: "Cifras de ejemplo, no son ventas reales." }));
+  subir(cifra, total, pesos); subir(nPedidos, pedidos, (n) => Math.round(n)); subir(promedio, total / pedidos, pesos);
+}
 const solapas = [...document.querySelectorAll("[role=tab]")];
 solapas.forEach((s, i) => {
+  s.addEventListener("click", () => s.id === "t-mes" && pintarMes());
   s.addEventListener("click", () => solapas.forEach((x) => { const si = x === s; x.setAttribute("aria-selected", String(si)); x.tabIndex = si ? 0 : -1; document.getElementById(x.getAttribute("aria-controls")).hidden = !si; }));
-  s.addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const o = solapas[1 - i]; o.click(); o.focus(); } });
+  s.addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const o = solapas[(i + (e.key === "ArrowRight" ? 1 : solapas.length - 1)) % solapas.length]; o.click(); o.focus(); } });
 });
 pintarPedidos(); pintarProductos();
 
