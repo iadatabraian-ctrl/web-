@@ -49,13 +49,21 @@ function pasar(n) { const i = D.productos.findIndex((p) => p.id === actual.id); 
 document.querySelectorAll("[data-pasar]").forEach((b) => b.addEventListener("click", () => pasar(Number(b.dataset.pasar))));
 let toque;
 zoom.addEventListener("touchstart", (e) => { toque = e.touches.length === 1 && !zoom.classList.contains("cerca") ? e.touches[0] : null; }, { passive: true });
-zoom.addEventListener("touchend", (e) => { if (!toque) return; const f = e.changedTouches[0], dx = f.clientX - toque.clientX; if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(f.clientY - toque.clientY)) { e.preventDefault(); pasar(dx < 0 ? 1 : -1); } });
-let actual;
+zoom.addEventListener("touchend", (e) => { if (!toque) return; const f = e.changedTouches[0], dx = f.clientX - toque.clientX; if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(f.clientY - toque.clientY)) { e.preventDefault(); const n = dx < 0 ? 1 : -1; if (fotosDe(actual)[vista + n]) verFoto(vista + n); else pasar(n); } });
+let actual, vista = 0;
+const fotosDe = (p) => [p.foto, ...(p.mas ?? [])];
+/** Otra foto del mismo producto. La principal puede no tener fondo; las demás siempre van enteras. */
+function verFoto(i) {
+  vista = i; acercar(false);
+  $("#p-foto").src = D.base + fotosDe(actual)[i];
+  $(".p-foto").classList.toggle("suelto", !i && !!actual.sinFondo);
+  document.querySelectorAll(".p-fotos button").forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
+}
 function verProducto(id) {
   actual = producto(id);
-  acercar(false);
-  $("#p-foto").src = D.base + actual.foto; $("#p-foto").alt = actual.nombre;
-  $(".p-foto").classList.toggle("suelto", !!actual.sinFondo);
+  $(".p-fotos")?.remove(); $("#p-foto").alt = actual.nombre;
+  if (actual.mas?.length) $(".p-foto").append(el("div", { className: "p-fotos" }, ...fotosDe(actual).map((f, i) => el("button", { type: "button", ariaLabel: `Foto ${i + 1}`, onclick: () => verFoto(i) }, el("img", { src: D.base + f, alt: "" })))));
+  verFoto(0);
   $("#p-lugar").textContent = `${D.productos.findIndex((p) => p.id === id) + 1} de ${D.productos.length}`;
   $("#p-otros").replaceChildren(...otros([id], 3));
   $("#p-nombre").textContent = actual.nombre; $("#p-precio").replaceChildren(...cifra(actual.precio)); { const e = document.querySelector(`.grilla [data-ver="${actual.id}"] .estrellas`), p = $("#p-estrellas"); p.style.setProperty("--v", e?.style.getPropertyValue("--v") || "100%"); p.textContent = e?.textContent ?? ""; } $("#p-ejemplo").textContent = `${actual.ejemplo ? "Precio y puntaje" : "Puntaje"} de ejemplo`; $("#p-error").textContent = "";

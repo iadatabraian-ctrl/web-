@@ -67,6 +67,8 @@ export function limpiar(x) {
       genero: ["m", "h"].includes(p.genero) ? p.genero : "mh",
       tono: /^#[0-9a-f]{6}$/.test(p.tono) ? p.tono : "",
       original: fotoDe(x.id, p.original),
+      // Otras fotos del mismo producto: ángulos, detalles o con una persona. Se ven en la ficha, después de la principal.
+      mas: [...new Set((Array.isArray(p.mas) ? p.mas : []).map((f) => fotoDe(x.id, f)).filter((f) => f && f !== foto))].slice(0, 5),
       // Parte que rota: si la eligieron, cómo se ve, y la foto entera ya encuadrada con el color de su borde de abajo.
       rota: p.rota === true,
       vista: ["entera", "flota"].includes(p.vista) ? p.vista : "",
