@@ -1,6 +1,7 @@
-/* Portada de Casa Nácar (brillo.js): una joya cae en el agua y la enciende. Letra: Italiana (LICENSE-Italiana.txt), solo las letras del título. */
+/* Portada de Casa Nácar (brillo.js): un dije en 3D cae en el agua y la enciende. Letra: Italiana (LICENSE-Italiana.txt), solo las letras del título. */
 @font-face{font-family:I;src:url(brillo.woff2) format("woff2");font-display:block}
 .hero.brillo{background:radial-gradient(60% 34% at 50% 34%,#2c4478,transparent),#0a1222}
+.giro{position:absolute;top:0;left:0;width:2px;height:2px;opacity:.01;pointer-events:none}
 .agua,.chispas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .joya{position:absolute;top:0;padding:0;border:0;background:none;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}.joya canvas{position:absolute;top:0;will-change:transform}
 .joya img{position:absolute;inset:auto 0 0;width:100%;height:60%;object-fit:contain;opacity:0}.sola .joya{left:15%;width:70%;height:50%}.sola .joya img{opacity:1}
