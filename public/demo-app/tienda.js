@@ -205,6 +205,13 @@ function fondoDe(h, s, l) {
     if (l < 12 || 0.2126 * f(0) + 0.7152 * f(8) + 0.0722 * f(4) < 0.25) return `hsl(${h} ${s}% ${l}%)`;
   }
 }
+/** Matiz y saturación (0-360, 0-100) de un color #rrggbb. */
+function matizDeColor(hex) {
+  const v = /^#([0-9a-f]{6})$/i.exec(hex.trim()); if (!v) return [0, 0];
+  const [r, g, b] = [0, 2, 4].map((k) => parseInt(v[1].slice(k, k + 2), 16) / 255), M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m; if (!d) return [0, 0];
+  const h = M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [Math.round(h * 60), Math.round((d / (1 - Math.abs(M + m - 1))) * 100)];
+}
 /** Matiz del producto, solo en fotos sin fondo. Si es blanco, negro o gris no hay matiz y queda el color de la marca. */
 async function matizDe(url) {
   const i = new Image(); i.crossOrigin = "anonymous"; i.src = url; await i.decode();
@@ -231,13 +238,20 @@ function destacados() {
   const vuelos = [...escena.querySelectorAll(".vuelo")].map((e) => ({ e, giro: e.classList.contains("suelta") ? 1 : 0.22 }));
   // Si dos destacados tienen el mismo color (una joyería, todo dorado), cada repetición toma otro tono cercano para que el fondo cambie igual.
   const VARIANTES = [[0, 80, 46, 22], [-22, 72, 34, 15], [16, 46, 30, 12], [-38, 55, 36, 17]];
+  const iluminar = (i, h, sat, la, lb) => [i, ...(i ? [] : [n])].forEach((k) => {
+    const c = capas[k]; if (!c || c.entera) return;
+    c.e.classList.add("propio"); c.e.style.setProperty("--a", fondoDe(h, sat, la)); c.e.style.setProperty("--b", fondoDe(h, sat + 2, lb));
+  });
+  // Arranca con el color de la marca; si el producto tiene color propio, después toma ese.
+  const [mh, ms] = matizDeColor(getComputedStyle(zona).getPropertyValue("--p"));
+  ids.forEach((_, i) => iluminar(i, mh, Math.min(ms, 80), [42, 36, 48][i % 3], [22, 17, 25][i % 3]));
   Promise.all(ids.map((id) => D.productos.find((p) => p.id === id)).map((p) => (p.sinFondo && !p.escena ? matizDe(D.base + p.foto).catch(() => null) : null))).then((matices) => {
     const usados = [];
     matices.forEach((m, i) => {
       if (m === null) return;
       const [dh, sat, la, lb] = VARIANTES[usados.filter((x) => Math.abs(x - m) <= 20).length % VARIANTES.length], h = (m + dh + 360) % 360;
       usados.push(m);
-      [i, ...(i ? [] : [n])].forEach((k) => { if (capas[k]) { capas[k].e.classList.add("propio"); capas[k].e.style.setProperty("--a", fondoDe(h, sat, la)); capas[k].e.style.setProperty("--b", fondoDe(h, sat + 2, lb)); } });
+      iluminar(i, h, sat, la, lb);
     });
   });
   const pintar = () => {
