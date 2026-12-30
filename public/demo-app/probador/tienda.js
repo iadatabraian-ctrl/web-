@@ -243,12 +243,12 @@ function lucir() {
   desvestir(); desvestir = () => {};
   const caja = $(".vestidor"); if (!caja) return;
   const b = $(".suma-look b");
-  desvestir = vestir(caja, { looks: CONJUNTOS[E.genero], ruta: (id) => ruta(id, innerWidth >= 760), zona: (id) => de(id).zona, precio: (id) => de(id).precio, quieto,
+  desvestir = vestir(caja, { looks: CONJUNTOS[E.genero].map((c) => c.map((id) => (id === "zapa" ? "sandalia" : id))), ruta: (id) => ruta(id, innerWidth >= 760), zona: (id) => de(id).zona, precio: (id) => de(id).precio, quieto, estreno: caja.parentElement.classList.contains("estreno"),
     alCambiar: (ids, suma) => { enPortada = ids; const cambia = b.textContent && b.textContent !== plata(suma); b.textContent = plata(suma); if (cambia && !quieto) b.animate([{ transform: "translateY(-.35em)", opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 320, easing: "cubic-bezier(.16,1,.3,1)" }); } });
 }
 function portada() {
   const nueva = estreno; estreno = false;
-  if (!D) return `<section class="portada look${nueva ? " estreno" : ""}"><button type="button" class="vestidor" data-look aria-label="Combinar este conjunto"></button><div class="lema"><h1 aria-label="Armá tu look."><span aria-hidden="true"><i>Armá</i></span><span aria-hidden="true"><i>tu look.</i></span></h1><p class="suma-look">Look completo<b></b></p><div class="entradas">${entradas().map(([d, t]) => `<button type="button" class="boton claro" ${d}>${t}</button>`).join("")}</div></div></section>`;
+  if (!D) return `<section class="portada look${nueva && !quieto ? " estreno tapada" : ""}"><canvas class="seda" aria-hidden="true"></canvas><button type="button" class="vestidor" data-look aria-label="Combinar este conjunto"></button><canvas class="pano" aria-hidden="true" hidden></canvas><div class="lema"><h1 aria-label="Armá tu look."><span aria-hidden="true"><i>Armá</i></span><span aria-hidden="true"><i>tu look.</i></span></h1><p class="suma-look">Look completo<b></b></p><div class="entradas">${entradas().map(([d, t]) => `<button type="button" class="boton claro" ${d}>${t}</button>`).join("")}</div></div></section>`;
   return `<section class="portada${nueva ? " estreno" : ""}">${PORTADA.video ? `<video src="${PORTADA.video}.mp4" poster="${PORTADA.video}.webp" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" style="object-position:${PORTADA.foco[0]}% ${PORTADA.foco[1]}%"></video><button type="button" class="pausa-video" aria-label="Pausar video"></button>` : `<img src="${PORTADA.foto}" alt="" style="object-position:${PORTADA.foco[0]}% ${PORTADA.foco[1]}%" fetchpriority="high">`}<div class="lema"><p class="nuevo">Lo nuevo de ${TIENDA}</p><h1>${PORTADA.titulo}</h1>${PORTADA.texto ? `<p>${PORTADA.texto}</p>` : ""}<div class="entradas">${entradas().map(([d, t]) => `<button type="button" class="boton claro" ${d}>${t}</button>`).join("")}</div></div></section>`;
 }
 /* Sobre la portada la barra va sin fondo y con letra clara. */
