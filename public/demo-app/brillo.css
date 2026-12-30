@@ -1,10 +1,10 @@
-/* Portada de Casa Nácar (brillo.js): un dije en 3D cae en el agua y la enciende. Letra: Italiana (LICENSE-Italiana.txt), solo las letras del título. */
+/* Portada de Casa Nácar (brillo.js): un dije en video toca el agua y enciende el título. Letra: Italiana (LICENSE-Italiana.txt), solo las letras del título. */
 @font-face{font-family:I;src:url(brillo.woff2) format("woff2");font-display:block}
-.hero.brillo{background:radial-gradient(60% 34% at 50% 34%,#2c4478,transparent),#0a1222}
-.giro{position:absolute;top:0;left:0;width:2px;height:2px;opacity:.01;pointer-events:none}
-.agua,.chispas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.joya{position:absolute;top:0;padding:0;border:0;background:none;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}.joya canvas{position:absolute;top:0;will-change:transform}
-.joya img{position:absolute;inset:auto 0 0;width:100%;height:60%;object-fit:contain;opacity:0}.sola .joya{left:15%;width:70%;height:50%}.sola .joya img{opacity:1}
+/* Los tonos del fondo salen de los bordes del video: donde el video no llega, sigue el mismo azul. */
+.hero.brillo{background:linear-gradient(#0f1a32,#16253f 16%,#1a2949 33%,#152340 50%,#101b33 66%,#070e1b 83%,#060a15)}
+.giro{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0;pointer-events:none}
+.brillo::after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(transparent,rgb(6 10 21/.72) 62%);pointer-events:none}
+.joya{position:absolute;left:26%;top:9%;width:48%;height:38%;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .brillo .hero-texto{z-index:1;pointer-events:none}.brillo .hero-pie>*{pointer-events:auto}
 .hero h1.dorado{font:400 min(19.6cqw,10.4svh)/.92 I,"Cormorant Garamond",Didot,Georgia,serif;letter-spacing:-.025em;white-space:nowrap}
 .dorado span{display:block;width:max-content;padding:.04em .1em .1em 0;margin-bottom:-.1em;color:transparent;background:linear-gradient(105deg,#d9ac5c 0 34%,#fff6dc 46%,#f1cf8b 54%,#d2a352 66% 100%) 100% 0/320% 100%;-webkit-background-clip:text;background-clip:text;-webkit-mask:linear-gradient(105deg,#000 40%,transparent 60%) 100% 0/300% 100%;mask:linear-gradient(105deg,#000 40%,transparent 60%) 100% 0/300% 100%}
@@ -15,6 +15,10 @@
 .luce .etiqueta{opacity:1;transition:opacity .5s .9s}
 .lejos .dorado span{animation-play-state:paused}
 @keyframes b-luz{0%{background-position:100% 0}38%,100%{background-position:0 0}}
-@media(min-width:800px) and (min-aspect-ratio:1/1){.hero.brillo{background:radial-gradient(34% 56% at 72% 46%,#2c4478,transparent),#0a1222}.hero h1.dorado{font-size:min(9.6cqw,21svh)}.brillo .hero-pie{margin-top:2rem}}
+@media(min-width:800px) and (min-aspect-ratio:1/1){
+.hero.brillo{background:radial-gradient(44% 46% at 72% 40%,#42588f,transparent),linear-gradient(#0f1a32,#16253f 16%,#1a2949 33%,#152340 52%,#101b33 72%,#070e1b)}
+.giro{inset:-3% auto auto 72%;height:128%;width:auto;aspect-ratio:9/16;translate:-50%;-webkit-mask:linear-gradient(90deg,transparent,#000 34% 66%,transparent);mask:linear-gradient(90deg,transparent,#000 34% 66%,transparent)}
+.brillo::after{display:none}.joya{left:61%;top:6%;width:22%;height:48%}
+.hero h1.dorado{font-size:min(9.6cqw,21svh)}.brillo .hero-pie{margin-top:2rem}}
 @media(max-height:660px) and (max-width:759px){.lema.brillo .etiqueta{display:block}}
 @media(prefers-reduced-motion:reduce){.luce .dorado span{animation:none;transition:none}}
