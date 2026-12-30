@@ -23,52 +23,51 @@ const estadoDe = (p, estados) => (ESTADOS[estados[p.n]] ? estados[p.n] : p.pago 
 function hoy() {
   const estados = leer("estados", {}), medianoche = new Date().setHours(0, 0, 0, 0);
   const l = [...leer("pedidos", []).filter((p) => p.cuando >= medianoche), ...EJEMPLOS];
-  return { nuevos: l.length, vendido: l.filter((p) => estadoDe(p, estados) !== "pendiente").reduce((n, p) => n + p.total, 0) };
+  return { vendido: l.filter((p) => estadoDe(p, estados) !== "pendiente").reduce((n, p) => n + p.total, 0) };
 }
 const boton = (texto, clase, f) => { const e = el("button", { type: "button", className: clase, textContent: texto }); e.addEventListener("click", f); return e; };
 const hace = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? "Recién" : m < 60 ? `Hace ${m} min` : m < 1440 ? `Hace ${Math.floor(m / 60)} h` : new Date(ms).toLocaleDateString("es-UY"); };
-let ver = "todos";
+let ver = "", abiertos = new Set();
+const WA = "M4 20l1.3-3.8A8 8 0 1 1 8 18.8L4 20Zm5-11c0 3 3 6 6 6l1-1.5-2-1-1 .8c-1-.4-2-1.4-2.4-2.4l.8-1-1-2L9 9Z";
 function pintarPedidos() {
   const estados = leer("estados", {}), codigos = leer("codigos", {});
   // Con Mercado Pago el pedido ya entra pago; la transferencia la confirma el negocio.
   const todos = [...leer("pedidos", []), ...EJEMPLOS].map((p) => ({ ...p, estado: estadoDe(p, estados) }));
-  const cuantos = (k) => todos.filter((p) => k === "todos" || p.estado === k).length;
+  const cuantos = (k) => todos.filter((p) => p.estado === k).length;
   const porEnviar = cuantos("enviar"), globo = $("#t-pedidos .globo") ?? $("#t-pedidos").appendChild(el("i", { className: "globo" }));
   globo.textContent = porEnviar; globo.hidden = !porEnviar;
+  ver ||= Object.keys(ESTADOS).find(cuantos) ?? "pendiente";
   const pasar = (p, x, dicho) => { estados[p.n] = x; guardar("estados", estados); pintarPedidos(); avisar(dicho); };
-  const filtros = el("div", { className: "cuentas-p" }, ...["todos", ...Object.keys(ESTADOS)].map((k) => {
-    const bt = boton("", "", () => { ver = k; pintarPedidos(); });
-    bt.append(el("b", { textContent: cuantos(k) }), ESTADOS[k] ?? "Todos");
-    bt.setAttribute("aria-pressed", String(ver === k));
+  const tramos = el("div", { className: "tramos" }, ...Object.entries(ESTADOS).map(([k, t]) => {
+    const bt = boton(t, "", () => { ver = k; pintarPedidos(); });
+    bt.append(el("i", { textContent: cuantos(k) })); bt.setAttribute("aria-pressed", String(ver === k));
     return bt;
   }));
-  // Lo que hay que despachar va arriba; lo enviado queda al final.
-  const orden = ["enviar", "pendiente", "enviado"];
-  const lista = todos.filter((p) => ver === "todos" || p.estado === ver).sort((x, y) => orden.indexOf(x.estado) - orden.indexOf(y.estado) || y.n - x.n);
-  const dia = hoy(), numero = (n, t) => el("div", {}, el("b", { textContent: n }), el("span", { textContent: t }));
-  const saludo = el("div", { className: "saludo" }, el("h1", { textContent: "Hola, ¿cómo va tu tienda hoy?" }), el("div", {}, numero(pesos(dia.vendido), "Vendiste hoy"), numero(dia.nuevos, "Pedidos nuevos"), numero(porEnviar, "Pendientes")));
-  $("#pedidos").replaceChildren(saludo, filtros, ...(lista.length ? lista : [null]).map((p) => {
-    if (!p) return el("p", { className: "chico", textContent: "No hay pedidos en este estado." });
+  const lista = todos.filter((p) => p.estado === ver).sort((x, y) => y.n - x.n);
+  $("#pedidos").replaceChildren(el("p", { className: "vendido-hoy" }, "Vendiste hoy", el("strong", { textContent: pesos(hoy().vendido) })), tramos, ...(lista.length ? lista : [null]).map((p) => {
+    if (!p) return el("p", { className: "chico", textContent: "No hay pedidos acá." });
     const retiro = p.entrega === "Retiro en el local";
-    const sello = p.estado === "enviado" ? (retiro ? "Listo para retirar" : "Enviado") : p.estado === "enviar" ? (retiro ? "Para preparar" : "Pendiente") : "Para cobrar";
-    const codigo = !retiro && p.estado === "enviar" && el("input", { type: "text", maxLength: 40, placeholder: "Código de seguimiento DAC (opcional)", ariaLabel: "Código de seguimiento de DAC" });
+    const sello = p.estado === "enviado" ? (retiro ? "Entregado" : "Enviado") : p.estado === "enviar" ? "Pendiente" : "Para cobrar";
+    const codigo = !retiro && p.estado === "enviar" && el("input", { type: "text", maxLength: 40, placeholder: "Código de seguimiento DAC (opcional)", ariaLabel: "Código de seguimiento de DAC", value: codigos[p.n] ?? "" });
+    codigo && codigo.addEventListener("input", () => { codigos[p.n] = codigo.value.trim(); guardar("codigos", codigos); });
+    const fotoDe = (l) => { const f = D.productos.find((x) => x.nombre === l.nombre)?.foto; return f ? el("img", { src: D.base + f, alt: "", loading: "lazy" }) : el("span"); };
+    const detalle = el("details", { open: abiertos.has(p.n) }, el("summary", { textContent: "Ver detalle" }),
+      el("ul", {}, ...p.lineas.map((l) => el("li", {}, fotoDe(l), el("div", {}, el("b", { textContent: l.nombre }), el("span", { textContent: l.talle ? `Talle ${l.talle}` : "Talle único" })), el("strong", { textContent: `× ${l.cant}` })))),
+      el("dl", {}, ...[["Pedido", `#${p.n}`], ["Entrega", p.entrega], !retiro && ["Dirección", "Calle de ejemplo 1234"], ["Celular", "099 000 000"], ["Pago", p.pago], p.estado === "enviado" && codigos[p.n] && ["Seguimiento DAC", codigos[p.n]]].filter(Boolean).map(([k, v]) => el("div", {}, el("dt", { textContent: k }), el("dd", { textContent: v })))),
+      codigo);
+    detalle.addEventListener("toggle", () => { abiertos[detalle.open ? "add" : "delete"](p.n); detalle.firstChild.textContent = detalle.open ? "Ocultar detalle" : "Ver detalle"; });
+    // Un solo botón grande: lo que toca ahora.
+    const accion = p.estado === "pendiente" ? boton("Listo, ya cobré", "boton lleno", () => pasar(p, "enviar", `Cobrado. Pasó a Pendientes`))
+      : p.estado === "enviar" ? boton(retiro ? "Avisar que está listo" : "Marcar enviado", "boton lleno", () => pasar(p, "enviado", "En tu tienda, acá se le avisa a tu cliente"))
+      : boton("Deshacer", "boton linea", () => pasar(p, "enviar", "Volvió a Pendientes"));
+    const wa = boton("", "wa", () => avisar("En tu tienda, acá se abre el chat con tu cliente"));
+    wa.ariaLabel = "Escribirle por WhatsApp";
+    const icono = document.createElementNS("http://www.w3.org/2000/svg", "svg"), trazo = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    icono.setAttribute("viewBox", "0 0 24 24"); trazo.setAttribute("d", WA); icono.append(trazo); wa.append(icono);
     return el("article", { className: `pedido ${p.estado}` },
-      el("header", {}, el("h2", { textContent: `Pedido #${p.n}` }), el("span", { className: "sello", textContent: sello })),
-      el("p", { className: "chico", textContent: p.ejemplo ? "Pedido de ejemplo" : `${hace(p.cuando)} · lo hiciste vos` }),
-      el("div", { className: "cliente" }, el("div", {}, el("b", { textContent: p.cliente ? `${p.cliente} (ejemplo)` : "Tu cliente" }), el("span", { textContent: "099 000 000" }), el("span", { textContent: retiro ? "Retira en el local" : "Calle de ejemplo 1234, Montevideo" })),
-        boton("Avisar por WhatsApp", "boton linea", () => avisar("En tu tienda, acá se abre el chat con tu cliente"))),
-      el("ul", {}, ...p.lineas.map((l) => {
-        const foto = D.productos.find((x) => x.nombre === l.nombre)?.foto;
-        return el("li", {}, foto ? el("img", { src: D.base + foto, alt: "", loading: "lazy" }) : el("span"), el("div", {}, el("b", { textContent: l.nombre }), el("span", { textContent: l.talle ? `Talle ${l.talle}` : "Talle único" })), el("strong", { textContent: `× ${l.cant}` }));
-      })),
-      el("dl", {}, ...[["Entrega", p.entrega], ["Pago", p.pago], codigos[p.n] && ["Seguimiento DAC", codigos[p.n]], ["Total", pesos(p.total)]].filter(Boolean).map(([k, v]) => el("div", {}, el("dt", { textContent: k }), el("dd", { textContent: v })))),
-      codigo,
-      p.estado === "pendiente" && boton("Listo, ya cobré", "boton lleno", () => pasar(p, "enviar", `Pedido #${p.n}: pago confirmado`)),
-      p.estado === "enviar" && boton(retiro ? "Avisar que está listo" : "Marcar enviado", "boton lleno", () => {
-        if (codigo && codigo.value.trim()) { codigos[p.n] = codigo.value.trim(); guardar("codigos", codigos); }
-        pasar(p, "enviado", "En tu tienda, acá se le avisa a tu cliente");
-      }),
-      p.estado === "enviado" && boton("Deshacer", "deshacer", () => pasar(p, "enviar", `Pedido #${p.n}: volvió a la lista`)));
+      el("header", {}, fotoDe(p.lineas[0]), el("div", {}, el("h2", { textContent: p.cliente ? `${p.cliente} (ejemplo)` : "Tu cliente" }), el("span", { textContent: `${p.ejemplo ? "Hoy" : hace(p.cuando)} · ${p.pago === "Transferencia" ? "transferencia" : p.pago}` })),
+        el("div", {}, el("strong", { textContent: pesos(p.total) }), el("em", { textContent: sello }))),
+      el("div", { className: "hacer" }, accion, wa), detalle);
   }));
 }
 function pintarProductos() {
