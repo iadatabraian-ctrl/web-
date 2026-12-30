@@ -12,10 +12,13 @@ const TIENDAS = {
 };
 // Zapatillas agregadas a la demo de Nike: el resto de esa tienda se armó desde el panel y vive en R2.
 const archivos = Object.fromEntries(["n-fuerza", "n-pino", "n-vapor", "n-polen", "n-morada"].map((n, i) => [`688d85a3531160d7/${String(i + 1).padStart(12, "0")}.webp`, `corte-${n}`]));
+// Los logos de las tiendas de ejemplo también viven en las portadas publicadas.
+const logo = (id, n) => { const k = `${id}/0000000000ff.webp`; archivos[k] = n; return k; };
+logo("688d85a3531160d7", "logo-ruta");
 export const MUESTRAS = Object.fromEntries(Object.entries(TIENDAS).map(([slug, t]) => {
   // Cada foto recibe un nombre con el mismo formato que las subidas; /f/ la busca en las portadas publicadas.
   const foto = (n) => { const i = t.p.findIndex((x) => x[0] === n), k = `${t.id}/${String(i + 1).padStart(12, "0")}.webp`; archivos[k] = n; return k; };
-  const r = limpiar({ ...t, portada: foto(t.portada), productos: t.p.map(([n, nombre, precio, bota], i) => ({ foto: foto(n), nombre, precio, ejemplo: true, sinFondo: true, talles: bota ? ["35", "36", "37", "38", "39", "40"] : [], zona: bota ? "calzado" : "extra", rota: i < 4 })) });
+  const r = limpiar({ ...t, logo: logo(t.id, `logo-${slug.replace("casa-", "")}`), portada: foto(t.portada), productos: t.p.map(([n, nombre, precio, bota], i) => ({ foto: foto(n), nombre, precio, ejemplo: true, sinFondo: true, talles: bota ? ["35", "36", "37", "38", "39", "40"] : [], zona: bota ? "calzado" : "extra", rota: i < 4 })) });
   return [slug, { ...r.demo, slug, creada: 0, vence: SIEMPRE }];
 }));
 export const fotoDeMuestra = (k) => (Object.hasOwn(archivos, k) ? `portadas/${archivos[k]}.webp` : "");
