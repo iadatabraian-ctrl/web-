@@ -17,14 +17,21 @@ const EJEMPLOS = [
   { n: 1002, ejemplo: true, cliente: "Ana", entrega: "Envío a domicilio", pago: "Transferencia", total: a.precio + c.precio, lineas: [linea(a, 1), linea(c, 1)] },
   { n: 1001, ejemplo: true, cliente: "Martín", entrega: "Envío a domicilio", pago: "Mercado Pago", total: b.precio * 2, lineas: [linea(b, 2)] },
 ];
-const ESTADOS = { pendiente: "Esperando pago", enviar: "Para enviar", enviado: "Enviados" };
+const ESTADOS = { pendiente: "Para cobrar", enviar: "Pendientes", enviado: "Enviados" };
+const estadoDe = (p, estados) => (ESTADOS[estados[p.n]] ? estados[p.n] : p.pago === "Mercado Pago" ? "enviar" : "pendiente");
+/** Los de hoy: los dos de ejemplo y los que se hagan en la demo. */
+function hoy() {
+  const estados = leer("estados", {}), medianoche = new Date().setHours(0, 0, 0, 0);
+  const l = [...leer("pedidos", []).filter((p) => p.cuando >= medianoche), ...EJEMPLOS];
+  return { nuevos: l.length, vendido: l.filter((p) => estadoDe(p, estados) !== "pendiente").reduce((n, p) => n + p.total, 0) };
+}
 const boton = (texto, clase, f) => { const e = el("button", { type: "button", className: clase, textContent: texto }); e.addEventListener("click", f); return e; };
 const hace = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? "Recién" : m < 60 ? `Hace ${m} min` : m < 1440 ? `Hace ${Math.floor(m / 60)} h` : new Date(ms).toLocaleDateString("es-UY"); };
 let ver = "todos";
 function pintarPedidos() {
   const estados = leer("estados", {}), codigos = leer("codigos", {});
   // Con Mercado Pago el pedido ya entra pago; la transferencia la confirma el negocio.
-  const todos = [...leer("pedidos", []), ...EJEMPLOS].map((p) => ({ ...p, estado: ESTADOS[estados[p.n]] ? estados[p.n] : p.pago === "Mercado Pago" ? "enviar" : "pendiente" }));
+  const todos = [...leer("pedidos", []), ...EJEMPLOS].map((p) => ({ ...p, estado: estadoDe(p, estados) }));
   const cuantos = (k) => todos.filter((p) => k === "todos" || p.estado === k).length;
   const porEnviar = cuantos("enviar"), globo = $("#t-pedidos .globo") ?? $("#t-pedidos").appendChild(el("i", { className: "globo" }));
   globo.textContent = porEnviar; globo.hidden = !porEnviar;
@@ -38,24 +45,26 @@ function pintarPedidos() {
   // Lo que hay que despachar va arriba; lo enviado queda al final.
   const orden = ["enviar", "pendiente", "enviado"];
   const lista = todos.filter((p) => ver === "todos" || p.estado === ver).sort((x, y) => orden.indexOf(x.estado) - orden.indexOf(y.estado) || y.n - x.n);
-  $("#pedidos").replaceChildren(filtros, ...(lista.length ? lista : [null]).map((p) => {
+  const dia = hoy(), numero = (n, t) => el("div", {}, el("b", { textContent: n }), el("span", { textContent: t }));
+  const saludo = el("div", { className: "saludo" }, el("h1", { textContent: "Hola, ¿cómo va tu tienda hoy?" }), el("div", {}, numero(pesos(dia.vendido), "Vendiste hoy"), numero(dia.nuevos, "Pedidos nuevos"), numero(porEnviar, "Pendientes")));
+  $("#pedidos").replaceChildren(saludo, filtros, ...(lista.length ? lista : [null]).map((p) => {
     if (!p) return el("p", { className: "chico", textContent: "No hay pedidos en este estado." });
     const retiro = p.entrega === "Retiro en el local";
-    const sello = p.estado === "enviado" ? (retiro ? "Listo para retirar" : "Enviado") : p.estado === "enviar" ? (retiro ? "Para preparar" : "Para enviar") : "Esperando pago";
+    const sello = p.estado === "enviado" ? (retiro ? "Listo para retirar" : "Enviado") : p.estado === "enviar" ? (retiro ? "Para preparar" : "Pendiente") : "Para cobrar";
     const codigo = !retiro && p.estado === "enviar" && el("input", { type: "text", maxLength: 40, placeholder: "Código de seguimiento DAC (opcional)", ariaLabel: "Código de seguimiento de DAC" });
     return el("article", { className: `pedido ${p.estado}` },
       el("header", {}, el("h2", { textContent: `Pedido #${p.n}` }), el("span", { className: "sello", textContent: sello })),
       el("p", { className: "chico", textContent: p.ejemplo ? "Pedido de ejemplo" : `${hace(p.cuando)} · lo hiciste vos` }),
       el("div", { className: "cliente" }, el("div", {}, el("b", { textContent: p.cliente ? `${p.cliente} (ejemplo)` : "Tu cliente" }), el("span", { textContent: "099 000 000" }), el("span", { textContent: retiro ? "Retira en el local" : "Calle de ejemplo 1234, Montevideo" })),
-        boton("WhatsApp", "boton linea", () => avisar("En tu tienda, acá se abre el chat con tu cliente"))),
+        boton("Avisar por WhatsApp", "boton linea", () => avisar("En tu tienda, acá se abre el chat con tu cliente"))),
       el("ul", {}, ...p.lineas.map((l) => {
         const foto = D.productos.find((x) => x.nombre === l.nombre)?.foto;
         return el("li", {}, foto ? el("img", { src: D.base + foto, alt: "", loading: "lazy" }) : el("span"), el("div", {}, el("b", { textContent: l.nombre }), el("span", { textContent: l.talle ? `Talle ${l.talle}` : "Talle único" })), el("strong", { textContent: `× ${l.cant}` }));
       })),
       el("dl", {}, ...[["Entrega", p.entrega], ["Pago", p.pago], codigos[p.n] && ["Seguimiento DAC", codigos[p.n]], ["Total", pesos(p.total)]].filter(Boolean).map(([k, v]) => el("div", {}, el("dt", { textContent: k }), el("dd", { textContent: v })))),
       codigo,
-      p.estado === "pendiente" && boton("Confirmar que cobré", "boton lleno", () => pasar(p, "enviar", `Pedido #${p.n}: pago confirmado`)),
-      p.estado === "enviar" && boton(retiro ? "Avisar que está listo" : "Marcar como enviado", "boton lleno", () => {
+      p.estado === "pendiente" && boton("Listo, ya cobré", "boton lleno", () => pasar(p, "enviar", `Pedido #${p.n}: pago confirmado`)),
+      p.estado === "enviar" && boton(retiro ? "Avisar que está listo" : "Marcar enviado", "boton lleno", () => {
         if (codigo && codigo.value.trim()) { codigos[p.n] = codigo.value.trim(); guardar("codigos", codigos); }
         pasar(p, "enviado", "En tu tienda, acá se le avisa a tu cliente");
       }),
@@ -126,7 +135,7 @@ function pintarMes() {
   const base = suma(ventas, (x) => x.p.precio * x.u);
   for (const l of tuyos.flatMap((p) => p.lineas)) { const v = ventas.find((x) => x.p.nombre === l.nombre); if (v) v.u += l.cant; }
   const actual = dias(base, 1, 0.45), anterior = dias(base * 0.82, 3.4, 0.1);
-  actual[29] += suma(tuyos, (p) => p.total);
+  actual[29] = hoy().vendido;
   const total = suma(actual), antes = suma(anterior), cambio = Math.round((total / antes - 1) * 100), pedidos = Math.round(suma(ventas, (x) => x.u) / 1.4);
   const porEnviar = [...leer("pedidos", []), ...EJEMPLOS].filter((p) => (estados[p.n] ?? (p.pago === "Mercado Pago" ? "enviar" : "pendiente")) === "enviar").length;
   const cifra = el("strong"), nPedidos = el("b"), promedio = el("b");
@@ -144,10 +153,10 @@ function pintarMes() {
     el("article", { className: "portada-mes" }, el("span", { textContent: "Vendido en los últimos 30 días" }), cifra,
       el("p", {}, el("mark", { textContent: `${cambio >= 0 ? "▲" : "▼"} ${Math.abs(cambio)}%` }), ` contra los 30 días anteriores`), grafico(actual, anterior)),
     el("div", { className: "datos-mes" }, dato(nPedidos, "Pedidos"), dato(promedio, "Promedio por pedido"),
-      dato(el("b", { textContent: porEnviar }), "Para enviar ahora ›", { al: () => { ver = "enviar"; pintarPedidos(); $("#t-pedidos").click(); scrollTo(0, 0); } }),
+      dato(el("b", { textContent: porEnviar }), "Pendientes ›", { al: () => { ver = "enviar"; pintarPedidos(); $("#t-pedidos").click(); scrollTo(0, 0); } }),
       dato(el("b", { textContent: pesos(Math.max(...actual)) }), "Tu mejor día")),
-    bloque("Lo que más se vende", podio),
-    bloque("Para reponer", faltan.length
+    bloque("Lo que más sale", podio),
+    bloque("Se están agotando", faltan.length
       ? el("ul", { className: "faltan" }, ...faltan.map((p) => el("li", {}, el("img", { src: D.base + p.foto, alt: "", loading: "lazy" }), el("b", { textContent: p.nombre }), el("span", { textContent: stock(p) ? `Quedan ${stock(p)}` : "Agotado" }))))
       : el("p", { className: "chico", textContent: "Nada por ahora. Cuando a un producto le queden 2 o menos, aparece acá." })),
     el("p", { className: "chico", textContent: "Cifras de ejemplo, no son ventas reales." }));
@@ -171,7 +180,7 @@ function clientes() {
 }
 const hacia = (d) => (d < 1 ? "hoy" : d === 1 ? "ayer" : `hace ${d} días`);
 function pintarClientes() {
-  const todos = clientes(), GRUPOS = { todos: ["Todos", () => true], vuelven: ["Vuelven", (c) => c.compras.length > 1], dormidos: ["Para escribirles", (c) => c.ultima > 30] };
+  const todos = clientes(), GRUPOS = { todos: ["Todos", () => true], vuelven: ["Vuelven", (c) => c.compras.length > 1], dormidos: ["Para saludar", (c) => c.ultima > 30] };
   const lista = todos.filter(GRUPOS[quienes][1]).sort((a, b) => (quienes === "dormidos" ? b.ultima - a.ultima : b.total - a.total));
   const filtros = el("div", { className: "cuentas-p tres" }, ...Object.entries(GRUPOS).map(([k, [t, f]]) => {
     const bt = boton("", "", () => { quienes = k; pintarClientes(); });
