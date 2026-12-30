@@ -11,7 +11,7 @@
   const tocar = (s) => $(s)?.click();
   const calma = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const PASOS = [
-    { sel: "#pedidos .pedido", texto: "Cada pedido llega con lo que eligió tu cliente, el talle, la dirección y cómo paga. No anotás nada a mano." },
+    { sel: "#pedidos .pedido", texto: "Cada pedido llega con su total. En “Ver detalle” están el talle, la dirección y cómo paga. No anotás nada a mano." },
     { sel: "#pedidos .pedido .boton.lleno", texto: "Con un toque avanzás el pedido y tu cliente recibe el aviso por correo." },
     { antes: () => tocar("#t-productos"), sel: ".fila-p .stock", texto: "Lo vendido se descuenta del stock. Si un talle llega a cero, la tienda deja de ofrecerlo." },
     { antes: () => tocar("#t-clientes"), sel: "#clientes .cliente-f", texto: "Cada cliente queda guardado con lo que compró. Le escribís por WhatsApp desde acá." },
