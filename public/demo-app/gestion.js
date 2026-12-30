@@ -153,9 +153,44 @@ function pintarMes() {
     el("p", { className: "chico", textContent: "Cifras de ejemplo, no son ventas reales." }));
   subir(cifra, total, pesos); subir(nPedidos, pedidos, (n) => Math.round(n)); subir(promedio, total / pedidos, pesos);
 }
+/* Clientes: qué compró cada uno. Los de ejemplo se arman con los productos de la tienda; el que compra en la demo aparece primero. */
+const NOMBRES = ["Ana", "Martín", "Lucía", "Sofía", "Diego", "Valentina", "Camila", "Joaquín", "Florencia"];
+const COMPRAS = [[2, 19, 48], [1, 33], [4, 12, 30, 61], [9], [41], [6, 27], [52, 88], [34], [3, 15, 22]];
+let quienes = "todos", abierto = "";
+function clientes() {
+  const compra = (i, hace) => ({ hace, lineas: [linea(D.productos[i % D.productos.length], 1)] });
+  const ejemplos = NOMBRES.map((nombre, i) => ({ nombre: `${nombre} (ejemplo)`, compras: COMPRAS[i].map((hace, k) => compra(i * 2 + k, hace)) }));
+  // Los dos pedidos de ejemplo son la última compra de Ana y de Martín.
+  EJEMPLOS.forEach((p) => { const c = ejemplos.find((x) => x.nombre.startsWith(p.cliente)); c.compras[0] = { hace: c.compras[0].hace, lineas: p.lineas }; });
+  const tuyos = leer("pedidos", []).map((p) => ({ hace: Math.floor((Date.now() - p.cuando) / 864e5), lineas: p.lineas, total: p.total }));
+  const precio = (l) => (D.productos.find((x) => x.nombre === l.nombre)?.precio ?? 0) * l.cant;
+  return [...(tuyos.length ? [{ nombre: "Tu cliente", compras: tuyos }] : []), ...ejemplos].map((c) => {
+    const compras = c.compras.map((x) => ({ ...x, total: x.total ?? suma(x.lineas, precio) })).sort((a, b) => a.hace - b.hace);
+    return { ...c, compras, total: suma(compras, (x) => x.total), ultima: compras[0].hace };
+  });
+}
+const hacia = (d) => (d < 1 ? "hoy" : d === 1 ? "ayer" : `hace ${d} días`);
+function pintarClientes() {
+  const todos = clientes(), GRUPOS = { todos: ["Todos", () => true], vuelven: ["Vuelven", (c) => c.compras.length > 1], dormidos: ["Para escribirles", (c) => c.ultima > 30] };
+  const lista = todos.filter(GRUPOS[quienes][1]).sort((a, b) => (quienes === "dormidos" ? b.ultima - a.ultima : b.total - a.total));
+  const filtros = el("div", { className: "cuentas-p tres" }, ...Object.entries(GRUPOS).map(([k, [t, f]]) => {
+    const bt = boton("", "", () => { quienes = k; pintarClientes(); });
+    bt.append(el("b", { textContent: todos.filter(f).length }), t); bt.setAttribute("aria-pressed", String(quienes === k));
+    return bt;
+  }));
+  const foto = (n) => { const f = D.productos.find((x) => x.nombre === n)?.foto; return f ? el("img", { src: D.base + f, alt: "", loading: "lazy" }) : el("span"); };
+  $("#clientes").replaceChildren(filtros, ...lista.map((c) => {
+    const ficha = el("details", { className: "cliente-f", open: abierto === c.nombre },
+      el("summary", {}, el("i", { textContent: c.nombre[0] }), el("span", {}, el("b", { textContent: c.nombre }), el("small", { textContent: `${c.compras.length} ${c.compras.length === 1 ? "compra" : "compras"} · última ${hacia(c.ultima)}` })), el("strong", { textContent: pesos(c.total) })),
+      ...c.compras.map((x) => el("div", { className: "compra" }, el("small", { textContent: `Compró ${hacia(x.hace)} · ${pesos(x.total)}` }), ...x.lineas.map((l) => el("p", {}, foto(l.nombre), el("span", { textContent: `${l.cant} × ${l.nombre}${l.talle ? `, talle ${l.talle}` : ""}` }))))),
+      boton("Escribirle por WhatsApp", "boton lleno", () => avisar(c.ultima > 30 ? "En tu tienda, se abre el chat para avisarle lo nuevo" : "En tu tienda, acá se abre su chat")));
+    ficha.addEventListener("toggle", () => { if (ficha.open) abierto = c.nombre; });
+    return ficha;
+  }), el("p", { className: "chico", textContent: "Clientes de ejemplo, no son personas reales." }));
+}
 const solapas = [...document.querySelectorAll("[role=tab]")];
 solapas.forEach((s, i) => {
-  s.addEventListener("click", () => { if (s.id === "t-mes") pintarMes(); scrollTo(0, 0); });
+  s.addEventListener("click", () => { if (s.id === "t-mes") pintarMes(); if (s.id === "t-clientes") pintarClientes(); scrollTo(0, 0); });
   s.addEventListener("click", () => solapas.forEach((x) => { const si = x === s; x.setAttribute("aria-selected", String(si)); x.tabIndex = si ? 0 : -1; document.getElementById(x.getAttribute("aria-controls")).hidden = !si; }));
   s.addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const o = solapas[(i + (e.key === "ArrowRight" ? 1 : solapas.length - 1)) % solapas.length]; o.click(); o.focus(); } });
 });
