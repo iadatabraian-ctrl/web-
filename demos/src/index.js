@@ -52,6 +52,8 @@ const leer = async (env, clave) => (await env.R2.get(clave))?.json() ?? null;
 const demoKey = (slug) => `d/${slug}.json`;
 /** La demo guardada; si es una de ejemplo que nadie editó, la original del código. */
 const demoDe = async (env, slug) => (await leer(env, demoKey(slug))) ?? muestra(slug);
+/** Links que cambiaron de nombre: el viejo lleva al nuevo. */
+const MUDADAS = { nike: "casa-ruta" };
 const CRM = "crm/prospectos.json";
 const CLIENTES = "crm/clientes.json";
 const EQUIPOS = "crm/mis-equipos.json";
@@ -395,7 +397,7 @@ const servicio = {
     if (ruta === "/ig") return avisoDeInstagram(req, env, url).catch((e) => { console.error("ig", e.message); return new Response(null, { status: 500 }); });
 
     if (ruta.startsWith("/v/") && req.method === "POST") {
-      const slug = ruta.slice(3);
+      const slug = MUDADAS[ruta.slice(3)] ?? ruta.slice(3);
       if (!deMeta(req) && slugValido(slug) && (muestra(slug) || (await env.R2.head(demoKey(slug))))) {
         const v = sumarVisita(await leer(env, `v/${slug}.json`), req.headers.get("User-Agent"), { yo: url.searchParams.has("yo"), panel: url.searchParams.has("panel") });
         // Tope: nadie puede usar el contador para generar escrituras sin fin.
@@ -419,6 +421,7 @@ const servicio = {
     }
 
     const m = ruta.match(/^\/d\/([a-z0-9-]+)(\/panel)?\/?$/);
+    if (m && Object.hasOwn(MUDADAS, m[1])) return Response.redirect(`${SITIO}/${MUDADAS[m[1]]}${m[2] ?? ""}`, 302);
     if (m && slugValido(m[1])) {
       const d = await demoDe(env, m[1]);
       if (d?.fija) return Response.redirect(`${SITIO}/${d.slug}${m[2] ?? ""}`, 302);

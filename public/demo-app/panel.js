@@ -461,7 +461,7 @@ async function lista(sentido) {
   const armar = () => {
     const demos = memoria, vista = (d) => !d.fija && d.visitas?.n > 0, porVencer = (d) => !d.fija && faltan(d) <= 3;
     // Genérica: tienda inventada que sirve para cualquiera del rubro. A medida: hecha para una tienda en particular.
-    const generica = (d) => !!d.bot || d.slug === "nike";
+    const generica = (d) => !!d.bot || d.slug === "casa-ruta";
     const grupos = { todas: ["Todas", demos], medida: ["A medida", demos.filter((d) => !generica(d))], genericas: ["Genéricas", demos.filter(generica)], abiertas: ["Abiertas", demos.filter(vista)], vencen: ["Por vencer", demos.filter(porVencer)] };
     if (!grupos[filtro][1].length) filtro = "todas";
     cuenta.textContent = demos.length || "";
