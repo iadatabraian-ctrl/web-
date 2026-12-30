@@ -12,8 +12,6 @@ import css from "./TiendaApp.module.css";
    el problema, tu tienda, la compra, el pedido, una tienda real y el precio.
    El nombre queda en esta pestaña del navegador (sessionStorage) y no se mide: solo viaja en el mensaje de WhatsApp si la persona lo envía. */
 
-// Cupos al precio de lanzamiento que siguen libres. Bajarlo cuando se cierre un cliente.
-const CUPOS = 8;
 
 const PARTES = [
   ["inicio", "Inicio"],
@@ -66,7 +64,7 @@ const TRAE = [
 const PASOS = [
   ["Me escribís", "Me contás qué vendés, cuántos productos tenés y cómo cobrás y entregás hoy."],
   ["Recibís la propuesta", "Alcance, plazo y valor por escrito, antes de empezar."],
-  ["Armo la tienda", "La vas viendo mientras avanza y corregimos en cada etapa. El plazo es de 7 a 10 días desde que tengo tus fotos, precios y accesos."],
+  ["Armo la tienda", "La vas viendo mientras avanza y corregimos en cada etapa. El plazo es de 10 a 12 días desde que tengo tus fotos, precios y accesos."],
   ["La publicamos", "Conecto tu dominio, te enseño a usar el panel y quedan 30 días de garantía."],
 ];
 const pesos = (n: number) => `$ ${n.toLocaleString("es-UY")}`;
@@ -382,7 +380,7 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
         <Mensajes corre={!saluda} />
         <dl className={css.datos}>
           <div><dt>Lanzamiento</dt><dd>$12.000</dd></div>
-          <div><dt>Entrega</dt><dd>De 7 a 10 días</dd></div>
+          <div><dt>Entrega</dt><dd>De 10 a 12 días</dd></div>
           <div><dt>Garantía</dt><dd>30 días</dd></div>
         </dl>
       </section>
@@ -560,7 +558,7 @@ export function TiendaApp({ titulo, whatsapp, texto, faq, guia }: { titulo: stri
         <EscenaLocal local={tono.local} tienda={tienda} lineas={lineas} />
         <div id="valor" className={css.oferta}>
           <p className={css.precio}><b>$12.000</b> más $1.000 por año</p>
-          <p className={css.texto}>Precio de lanzamiento para los primeros 10 clientes. Quedan {CUPOS}. Se paga un adelanto para arrancar y el resto contra entrega. Los $1.000 anuales cubren hosting, dominio y mantenimiento de cosas chicas. Lo que exceda este alcance se cotiza aparte, antes de empezar.</p>
+          <p className={css.texto}>Precio de lanzamiento para los primeros 5 clientes; después pasa a $18.000. Pagás $2.000 para arrancar y $10.000 contra entrega. Los $1.000 anuales cubren hosting, dominio y mantenimiento de cosas chicas. Lo que exceda este alcance se cotiza aparte, antes de empezar.</p>
           <a href={wa} target="_blank" rel="noopener" className={`${BOTON} ${css.naranja}`}>{quiero} <ArrowRight className="h-4 w-4" /></a>
         </div>
       </section>

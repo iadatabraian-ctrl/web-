@@ -33,7 +33,7 @@ export function contarDe(m, base) {
   if (m === "ejemplo") return `${t}\n(El link ya le llegó en el mensaje de arriba.)`;
   if (m !== "precio") return t;
   const [plata, resto] = [/\$/, /^[^$]*$/].map((re) => t.split("\n").filter((x) => re.test(x) && !/gratis|muestra/.test(x)).join(" "));
-  return `EL PRECIO, SIEMPRE Y COMPLETO: ${plata}${resto ? `\nQUÉ INCLUYE, RESUMIDO EN MENOS DE 20 PALABRAS, SIN COPIARLO: ${resto}` : ""}`;
+  return `EL PRECIO, SIEMPRE Y COMPLETO: ${plata}${resto ? `\nQUÉ INCLUYE, CON ESTAS MISMAS PALABRAS: ${resto}` : ""}`;
 }
 
 export const consultaCharla = ({ dijo, charla, contar, saber }) => ({
@@ -59,7 +59,7 @@ Ejemplos del comentario del principio:
 "por whatsapp y se me pierden pedidos" -> "Claro, entre tanto chat es fácil que se pierda alguno."
 "tengo que hablarlo con mi hermana" -> "Dale, háblenlo sin apuro."
 "disculpá la demora" -> "No pasa nada."
-Preguntas que los datos no contestan: "hacen envíos?", "se conecta con mi sistema?", "cuántos productos puedo cargar?" -> ""
+Preguntas que los datos no contestan: "cuántas tiendas hiciste?", "se conecta con mi sistema?", "cuántos productos puedo cargar?" -> ""
 
 Respondé solo con JSON: {"texto":"..."}` },
     { role: "user", content: `LA CHARLA HASTA ACÁ:\n${charla.map((x) => `${x.de === "tienda" ? "Tienda" : "Vos"}: ${String(x.t).replace(/\s+/g, " ").slice(0, 300)}`).join("\n") || "(recién empieza)"}\n\nLO QUE TE ACABA DE DECIR LA TIENDA:\n${cita(dijo)}\n\nLO QUE TENÉS QUE CONTAR:\n${contar || "Nada nuevo. Solo contestale lo que dijo."}\n\nLO QUE SABÉS:\n${saber.map((x) => `- ${x}`).join("\n")}` },
@@ -77,8 +77,8 @@ export const consultaRevision = (texto, dijo, fuentes) => ({
 const leer = (r) => { try { return JSON.parse(String(r?.choices?.[0]?.message?.content ?? r?.response ?? "").match(/\{[\s\S]*\}/)?.[0] ?? "{}"); } catch { return {}; } };
 
 /** Palabras que solo puede usar si están en los datos. */
-const CUIDADO = /descuento|rebaja|promo|oferta|garanti|prometo|asegur|factura|contrato|devol|reembols|\b(siempre|nunca|jamas|unic[oa]|mejor|perfect\w*|excelente|increible|magia|solo se|se hace sol[oa])\b|\b(hoy|manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo|semanas?|mes|meses)\b|\b(persona|humano|bot|robot|asistente)\b|\bclientes (?:mios|contentos|felices)\b|\b(vas a|van a) (vender|ganar|ahorrar)|\b(apps?|google|publicidad|seo|llamada|reunion|visita|soporte|capacit\w*|ilimitad\w*|automatic\w*|integra\w*)\b|https?:|www\.|\.com|[@#%<>{}[\]“”*_]|\p{Extended_Pictographic}/gu;
-const MONTOS = { "2000": /empez|arranc|primero|inici|sena/, "10000": /entreg|funcionando|list[ao]|termin/, "1000": /ano|anual/, "12000": /./ };
+const CUIDADO = /\bquedan\b|descuento|rebaja|promo|oferta|garanti|prometo|asegur|factura|contrato|devol|reembols|\b(siempre|nunca|jamas|unic[oa]|mejor|perfect\w*|excelente|increible|magia|solo se|se hace sol[oa])\b|\b(hoy|manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo|semanas?|mes|meses)\b|\b(persona|humano|bot|robot|asistente)\b|\bclientes (?:mios|contentos|felices)\b|\b(vas a|van a) (vender|ganar|ahorrar)|\b(apps?|google|publicidad|seo|llamada|reunion|visita|soporte|capacit\w*|ilimitad\w*|automatic\w*|integra\w*)\b|https?:|www\.|\.com|[@#%<>{}[\]“”*_]|\p{Extended_Pictographic}/gu;
+const MONTOS = { "2000": /empez|arranc|primero|inici|sena/, "10000": /entreg|funcionando|list[ao]|termin/, "1000": /ano|anual/, "12000": /./, "18000": /despues|pasa|quinto/ };
 const COMUNES = new Set("hola buena bueno gracia tiend puede puedo pode podes para como cuando cuant este esta esto algo todo toda desde tengo tiene hacer hace sobre entonc tambi luego despu igual".split(" ").map((w) => w.slice(0, 5)));
 const saluda = (t) => /^\W*(hola|buenas|buen dia|buenos dias)\b/.test(plano(t)), SALUDO = /^\W*(?:hola|buenas(?: tardes| noches)?|buen día|buenos días)(?:,? (?:cómo|qué) (?:va|estás|andás|tal))?[!.,]*\s*/i;
 
@@ -89,7 +89,7 @@ export function charlaSegura(t, { dijo = "", fuentes = [], paso = "" } = {}) {
   s = s.replace(/[^.!?\n]*¿?[^¿?.!\n]*\?/g, "").replace(SALUDO, "").replace(/ siempre(?= (?:es|son) )/gi, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().replace(/^./, (x) => x.toUpperCase());
   if (saluda(dijo)) s = `¡Hola! ${s}`.trim();
   const p = plano(s), d = plano(fuentes.join("\n"));
-  if (s.length < 4 || s.length > 520 || s.split(/\s+/).length > (paso === "precio" ? 62 : 55) || /[?¿]/.test(s)) return "";
+  if (s.length < 4 || s.length > 520 || s.split(/\s+/).length > (paso === "precio" ? 85 : 55) || /[?¿]/.test(s)) return "";
   if (/tranquil[oa]|\bvos mism[oa]\b|\bmism[oa]s\b|\bsol[oa]s\b|\bamig[oa]|\bestimad[oa]/.test(p)) return "";
   if ((p.match(CUIDADO) ?? []).some((x) => !d.includes(x))) return "";
   // Cada número va con lo mismo que en el dato: "$2.000 para empezar", "12 días", nunca "12 cuotas".
@@ -111,6 +111,8 @@ export function charlaSegura(t, { dijo = "", fuentes = [], paso = "" } = {}) {
   const frases = p.split(/[.!\n]+/);
   if (frases.some((f) => /gratis/.test(f) && !/muestra/.test(f))) return "";
   if (frases.some((f) => /cuotas|mensualidad|por mes/.test(f) && !/\b(no|sin|ni|nada)\b/.test(f))) return "";
+  // Si el precio es de promoción, se dice hasta cuándo vale y a cuánto pasa.
+  if (paso === "precio" && d.includes("$18.000") && !(/18\.000/.test(p) && /primeros 5 clientes/.test(p))) return "";
   if ([...(PIDE[paso] ?? []), ...(paso !== "plazo" && preguntaPlazo(dijo) ? PIDE.plazo : [])].some((re) => !re.test(p))) return "";
   return /[.!]$/.test(s) ? s : `${s}.`;
 }

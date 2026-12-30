@@ -996,7 +996,7 @@ function redactar(p, m) {
   if (rubro && !/^(indumentaria|calzado)/.test(rubro)) s = s.replace("stock, talles y cobro", "stock y cobro");
   // El precio cierra según lo que ya vio de su muestra (igual que en demos/src/bot.js).
   const conMuestra = "Si el precio te sirve, te armo gratis una muestra con tu marca antes de que pagues nada. ¿Te sirve?";
-  if (p.dichas?.includes("incluye") && s.includes(conMuestra)) s = s.replace(/^Va con tu logo[^\n]*\n+/, "");
+  if (p.dichas?.includes("incluye") && s.includes(conMuestra)) s = s.replace(/^[^$\n]*\n+/, "");
   if (p.demoEnviada) s = s.replace(conMuestra, "¿Arrancamos?"); else if (p.dichas?.includes("muestra")) s = s.replace(conMuestra, "La muestra con tu marca la ves antes de pagar.");
   if (p.demo) s = s.replace("(link de la demo)", `${SITIO}/${p.demo}`);
   if (muestraDe(p)) s = s.replace("(link del ejemplo)", `${SITIO}/${muestraDe(p)}`);
