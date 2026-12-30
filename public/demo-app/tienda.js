@@ -73,8 +73,54 @@ $("#p-agregar").addEventListener("click", () => {
   if (enLinea(actual.id, talle) >= quedan(actual, talle)) { $("#p-error").textContent = talle ? "No hay más stock de ese talle." : "No hay más stock de este producto."; return; }
   const l = carrito.find((x) => x.id === actual.id && x.talle === talle);
   if (l) l.cant++; else carrito.push({ id: actual.id, talle, cant: 1 });
-  contar(); $("#producto").close(); verCarrito();
+  if (!BOLSA.includes(D.slug)) { contar(); $("#producto").close(); verCarrito(); return; }
+  embolsar($("#p-foto"), talle ? `Talle ${talle} · ${pesos(actual.precio)}` : pesos(actual.precio));
 });
+
+/* Bolsa de las tiendas de ejemplo, igual que en Casa Lima: la foto sube, cae en la bolsa y la bolsa va al carrito. */
+const BOLSA = ["casa-anden", "casa-nacar", "nike"];
+const vuelo = (x, y, alto, k) => Array.from({ length: 37 }, (_, i) => {
+  const CIMA = 0.46, t = i / 36, s = Math.min(1, t / CIMA), c = Math.max(0, (t - CIMA) / (1 - CIMA)), m = 1 - (1 - s) ** 3;
+  const py = t < CIMA ? alto * (1 - (1 - s) ** 2.4) : alto + (y - alto) * c ** 2.6;
+  return { transform: `translate(${(x * m).toFixed(1)}px,${py.toFixed(1)}px) scale(${(1 + (k - 1) * m).toFixed(3)}) rotate(${(-5 * Math.sin(Math.PI * s)).toFixed(1)}deg)` };
+});
+const icono = () => [...document.querySelectorAll('[data-abrir="carrito"]')].find((b) => b.getClientRects().length);
+function embolsar(img, texto) {
+  const sin = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const o = img.getBoundingClientRect(), foto = img.cloneNode(), w = img.offsetWidth, h = img.offsetHeight;
+  $("#producto").close();
+  const recibir = () => {
+    contar();
+    if (!sin) icono()?.animate([{ transform: "none" }, { transform: "scale(1.25)" }, { transform: "none" }], { duration: 320, easing: "ease-out" });
+    avisar("Agregado al carrito");
+  };
+  if (sin || !w || !h) return recibir();
+  guardar("carrito", carrito);
+  $(".entrega")?.remove();
+  const c = el("div", { className: "entrega", ariaHidden: "true" }), logo = $(".marca img.logo");
+  c.innerHTML = '<i class="velo"></i><div class="bolsita"><i class="asa"></i><i class="atras"></i><div class="cara"><b></b><span class="etiqueta"></span></div></div>';
+  if (logo) $(".cara", c).prepend(el("img", { className: "sello", src: logo.src, alt: "" }));
+  $("b", c).textContent = D.nombre; $(".etiqueta", c).textContent = texto; document.body.append(c);
+  const bolsa = $(".bolsita", c), r = bolsa.getBoundingClientRect(), cara = $(".cara", c).getBoundingClientRect();
+  const sube = { duration: 340, delay: 180, easing: "cubic-bezier(.3,1.35,.5,1)", fill: "backwards" };
+  $(".velo", c).animate([{ opacity: 0 }, { opacity: 1 }], 200);
+  [".asa", ".atras", ".cara"].forEach((x) => $(x, c).animate([{ transform: "translateY(120px)", opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: "none", opacity: 1 }], sube));
+  const k = Math.min((cara.width * 0.72) / w, (cara.height * 0.92) / h);
+  foto.removeAttribute("id"); foto.alt = ""; foto.className = "cayendo";
+  foto.style.cssText = `width:${w}px;height:${h}px;left:${o.left + (o.width - w) / 2 - r.left}px;top:${o.top + (o.height - h) / 2 - r.top}px`;
+  $(".atras", c).after(foto);
+  const x = cara.left + cara.width / 2 - o.left - o.width / 2, y = cara.top + cara.height / 2 - o.top - o.height / 2;
+  const alto = 80 + (h * k) / 2 - o.top - o.height / 2; // punto más alto: justo debajo del encabezado
+  foto.animate(vuelo(x, y, alto, k), { duration: 900, fill: "both" }).finished.then(() => {
+    foto.remove();
+    return $(".cara", c).animate([{ transform: "none" }, { transform: "scale(1.05,.9)" }, { transform: "scale(.98,1.04)" }, { transform: "none" }], 260).finished;
+  }).then(() => {
+    const n = icono()?.getBoundingClientRect(); if (!n) return;
+    const dx = n.left + n.width / 2 - r.left - r.width / 2, dy = n.top + n.height / 2 - r.top - r.height / 2;
+    $(".velo", c).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: "forwards" });
+    return bolsa.animate([{ transform: "none", easing: "ease-out" }, { transform: `translate(${-dx * 0.06}px,${-Math.sign(dy) * 26}px) scale(1.04)`, offset: 0.3, easing: "cubic-bezier(.55,0,.8,.5)" }, { transform: `translate(${dx}px,${dy}px) scale(.09) rotate(10deg)` }], { duration: 460, fill: "forwards" }).finished;
+  }).then(() => { if (c.isConnected) recibir(); c.remove(); }, () => c.remove());
+}
 
 // Carrito
 const cuerpo = $("#c-cuerpo");
