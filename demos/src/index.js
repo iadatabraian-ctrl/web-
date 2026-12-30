@@ -7,6 +7,7 @@ import { anotarUso, leerPerfil, paraElPanel, sumarPerfil, vigente } from "./trae
 import { conMuestras, fotoDeMuestra, muestra } from "./muestras.js";
 import { deMeta, resumir, sumarVisita } from "./visitas.js";
 import { mcp } from "./mcp.js";
+import { avisosDelMinuto, avisosDelPanel, oyente } from "./avisos.js";
 import { atender, avisoDeInstagram, conectar, EJEMPLOS, estadoDelBot, prender, responder } from "./bot.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
@@ -29,7 +30,7 @@ const paginaHtml = (activos) => (cuerpo, origen, status = 200, privada = false) 
       ...FIJAS,
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": privada ? "no-store" : "public, max-age=0, must-revalidate",
-      "Content-Security-Policy": `default-src 'none'; script-src ${activos}/; style-src ${activos}/ 'unsafe-inline'; font-src ${activos}/; img-src ${origen} ${activos}/ data: blob:; media-src ${origen} ${activos}/${privada ? " blob:" : ""}; manifest-src ${activos}/; connect-src ${origen}${privada ? ` ${activos}/` : ""}; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
+      "Content-Security-Policy": `default-src 'none'; script-src ${activos}/; style-src ${activos}/ 'unsafe-inline'; font-src ${activos}/; img-src ${origen} ${activos}/ data: blob:; media-src ${origen} ${activos}/${privada ? " blob:" : ""}; manifest-src ${activos}/;${privada ? ` worker-src ${origen};` : ""} connect-src ${origen}${privada ? ` ${activos}/` : ""}; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
     },
   });
 const datos = (v, status = 200) => Response.json(v, { status, headers: { ...FIJAS, "Cache-Control": "no-store" } });
@@ -133,6 +134,10 @@ async function api(req, env, url) {
     return datos(todos[cuenta]);
   }
 
+  if (ruta === "avisos") {
+    const r = await avisosDelPanel(env, req.method === "POST" ? (await req.json().catch(() => null)) ?? {} : null);
+    return datos(r, r.error ? 400 : 200);
+  }
   if (ruta === "bot" && req.method === "GET") return datos(await estadoDelBot(env));
   if (ruta === "bot" && req.method === "POST") return datos(await prender(env, (await req.json().catch(() => null))?.activo));
   if (ruta === "bot/conectar" && req.method === "POST") {
@@ -357,6 +362,7 @@ const servicio = {
         console.error(ruta, e.message);
         return datos({ error: "El servidor no respondió. Lo que cargaste sigue guardado: tocá de nuevo." }, 503);
       });
+      if (ruta === "/panel/avisos.js") return new Response(oyente(`${env.ACTIVOS}/icono-192.png`), { headers: { ...FIJAS, "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", "Service-Worker-Allowed": "/panel" } });
       return lee ? html(panelHtml(origin, env.ACTIVOS), origin, 200, true) : new Response(null, { status: 405 });
     }
 
@@ -406,7 +412,7 @@ const servicio = {
   /** Cada minuto: respuestas del bot. Todos los días: borra las demos vencidas hace más de 30 días y las fotos que quedaron sin demo. */
   async scheduled(evento, entorno) {
     const env = { ...entorno, R2: firme(entorno.R2) };
-    if (evento.cron === "* * * * *") return atender(env);
+    if (evento.cron === "* * * * *") return Promise.all([atender(env), avisosDelMinuto(env).catch((e) => console.error("aviso", e.message))]);
     const usadas = new Set();
     for (const d of await todas(env)) {
       if (paraBorrar(d)) await borrarDemo(env, d.slug, d.id);

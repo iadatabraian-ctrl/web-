@@ -946,14 +946,52 @@ function redactar(p, m) {
   return s.replace(/ {2,}/g, " ").trim();
 }
 const PIDE = { arrancar: "Quiere arrancar", muestra: "Quiere su demo" };
+const finDeHoy = () => new Date().setHours(24, 0, 0, 0);
+/** Cuándo le toca el próximo seguimiento, o 0. Igual que en demos/src/avisos.js. */
+function vence(p) {
+  if (cerrada(p) || p.estado === "Pregunta hecha" || teToca(p)) return 0;
+  const n = p.seguimientos || 0, sinRespuesta = p.estado === "Contactado";
+  if (n >= (sinRespuesta ? 1 : 2) || !p.ultimo) return 0;
+  return p.proximo || p.ultimo + (n ? 7 : sinRespuesta ? 3 : 2) * DIA;
+}
 /** Qué le toca a esta cuenta hoy, o nada. */
 function tareaDe(p) {
-  if (p.estado === "Cerrado" || p.estado === "Descartado" || p.estado === "Pregunta hecha" || p.proximo > Date.now()) return;
-  if (p.estado === "Por contactar") return { p, tipo: "nueva", titulo: "Primer mensaje", msj: ["pasos", 0], cambio: { estado: "Contactado" } };
-  if (teToca(p)) return { p, tipo: "contestar", titulo: PIDE[p.pide] ?? "Te contestó" };
-  const n = p.seguimientos || 0, sinRespuesta = p.estado === "Contactado", dias = (Date.now() - p.ultimo) / DIA;
-  if (n >= (sinRespuesta ? 1 : 2) || (!p.proximo && dias < (n ? 7 : sinRespuesta ? 3 : 2))) return;
-  return { p, tipo: "seguir", titulo: `Seguimiento · hace ${Math.floor(dias)} ${Math.floor(dias) === 1 ? "día" : "días"}`, msj: ["seguimientos", cualSeguimiento(p)], cambio: { seguimiento: true } };
+  if (p.estado === "Por contactar") return p.proximo > Date.now() ? undefined : { p, tipo: "nueva", titulo: "Primer mensaje", msj: ["pasos", 0], cambio: { estado: "Contactado" } };
+  if (teToca(p) && !(p.proximo > Date.now())) return { p, tipo: "contestar", titulo: PIDE[p.pide] ?? "Te contestó" };
+  const cuando = vence(p), dias = Math.floor((Date.now() - p.ultimo) / DIA);
+  if (!cuando || cuando >= finDeHoy()) return;
+  return { p, tipo: "seguir", cuando, titulo: `Seguimiento · le escribiste hace ${dias} ${dias === 1 ? "día" : "días"}`, msj: ["seguimientos", cualSeguimiento(p)], cambio: { seguimiento: true } };
+}
+/** Los seguimientos que vienen, por día. Al tocar uno se abre su ficha. */
+function agenda(armar) {
+  const hoy_ = finDeHoy(), van = fichas.map((p) => ({ p, cuando: vence(p) })).filter((x) => x.cuando >= hoy_).sort((a, b) => a.cuando - b.cuando);
+  return [["Mañana", hoy_, hoy_ + DIA], ["Esta semana", hoy_ + DIA, hoy_ + 7 * DIA], ["Más adelante", hoy_ + 7 * DIA, Infinity]].flatMap(([t, a, b]) => {
+    const l = van.filter((x) => x.cuando >= a && x.cuando < b);
+    return l.length ? [el("h3", { textContent: `${t} · ${l.length}` }), el("div", { className: "cuentas" }, ...l.map(({ p, cuando }) => el("button", { type: "button", className: "cuenta-fila", on: { click: () => ficha(p, armar) } }, inicial(p), el("span", {}, el("b", { textContent: p.nombre || p.cuenta }), el("small", { textContent: [p.estado, p.ciudad].filter(Boolean).join(" · ") })), el("em", { textContent: dia(cuando) }))))] : [];
+  });
+}
+/** Avisos en este celular: solo lo que necesita a una persona. Si el navegador no lo permite, no aparece. */
+function llaveAviso() {
+  const zona = el("div", { className: "llave", hidden: true });
+  if (!("serviceWorker" in navigator && "PushManager" in window && "Notification" in window)) return zona;
+  const enviar = (cuerpo) => api("avisos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+  const pintar = (hay) => {
+    const negado = Notification.permission === "denied";
+    zona.hidden = false;
+    zona.replaceChildren(el("div", {}, el("b", { textContent: "Avisos en este celular" }), el("small", { textContent: negado ? "Está bloqueado: permitilo en los ajustes del navegador" : "Si quieren arrancar, si te contestan y el bot no sigue, y a las 16:00 los seguimientos" })),
+      el("button", { type: "button", className: "interruptor", disabled: negado, attr: { role: "switch", "aria-checked": String(!!hay), "aria-label": "Avisos en este celular" }, on: { click: async (e) => { e.currentTarget.disabled = true; await (hay ? apagar(hay) : prender_()).catch((err) => avisar(err.message, true)); mirar(); } } }));
+  };
+  const prender_ = async () => {
+    if ((await Notification.requestPermission()) !== "granted") return avisar("Falta el permiso para mostrar avisos.", true);
+    const reg = await navigator.serviceWorker.register("/panel/avisos.js", { scope: "/panel" }), { clave } = await api("avisos");
+    await navigator.serviceWorker.ready;
+    const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(clave.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)) }), { endpoint, keys } = s.toJSON();
+    try { await enviar({ endpoint, ...keys }); avisar("Listo: te mandé uno de prueba"); } catch (e) { await s.unsubscribe(); throw e; }
+  };
+  const apagar = async (s) => { await enviar({ endpoint: s.endpoint, quitar: true }); await s.unsubscribe(); avisar("Avisos apagados"); };
+  const mirar = async () => pintar(await navigator.serviceWorker.getRegistration("/panel").then((r) => r?.pushManager.getSubscription()).catch(() => null));
+  mirar();
+  return zona;
 }
 const URGE = (p) => ({ arrancar: 2, muestra: 1 })[p.pide] ?? 0;
 function tareas() {
@@ -961,7 +999,7 @@ function tareas() {
   const ayer = medianoche(), nuevasHoy = fichas.filter((p) => p.contacto >= ayer).length;
   const orden = (a, b) => (a.p.proximo || Infinity) - (b.p.proximo || Infinity) || conDudas(a.p) - conDudas(b.p) || puntaje(b.p) - puntaje(a.p) || (b.p.seguidores || 0) - (a.p.seguidores || 0);
   const nuevas = de("nueva").sort(orden), fijas = nuevas.filter((x) => x.p.proximo).length;
-  return { nuevasHoy, lista: [...de("contestar").sort((a, b) => URGE(b.p) - URGE(a.p)), ...de("seguir").sort((a, b) => puntaje(b.p) - puntaje(a.p)), ...nuevas.slice(0, Math.max(fijas, TOPE_NUEVAS - nuevasHoy))], hechas: fichas.filter((p) => p.ultimo >= ayer && p.quien === "yo" && p.estado !== "Descartado").length };
+  return { nuevasHoy, lista: [...de("contestar").sort((a, b) => URGE(b.p) - URGE(a.p)), ...de("seguir").sort((a, b) => (b.cuando < ayer) - (a.cuando < ayer) || puntaje(b.p) - puntaje(a.p) || a.cuando - b.cuando), ...nuevas.slice(0, Math.max(fijas, TOPE_NUEVAS - nuevasHoy))], hechas: fichas.filter((p) => p.ultimo >= ayer && p.quien === "yo" && p.estado !== "Descartado").length };
 }
 const FALTA_LINK = /\(link (de la demo|del ejemplo)\)/;
 /** Copia el mensaje y abre el chat en el mismo toque; al volver pregunta si se envió. */
@@ -994,16 +1032,25 @@ const enCurso = (v) => { try { if (v === undefined) return localStorage.enviando
 async function hoy(sentido) {
   const cuerpo = el("div", { className: "hoy" }), cuenta = el("p", { className: "cuenta" });
   // `primero`: a la que recién le elegiste el rubro, para que no se vaya de la vista.
-  let salteadas = [], primero = "";
+  let salteadas = [], primero = "", parte = "";
+  const partes = el("div", { className: "listas", attr: { role: "group", "aria-label": "Qué mostrar" } });
   const seguir_ = () => { primero = ""; enCurso(""); armar(); };
   const armar = () => {
-    const { lista: todas, hechas, nuevasHoy } = tareas(), vuelve = enCurso();
+    const { lista, hechas: total, nuevasHoy } = tareas(), vuelve = enCurso();
+    const deSeguir = lista.filter((x) => x.tipo !== "nueva"), nuevas = lista.filter((x) => x.tipo === "nueva");
+    // Si quedó un mensaje sin confirmar, se abre la parte donde está.
+    const suya = lista.find((x) => x.p.cuenta === vuelve), cual = suya ? (suya.tipo === "nueva" ? "nuevas" : "seguir") : parte || (deSeguir.length ? "seguir" : "nuevas");
+    const siguiendo = cual === "seguir", todas = siguiendo ? deSeguir : nuevas, hechas = siguiendo ? Math.max(total - nuevasHoy, 0) : nuevasHoy;
+    partes.replaceChildren(...[["seguir", "Seguimientos", deSeguir], ["nuevas", "Nuevas", nuevas]].map(([k, t, l]) => el("button", { type: "button", attr: { "aria-pressed": String(k === cual) }, on: { click: () => { parte = k; if (suya) enCurso(""); armar(); } } }, t, el("b", { textContent: l.length }))));
+    const proximos = siguiendo ? agenda(armar) : [];
     const orden = [...todas.filter((x) => !salteadas.includes(x.p.cuenta)), ...todas.filter((x) => salteadas.includes(x.p.cuenta))];
     const i = orden.findIndex((x) => x.p.cuenta === (vuelve || primero)); if (i > 0) orden.unshift(...orden.splice(i, 1));
     cuenta.textContent = todas.length || hechas ? `${hechas} de ${hechas + todas.length}` : "";
     const [x, ...resto] = orden;
     const avance = el("i", { className: "avance-hoy" }); avance.style.setProperty("--x", hechas / Math.max(hechas + todas.length, 1));
-    if (!x) return cuerpo.replaceChildren(avance, el("div", { className: "vacio" }, el("h2", { textContent: hechas ? "Terminaste por hoy" : "Hoy no hay nada pendiente" }), el("p", { textContent: nuevasHoy >= TOPE_NUEVAS ? `Llegaste a ${TOPE_NUEVAS} cuentas nuevas. Más en un día puede hacer que Instagram te limite.` : "Cuando a alguien le toque un seguimiento, aparece acá." })));
+    const filaDe = (y) => el("button", { type: "button", className: "cuenta-fila", on: { click: () => { salteadas = todas.map((z) => z.p.cuenta).filter((c) => c !== y.p.cuenta); seguir_(); scrollTo({ top: 0, behavior: quieto.matches ? "auto" : "smooth" }); } } }, inicial(y.p), el("span", {}, el("b", { textContent: y.p.nombre || y.p.cuenta }), el("small", { textContent: [y.tipo === "seguir" ? y.p.estado : y.titulo, y.p.ciudad].filter(Boolean).join(" · ") })), el("em", { textContent: y.cuando ? dia(y.cuando) : conDudas(y.p) && y.tipo === "nueva" ? "Mirala antes" : "" }));
+    const grupos = (siguiendo ? [["Te contestaron", (y) => y.tipo === "contestar"], ["Atrasados", (y) => y.cuando < medianoche()], ["Para hoy", (y) => y.cuando >= medianoche()]] : [["Después", () => true]]).map(([t, f]) => [t, resto.filter(f)]).filter(([, l]) => l.length);
+    if (!x) return cuerpo.replaceChildren(avance, el("div", { className: "vacio" }, el("h2", { textContent: siguiendo ? "Seguimientos al día" : hechas ? "Terminaste por hoy" : "Hoy no hay nada pendiente" }), el("p", { textContent: siguiendo ? (nuevas.length ? `Te quedan ${nuevas.length} mensajes nuevos.` : "Cuando a alguien le toque, aparece acá.") : nuevasHoy >= TOPE_NUEVAS ? `Llegaste a ${TOPE_NUEVAS} cuentas nuevas. Más en un día puede hacer que Instagram te limite.` : "No quedan cuentas por contactar." })), ...proximos);
     const { p } = x, datos = [p.rubro !== "Por confirmar" && p.rubro, p.ciudad, p.seguidores && `${p.seguidores.toLocaleString("es-UY")} seguidores`].filter(Boolean).join(" · ");
     const cabeza = [el("p", { className: `tipo de-${x.tipo}`, textContent: x.titulo }), el("h2", { textContent: p.nombre || p.cuenta }), el("small", { textContent: [`@${p.cuenta}`, datos].filter(Boolean).join(" · ") })];
     const opciones = el("div", { className: "toques" }, boton("Saltar", () => { salteadas = [...salteadas.filter((c) => c !== p.cuenta), p.cuenta]; seguir_(); }), boton("Otro día", () => posponer(p, seguir_)), boton("Ver ficha", () => ficha(p, armar)));
@@ -1016,7 +1063,7 @@ async function hoy(sentido) {
       const plantilla = embudo?.[x.msj[0]]?.[x.msj[1]]?.m ?? "", area = el("textarea", { className: "globo", value: redactar(p, plantilla), attr: { "aria-label": `Mensaje para ${p.nombre || p.cuenta}` } });
       accion = [area, ojo && el("p", { className: "ojo-hoy", textContent: ojo }), opciones, envio(p, () => area.value, async () => { await mandar({ cuenta: p.cuenta, ...x.cambio }); avisar(x.tipo === "nueva" ? "Anotado. Si no contesta, vuelve en 3 días" : "Seguimiento anotado"); seguir_(); }, vuelve === p.cuenta, (no) => enCurso(no ? "" : p.cuenta))];
     }
-    cuerpo.replaceChildren(...[avance, el("section", { className: "turno" }, ...cabeza, ...accion.filter(Boolean)), resto.length && el("h3", { textContent: `Después · ${resto.length}` }), el("div", { className: "cuentas" }, ...resto.map((y) => el("button", { type: "button", className: "cuenta-fila", on: { click: () => { salteadas = todas.map((z) => z.p.cuenta).filter((c) => c !== y.p.cuenta); seguir_(); scrollTo({ top: 0, behavior: quieto.matches ? "auto" : "smooth" }); } } }, inicial(y.p), el("span", {}, el("b", { textContent: y.p.nombre || y.p.cuenta }), el("small", { textContent: [y.titulo, y.p.ciudad].filter(Boolean).join(" · ") })), el("em", { textContent: conDudas(y.p) && y.tipo === "nueva" ? "Mirala antes" : "" }))))].filter(Boolean));
+    cuerpo.replaceChildren(...[avance, el("section", { className: "turno" }, ...cabeza, ...accion.filter(Boolean)), ...grupos.flatMap(([t, l]) => [el("h3", { textContent: `${t} · ${l.length}` }), el("div", { className: "cuentas" }, ...l.map(filaDe))]), ...proximos].filter(Boolean));
   };
   const llave = el("div", { className: "llave", hidden: true });
   const pintarLlave = () => {
@@ -1030,7 +1077,7 @@ async function hoy(sentido) {
     llave.classList.toggle("falla", !!bot.error);
   };
   pintarLlave();
-  mostrar(sentido, secciones("hoy"), el("div", { className: "cabeza" }, el("h1", {}, "Hoy"), cuenta, boton("Me contestaron", () => elegirCuenta(armar), "me-contestaron")), cuerpo, llave);
+  mostrar(sentido, secciones("hoy"), el("div", { className: "cabeza" }, el("h1", {}, "Hoy"), cuenta, boton("Me contestaron", () => elegirCuenta(armar), "me-contestaron")), partes, cuerpo, llave, llaveAviso());
   if (fichas && embudo) armar(); else cuerpo.replaceChildren(...[0, 1, 2].map(() => el("i", { className: "cuenta-fila hueso" })));
   try { [fichas, embudo] = await Promise.all([api("prospectos"), api("embudo"), traerBot()]); pintarLlave(); if (!paso() && !history.state?.vista) armar(); }
   catch (e) { if (!fichas) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
