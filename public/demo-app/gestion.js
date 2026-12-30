@@ -155,7 +155,7 @@ function pintarMes() {
 }
 const solapas = [...document.querySelectorAll("[role=tab]")];
 solapas.forEach((s, i) => {
-  s.addEventListener("click", () => s.id === "t-mes" && pintarMes());
+  s.addEventListener("click", () => { if (s.id === "t-mes") pintarMes(); scrollTo(0, 0); });
   s.addEventListener("click", () => solapas.forEach((x) => { const si = x === s; x.setAttribute("aria-selected", String(si)); x.tabIndex = si ? 0 : -1; document.getElementById(x.getAttribute("aria-controls")).hidden = !si; }));
   s.addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const o = solapas[(i + (e.key === "ArrowRight" ? 1 : solapas.length - 1)) % solapas.length]; o.click(); o.focus(); } });
 });
