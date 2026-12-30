@@ -13,7 +13,7 @@
   const PASOS = [
     { sel: "#pedidos .pedido", texto: "Cada pedido llega con su total. En “Ver detalle” están el talle, la dirección y cómo paga. No anotás nada a mano." },
     { sel: "#pedidos .pedido .boton.lleno", texto: "Con un toque avanzás el pedido y tu cliente recibe el aviso por correo." },
-    { antes: () => tocar("#t-productos"), sel: ".fila-p .stock", texto: "Lo vendido se descuenta del stock. Si un talle llega a cero, la tienda deja de ofrecerlo." },
+    { antes: () => { tocar("#t-productos"); const f = $(".fila-p"); if (f) f.open = true; }, sel: ".fila-p .stock", texto: "Lo vendido se descuenta del stock. Si un talle llega a cero, la tienda deja de ofrecerlo." },
     { antes: () => tocar("#t-clientes"), sel: "#clientes .cliente-f", texto: "Cada cliente queda guardado con lo que compró. Le escribís por WhatsApp desde acá." },
     { antes: () => tocar("#t-mes"), sel: ".portada-mes", texto: "Y acá ves cuánto vendiste en el mes y qué es lo que más sale." },
     { antes: () => tocar("#t-pedidos"), sel: ".g-main > a.boton", texto: "Esto es un ejemplo. El tuyo se arma con tus productos, tus precios y tu marca." },
