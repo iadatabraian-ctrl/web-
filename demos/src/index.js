@@ -379,6 +379,9 @@ const servicio = {
     }
     if (!lee) return new Response(null, { status: 405 });
 
+    // Ícono del dominio: es el que muestra el conector del CRM en el chat.
+    if (ruta === "/favicon.ico") return Response.redirect(`${env.ACTIVOS}/icono-192.png`, 302);
+
     if (ruta.startsWith("/f/")) {
       const deMuestra = fotoDeMuestra(ruta.slice(3));
       // Con permiso de lectura entre sitios: tienda.js lee el color de la foto y sin esto el navegador corta la redirección.

@@ -105,7 +105,7 @@ export async function mcp(req, env, ahora = Date.now()) {
   const responder = (x) => Response.json({ jsonrpc: "2.0", id: m?.id ?? null, ...x }, { headers: { "Cache-Control": "no-store" } });
   if (!m || typeof m.method !== "string") return responder({ error: { code: -32600, message: "Pedido no válido" } });
   if (m.id === undefined) return new Response(null, { status: 202 });
-  if (m.method === "initialize") return responder({ result: { protocolVersion: m.params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "crm-deployuy", version: "1.0.0" }, instructions: "CRM de ventas de DeployUY. Las horas son de Uruguay. Antes de cambiar algo, confirmá con la persona." } });
+  if (m.method === "initialize") return responder({ result: { protocolVersion: m.params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "crm-deployuy", version: "1.0.0", icons: [{ src: "https://deployuy.com/demo-app/icono-192.png", mimeType: "image/png", sizes: ["192x192"] }] }, instructions: "CRM de ventas de DeployUY. Las horas son de Uruguay. Antes de cambiar algo, confirmá con la persona." } });
   if (m.method === "ping") return responder({ result: {} });
   if (m.method === "tools/list") return responder({ result: { tools: Object.entries(HERRAMIENTAS).map(([name, { correr, ...h }]) => ({ name, ...h })) } });
   if (m.method !== "tools/call") return responder({ error: { code: -32601, message: "No existe" } });
