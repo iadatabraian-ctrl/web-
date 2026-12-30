@@ -6,6 +6,9 @@ const guardar = (k, v) => { try { localStorage.setItem(`demo-${D.slug}-${k}`, JS
 const pesos = (n) => "$\u00a0" + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 /** Precio con el signo más chico, para que se lea primero el número. */
 const cifra = (n) => [el("small", { textContent: "$" }), pesos(n).slice(1)];
+/** Precio y, si está en promo, el de antes tachado. */
+const conAntes = (p) => [...cifra(p.precio), ...(p.antes ? [el("s", { textContent: pesos(p.antes) })] : [])];
+const baja = (p) => `−${Math.round((1 - p.precio / p.antes) * 100)}%`;
 const el = (t, p = {}, ...h) => { const e = Object.assign(document.createElement(t), p); e.append(...h.filter((x) => x != null)); return e; };
 
 // Precio y stock pueden venir cambiados desde el panel de ejemplo.
@@ -14,12 +17,14 @@ const producto = (id) => {
   const p = D.productos.find((x) => x.id === id);
   if (!p) return;
   const c = { stock: 5, ...cambios[id] }, porTalle = Object.fromEntries(p.talles.map((t) => [t, c.porTalle?.[t] ?? 5]));
-  return { ...p, ...c, porTalle, stock: p.talles.length ? Object.values(porTalle).reduce((s, n) => s + n, 0) : c.stock };
+  const precio = c.precio ?? p.precio;
+  return { ...p, ...c, antes: p.antes > precio ? p.antes : 0, porTalle, stock: p.talles.length ? Object.values(porTalle).reduce((s, n) => s + n, 0) : c.stock };
 };
 /** Cuántas unidades quedan de ese talle (o del producto, si no lleva talles). */
 const quedan = (p, talle) => (p.talles.length ? p.porTalle[talle] ?? 0 : p.stock);
 const enLinea = (id, talle) => carrito.find((l) => l.id === id && l.talle === talle)?.cant ?? 0;
-function pintarPrecios() { document.querySelectorAll("[data-precio]").forEach((n) => { const p = producto(n.dataset.precio); n.replaceChildren(...cifra(p.precio), ...(p.stock > 0 ? [] : [el("em", { textContent: "Agotado" })])); }); }
+function pintarPrecios() { document.querySelectorAll("[data-precio]").forEach((n) => { const p = producto(n.dataset.precio); n.replaceChildren(...conAntes(p), ...(p.stock > 0 ? [] : [el("em", { textContent: "Agotado" })])); });
+  document.querySelectorAll("[data-rebaja]").forEach((n) => { const p = producto(n.dataset.rebaja); n.hidden = !p.antes; if (p.antes) n.textContent = baja(p); }); }
 
 let carrito = leer("carrito", []).filter((l) => producto(l.id));
 let t;
@@ -32,7 +37,7 @@ const total = () => carrito.reduce((s, l) => s + producto(l.id).precio * l.cant,
 function otros(fuera, n) {
   const i = D.productos.findIndex((p) => p.id === fuera.at(-1)) + 1;
   return [...D.productos.slice(i), ...D.productos.slice(0, i)].filter((p) => !fuera.includes(p.id) && producto(p.id).stock > 0).slice(0, n).map((p) => {
-    const b = el("button", { type: "button" }, el("span", { className: p.sinFondo ? "marco suelto" : "marco" }, el("img", { src: D.base + p.foto, alt: "" })), el("span", { className: "nombre", textContent: p.nombre }), el("span", { className: "precio" }, ...cifra(producto(p.id).precio)));
+    const b = el("button", { type: "button" }, el("span", { className: p.sinFondo ? "marco suelto" : "marco" }, el("img", { src: D.base + p.foto, alt: "" })), el("span", { className: "nombre", textContent: p.nombre }), el("span", { className: "precio" }, ...conAntes(producto(p.id))));
     b.dataset.ver = p.id;
     return b;
   });
@@ -66,7 +71,7 @@ function verProducto(id) {
   verFoto(0);
   $("#p-lugar").textContent = `${D.productos.findIndex((p) => p.id === id) + 1} de ${D.productos.length}`;
   $("#p-otros").replaceChildren(...otros([id], 3));
-  $("#p-nombre").textContent = actual.nombre; $("#p-precio").replaceChildren(...cifra(actual.precio)); { const e = document.querySelector(`.grilla [data-ver="${actual.id}"] .estrellas`), p = $("#p-estrellas"); p.style.setProperty("--v", e?.style.getPropertyValue("--v") || "100%"); p.textContent = e?.textContent ?? ""; } $("#p-ejemplo").textContent = `${actual.ejemplo ? "Precio y puntaje" : "Puntaje"} de ejemplo`; $("#p-error").textContent = "";
+  $("#p-nombre").textContent = actual.nombre; $("#p-precio").replaceChildren(...conAntes(actual), ...(actual.antes ? [el("span", { className: "rebaja", textContent: baja(actual) })] : [])); { const e = document.querySelector(`.grilla [data-ver="${actual.id}"] .estrellas`), p = $("#p-estrellas"); p.style.setProperty("--v", e?.style.getPropertyValue("--v") || "100%"); p.textContent = e?.textContent ?? ""; } $("#p-ejemplo").textContent = `${[actual.ejemplo && "precio", actual.antes && "promo"].filter(Boolean).map((x) => `${x}, `).join("").replace(/, $/, " y ")}puntaje de ejemplo`.replace(/^./, (x) => x.toUpperCase()); $("#p-error").textContent = "";
   $("#p-talles").hidden = !actual.talles.length;
   $("#p-talles .talles").replaceChildren(...actual.talles.map((x) => el("label", {}, el("input", { type: "radio", name: "talle", value: x, disabled: !quedan(actual, x) }), el("span", { textContent: x }))));
   const hay = actual.stock > 0;

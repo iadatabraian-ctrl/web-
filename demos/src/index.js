@@ -10,6 +10,7 @@ import { deMeta, resumir, sumarVisita } from "./visitas.js";
 import { mcp } from "./mcp.js";
 import { avisosDelMinuto, avisosDelPanel, oyente } from "./avisos.js";
 import { atender, avisoDeInstagram, cambiarArchivo, conectar, EJEMPLOS, estadoDelBot, prender, responder } from "./bot.js";
+import { conPromos } from "./promos.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
 /* Rutas:
@@ -421,7 +422,7 @@ const servicio = {
     if (m && slugValido(m[1])) {
       const d = await demoDe(env, m[1]);
       if (d?.fija) return Response.redirect(`${SITIO}/${d.slug}${m[2] ?? ""}`, 302);
-      if (d && !vencida(d)) return html((m[2] ? gestionHtml : d.modelo === "probador" ? probadorHtml : tiendaHtml)(d, origin, env.ACTIVOS), origin);
+      if (d && !vencida(d)) return html((m[2] ? gestionHtml : d.modelo === "probador" ? probadorHtml : tiendaHtml)(conPromos(d), origin, env.ACTIVOS), origin);
       return html(avisoHtml(d ? "Esta demo venció" : "No encontramos esta demo", d ? "Escribinos y la volvemos a activar." : "Revisá que el link esté completo, o escribinos.", origin, env.ACTIVOS, true), origin, d ? 410 : 404);
     }
     if (ruta === "/") return Response.redirect("https://deployuy.com/", 302);

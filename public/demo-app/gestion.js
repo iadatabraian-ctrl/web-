@@ -79,7 +79,7 @@ function pintarProductos() {
     const valor = el("strong"), queda = el("span");
     const resumen = () => {
       const n = p.talles.length ? p.talles.reduce((s, t) => s + v.porTalle[t], 0) : v.stock;
-      valor.textContent = pesos(v.precio); queda.textContent = n ? `${n} en stock` : "Agotado"; queda.classList.toggle("agotado", !n);
+      valor.replaceChildren(pesos(v.precio), ...(p.antes > v.precio ? [el("s", { textContent: pesos(p.antes) })] : [])); queda.textContent = n ? `${n} en stock` : "Agotado"; queda.classList.toggle("agotado", !n);
     };
     const salvar = () => { cambios[p.id] = v; guardar("cambios", cambios); resumen(); };
     const precio = el("input", { type: "number", inputMode: "numeric", min: 1, value: v.precio });
