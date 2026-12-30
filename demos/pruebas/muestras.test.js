@@ -48,3 +48,8 @@ test("video propio: se guarda por lo que es, se entrega por partes y solo sirve 
   const r = await pide("/d/casa-nacar"), t = await r.text(); assert.ok(t.includes(`src="http://localhost/f/${video}"`)); assert.match(r.headers.get("Content-Security-Policy"), /media-src http:\/\/localhost https:\/\/x\/demo-app\/;/);
   assert.equal(limpiar({ ...MUESTRAS["casa-anden"], video }).demo.video, ""); assert.equal(limpiar({ ...MUESTRAS["casa-anden"], video: "../x" }).demo.video, "");
 });
+
+test("el link viejo de Casa Ruta lleva al nuevo, también en el panel", async () => {
+  const { default: w } = await import("../src/index.js"), env = { R2: { get: async () => null, head: async () => null }, ACTIVOS: "http://v" };
+  for (const p of ["", "/panel"]) { const r = await w.fetch(new Request(`http://localhost/d/nike${p}`), env); assert.equal(r.status, 302); assert.equal(r.headers.get("Location"), `https://deployuy.com/demo/casa-ruta${p}`); }
+});

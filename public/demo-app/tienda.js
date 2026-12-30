@@ -91,7 +91,7 @@ $("#p-agregar").addEventListener("click", () => {
 });
 
 /* Bolsa de las tiendas de ejemplo, igual que en Casa Lima: la foto sube, cae en la bolsa y la bolsa va al carrito. */
-const BOLSA = ["casa-anden", "casa-nacar", "nike"];
+const BOLSA = ["casa-anden", "casa-nacar", "casa-ruta"];
 const vuelo = (x, y, alto, k) => Array.from({ length: 37 }, (_, i) => {
   const CIMA = 0.46, t = i / 36, s = Math.min(1, t / CIMA), c = Math.max(0, (t - CIMA) / (1 - CIMA)), m = 1 - (1 - s) ** 3;
   const py = t < CIMA ? alto * (1 - (1 - s) ** 2.4) : alto + (y - alto) * c ** 2.6;

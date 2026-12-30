@@ -44,7 +44,7 @@ function gigante(nombre) {
 }
 
 /** Tiendas que abren con un producto en luz de estudio en vez de foto o video (slug: id del producto). Si el producto ya no está, vuelve la portada de siempre. */
-const ESTRELLA = { nike: {
+const ESTRELLA = { "casa-ruta": {
   id: "cc98170c1c06", titulo: ["Salí a", "romperla."],
   // Los que caen antes: producto, corrimiento, tamaño, giro al caer y lado hacia el que rebota.
   caen: [["8db9b37151d8", -0.22, 0.58, -120, -1], ["000000000002", 0.24, 0.5, 110, 1], ["b4202ca833f1", -0.05, 0.62, -100, -1], ["000000000003", 0.26, 0.54, 130, 1], ["000000000005", -0.24, 0.56, -110, -1], ["c2a810da1386", 0.1, 0.6, 100, 1]],
@@ -64,7 +64,7 @@ export function tiendaHtml(d, o, v) {
   const datos = d.datos.length ? d.datos : ["Comprá online", "Pedí desde tu celular"];
   const tira = [0, 1].map(() => `<div class="tira">${[...datos, ...datos, ...datos, ...datos].map((x) => `<span>${esc(x)}</span>`).join("")}</div>`).join("");
   const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, productos: d.productos };
-  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${oracion(d.frase)} Desde ${pesos(desde)}. Demostración hecha por DeployUY.`, css: "tienda.css?v=27", js: "tienda.js?v=19", og: d.og ? foto(d.og) : "", url, color: PALETAS[d.paleta].p, extra: `<link rel="preload" as="image" href="${estrella ? foto(estrella.foto) : d.video ? cuadro : foto(d.portada)}" fetchpriority="high">${estrella ? `<link rel="preload" as="font" type="font/woff2" href="${v}/golpe.woff2" crossorigin><link rel="stylesheet" href="${v}/golpe.css?v=2"><script src="${v}/golpe.js?v=2" defer></script>` : ""}` })}
+  return `${cabeza(o, v, { titulo: `${d.nombre} | Tienda online`, descripcion: `${oracion(d.frase)} Desde ${pesos(desde)}. Demostración hecha por DeployUY.`, css: "tienda.css?v=27", js: "tienda.js?v=20", og: d.og ? foto(d.og) : "", url, color: PALETAS[d.paleta].p, extra: `<link rel="preload" as="image" href="${estrella ? foto(estrella.foto) : d.video ? cuadro : foto(d.portada)}" fetchpriority="high">${estrella ? `<link rel="preload" as="font" type="font/woff2" href="${v}/golpe.woff2" crossorigin><link rel="stylesheet" href="${v}/golpe.css?v=2"><script src="${v}/golpe.js?v=2" defer></script>` : ""}` })}
 <body style="${vars(d)}" data-origen="${o}">
 <header class="barra"><a href="#inicio" class="marca">${logo(d, o)}<span>${esc(d.nombre)}</span></a><span class="demo">Demo</span><button type="button" class="abrir-carrito" data-abrir="carrito" aria-label="Ver carrito">${carro}<b data-cuenta hidden>0</b></button></header>
 <nav class="menu" aria-label="Secciones"><a href="#inicio" aria-current="true">${trazo('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>')}Inicio</a><a href="#coleccion">${trazo('<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>')}Productos</a><button type="button" data-abrir="carrito">${trazo('<path d="M5 8h14l1 12H4zM9 8V7a3 3 0 0 1 6 0v1"/>')}Carrito<b data-cuenta hidden>0</b></button></nav>
@@ -122,7 +122,7 @@ export function gestionHtml(d, o, v) {
 }
 
 export function panelHtml(o, v) {
-  return `${cabeza(o, v, { titulo: "Demos | DeployUY", css: "panel.css?v=24", js: "panel.js?v=32", color: "#0a0a0a", extra: `<link rel="manifest" href="${v}/panel.webmanifest"><link rel="apple-touch-icon" href="${v}/icono-192.png">` })}
+  return `${cabeza(o, v, { titulo: "Demos | DeployUY", css: "panel.css?v=24", js: "panel.js?v=33", color: "#0a0a0a", extra: `<link rel="manifest" href="${v}/panel.webmanifest"><link rel="apple-touch-icon" href="${v}/icono-192.png">` })}
 <body><header><a href="/panel" class="marca">Deploy<b>UY</b></a><span>Demos</span></header><main id="app"><p class="cargando">Cargando…</p></main>
 <dialog id="recorte"><h2 id="r-t">Recortar</h2><p id="r-p"></p><div class="lienzo"><img alt="" id="r-img"><div id="r-caja"><i data-e="nw"></i><i data-e="ne"></i><i data-e="sw"></i><i data-e="se"></i></div></div><label class="tilde" id="r-todas-l"><input type="checkbox" id="r-todas"> Usar el mismo recorte en todas las capturas del mismo tamaño</label><div class="fila"><button type="button" class="b2" id="r-no">Cancelar</button><button type="button" class="b1" id="r-si">Recortar</button></div></dialog>
 <dialog id="confirmar"><h2 id="q-t"></h2><p id="q-p"></p><div class="fila"><button type="button" class="b2" id="q-no">Cancelar</button><button type="button" class="b1 peligro" id="q-si">Borrar</button></div></dialog>
