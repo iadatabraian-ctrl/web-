@@ -35,6 +35,8 @@ function caida(hero, caen, rocas) {
   piezas.forEach((p) => { if (p.e) p.e.style.width = p.w + "px"; p.pie = p.e ? pie(p.e, p.w) : 0; });
   const apoyo = py - pie(astro.firstElementChild, ancho) * 1.0;
   const sombra = (px, w, k) => { if (k <= 0) return; x.save(); x.globalAlpha = k; x.translate(px, py); x.scale(1, 0.13); const q = x.createRadialGradient(0, 0, 0, 0, 0, w); q.addColorStop(0, "rgb(0 0 0/.7)"); q.addColorStop(1, "transparent"); x.fillStyle = q; x.beginPath(); x.arc(0, 0, w, 0, 7); x.fill(); x.restore(); };
+  // Tres copias del título (roja, verde y azul) quedan escondidas detrás del blanco y asoman corridas en cada destello: golpe.css.
+  const titulo = hero.querySelector(".golpeado"); if (titulo && !titulo.querySelector(".canal")) titulo.prepend(...["rojo", "verde", "azul"].map((k) => { const e = document.createElement("span"); e.className = `canal ${k}`; e.setAttribute("aria-hidden", "true"); e.append(...[...titulo.children].map((h) => h.cloneNode(true))); return e; }));
   // El título siente cada golpe: la letra salta más cuanto más cerca cayó, y con el último la palabra se parte en tres.
   const base = hero.getBoundingClientRect().left, letras = [...hero.querySelectorAll(".golpeado i")].map((e, i) => { const b = e.getBoundingClientRect(); return { e, x: b.left + b.width / 2 - base, h: b.height, f: Math.sin(i * 12.9 + 1) }; }), partes = [...hero.querySelectorAll(".parte")];
   // Los cortes siguen a la letra, no a un porcentaje fijo: uno parte la M y el otro va entre la E y la R.
@@ -42,7 +44,7 @@ function caida(hero, caen, rocas) {
   const quiebre = [[-0.012, -0.02, -1.6], [0.004, 0.035, 0.7], [0.012, 0.05, 2.6]];
   const temblar = (t) => {
     for (const l of letras) { let y = 0, g = 0; for (const q of golpes) { const e = t - q.T - Math.abs(l.x - q.px) / 2600; if (e <= 0 || e > 0.9) continue; const cerca = Math.exp(-(((l.x - q.px) / (W * 0.42)) ** 2)), a = (0.25 + 0.75 * cerca) * (q.fuerza > 1 ? 0.3 : 0.15), o = Math.exp(-e * 8.5) * Math.sin(e * 21); y -= a * o * l.h; g += a * o * 34 * l.f; } l.e.style.transform = y || g ? `translate3d(0,${y.toFixed(2)}px,0) rotate(${g.toFixed(2)}deg)` : ""; }
-    const e = t - FIN - 0.03, k = e <= 0 ? 0 : 1 - Math.exp(-e * 11) * Math.cos(e * 24), h = partes[0]?.offsetHeight || 0; hero.querySelector(".golpeado")?.classList.toggle("roto", e > 0); partes.forEach((p, i) => { const [px, y, g] = quiebre[i]; p.style.transform = `translate3d(${(px * k * h).toFixed(2)}px,${(y * k * h).toFixed(2)}px,0) rotate(${(g * k).toFixed(2)}deg)`; });
+    const e = t - FIN - 0.03, k = e <= 0 ? 0 : 1 - Math.exp(-e * 11) * Math.cos(e * 24), h = partes[0]?.offsetHeight || 0; hero.querySelector(".golpeado")?.classList.toggle("roto", e > 0); partes.forEach((p, i) => { const [px, y, g] = quiebre[i % 3]; p.style.transform = `translate3d(${(px * k * h).toFixed(2)}px,${(y * k * h).toFixed(2)}px,0) rotate(${(g * k).toFixed(2)}deg)`; });
   };
   const cuadro = (t) => {
     temblar(t);
@@ -68,19 +70,34 @@ function caida(hero, caen, rocas) {
   return { cuadro, dura: FIN + 1.5, fin, borrar: () => { fin(); lienzos.forEach((l) => l.remove()); } };
 }
 
+/** Después del golpe, para siempre: el producto flota, su sombra respira y unas piedras chicas suben con él. Es solo CSS y se detiene fuera de la pantalla. */
+// Piedras: posición y tamaño en % del producto, forma, paso, segundos del vaivén y si va detrás.
+const SUELTAS = [[-4, 74, 10, 1, 0, 5.2, 0], [20, 84, 6, 4, 19, 4.3, 0], [42, 80, 8, 2, 1, 6.1, 0], [68, 76, 5, 5, 10, 4.7, 0], [92, 71, 10, 3, 1, 5.7, 0], [9, 33, 5, 2, 9, 6.6, 1], [50, 10, 4, 5, 1, 5, 1], [91, 40, 4, 4, 0, 4.5, 1]];
+function flotar(hero) {
+  const astro = hero.querySelector(".astro"), foto = astro.querySelector("img");
+  SUELTAS.forEach(([x, y, a, forma, paso, s, detras], i) => {
+    const e = document.createElement("i"); e.className = "suelta-roca";
+    e.style.cssText = `left:${x}%;top:${y}%;width:${a}%;background-image:url(${hero.dataset.rocas});background-position:${(paso / 19) * 100}% ${forma * 20}%;--s:${s}s;--d:${i * 0.09}s;--g:${i % 2 ? 9 : -9}deg`;
+    if (detras) foto.before(e); else foto.after(e);
+  });
+  hero.classList.add("flota");
+}
+
 (async () => {
   const hero = document.querySelector(".hero[data-caen]"); if (!hero) return;
   const datos = JSON.parse(hero.dataset.caen), carga = (src) => { const i = new Image(); i.src = src; return i.decode().then(() => i); };
   const rocas = await carga(hero.dataset.rocas).catch(() => null); if (!rocas) return; // sin piedras queda la entrada simple del CSS
-  let vista = matchMedia("(prefers-reduced-motion:reduce)").matches; try { vista ||= !!sessionStorage.golpe; sessionStorage.golpe = 1; } catch {}
+  const quieto = matchMedia("(prefers-reduced-motion:reduce)").matches; let vista = quieto; try { vista ||= !!sessionStorage.golpe; sessionStorage.golpe = 1; } catch {}
   let ancho = hero.clientWidth, c, id;
-  const quieta = () => { cancelAnimationFrame(id); c?.borrar(); c = caida(hero, datos, rocas); c.cuadro(c.dura); c.fin(); };
+  const posar = () => { c.fin(); if (!quieto) flotar(hero); }, limpiar = () => { c?.borrar(); hero.classList.remove("flota"); hero.querySelectorAll(".suelta-roca").forEach((e) => e.remove()); };
+  new IntersectionObserver(([e]) => hero.classList.toggle("lejos", !e.isIntersecting)).observe(hero);
+  const quieta = () => { cancelAnimationFrame(id); limpiar(); c = caida(hero, datos, rocas); c.cuadro(c.dura); posar(); };
   const correr = (caen) => {
-    c?.borrar(); c = caida(hero, caen, rocas); let t0, n = 0;
+    limpiar(); c = caida(hero, caen, rocas); let t0, n = 0;
     const paso = (ahora) => {
       t0 ??= ahora; const t = (ahora - t0) / 1000; n++;
       if (caen.length && t > 0.4 && t / n > 0.045 && t < 1) return correr([]); // el teléfono no llega: entra solo el último
-      c.cuadro(Math.min(t, c.dura)); if (t < c.dura) id = requestAnimationFrame(paso); else c.fin();
+      c.cuadro(Math.min(t, c.dura)); if (t < c.dura) id = requestAnimationFrame(paso); else posar();
     };
     c.cuadro(0); id = requestAnimationFrame(paso);
   };
