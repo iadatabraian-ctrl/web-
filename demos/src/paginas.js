@@ -50,7 +50,7 @@ const ESTRELLA = { "casa-ruta": {
   caen: [["8db9b37151d8", -0.22, 0.58, -120, -1], ["000000000002", 0.24, 0.5, 110, 1], ["b4202ca833f1", -0.05, 0.62, -100, -1], ["000000000003", 0.26, 0.54, 130, 1], ["000000000005", -0.24, 0.56, -110, -1], ["c2a810da1386", 0.1, 0.6, 100, 1]],
 } };
 /** Tiendas que abren con joyas que caen en el agua (slug: ids, en orden). Las que ya no están se saltean; sin ninguna, o si se subió un video propio, va la portada de siempre. */
-const BRILLO = { "casa-nacar": { titulo: ["Hecha para", "brillar."], joyas: ["000000000014", "000000000003", "000000000011", "000000000001"] } };
+const BRILLO = { "casa-nacar": { titulo: ["Hecha para", "brillar."], joyas: ["000000000014", "000000000001", "000000000003", "000000000011"] } };
 /** Título que se parte: cada letra por separado, y la palabra grande tres veces porque cada copia muestra un pedazo. */
 const partido = ([a, b]) => { const l = (w) => [...w].map((c) => `<i>${c === " " ? "&nbsp;" : esc(c)}</i>`).join(""); return `<h1 class="golpeado" aria-label="${esc(`${a} ${b}`)}"><span class="alza" aria-hidden="true">${l(a)}</span><span class="rota" aria-hidden="true">${[1, 2, 3].map((n) => `<span class="parte p${n}">${l(b)}</span>`).join("")}</span></h1>`; };
 
