@@ -120,7 +120,7 @@ export function armarTexto(p, m, ahora = Date.now()) {
   if (rubro && !/^(indumentaria|calzado)/.test(rubro)) s = s.replace("stock, talles y cobro", "stock y cobro");
   if (EJEMPLOS[p.rubro]) s = s.replaceAll("(link del ejemplo)", `${SITIO}/${EJEMPLOS[p.rubro]}`);
   // El precio cuenta también qué incluye. Si ya se lo explicó, no se repite.
-  if (p.dichas?.includes("incluye") && s.includes(CON_MUESTRA)) s = s.replace(/^Va con tu logo[^\n]*\n+/, "");
+  if (p.dichas?.includes("incluye") && s.includes(CON_MUESTRA)) s = s.replace(/^[^$\n]*\n+/, "");
   // El precio cierra según lo que ya vio de su muestra.
   if (p.demoEnviada) s = s.replace(CON_MUESTRA, "¿Arrancamos?"); else if (p.dichas?.includes("muestra")) s = s.replace(CON_MUESTRA, "La muestra con tu marca la ves antes de pagar.");
   if (p.demo) s = s.replaceAll("(link de la demo)", `${SITIO}/${p.demo}`);

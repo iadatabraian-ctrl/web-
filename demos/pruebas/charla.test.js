@@ -30,6 +30,10 @@ test("charla: si pregunta precio y demora, contesta las dos", () => {
   const dijo = "cuánto sale y cuánto demora?"; assert.ok(preguntaPrecio(dijo) && preguntaPlazo(dijo)); assert.equal(preguntaPlazo("perdón la demora"), false);
   assert.equal(charlaSegura(PRECIO, { dijo, fuentes: F, paso: "precio" }), ""); assert.ok(charlaSegura(`${PRECIO} Queda entre 10 y 12 días.`, { dijo, fuentes: F, paso: "precio" }));
 });
+test("charla: la promoción va completa: para quiénes es y a cuánto pasa", () => {
+  const f = [...F, "Sale $12.000 para los primeros 5 clientes; después pasa a $18.000."], p = PRECIO.replace("Sale $12.000:", "Sale $12.000 para los primeros 5 clientes; después pasa a $18.000. Son"), si = (t) => charlaSegura(t, { fuentes: f, paso: "precio" });
+  assert.ok(si(p)); assert.equal(si(PRECIO), ""); assert.equal(si(p.replace("5 clientes", "3 clientes")), ""); assert.equal(si(p.replace("después pasa a", "ahora sale")), "");
+});
 test("charla: el cierre lleva al paso que sigue", () => {
   assert.match(cierreDe({}, "precio", ""), /muestra/); assert.equal(cierreDe({ demoEnviada: true }, "precio", ""), "¿Arrancamos?");
   assert.match(cierreDe({}, "plazo", ""), /precio/); assert.equal(cierreDe({ precio: true }, "plazo", ""), "¿Arrancamos?");
