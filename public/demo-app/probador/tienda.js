@@ -238,17 +238,20 @@ function entradas() {
   return z.length < 2 ? [['data-ir="tienda"', "Ver productos"]] : z.map((k) => [`data-entrar="${E.genero}" data-zona="${k}"`, { arriba: "Partes de arriba", abajo: "Partes de abajo", extra: "Accesorios", entera: D ? "Conjuntos" : "Vestidos" }[k] ?? ZONAS[k]]);
 }
 let estreno = true; // la animación de entrada se ve una sola vez
-let desvestir = () => {}, enPortada = []; // Casa Lima: el conjunto que se está armando en la portada (look.js)
+let desvestir = () => {};
+// Casa Lima: las prendas que aparecen al abrir el cierre de la portada (look.js).
+const ESTRELLAS = D ? null : { m: ["floreado", "vestido", "enterito", "pollera"], h: ["linoblanca", "jeanoscuro", "buzobordo"] };
 function lucir() {
   desvestir(); desvestir = () => {};
   const caja = $(".vestidor"); if (!caja) return;
-  const b = $(".suma-look b");
-  desvestir = vestir(caja, { looks: CONJUNTOS[E.genero].map((c) => c.map((id) => (id === "zapa" ? "sandalia" : id))), ruta: (id) => ruta(id, innerWidth >= 760), zona: (id) => de(id).zona, precio: (id) => de(id).precio, quieto, estreno: caja.parentElement.classList.contains("estreno"),
-    alCambiar: (ids, suma) => { enPortada = ids; const cambia = b.textContent && b.textContent !== plata(suma); b.textContent = plata(suma); if (cambia && !quieto) b.animate([{ transform: "translateY(-.35em)", opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 320, easing: "cubic-bezier(.16,1,.3,1)" }); } });
+  const precio = $(".precio-look"), hay = ESTRELLAS[E.genero].filter((id) => Object.values(de(id).stock).some((n) => n > 0));
+  desvestir = cremallera(caja, { prendas: hay.length ? hay : ESTRELLAS[E.genero], ruta: (id) => ruta(id, true), tono: (id) => TONOS[id] || "#f0e2d8", quieto, estreno: caja.parentElement.classList.contains("estreno"),
+    alMostrar: (id) => { const p = de(id); caja.dataset.producto = precio.dataset.producto = id; caja.setAttribute("aria-label", `Ver ${p.nombre}, ${plata(p.precio)}`); precio.innerHTML = `${p.nombre}<b>${plata(p.precio)}</b>`; precio.classList.remove("fuera"); },
+    alCerrar: () => { delete caja.dataset.producto; caja.setAttribute("aria-label", "Abrir el cierre"); precio.classList.add("fuera"); } });
 }
 function portada() {
   const nueva = estreno; estreno = false;
-  if (!D) return `<section class="portada look${nueva && !quieto ? " estreno tapada" : ""}"><canvas class="ropero" aria-hidden="true"></canvas><button type="button" class="vestidor" data-look aria-label="Combinar este conjunto"></button><div class="lema"><h1 aria-label="Armá tu look."><span aria-hidden="true"><i>Armá</i></span><span aria-hidden="true"><i>tu look.</i></span></h1><p class="suma-look">Este conjunto<b></b></p><div class="entradas">${entradas().map(([d, t]) => `<button type="button" class="boton claro" ${d}>${t}</button>`).join("")}</div></div></section>`;
+  if (!D) return `<section class="portada look${nueva && !quieto ? " estreno tapada" : ""}"><canvas class="cremallera" aria-hidden="true"></canvas><button type="button" class="vestidor" aria-label="Abrir el cierre"></button><div class="tirador" aria-hidden="true"></div><button type="button" class="precio-look fuera"></button><div class="lema"><h1>Abrí.</h1><div class="entradas">${entradas().map(([d, t]) => `<button type="button" class="boton claro" ${d}>${t}</button>`).join("")}</div></div></section>`;
   return `<section class="portada${nueva ? " estreno" : ""}">${PORTADA.video ? `<video src="${PORTADA.video}.mp4" poster="${PORTADA.video}.webp" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" style="object-position:${PORTADA.foco[0]}% ${PORTADA.foco[1]}%"></video><button type="button" class="pausa-video" aria-label="Pausar video"></button>` : `<img src="${PORTADA.foto}" alt="" style="object-position:${PORTADA.foco[0]}% ${PORTADA.foco[1]}%" fetchpriority="high">`}<div class="lema"><p class="nuevo">Lo nuevo de ${TIENDA}</p><h1>${PORTADA.titulo}</h1>${PORTADA.texto ? `<p>${PORTADA.texto}</p>` : ""}<div class="entradas">${entradas().map(([d, t]) => `<button type="button" class="boton claro" ${d}>${t}</button>`).join("")}</div></div></section>`;
 }
 /* Sobre la portada la barra va sin fondo y con letra clara. */
@@ -544,7 +547,6 @@ document.addEventListener("click", (e) => {
   const d = b.dataset;
   if (d.ir) ir(d.ir);
   else if ("atras" in d) { if (profundidad) history.back(); else ir("tienda"); }
-  else if ("look" in d) { armar(enPortada); ir("conjunto"); }
   else if (d.entrar) abrir(b, () => { vestirDe(d.entrar); E.puesto = null; E.n = 0; guardar(); ir("tienda", null, null, false); if (d.zona) $(`#z-${d.zona}`)?.scrollIntoView({ behavior: "instant" }); });
   else if (d.genero) { const cambia = d.genero !== E.genero, lado = d.genero === "h" ? 1 : -1; vestirDe(d.genero); E.puesto = null; E.n = 0; E.activa = COMBO[0]; guardar(); pintar(E.vista === "tienda"); $(`[data-genero=${d.genero}]`).focus({ preventScroll: true }); if (cambia) { mover($(".genero"), [{ "--tab": lado > 0 ? "0%" : "100%" }, { "--tab": lado > 0 ? "100%" : "0%" }], 280); if (E.vista === "conjunto") apoyar(); else document.querySelectorAll(".estante").forEach((x) => mover(x, [{ transform: `translateX(${lado * 70}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 340)); } }
   else if (d.salto) $(`#z-${d.salto}`).scrollIntoView({ behavior: quieto ? "auto" : "smooth" });
