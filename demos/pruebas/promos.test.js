@@ -31,9 +31,8 @@ test("Casa Ruta abre con un producto en luz de estudio, con su nombre y precio; 
   assert.match(sin, /hero lema filmado/); assert.match(sin, /<video/); assert.match(sin, /Desde/);
 });
 
-test("Casa Nácar abre con joyas que caen en el agua, cada una con su nombre y precio; sin ellas vuelve la portada", async () => {
-  const { muestra } = await import("../src/muestras.js"), d = conPromos(muestra("casa-nacar")), con = tiendaHtml(d, "http://o", "http://v"), sin = tiendaHtml({ ...d, productos: d.productos.slice(4, 8) }, "http://o", "http://v");
-  assert.match(con, /hero lema brillo/); assert.match(con, /brillo\.js/); assert.match(con, /class="etiqueta" data-ver="000000000014"[^>]*><small>Dije brillante<\/small>\$\s1\.190/); assert.doesNotMatch(con, /hero-velo|Lo nuevo de/);
-  assert.equal(con.match(/data-joyas="([^"]*)"/)[1].split("nombre").length - 1, 4);
-  assert.doesNotMatch(sin, /brillo|data-joyas/); assert.match(sin, /hero-velo/);
+test("Casa Nácar abre con el dije en 3D que cae en el agua; si le cambian la foto o lo sacan vuelve la portada", async () => {
+  const { muestra } = await import("../src/muestras.js"), d = conPromos(muestra("casa-nacar")), ver = (productos) => tiendaHtml({ ...d, productos }, "http://o", "http://v"), con = ver(d.productos);
+  assert.match(con, /hero lema brillo/); assert.match(con, /brillo\.js/); assert.match(con, /portadas\/giro-dije\.mp4/); assert.match(con, /class="etiqueta" data-ver="000000000014"[^>]*><small>Dije brillante<\/small>\$\s1\.190/); assert.doesNotMatch(con, /hero-velo|Lo nuevo de/);
+  for (const sin of [ver(d.productos.slice(4, 8)), ver(d.productos.map((p) => (p.id === "000000000014" ? { ...p, foto: "aaaaaaaaaaaaaaaa/000000000099.webp" } : p)))]) { assert.doesNotMatch(sin, /brillo\.js|giro-dije/); assert.match(sin, /hero-velo/); }
 });
