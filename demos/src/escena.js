@@ -4,19 +4,44 @@ export const MODELO_ESCENA = "@cf/black-forest-labs/flux-2-klein-4b";
 export const TOPE_ESCENAS = 10;
 export const ANCHO = 880, ALTO = 1104;
 
-const ESCENAS = [
+const FONDOS = [
   "top-down flat lay on a blue-grey textured concrete surface, with folded light blue denim, an open magazine and white wired earphones casually around it; palette of blue-grey and white",
-  "resting on a warm sand-coloured stone block against a plaster wall, with one dried flower stem beside it; palette of sand and terracotta",
+  "on a sand-coloured stone block in front of a curved plaster arch, hard late-afternoon sun drawing the shadow of a palm leaf on the wall; palette of sand and terracotta",
   "top-down flat lay on crumpled ivory linen, with a coffee cup, sunglasses and an instant photo of a beach around it; palette of ivory and soft brown",
+  "on stacked geometric blocks against a seamless paper backdrop, everything in one single bold colour that contrasts with the product, crisp studio light",
   "on a light oak table next to a window, with a ceramic vase and a folded wool scarf slightly out of focus behind it; palette of oak and off-white",
+  "on wet dark slate with water droplets and a soft reflection, a narrow beam of light crossing the frame, dramatic moody background",
 ];
-export const CUANTAS = ESCENAS.length;
-export const pedidoDeEscena = (n) => `Professional advertising product photograph. Use the exact product shown in image 0: keep its shape, proportions, colour, material, stitching, hardware, logo and lettering unchanged. Show only that product, complete and large in the frame, ${ESCENAS[n]}. Soft window light from the left, realistic contact shadows, crisp material texture, editorial styling. No people, no added text, no watermark, no other products for sale.`;
+const MOMENTOS = [
+  "walking down a sunny city street with old stone facades, golden hour light, background softly out of focus",
+  "laughing at an outdoor cafe table, warm morning light, background softly out of focus",
+  "strolling along a riverside promenade at sunset, light breeze, background softly out of focus",
+  "relaxed at home next to a large bright window with plants, soft daylight",
+];
+const QUIEN = { m: "a woman around 30 years old", h: "a man around 30 years old", mh: "a person around 30 years old" };
+/** Cómo se usa cada tipo de producto y qué encuadre lo deja en primer plano. */
+const USO = {
+  calzado: "wearing the footwear on both feet, low camera angle, the footwear closest to the camera and in sharp focus",
+  arriba: "wearing the garment, framed from the hips up",
+  abajo: "wearing the garment, framed from the waist down to the feet",
+  entera: "wearing the garment, full body in frame",
+  extra: "wearing or holding the product the way it is normally used, framed close so the product is large and in sharp focus",
+};
+export const TIPOS_ESCENA = { persona: MOMENTOS.length, fondo: FONDOS.length };
+const elegida = (o, k, si) => (Object.hasOwn(o, k) ? o[k] : o[si]);
+const FIEL = "Use the exact product shown in image 0: keep its shape, proportions, colour, material, stitching, hardware, logo and lettering unchanged.";
+/** Todo sale de listas propias: del pedido solo llegan claves, nunca texto. Las personas son siempre adultas e inventadas. */
+export const pedidoDeEscena = ({ con, n, zona, quien }) => {
+  const i = Number.isInteger(n) && n >= 0 ? n : 0;
+  return con === "persona"
+    ? `Candid lifestyle advertising photograph. ${FIEL} Show ${elegida(QUIEN, quien, "mh")}, clearly an adult, genuinely enjoying the moment, ${elegida(USO, zona, "extra")}, ${MOMENTOS[i % MOMENTOS.length]}. The person is dressed in simple neutral everyday clothes that do not compete with the product, in a relaxed, modest, non-revealing pose. Natural skin and hands, correct anatomy, realistic light and shadows. The product is the hero of the image. No added text, no watermark, no other logos.`
+    : `Professional advertising product photograph. ${FIEL} Show only that product, complete and large in the frame, ${FONDOS[i % FONDOS.length]}. Realistic contact shadows, crisp material texture, editorial styling. No people, no added text, no watermark, no other products for sale.`;
+};
 
 /** Una sola llamada, sin reintentos: cada intento gasta de la cuota. Devuelve los bytes de la imagen. */
-export async function hacerEscena(env, foto, tipo, n) {
+export async function hacerEscena(env, foto, tipo, pedido) {
   const f = new FormData();
-  f.append("prompt", pedidoDeEscena(n));
+  f.append("prompt", pedidoDeEscena(pedido));
   f.append("input_image_0", new Blob([foto], { type: tipo }), "producto.jpg");
   f.append("width", String(ANCHO)); f.append("height", String(ALTO));
   const r = new Response(f), x = await env.AI.run(MODELO_ESCENA, { multipart: { body: r.body, contentType: r.headers.get("Content-Type") } });
