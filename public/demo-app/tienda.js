@@ -170,7 +170,17 @@ function destacados() {
   $(".mando").hidden = n < 2;
   const capas = [...escena.querySelectorAll(".capa")].map((e) => ({ e, letras: [...e.querySelectorAll("i")], ficha: $(".ficha", e), precio: $(".cifra", e), entera: $(".fo", e) }));
   const vuelos = [...escena.querySelectorAll(".vuelo")].map((e) => ({ e, giro: e.classList.contains("suelta") ? 1 : 0.22 }));
-  ids.map((id) => D.productos.find((p) => p.id === id)).forEach((p, i) => { if (p.sinFondo && !p.escena) matizDe(D.base + p.foto).then((m) => { if (m !== null) [i, ...(i ? [] : [n])].forEach((k) => { if (capas[k]) { capas[k].e.classList.add("propio"); capas[k].e.style.setProperty("--a", fondoDe(m, 80, 46)); capas[k].e.style.setProperty("--b", fondoDe(m, 82, 22)); } }); }).catch(() => {}); });
+  // Si dos destacados tienen el mismo color (una joyería, todo dorado), cada repetición toma otro tono cercano para que el fondo cambie igual.
+  const VARIANTES = [[0, 80, 46, 22], [-22, 72, 34, 15], [16, 46, 30, 12], [-38, 55, 36, 17]];
+  Promise.all(ids.map((id) => D.productos.find((p) => p.id === id)).map((p) => (p.sinFondo && !p.escena ? matizDe(D.base + p.foto).catch(() => null) : null))).then((matices) => {
+    const usados = [];
+    matices.forEach((m, i) => {
+      if (m === null) return;
+      const [dh, sat, la, lb] = VARIANTES[usados.filter((x) => Math.abs(x - m) <= 20).length % VARIANTES.length], h = (m + dh + 360) % 360;
+      usados.push(m);
+      [i, ...(i ? [] : [n])].forEach((k) => { if (capas[k]) { capas[k].e.classList.add("propio"); capas[k].e.style.setProperty("--a", fondoDe(h, sat, la)); capas[k].e.style.setProperty("--b", fondoDe(h, sat + 2, lb)); } });
+    });
+  });
   const pintar = () => {
     cuadro = 0; const w = pista.clientWidth, r = zona.getBoundingClientRect(), alto = innerHeight;
     if (!quieto && n > 1 && pista.scrollLeft >= n * w - 1) pista.scrollLeft = 0;

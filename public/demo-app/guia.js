@@ -19,56 +19,57 @@
     { antes: () => tocar("#t-pedidos"), sel: ".g-main > a.boton", texto: "Esto es un ejemplo. El tuyo se arma con tus productos, tus precios y tu marca." },
   ];
 
-  let paso = -1, marca, tarjeta, flecha, punto, reloj, foco;
-  const terminar = () => { clearInterval(reloj); [marca, tarjeta, flecha, punto].forEach((x) => x?.remove()); marca = tarjeta = flecha = punto = foco = null; paso = -1; flotante.hidden = false; };
-  /* Dibuja el recuadro y la flecha sobre lo que se está explicando, y los sigue si la pantalla se mueve. */
-  function ubicar() {
-    if (!foco?.isConnected) { if (marca) marca.hidden = flecha.hidden = true; return; }
-    marca.hidden = flecha.hidden = false;
-    // "punto" marca el origen: dentro de una hoja abierta, las posiciones se miden desde la hoja y no desde la pantalla.
-    const base = punto.getBoundingClientRect(), r = foco.getBoundingClientRect();
-    const alto = Math.min(r.height, innerHeight * 0.55);
-    Object.assign(marca.style, { left: `${r.left - base.left - 6}px`, top: `${r.top - base.top - 6}px`, width: `${r.width + 12}px`, height: `${alto + 12}px` });
-    const arriba = r.top + alto / 2 > innerHeight / 2;
-    tarjeta.classList.toggle("arriba", arriba);
+  let paso = -1, marca, tarjeta, flecha, texto, cuenta, sigue, foco, cuadro = 0, cerrado = false, actual = null, antes = 0;
+  const terminar = () => { cancelAnimationFrame(cuadro); [marca, tarjeta, flecha].forEach((x) => x?.remove()); marca = tarjeta = flecha = foco = actual = null; cuadro = 0; paso = -1; flotante.hidden = false; };
+  const espera = (ms) => new Promise((r) => setTimeout(r, calma ? 0 : ms));
+  /* En cada cuadro el recuadro se acerca a lo que se explica: acompaña el desplazamiento y nunca salta. */
+  function seguir(t) {
+    cuadro = requestAnimationFrame(seguir);
+    const k = calma ? 1 : 1 - Math.exp(-Math.min(50, t - antes || 16) / 90); antes = t;
+    let meta;
+    if (cerrado || !foco?.isConnected) meta = { x: actual.x + actual.w / 2, y: actual.y + actual.h / 2, w: 0, h: 0 };
+    else {
+      const r = foco.getBoundingClientRect();
+      meta = { x: r.left - 6, y: r.top - 6, w: r.width + 12, h: Math.min(r.height, innerHeight * 0.55) + 12 };
+    }
+    for (const c in meta) actual[c] += (meta[c] - actual[c]) * k;
+    Object.assign(marca.style, { left: `${actual.x}px`, top: `${actual.y}px`, width: `${actual.w}px`, height: `${actual.h}px`, borderColor: actual.w < 40 ? "transparent" : "" });
+    const arriba = tarjeta.classList.contains("arriba");
     flecha.classList.toggle("baja", arriba);
-    const x = Math.min(innerWidth - 40, Math.max(8, r.left + r.width / 2 - 16));
-    flecha.style.left = `${x - base.left}px`;
-    flecha.style.top = `${(arriba ? Math.max(0, r.top - 46) : Math.min(innerHeight - 40, r.top + alto + 8)) - base.top}px`;
+    flecha.style.left = `${Math.min(innerWidth - 40, Math.max(8, actual.x + actual.w / 2 - 16))}px`;
+    flecha.style.top = `${arriba ? Math.max(0, actual.y - 40) : Math.min(innerHeight - 40, actual.y + actual.h + 2)}px`;
+    flecha.style.opacity = actual.w < 40 ? 0 : 1;
   }
-  function mostrar(i) {
-    clearInterval(reloj);
+  function armar() {
+    marca = el("div", "guia-marca"); flecha = el("div", "guia-flecha", "▲"); tarjeta = el("div", "guia-tarjeta sale");
+    texto = el("p"); cuenta = el("span"); sigue = boton("Siguiente", "guia-sigue", () => mostrar(paso + 1));
+    const pie = el("div", "guia-pie"); pie.append(cuenta, boton("Cerrar", "guia-cerrar", terminar), sigue);
+    tarjeta.append(texto, pie); tarjeta.setAttribute("role", "dialog");
+    // El recuadro arranca del tamaño de la pantalla y se cierra sobre el primer punto.
+    actual = { x: 0, y: 0, w: innerWidth, h: innerHeight };
+    Object.assign(marca.style, { left: 0, top: 0, width: "100%", height: "100%" });
+    document.body.append(marca, flecha, tarjeta);
+    cuadro = requestAnimationFrame(seguir);
+  }
+  async function mostrar(i) {
     if (i >= PASOS.length) return terminar();
     paso = i; flotante.hidden = true;
-    if (tarjeta) tarjeta.inert = true; // no deja saltar dos pasos con un doble toque
-    // Si cambia la pantalla, se esconde lo anterior para que no quede señalando otra cosa.
-    if (PASOS[i].antes) [tarjeta, marca, flecha].forEach((x) => x?.classList.add("cambia"));
+    if (!marca) armar();
     const p = PASOS[i];
-    p.antes?.();
-    setTimeout(() => {
-      if (paso !== i) return;
-      foco = [...document.querySelectorAll(p.sel)].find((x) => x.offsetParent || getComputedStyle(x).position === "fixed");
-      if (!foco) return mostrar(i + 1);
-      const desliza = !calma && !foco.closest("nav, header");
-      if (!foco.closest("nav, header")) foco.scrollIntoView({ block: "center", behavior: calma ? "instant" : "smooth" });
-      const lugar = foco.closest("dialog[open]") ?? document.body;
-      setTimeout(() => { if (paso === i) pintar(i, p, lugar); }, desliza ? 380 : 0);
-    }, p.antes ? 600 : 80);
-  }
-  function pintar(i, p, lugar) {
-      clearInterval(reloj); tarjeta?.remove();
-      // El recuadro y la flecha se conservan entre pasos para que se deslicen en vez de saltar.
-      if (!marca) { punto = el("div", "guia-punto"); marca = el("div", "guia-marca"); flecha = el("div", "guia-flecha", "▲"); }
-      if (marca.parentElement !== lugar) lugar.append(punto, marca, flecha);
-      marca.classList.remove("cambia"); flecha.classList.remove("cambia");
-      tarjeta = el("div", "guia-tarjeta");
-      const fin = i === PASOS.length - 1;
-      tarjeta.append(el("p", "", p.texto), el("div", "guia-pie"));
-      tarjeta.lastChild.append(el("span", "", `${i + 1} de ${PASOS.length}`), boton("Cerrar", "guia-cerrar", terminar),
-        boton(fin ? "Listo" : "Siguiente", "guia-sigue", () => mostrar(i + 1)));
-      tarjeta.setAttribute("role", "dialog");
-      lugar.append(tarjeta);
-      ubicar(); reloj = setInterval(ubicar, 150);
+    tarjeta.classList.add("sale"); tarjeta.inert = true; // no deja saltar dos pasos con un doble toque
+    if (p.antes) { cerrado = true; await espera(260); if (paso !== i) return; p.antes(); await espera(60); }
+    else await espera(160);
+    if (paso !== i) return;
+    foco = [...document.querySelectorAll(p.sel)].find((x) => x.offsetParent || getComputedStyle(x).position === "fixed");
+    if (!foco) return mostrar(i + 1);
+    // Con la pantalla recién cambiada se ubica de una, detrás del fondo oscuro; si no, se desliza.
+    foco.scrollIntoView({ block: "center", behavior: calma || p.antes ? "instant" : "smooth" });
+    cerrado = false;
+    await espera(p.antes ? 40 : 220); if (paso !== i) return;
+    const r = foco.getBoundingClientRect();
+    tarjeta.classList.toggle("arriba", r.top + Math.min(r.height, innerHeight * 0.55) / 2 > innerHeight / 2);
+    texto.textContent = p.texto; cuenta.textContent = `${i + 1} de ${PASOS.length}`; sigue.textContent = i === PASOS.length - 1 ? "Listo" : "Siguiente";
+    tarjeta.classList.remove("sale"); tarjeta.inert = false;
   }
   const empezar = () => mostrar(0);
 

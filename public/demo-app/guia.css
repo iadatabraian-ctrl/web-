@@ -1,11 +1,10 @@
 .guia-sigue{min-height:2.75rem;padding:0 1.3rem;border:0;border-radius:99px;background:#ff5c1a;color:#170a03;font:inherit;font-weight:700;cursor:pointer}
 .guia-cerrar{min-height:2.75rem;padding:0 .8rem;border:0;background:none;color:inherit;font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer}
-.guia-marca{position:fixed;z-index:150;border:3px solid #ff5c1a;border-radius:1rem;box-shadow:0 0 0 200vmax rgb(10 8 6/.55);pointer-events:none;transition:left .35s cubic-bezier(.3,.7,.2,1),top .35s cubic-bezier(.3,.7,.2,1),width .35s cubic-bezier(.3,.7,.2,1),height .35s cubic-bezier(.3,.7,.2,1);animation:guia-asoma .25s}
-.guia-tarjeta.cambia{opacity:0;transition:opacity .15s}.guia-marca.cambia{border-color:transparent}.guia-flecha.cambia{opacity:0}
-.guia-punto{position:fixed;left:0;top:0;width:0;height:0}
-.guia-flecha{position:fixed;z-index:151;width:2rem;height:2rem;color:#ff5c1a;font-size:1.9rem;line-height:2rem;text-align:center;pointer-events:none;transition:left .35s,top .35s;animation:guia-salta .9s ease-in-out infinite alternate}
+.guia-marca{position:fixed;z-index:150;border:3px solid #ff5c1a;border-radius:1rem;box-shadow:0 0 0 200vmax rgb(10 8 6/.55);pointer-events:none;box-sizing:border-box;transition:border-color .2s;animation:guia-asoma .3s}
+.guia-flecha{position:fixed;z-index:151;width:2rem;height:2rem;color:#ff5c1a;font-size:1.9rem;line-height:2rem;text-align:center;pointer-events:none;transition:opacity .2s;animation:guia-salta .9s ease-in-out infinite alternate}
 .guia-flecha.baja{rotate:180deg}
-.guia-tarjeta{position:fixed;z-index:152;left:.8rem;right:.8rem;bottom:calc(.8rem + env(safe-area-inset-bottom));max-width:30rem;margin-inline:auto;padding:1rem 1.1rem .7rem;border-radius:1.2rem;background:#fff;color:#14110f;box-shadow:0 12px 40px rgb(0 0 0/.3);text-align:left;animation:guia-asoma .25s}
+.guia-tarjeta{position:fixed;z-index:152;left:.8rem;right:.8rem;bottom:calc(.8rem + env(safe-area-inset-bottom));max-width:30rem;margin-inline:auto;padding:1rem 1.1rem .7rem;border-radius:1.2rem;background:#fff;color:#14110f;box-shadow:0 12px 40px rgb(0 0 0/.3);text-align:left;transition:opacity .22s ease,translate .22s ease}
+.guia-tarjeta.sale{opacity:0;translate:0 .6rem}
 .guia-tarjeta.arriba{bottom:auto;top:.8rem}
 .guia-tarjeta p{margin:0 0 .6rem;font-size:1.02rem;line-height:1.4;font-weight:600}
 .guia-pie{display:flex;align-items:center;gap:.4rem}.guia-pie span{margin-right:auto;font-size:.8rem;opacity:.6}
@@ -16,4 +15,4 @@
 body:has(dialog[open]) .guia-flotante{display:none}
 @keyframes guia-asoma{from{opacity:0}}
 @keyframes guia-salta{to{translate:0 -.35rem}}
-@media (prefers-reduced-motion:reduce){.guia-flecha,.guia-marca,.guia-tarjeta{animation:none;transition:none}}
+@media (prefers-reduced-motion:reduce){.guia-flecha,.guia-marca,.guia-tarjeta{animation:none;transition:none}.guia-tarjeta.sale{translate:none}}
