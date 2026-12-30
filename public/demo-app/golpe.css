@@ -1,0 +1,12 @@
+/* Portada de Casa Ruta (golpe.js): productos que caen, rompen el piso y parten el título */
+@font-face{font-family:G;src:url(golpe.woff2) format("woff2");font-weight:900;font-style:italic;font-display:block}
+.hero[data-caen]{container-type:inline-size;overflow:hidden}
+.hero[data-caen] .astro,.hero[data-caen] .piso{animation-delay:2.4s}
+.caen-uno{position:absolute;left:0;top:0;aspect-ratio:1;object-fit:contain;visibility:hidden;will-change:transform;pointer-events:none}
+.polvo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hero h1.golpeado{font:italic 900 min(22cqw,11.3svh)/.7 G,T,sans-serif;letter-spacing:-.02em;text-transform:uppercase;white-space:nowrap;transform:scaleY(1.06);transform-origin:0 100%}
+.golpeado i{display:inline-block;transform-origin:50% 100%}.alza{display:block;font-size:.62em;margin:0 0 .16em .04em}.rota{display:grid;width:max-content}.parte{grid-area:1/1}
+.golpeado:not(.roto) .p1{clip-path:none}.golpeado:not(.roto) .parte:not(.p1){visibility:hidden}
+.roto .p1{clip-path:polygon(-9% -40%,calc(var(--a) + 1.5%) -40%,calc(var(--a) + 0%) 14%,calc(var(--a) + 2.2%) 30%,calc(var(--a) + -1.8%) 47%,calc(var(--a) + 1%) 63%,calc(var(--a) + -2.6%) 82%,calc(var(--a) + -1.8%) 140%,-9% 140%);transform-origin:30% 100%}.roto .p2{clip-path:polygon(calc(var(--a) + 1.5%) -40%,calc(var(--a) + 0%) 14%,calc(var(--a) + 2.2%) 30%,calc(var(--a) + -1.8%) 47%,calc(var(--a) + 1%) 63%,calc(var(--a) + -2.6%) 82%,calc(var(--a) + -1.8%) 140%,calc(var(--b) + -1.6%) 140%,calc(var(--b) + -0.6%) 88%,calc(var(--b) + 1.4%) 69%,calc(var(--b) + -1%) 52%,calc(var(--b) + 1.6%) 34%,calc(var(--b) + -0.6%) 16%,calc(var(--b) + 0.6%) -40%)}.roto .p3{clip-path:polygon(calc(var(--b) + 0.6%) -40%,calc(var(--b) + -0.6%) 16%,calc(var(--b) + 1.6%) 34%,calc(var(--b) + -1%) 52%,calc(var(--b) + 1.4%) 69%,calc(var(--b) + -0.6%) 88%,calc(var(--b) + -1.6%) 140%,120% 140%,120% -40%);transform-origin:0 50%}
+.hero[data-caen] .hero-pie{margin-top:max(1.9rem,5.5cqw)}
+@media(min-width:800px) and (min-aspect-ratio:1/1){.hero h1.golpeado{font-size:min(13cqw,30svh);transform:none}.hero[data-caen] .hero-pie{margin-top:1.9rem}}

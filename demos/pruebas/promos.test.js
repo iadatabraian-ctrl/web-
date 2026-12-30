@@ -27,5 +27,6 @@ test("Casa Ruta abre con un producto en luz de estudio, con su nombre y precio; 
   const d = { slug: "nike", nombre: "Casa Ruta", titulo: "Salí", frase: "Frase.", video: "deporte", portada: "x/y.webp", foco: [50, 50], datos: [], rubro: "deportivo", paleta: Object.keys(PALETAS)[0], logo: "", og: "", productos: [p("a", "Uno", 100), p("cc98170c1c06", "Roja", 8490)] };
   const con = tiendaHtml(d, "http://o", "http://v"), sin = tiendaHtml({ ...d, productos: d.productos.slice(0, 1) }, "http://o", "http://v");
   assert.match(con, /hero lema estudio/); assert.match(con, /class="etiqueta" data-ver="cc98170c1c06"[^>]*><small>Roja<\/small>\$\s8\.490/); assert.doesNotMatch(con, /<video|Lo nuevo de/);
+  assert.match(con, /aria-label="Salí a romperla\."/); assert.match(con, /data-caen="\[\]"/); assert.match(con, /golpe\.js/); assert.doesNotMatch(sin, /golpe|data-caen/);
   assert.match(sin, /hero lema filmado/); assert.match(sin, /<video/); assert.match(sin, /Desde/);
 });
