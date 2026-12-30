@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { limpiar } from "../src/datos.js";
 import servicio from "../src/index.js";
 import { ALTO, ANCHO, MODELO_ESCENA, pedidoDeEscena, TIPOS_ESCENA, TOPE_ESCENAS } from "../src/escena.js";
 
@@ -52,4 +53,17 @@ test("escena: personas adultas, y nada escrito por afuera llega al pedido", () =
   }
   assert.equal(new Set(Array.from({ length: TIPOS_ESCENA.fondo }, (_, n) => pedidoDeEscena({ con: "fondo", n }))).size, TIPOS_ESCENA.fondo);
   assert.equal(pedidoDeEscena({ con: "persona", n: 0, zona: "constructor", quien: "a child" }), pedidoDeEscena({ con: "persona", n: 0 }));
+});
+
+test("escena: otro ángulo, según sea prenda u objeto", () => {
+  const de = (zona) => Array.from({ length: TIPOS_ESCENA.angulo }, (_, n) => pedidoDeEscena({ con: "angulo", n, zona }));
+  for (const z of ["calzado", "arriba"]) { assert.equal(new Set(de(z)).size, TIPOS_ESCENA.angulo); assert.doesNotMatch(de(z).join(), /undefined/); }
+  assert.notDeepEqual(de("calzado"), de("arriba")); assert.deepEqual(de("extra"), de("calzado"));
+});
+
+test("más fotos por producto: solo de esa demo, sin repetir y hasta 5", () => {
+  const id = "aaaaaaaaaaaaaaaa", f = (n, de = id) => `${de}/${String(n).padStart(12, "0")}.webp`;
+  const { demo } = limpiar({ id, nombre: "Prueba", productos: [1, 2, 3].map((n) => ({ foto: f(n), precio: 100, mas: n === 1 ? [f(1), f(10), f(10), f(11, "bbbbbbbbbbbbbbbb"), "x", null, f(12), f(13), f(14), f(15), f(16)] : undefined })) });
+  assert.deepEqual(demo.productos[0].mas, [10, 12, 13, 14, 15].map((n) => f(n)));
+  assert.deepEqual(demo.productos[1].mas, []);
 });
