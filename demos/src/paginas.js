@@ -98,11 +98,11 @@ const cifra = (n) => pesos(n).replace("$", "<small>$</small>");
 /** Panel de ejemplo que vería el dueño. Los pedidos y los cambios viven solo en el teléfono de quien prueba. */
 export function gestionHtml(d, o, v) {
   const publicos = { slug: d.slug, nombre: d.nombre, base: `${o}/f/`, productos: d.productos };
-  return `${cabeza(o, v, { titulo: `Panel de ${d.nombre} | Demostración`, css: "tienda.css?v=15", js: "gestion.js?v=9", color: PALETAS[d.paleta].f })}
+  return `${cabeza(o, v, { titulo: `Panel de ${d.nombre} | Demostración`, css: "tienda.css?v=16", js: "gestion.js?v=10", color: PALETAS[d.paleta].f })}
 <body class="gestion" data-origen="${o}" style="${vars(d)}">
 <header class="g-barra"><a href="#" data-tienda class="marca">${logo(d, o)}<span>Panel de ${esc(d.nombre)}</span></a><a class="boton chico-b" data-tienda href="#">Ver tienda</a></header>
 <main class="g-main"><p class="g-nota">Panel de demostración: así recibirías los pedidos, manejarías precios y stock, y verías cómo va tu mes.</p>
-<div role="tablist" class="solapas"><button type="button" role="tab" aria-selected="true" aria-controls="pedidos" id="t-pedidos">Pedidos</button><button type="button" role="tab" aria-selected="false" aria-controls="productos" id="t-productos">Productos</button><button type="button" role="tab" aria-selected="false" aria-controls="mes" id="t-mes">Mi mes</button></div>
+<div role="tablist" class="solapas"><button type="button" role="tab" aria-selected="true" aria-controls="pedidos" id="t-pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2"/></svg>Pedidos</button><button type="button" role="tab" aria-selected="false" aria-controls="productos" id="t-productos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Productos</button><button type="button" role="tab" aria-selected="false" aria-controls="mes" id="t-mes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M2 20h20"/></svg>Mi mes</button></div>
 <section id="pedidos" role="tabpanel" aria-labelledby="t-pedidos"></section><section id="productos" role="tabpanel" aria-labelledby="t-productos" hidden></section><section id="mes" role="tabpanel" aria-labelledby="t-mes" hidden></section>
 <a class="boton lleno" href="${esc(wa(`Hola, vi la demo de la tienda para ${d.nombre} y la quiero.`))}" target="_blank" rel="noopener">Quiero esta tienda</a></main>
 <p id="aviso" role="status" class="aviso"></p><script type="application/json" id="datos">${json(publicos)}</script><link rel="stylesheet" href="${v}/guia.css?v=3"><script src="${v}/guia.js?v=4" defer></script></body></html>`;
