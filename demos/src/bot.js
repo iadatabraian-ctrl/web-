@@ -135,7 +135,7 @@ const FICHAS = "crm/prospectos.json", BOT = "crm/bot.json", EMBUDO = "crm/embudo
 const SECRETOS = ["IG_TOKEN", "IG_APP_SECRET", "IG_VERIFY"], conClaves = (env) => SECRETOS.every((x) => env[x]);
 const leerR2 = async (env, k) => (await env.R2.get(k))?.json() ?? null;
 /** Cambia un archivo sin pisar otro guardado: si alguien escribió en el medio, se vuelve a leer y se repite. */
-async function cambiarArchivo(env, k, f) {
+export async function cambiarArchivo(env, k, f) {
   for (let i = 0; i < 6; i++) {
     const o = await env.R2.get(k), antes = o ? await o.json() : {}, r = await f(antes);
     if (!r) return null;

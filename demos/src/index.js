@@ -1,6 +1,7 @@
 import { verificar } from "./access.js";
 import { hacerSlug, idValido, limpiar, nuevoVencimiento, paraBorrar, SITIO, slugLibre, slugValido, vencida } from "./datos.js";
 import { cliente } from "./clientes.js";
+import { CUANTAS, hacerEscena, TOPE_ESCENAS } from "./escena.js";
 import { consulta, consultaCajas, entender, entenderCajas, MODELO, precioDe, tallesDe, TOPE } from "./leer.js";
 import { cambiar, editarEmbudo, usuario } from "./prospectos.js";
 import { anotarUso, leerPerfil, paraElPanel, sumarPerfil, vigente } from "./traer.js";
@@ -8,7 +9,7 @@ import { conMuestras, fotoDeMuestra, muestra } from "./muestras.js";
 import { deMeta, resumir, sumarVisita } from "./visitas.js";
 import { mcp } from "./mcp.js";
 import { avisosDelMinuto, avisosDelPanel, oyente } from "./avisos.js";
-import { atender, avisoDeInstagram, conectar, EJEMPLOS, estadoDelBot, prender, responder } from "./bot.js";
+import { atender, avisoDeInstagram, cambiarArchivo, conectar, EJEMPLOS, estadoDelBot, prender, responder } from "./bot.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
 /* Rutas:
@@ -53,7 +54,7 @@ const demoDe = async (env, slug) => (await leer(env, demoKey(slug))) ?? muestra(
 const CRM = "crm/prospectos.json";
 const CLIENTES = "crm/clientes.json";
 const EQUIPOS = "crm/mis-equipos.json";
-const USO = "crm/uso-nombres.json";
+const USO = "crm/uso-nombres.json", USO_ESCENAS = "crm/uso-escenas.json";
 const TRAIDAS = "crm/traer.json";
 
 async function listar(env, prefix, extra = {}) {
@@ -258,6 +259,24 @@ async function api(req, env, url) {
     } catch (e) {
       console.error("recorte", e.code, e.message);
       return e.code === 9422 ? datos({ error: "Se usaron los 5.000 recortes gratis del mes. La foto queda con fondo." }, 429) : datos({ error: e.code === 9529 ? "El quitafondos está ocupado. Probá de nuevo en un minuto." : "No pude quitar el fondo de esa foto." }, 502);
+    }
+  }
+
+  // Foto con escena de revista. El teléfono manda la foto de hasta 504 px (el modelo pide menos de 512) y decide si usa el resultado.
+  if (ruta === "escena" && req.method === "POST") {
+    if (Number(req.headers.get("Content-Length")) > 4e5) return datos({ error: "La foto pesa demasiado." }, 413);
+    const b = await req.arrayBuffer(), t = b.byteLength > 12 && b.byteLength <= 4e5 && tipoDeFoto(b);
+    if (!t) return datos({ error: "Ese archivo no es una foto válida." }, 400);
+    if (!env.AI) return datos({ error: "La IA de fotos todavía no está activada." }, 503);
+    const n = Number(url.searchParams.get("n")), dia = new Date().toISOString().slice(0, 10);
+    const uso = await cambiarArchivo(env, USO_ESCENAS, (u) => { const van = u.dia === dia ? u.n : 0; return van >= TOPE_ESCENAS ? null : { nuevo: { dia, n: van + 1 } }; });
+    if (!uso) return datos({ error: `Ya usaste las ${TOPE_ESCENAS} fotos con IA de hoy. Se renuevan a las 21:00.` }, 429);
+    try {
+      const foto = await hacerEscena(env, b, t[1], Number.isInteger(n) && n >= 0 ? n % CUANTAS : 0);
+      return new Response(foto, { headers: { ...FIJAS, "Content-Type": foto[0] === 0x89 ? "image/png" : "image/jpeg", "Cache-Control": "no-store", "X-Quedan": String(TOPE_ESCENAS - uso.nuevo.n) } });
+    } catch (e) {
+      console.error("escena", e.message);
+      return datos({ error: "La IA no pudo hacer esa foto. Probá de nuevo en un minuto." }, 502);
     }
   }
 

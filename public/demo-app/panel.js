@@ -751,7 +751,12 @@ function productos(sentido) {
   const sumar = el("div", {}), mas = el("details", {}, el("summary", {}, "Más opciones", icono("sigue")), el("div", { className: "lineas" }, unaPorUna, faltaFondo), talles);
   function editar(i) {
     const p = F.productos[i], foto = el("img", { src: src(p.foto), alt: "", className: p.sinFondo ? "suelta" : "" });
-    const mirar = () => { foto.src = src(p.foto); foto.className = p.sinFondo ? "suelta" : ""; $("span", fondo).textContent = p.original ? "Volver a la foto con fondo" : "Quitar el fondo"; };
+    const mirar = () => { foto.src = src(p.foto); foto.className = p.sinFondo ? "suelta" : ""; $("span", fondo).textContent = p.original ? "Volver a la foto con fondo" : "Quitar el fondo"; $("span", ia).textContent = p.real ? "Volver a la foto real" : "Mejorar la foto con IA"; };
+    const ia = tecla("foto", "", async () => {
+      ia.disabled = true;
+      try { if (p.real) { Object.assign(p, { cortado: undefined, vista: undefined }, p.real, { real: null }); } else await escenaIA(p); } catch (e) { avisar(e.message, true); }
+      ia.disabled = false; guardar(); mirar(); ver(); rota.marcar();
+    }, "suave");
     const fondo = tecla("foto", "", async () => {
       if (p.original) { Object.assign(p, { foto: p.original, original: "", sinFondo: false, tono: "", cortado: undefined }); await sacarBarras(p); }
       else { fondo.disabled = true; $("span", fondo).textContent = "Quitando el fondo…"; try { await quitarFondo(p); } catch (e) { avisar(e.message, true); } fondo.disabled = false; }
@@ -783,7 +788,7 @@ function productos(sentido) {
       try { await separar(p); h.close(); } catch (e) { avisar(e.message, true); }
       partir.disabled = false; $("span", partir).textContent = "Separar en varios productos";
     }, "linea");
-    const h = hoja("editar", foto, cNombre, el("div", { className: "par" }, cPrecio, cTalles),
+    const h = hoja("editar", foto, !esProbador() && ia, cNombre, el("div", { className: "par" }, cPrecio, cTalles),
       el("div", { className: "par" }, tecla("recortar", "Recortar", async () => { if (await recortarProducto(p)) mirar(); }, "suave"), tecla("borrar", "Quitar", () => { F.productos.splice(F.productos.indexOf(p), 1); renglones.delete(p); guardar(); ver(); h.close(); }, "suave rojo")),
       el("details", {}, el("summary", {}, "Más opciones", icono("sigue")), el("div", { className: "lineas" }, fondo, F.productos.length < 24 && partir), tipo, esProbador() ? quien : rotan().includes(p) && rota, pegado),
       boton("Listo", () => h.close(), "b1"));
@@ -801,6 +806,34 @@ function productos(sentido) {
       avisar("Listo");
     } catch (e) { bien = false; avisar(e.message, true); }
     guardar(); ver(); return bien;
+  }
+  /** Foto con escena hecha por IA: se compara con la real y se elige. Devuelve true si se usa. */
+  async function escenaIA(p) {
+    const de = p.original || p.foto, img = await abrirSubida(de), k = Math.min(1, 504 / Math.max(img.width, img.height)), l = lienzo(img.width * k, img.height * k), x = l.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, l.width, l.height); x.drawImage(img, 0, 0, l.width, l.height);
+    const chica = await new Promise((ok) => l.toBlob(ok, "image/jpeg", 0.9));
+    let n = Math.floor(Math.random() * 4), lista = null, url = "", cerrada = false;
+    return new Promise((ok) => {
+      const nueva = el("img", { alt: "", hidden: true }), espera = el("i", { className: "hueso", textContent: "Haciendo la foto…" }), nota = el("p", { className: "nota", attr: { role: "status" } });
+      const hacer = async () => {
+        usar.disabled = otra.disabled = true; nueva.hidden = true; espera.hidden = false; espera.className = "hueso"; espera.textContent = "Haciendo la foto…"; lista = null;
+        try {
+          const r = await pedir(`escena?n=${n++}`, { method: "POST", body: chica }), quedan = Number(r.headers.get("X-Quedan")), b = await r.blob(), hecha = await createImageBitmap(b);
+          if (cerrada) return;
+          lista = hecha; URL.revokeObjectURL(url); url = nueva.src = URL.createObjectURL(b); nueva.hidden = false; espera.hidden = true; usar.disabled = false; otra.disabled = !quedan;
+          nota.textContent = `Tocá cada una para verla en grande: la IA puede cambiar letras, hebillas o costuras. ${quedan ? `Te ${quedan === 1 ? "queda 1 foto" : `quedan ${quedan} fotos`} hoy.` : "Era la última de hoy."}`;
+        } catch (e) { if (cerrada) return; espera.className = ""; espera.textContent = "No salió"; nota.textContent = e.message; otra.disabled = false; }
+      };
+      const usar = boton("Usar esta foto", async () => {
+        usar.disabled = otra.disabled = true;
+        try { const foto = await subir(await achicar(lista, null)); const real = { foto: p.foto, original: p.original ?? "", sinFondo: !!p.sinFondo, tono: p.tono ?? "", cortado: p.cortado, vista: p.vista }; Object.assign(p, { foto, real, original: "", sinFondo: false, tono: "", cortado: undefined, vista: "entera" }); d.usada = true; d.close(); } catch (e) { avisar(e.message, true); usar.disabled = otra.disabled = false; }
+      }, "b1"), otra = boton("Probar otra", hacer, "b2");
+      const figura = (texto, ...fotos) => el("button", { type: "button", className: "foto", attr: { "aria-label": `${texto}: ver en grande o volver a las dos` }, on: { click: () => { par.classList.toggle("una"); par.querySelectorAll(".foto").forEach((f) => f.classList.toggle("si", f.contains(fotos.at(-1)))); } } }, ...fotos, el("span", { textContent: texto }));
+      const par = el("div", { className: "par" }, figura("La real", el("img", { src: src(de), alt: "" })), figura("Con IA", espera, nueva));
+      const d = hoja("escena", el("h2", { textContent: "Mejorar la foto" }), par, nota, usar, otra);
+      d.addEventListener("close", () => { cerrada = true; URL.revokeObjectURL(url); ok(!!d.usada); });
+      hacer();
+    });
   }
   /** Una foto con varios productos: queda un producto por cada uno. */
   async function separar(p) {
