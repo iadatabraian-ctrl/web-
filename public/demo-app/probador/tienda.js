@@ -200,7 +200,7 @@ function abrir(puerta, entrar) {
   const r = puerta.getBoundingClientRect(), t = document.createElement("div"), color = getComputedStyle(puerta).backgroundColor;
   t.className = "telon"; t.style.background = color; document.body.append(t);
   puerta.querySelectorAll(".ropa").forEach((o, i) => irse(copiaDe(o, "alto"), [{ transform: `rotate(${i ? -8 : 7}deg)`, opacity: 1 }, { transform: `translate(${i ? -60 : 40}px,${i ? -90 : 30}px) rotate(${i ? -22 : 16}deg) scale(1.9)`, opacity: 0 }], 430, { easing: "cubic-bezier(.4,0,.6,1)" }));
-  t.animate([{ clipPath: `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round 16px)` }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], { duration: 320, easing: "cubic-bezier(.77,0,.175,1)", fill: "forwards" }).finished.then(() => {
+  t.animate([{ clipPath: `inset(${r.top}px ${innerWidth - r.right}px ${innerHeight - r.bottom}px ${r.left}px round 4px)` }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], { duration: 320, easing: "cubic-bezier(.77,0,.175,1)", fill: "forwards" }).finished.then(() => {
     abriendo = false;
     if (E.vista !== "inicio") return t.remove(); // tocó otra sección mientras se abría
     entrar();
