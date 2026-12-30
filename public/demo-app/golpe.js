@@ -35,8 +35,8 @@ function caida(hero, caen, rocas) {
   piezas.forEach((p) => { if (p.e) p.e.style.width = p.w + "px"; p.pie = p.e ? pie(p.e, p.w) : 0; });
   const apoyo = py - pie(astro.firstElementChild, ancho) * 1.0;
   const sombra = (px, w, k) => { if (k <= 0) return; x.save(); x.globalAlpha = k; x.translate(px, py); x.scale(1, 0.13); const q = x.createRadialGradient(0, 0, 0, 0, 0, w); q.addColorStop(0, "rgb(0 0 0/.7)"); q.addColorStop(1, "transparent"); x.fillStyle = q; x.beginPath(); x.arc(0, 0, w, 0, 7); x.fill(); x.restore(); };
-  // Tres copias del título (roja, verde y azul) quedan escondidas detrás del blanco y asoman corridas en cada destello: golpe.css.
-  const titulo = hero.querySelector(".golpeado"); if (titulo && !titulo.querySelector(".canal")) titulo.prepend(...["rojo", "verde", "azul"].map((k) => { const e = document.createElement("span"); e.className = `canal ${k}`; e.setAttribute("aria-hidden", "true"); e.append(...[...titulo.children].map((h) => h.cloneNode(true))); return e; }));
+  // Dos copias grises del título quedan escondidas detrás del blanco y asoman a los costados: golpe.css.
+  const titulo = hero.querySelector(".golpeado"); if (titulo && !titulo.querySelector(".canal")) titulo.prepend(...["izq", "der"].map((k) => { const e = document.createElement("span"); e.className = `canal ${k}`; e.setAttribute("aria-hidden", "true"); e.append(...[...titulo.children].map((h) => h.cloneNode(true))); return e; }));
   // El título siente cada golpe: la letra salta más cuanto más cerca cayó, y con el último la palabra se parte en tres.
   const base = hero.getBoundingClientRect().left, letras = [...hero.querySelectorAll(".golpeado i")].map((e, i) => { const b = e.getBoundingClientRect(); return { e, x: b.left + b.width / 2 - base, h: b.height, f: Math.sin(i * 12.9 + 1) }; }), partes = [...hero.querySelectorAll(".parte")];
   // Los cortes siguen a la letra, no a un porcentaje fijo: uno parte la M y el otro va entre la E y la R.
