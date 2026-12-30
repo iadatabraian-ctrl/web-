@@ -19,6 +19,8 @@ import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./p
    /mcp               consultar y anotar el CRM desde un chat (Cloudflare Access, src/mcp.js)
    Los estilos, el código del navegador y las letras están en deployuy.com/demo-app (variable ACTIVOS). */
 
+// Identifica la regla de Access de /mcp; no es secreto. Va acá para publicar sin tocar las variables del Worker.
+const AUD_MCP = "d25f616b4bfd6a76b32f37f61e066dcb818b5fae1547be22247018ea85a5a4b9";
 const FIJAS = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Robots-Tag": "noindex, nofollow" };
 const paginaHtml = (activos) => (cuerpo, origen, status = 200, privada = false) =>
   new Response(cuerpo, {
@@ -314,7 +316,7 @@ const servicio = {
 
     if (ruta === "/mcp") {
       const local = env.DEV_SIN_LOGIN === "1" && url.hostname === "localhost";
-      if (!local && !(await verificar(req.headers.get("Cf-Access-Jwt-Assertion"), env.ACCESS_TEAM, env.ACCESS_AUD_MCP))) return new Response(null, { status: 403 });
+      if (!local && !(await verificar(req.headers.get("Cf-Access-Jwt-Assertion"), env.ACCESS_TEAM, env.ACCESS_AUD_MCP ?? AUD_MCP))) return new Response(null, { status: 403 });
       return mcp(req, env);
     }
 
