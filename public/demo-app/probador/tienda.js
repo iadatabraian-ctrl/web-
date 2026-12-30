@@ -156,7 +156,8 @@ function vuelo(x, y, alto, k) {
   return cuadros;
 }
 /* Nombre impreso en la bolsa: el tamaño depende de la palabra más larga, y entra en dos renglones. */
-const ROTULO = `${D?.logo ? `<img class="sello" src="${D.base}${D.logo}" alt="">` : ""}<b style="font-size:${Math.min(D?.logo ? 1.5 : 2, 20 / Math.max(...TIENDA.split(" ").map((w) => w.length), TIENDA.length / 2)).toFixed(2)}rem">${TIENDA}</b>`;
+const SELLO = D ? (D.logo ? `${D.base}${D.logo}` : "") : "/demo-app/portadas/logo-lima.webp";
+const ROTULO = `${SELLO ? `<img class="sello" src="${SELLO}" alt="">` : ""}<b style="font-size:${Math.min(D?.logo ? 1.5 : 2, 20 / Math.max(...TIENDA.split(" ").map((w) => w.length), TIENDA.length / 2)).toFixed(2)}rem">${TIENDA}</b>`;
 /* Al agregar: la prenda sube y se achica, la bolsa aparece debajo, la prenda se guarda y la bolsa se va al menú.
    No recibe toques: se puede seguir usando la tienda mientras pasa. Las prendas van entre el fondo y la cara. */
 function embolsar(fotos, texto) {
