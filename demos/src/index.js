@@ -1,7 +1,7 @@
 import { verificar } from "./access.js";
 import { hacerSlug, idValido, limpiar, nuevoVencimiento, paraBorrar, SITIO, slugLibre, slugValido, vencida } from "./datos.js";
 import { cliente } from "./clientes.js";
-import { CUANTAS, hacerEscena, TOPE_ESCENAS } from "./escena.js";
+import { hacerEscena, TOPE_ESCENAS } from "./escena.js";
 import { consulta, consultaCajas, entender, entenderCajas, MODELO, precioDe, tallesDe, TOPE } from "./leer.js";
 import { cambiar, editarEmbudo, usuario } from "./prospectos.js";
 import { anotarUso, leerPerfil, paraElPanel, sumarPerfil, vigente } from "./traer.js";
@@ -268,11 +268,11 @@ async function api(req, env, url) {
     const b = await req.arrayBuffer(), t = b.byteLength > 12 && b.byteLength <= 4e5 && tipoDeFoto(b);
     if (!t) return datos({ error: "Ese archivo no es una foto válida." }, 400);
     if (!env.AI) return datos({ error: "La IA de fotos todavía no está activada." }, 503);
-    const n = Number(url.searchParams.get("n")), dia = new Date().toISOString().slice(0, 10);
+    const q = url.searchParams, pedido = { con: q.get("con"), n: Number(q.get("n")), zona: q.get("zona"), quien: q.get("quien") }, dia = new Date().toISOString().slice(0, 10);
     const uso = await cambiarArchivo(env, USO_ESCENAS, (u) => { const van = u.dia === dia ? u.n : 0; return van >= TOPE_ESCENAS ? null : { nuevo: { dia, n: van + 1 } }; });
     if (!uso) return datos({ error: `Ya usaste las ${TOPE_ESCENAS} fotos con IA de hoy. Se renuevan a las 21:00.` }, 429);
     try {
-      const foto = await hacerEscena(env, b, t[1], Number.isInteger(n) && n >= 0 ? n % CUANTAS : 0);
+      const foto = await hacerEscena(env, b, t[1], pedido);
       return new Response(foto, { headers: { ...FIJAS, "Content-Type": foto[0] === 0x89 ? "image/png" : "image/jpeg", "Cache-Control": "no-store", "X-Quedan": String(TOPE_ESCENAS - uso.nuevo.n) } });
     } catch (e) {
       console.error("escena", e.message);
