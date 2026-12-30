@@ -4,6 +4,7 @@ import { test } from "node:test";
 import servicio from "../src/index.js";
 import { alEscribirVos, alRecibir as recibir, contestar, AZAR, ESPERA, armarTexto, clasificar, elegir, firmaValida, partes } from "../src/bot.js";
 import { entenderIntencion } from "../src/cierre.js";
+import { urgentes } from "../src/avisos.js";
 
 /** Recibe y contesta en un paso, con la intención dada. */
 const alRecibir = (p, dato, activo, intencion = clasificar(dato.texto)) => { const q = recibir(p, dato, activo, dato.cuando), manda = q.espera ? elegir(q, intencion) : undefined; return { p: manda ? contestar(q, manda, dato.cuando) : q, manda }; };
@@ -192,4 +193,23 @@ test("bot: junta lo que escriben seguido, no contesta mensajes viejos, se corta 
   nueva(); await escribe("Dale", 20 * 60000); await minuto(t, env); assert.equal(salio.length, 2); assert.equal(ver().quien, "ellos");
   nueva(); await escribe("Dale"); await eco("Hola, soy Braian"); await minuto(t, env); assert.equal(salio.length, 2); assert.equal(ver().humano, true);
   nueva(); await escribe("Dale"); await servicio.fetch(new Request("http://localhost/panel/api/prospecto", { method: "POST", body: JSON.stringify({ cuenta: "tienda.uy", contestado: true }), headers: { "X-Panel": "1", Origin: "http://localhost" } }), env); await minuto(t, env); assert.equal(salio.length, 2);
+});
+
+test("bot: quien escribe TIENDA sin estar en la lista entra al panel y se le pregunta qué vende", async (t) => {
+  const M = new Map(); let n = 0;
+  const R2 = { get: async (k) => { const o = M.get(k); return o ? { etag: o.e, json: async () => JSON.parse(o.b) } : null; }, put: async (k, b, op = {}) => { if (op.onlyIf && M.get(k)?.e !== op.onlyIf.etagMatches) return null; M.set(k, { b, e: String(++n) }); return {}; }, head: async () => null, list: async () => ({ objects: [] }), delete: async () => {} };
+  const env = { R2, ACTIVOS: "https://x", IG_TOKEN: "tk", IG_APP_SECRET: "sec", IG_VERIFY: "ver" };
+  const poner = (k, v) => M.set(k, { b: JSON.stringify(v), e: String(++n) }), ver = (c) => JSON.parse(M.get("crm/prospectos.json").b)[c];
+  poner("crm/prospectos.json", {}); poner("crm/embudo.json", { bot: [{ m: "a" }, { m: "b" }, { m: "c" }, { m: "d" }, { m: "¿Qué vendés?" }] });
+  poner("crm/bot.json", { activo: true, ig: { id: "99999", de: createHash("sha256").update("tk").digest("hex").slice(0, 16) } });
+  const salio = [], quien = { 44444: "Nueva.UY", 55555: "curiosa" }; t.mock.method(console, "error", () => {});
+  t.mock.method(globalThis, "fetch", async (u, op) => { u = String(u); if (u.endsWith("/messages")) { salio.push(JSON.parse(op.body).message.text); return Response.json({}); } return Response.json({ username: quien[u.match(/v27\.0\/(\d+)/)[1]] }); });
+  let i = 0; const entra = async (id, text) => { const b = JSON.stringify({ entry: [{ messaging: [{ sender: { id }, recipient: { id: "99999" }, timestamp: Date.now(), message: { mid: `m${i++}`, text } }] }] }); await servicio.fetch(new Request("https://demos.deployuy.com/ig", { method: "POST", body: b, headers: { "X-Hub-Signature-256": `sha256=${createHmac("sha256", "sec").update(b).digest("hex")}` } }), env); await minuto(t, env); };
+
+  await entra("55555", "qué linda tienda tenés"); assert.equal(ver("curiosa"), undefined); assert.equal(salio.length, 0);
+  await entra("44444", "TIENDA!"); assert.deepEqual(salio, ["¿Qué vendés?"]);
+  const p = ver("nueva.uy"); assert.equal(p.empezo, "ellos"); assert.equal(p.pide, "tienda"); assert.equal(p.quien, "ellos"); assert.equal(p.propuesta, undefined);
+  const [aviso] = urgentes([p], {}, {}, Date.now()); assert.match(aviso.titulo, /escribió TIENDA/);
+  await entra("44444", "tienda"); await entra("44444", "vendo ropa"); assert.equal(salio.length, 1, "pregunta una sola vez y después sigue la persona");
+  assert.equal(ver("nueva.uy").pide, ""); assert.match(urgentes([ver("nueva.uy")], {}, {}, Date.now())[0].titulo, /te contestó/);
 });

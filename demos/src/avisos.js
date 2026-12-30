@@ -99,7 +99,7 @@ export function urgentes(todos, bot, vistos = {}, ahora = Date.now()) {
     if (antes && (antes.e === p.entro || ahora - antes.a < PAUSA) && antes.p === pide) continue;
     const nombre = p.nombre || p.cuenta;
     vistos[p.cuenta] = { e: p.entro, a: ahora, p: pide };
-    salen.push({ titulo: pide === "arrancar" ? `${nombre} quiere arrancar` : pide === "muestra" ? `${nombre} quiere su muestra` : `${nombre} te contestó`, texto: pide ? "Seguila vos: está primera en Hoy." : "El bot no sigue esta charla. Contestale vos.", tag: p.cuenta });
+    salen.push({ titulo: pide === "arrancar" ? `${nombre} quiere arrancar` : pide === "muestra" ? `${nombre} quiere su muestra` : pide === "tienda" ? `${nombre} escribió TIENDA` : `${nombre} te contestó`, texto: pide === "tienda" ? "El bot le preguntó qué vende. Seguila vos." : pide ? "Seguila vos: está primera en Hoy." : "El bot no sigue esta charla. Contestale vos.", tag: p.cuenta });
   }
   for (const [c, x] of Object.entries(vistos)) if (ahora - x.a > 2 * DIA_MS) delete vistos[c];
   if (bot?.error && vistos["*"]?.p !== bot.error) salen.push({ titulo: "Instagram se desconectó", texto: "El bot no está contestando. Abrí el panel.", tag: "instagram" });
