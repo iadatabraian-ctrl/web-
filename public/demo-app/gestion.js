@@ -75,7 +75,13 @@ function pintarProductos() {
   $("#productos").replaceChildren(...D.productos.map((p) => {
     const v = { precio: p.precio, stock: p.stock ?? 5, ...cambios[p.id] };
     v.porTalle = Object.fromEntries(p.talles.map((t) => [t, v.porTalle?.[t] ?? p.porTalle?.[t] ?? 5]));
-    const salvar = () => { cambios[p.id] = v; guardar("cambios", cambios); };
+    // Cerrado se ven nombre, precio y cuánto queda; los ajustes van adentro.
+    const valor = el("strong"), queda = el("span");
+    const resumen = () => {
+      const n = p.talles.length ? p.talles.reduce((s, t) => s + v.porTalle[t], 0) : v.stock;
+      valor.textContent = pesos(v.precio); queda.textContent = n ? `${n} en stock` : "Agotado"; queda.classList.toggle("agotado", !n);
+    };
+    const salvar = () => { cambios[p.id] = v; guardar("cambios", cambios); resumen(); };
     const precio = el("input", { type: "number", inputMode: "numeric", min: 1, value: v.precio });
     precio.addEventListener("change", () => { v.precio = precio.value = Math.min(9999999, Math.max(1, Math.round(Number(precio.value)) || 0)); salvar(); avisar("Guardado: ya se ve en la tienda"); });
     const contador = (nombre, leerN, ponerN) => {
@@ -87,8 +93,10 @@ function pintarProductos() {
       caja.append(menos, n, mas); pintar();
       return caja;
     };
-    return el("article", { className: "fila-p" }, el("img", { src: D.base + p.foto, alt: "", loading: "lazy" }),
-      el("div", {}, el("b", { textContent: p.nombre }), el("label", { className: "precio" }, "Precio", precio)),
+    resumen();
+    return el("details", { className: "fila-p", name: "producto" },
+      el("summary", {}, el("img", { src: D.base + p.foto, alt: "", loading: "lazy" }), el("div", {}, el("b", { textContent: p.nombre }), valor, queda)),
+      el("label", { className: "precio" }, "Precio", precio),
       el("div", { className: "stock" }, ...(p.talles.length ? p.talles.map((t) => contador(`Talle ${t}`, () => v.porTalle[t], (x) => { v.porTalle[t] = x; })) : [contador("Stock", () => v.stock, (x) => { v.stock = x; })])));
   }));
 }
