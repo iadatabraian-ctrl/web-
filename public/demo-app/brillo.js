@@ -62,19 +62,22 @@ c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)/200.;gl_FragC
   const poner = (x) => { joya = x; if (u) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, x.c); gl.generateMipmap(gl.TEXTURE_2D); } };
   function rotular() { const j = joyas[n]; boton.dataset.ver = tag.dataset.ver = j.id; tag.setAttribute("aria-label", `Ver ${j.nombre}, ${j.precio}`); tag.replaceChildren(Object.assign(document.createElement("small"), { textContent: j.nombre }), j.precio); if (!primera && !quieto) tag.animate([{ transform: "translateY(-6px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.16,1,.3,1)" }); }
 
+  const salpicar = (cuantas, k) => { for (let i = 0; i < cuantas; i++) { const s = i + n * 31 + Math.floor(t) * 13, a = azar(s) * 6.28, v = (0.12 + azar(s * 7) * 0.34) * k; gotas.push({ t, x: Math.cos(a) * 0.05, vx: Math.cos(a) * v, vy: -(0.45 + azar(s * 3) * 0.75) * k, z: Math.sin(a) * 0.05, r: 0.0045 + azar(s * 5) * 0.0085 }); } };
+  const VAIVEN = 2.4; // la joya nunca se queda quieta: sube, gira y en cada bajada vuelve a tocar el agua
+
   /** Dónde está la joya: base (en unidades de pantalla), giro y vuelta en 3D. */
   function pose() {
     const s = t - nace, q = Math.min(1, s / cae); let base, giro;
     if (s < cae) { base = -0.05 + (CONTACTO + 0.05) * q ** 1.7; giro = (1 - q) * -0.75; }
-    else { const x = s - cae; base = CONTACTO - 0.045 * (1 - Math.exp(-2.6 * x)) + 0.17 * Math.exp(-3.4 * x) * Math.sin(5.4 * x) + Math.sin(x * 1.2) * 0.008 * Math.min(1, x); giro = 0.16 * Math.exp(-1.8 * x) * Math.sin(5 * x) + Math.sin(x * 0.8) * 0.035; }
+    else { const x = s - cae; base = CONTACTO - 0.034 * (1 - Math.exp(-2.6 * x)) + 0.17 * Math.exp(-3.4 * x) * Math.sin(5.4 * x) + Math.sin(x * VAIVEN) * 0.032 * Math.min(1, x / 2); giro = 0.16 * Math.exp(-1.8 * x) * Math.sin(5 * x) + Math.sin(x * 1.2) * 0.07 * Math.min(1, x / 2); }
     if (hunde >= 0) base += (t - hunde) ** 2 * 1.5;
-    return { base, giro, vuelta: Math.sin((t - nace) * 0.75) * 17 };
+    return { base, giro, vuelta: Math.sin((t - nace) * 1.05) * 30 };
   }
   function dibujarJoya(p) {
     const w = cv.width; g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, w, w); g.drawImage(joya.c, 0, 0, w, w); g.globalCompositeOperation = "source-atop";
     const o = Math.max(0, 0.72 - luz * 0.8); if (o > 0.01) { g.fillStyle = `rgba(6,10,22,${o})`; g.fillRect(0, 0, w, w); }
     // Destello que recorre el metal, y el azul del agua que sube desde abajo.
-    const c = ((t - nace) % 3.4) / 1.3, x = (c * 2.2 - 0.6) * w; if (c < 1.1 && !quieto) { const l = g.createLinearGradient(x - w * 0.2, 0, x + w * 0.2, w * 0.18); l.addColorStop(0, "rgba(255,250,235,0)"); l.addColorStop(0.5, "rgba(255,250,235,.62)"); l.addColorStop(1, "rgba(255,250,235,0)"); g.fillStyle = l; g.fillRect(0, 0, w, w); }
+    const c = ((t - nace) % 2.6) / 1.3, x = (c * 2.2 - 0.6) * w; if (c < 1.1 && !quieto) { const l = g.createLinearGradient(x - w * 0.2, 0, x + w * 0.2, w * 0.18); l.addColorStop(0, "rgba(255,250,235,0)"); l.addColorStop(0.5, "rgba(255,250,235,.62)"); l.addColorStop(1, "rgba(255,250,235,0)"); g.fillStyle = l; g.fillRect(0, 0, w, w); }
     const a = g.createLinearGradient(0, w * 0.55, 0, w); a.addColorStop(0, "rgba(38,66,122,0)"); a.addColorStop(1, "rgba(38,66,122,.14)"); g.fillStyle = a; g.fillRect(0, 0, w, w);
     cv.style.transform = `translateY(${(oy + p.base * U - S).toFixed(2)}px) perspective(900px) rotate(${p.giro.toFixed(4)}rad) rotateY(${p.vuelta.toFixed(2)}deg)`;
   }
@@ -83,7 +86,7 @@ c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)/200.;gl_FragC
     for (let i = gotas.length - 1; i >= 0; i--) { const o = gotas[i], s = t - o.t, x = cx + (o.x + o.vx * s) * U, y = yc + (o.vy * s + 1.55 * s * s) * U; if (y > yc + o.z * U && s > 0.1) { gotas.splice(i, 1); continue; }
       const v = o.vy + 3.1 * s, r = o.r * U; h.save(); h.translate(x, y); h.rotate(Math.atan2(v, o.vx)); h.scale(1 + Math.min(0.9, Math.hypot(v, o.vx) * 0.5), 1); const c = h.createRadialGradient(-r * 0.3, -r * 0.3, 0, 0, 0, r); c.addColorStop(0, "#fffaf0"); c.addColorStop(0.45, "#f0c878"); c.addColorStop(1, "rgba(120,78,24,.85)"); h.fillStyle = c; h.beginPath(); h.arc(0, 0, r, 0, 7); h.fill(); h.restore(); }
     if (!toco || hunde >= 0) return;
-    for (let i = 0; i < 2; i++) { const e = (t - nace) / 0.95 + i * 0.5, k = Math.floor(e), f = e - k, m = joya.puntos[Math.floor(azar(k * 3 + i * 17 + n * 5) * joya.puntos.length)]; if (!m) continue;
+    for (let i = 0; i < 3; i++) { const e = (t - nace) / 0.95 + i / 3, k = Math.floor(e), f = e - k, m = joya.puntos[Math.floor(azar(k * 3 + i * 17 + n * 5) * joya.puntos.length)]; if (!m) continue;
       const a = (m[1] - 0.5) * S * Math.cos(p.vuelta / 57.3), b = (m[2] - 0.5) * S, x = cx + a * Math.cos(p.giro) - b * Math.sin(p.giro), y = oy + p.base * U - S / 2 + a * Math.sin(p.giro) + b * Math.cos(p.giro), z = Math.sin(Math.PI * f) ** 2, r = S * (0.07 + 0.1 * azar(k + i)) * z; if (y > yc || r < 0.6) continue;
       h.save(); h.translate(x, y); h.rotate(f * 0.5); h.fillStyle = `rgba(255,248,226,${0.95 * z})`; h.beginPath(); for (let j = 0; j < 8; j++) { const R = j % 2 ? r * 0.1 : r, A = j * Math.PI / 4; h.lineTo(Math.cos(A) * R, Math.sin(A) * R); } h.fill(); const c = h.createRadialGradient(0, 0, 0, 0, 0, r * 0.8); c.addColorStop(0, `rgba(255,226,160,${0.5 * z})`); c.addColorStop(1, "rgba(255,226,160,0)"); h.fillStyle = c; h.fillRect(-r, -r, r * 2, r * 2); h.restore(); }
   }
@@ -97,12 +100,12 @@ c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)/200.;gl_FragC
     raf = 0; if (!visible) return; const dt = antes ? (ahora - antes) / 1000 : 0; antes = ahora; t += Math.min(0.05, dt);
     if (dt && dt < 0.5 && cuadros < 90 && !lento) { lentos += dt; if (++cuadros === 90 && lentos / 90 > 0.03) lento = true; } // teléfono lento: el agua va a la mitad de cuadros
     if (!toco && t - nace >= cae) {
-      toco = true; onda(primera ? 1.15 : 0.8); gotea = t + 2.6;
-      for (let i = 0; i < (primera ? 22 : 13); i++) { const a = azar(i + n * 31) * 6.28, v = 0.12 + azar(i * 7 + n) * 0.34; gotas.push({ t, x: Math.cos(a) * 0.05, vx: Math.cos(a) * v, vy: -(0.45 + azar(i * 3 + n * 11) * 0.75), z: Math.sin(a) * 0.05, r: 0.0045 + azar(i * 5) * 0.0085 }); }
+      toco = true; onda(primera ? 1.15 : 0.8); gotea = nace + cae + 2.5 * Math.PI / VAIVEN;
+      salpicar(primera ? 22 : 13, 1);
       if (primera) { encendida = t; hero.classList.add("luce"); }
     }
     luz += ((toco && hunde < 0 ? 1 : encendida < 0 ? 0.16 : 0.5) - luz) * Math.min(1, dt * (toco ? 3.2 : 2.4));
-    if (toco && t > gotea) { onda(0.34); gotea = t + 2.1; }
+    if (toco && hunde < 0 && t > gotea) { onda(0.62); salpicar(6, 0.62); gotea += 2 * Math.PI / VAIVEN; }
     if (toco && hunde < 0 && t - nace > cae + CADA && joyas.length > 1 && !document.querySelector("dialog[open]")) { hunde = t; onda(0.4); }
     if (hunde >= 0 && t - hunde > 0.72 && !pedida) siguiente();
     pintar(); raf = requestAnimationFrame(cuadro);
