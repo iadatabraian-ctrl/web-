@@ -22,4 +22,4 @@ Los archivos `corte-*` son productos recortados para las tiendas de ejemplo (dem
 - zapatillas de la demo de Nike: 12891493, 5413294, 6540998, 10195371, 15632274
 - Casa Lima (probador/img): lentes 25389283, vino 40474280, sandalia 26965818, remeras lisas 12039633, remeras cortas 8148576, bermudas 30710041, blancos 6705219, jean ancho 22223082, jean chupín 39457757, polleras 39457537, tops 39457670, pantalón floreado 39457509, camisas de lino 22441291 y 22441292 (los colores se cambiaron a partir de la misma foto). De Unsplash: jeans de hombre 1624378439575, buzos 1620799140408, vestido 1591369822096, enterito 1618932260643, mocasín 1616406432452, championes beige 1603808033192
 - argollas: 12145309, 7882737, 12144978, 32797485
-- corte-dije-brillante y giro-dije son propios: un modelo 3D hecho con demos/herramientas/dije3d.py
+- corte-dije-brillante es propio: un modelo 3D hecho con demos/herramientas/dije3d.py. giro-dije (mp4, webm y primera imagen) es un video de ese mismo dije que aportó Braian, recortado para que se repita sin salto
