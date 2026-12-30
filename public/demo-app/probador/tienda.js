@@ -230,7 +230,7 @@ const generos = () => !SEPARA ? "" : `<div class="genero" role="group" aria-labe
 
 const conProductos = () => Object.entries(ZONAS).filter(([z]) => PRODUCTOS.some((p) => p.zona === z && p.genero.includes(E.genero)));
 /* Portada: una persona usando la ropa, la frase y las entradas más buscadas. */
-const PORTADA = D ? { foto: D.base + D.portada, foco: D.foco, titulo: limpio(D.titulo), texto: limpio(D.texto) } : { foto: "/demo-app/probador/img/portada-tapado.webp", foco: [50, 20], titulo: "Armá el look antes de comprarlo.", texto: "Combiná prendas, calzado y cartera en la pantalla, y llevate solo lo que te guste." };
+const PORTADA = D ? { foto: D.base + D.portada, foco: D.foco, titulo: limpio(D.titulo), texto: limpio(D.texto) } : null; // Casa Lima usa look.js
 /** Mujer y Hombre si la tienda vende para los dos; si no, los dos grupos con más productos. */
 function entradas() {
   if (SEPARA) return [['data-entrar="m"', "Mujer"], ['data-entrar="h"', "Hombre"]];
@@ -238,8 +238,17 @@ function entradas() {
   return z.length < 2 ? [['data-ir="tienda"', "Ver productos"]] : z.map((k) => [`data-entrar="${E.genero}" data-zona="${k}"`, { arriba: "Partes de arriba", abajo: "Partes de abajo", extra: "Accesorios", entera: D ? "Conjuntos" : "Vestidos" }[k] ?? ZONAS[k]]);
 }
 let estreno = true; // la animación de entrada se ve una sola vez
+let desvestir = () => {}, enPortada = []; // Casa Lima: el conjunto que se está armando en la portada (look.js)
+function lucir() {
+  desvestir(); desvestir = () => {};
+  const caja = $(".vestidor"); if (!caja) return;
+  const b = $(".suma-look b");
+  desvestir = vestir(caja, { looks: CONJUNTOS[E.genero], ruta: (id) => ruta(id, innerWidth >= 760), zona: (id) => de(id).zona, precio: (id) => de(id).precio, quieto,
+    alCambiar: (ids, suma) => { enPortada = ids; const cambia = b.textContent && b.textContent !== plata(suma); b.textContent = plata(suma); if (cambia && !quieto) b.animate([{ transform: "translateY(-.35em)", opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 320, easing: "cubic-bezier(.16,1,.3,1)" }); } });
+}
 function portada() {
   const nueva = estreno; estreno = false;
+  if (!D) return `<section class="portada look${nueva ? " estreno" : ""}"><button type="button" class="vestidor" data-look aria-label="Combinar este conjunto"></button><div class="lema"><h1 aria-label="Armá tu look."><span aria-hidden="true"><i>Armá</i></span><span aria-hidden="true"><i>tu look.</i></span></h1><p class="suma-look">Look completo<b></b></p><div class="entradas">${entradas().map(([d, t]) => `<button type="button" class="boton claro" ${d}>${t}</button>`).join("")}</div></div></section>`;
   return `<section class="portada${nueva ? " estreno" : ""}">${PORTADA.video ? `<video src="${PORTADA.video}.mp4" poster="${PORTADA.video}.webp" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" style="object-position:${PORTADA.foco[0]}% ${PORTADA.foco[1]}%"></video><button type="button" class="pausa-video" aria-label="Pausar video"></button>` : `<img src="${PORTADA.foto}" alt="" style="object-position:${PORTADA.foco[0]}% ${PORTADA.foco[1]}%" fetchpriority="high">`}<div class="lema"><p class="nuevo">Lo nuevo de ${TIENDA}</p><h1>${PORTADA.titulo}</h1>${PORTADA.texto ? `<p>${PORTADA.texto}</p>` : ""}<div class="entradas">${entradas().map(([d, t]) => `<button type="button" class="boton claro" ${d}>${t}</button>`).join("")}</div></div></section>`;
 }
 /* Sobre la portada la barra va sin fondo y con letra clara. */
@@ -475,7 +484,7 @@ function pintar(arriba = true) {
   $("#vista").innerHTML = VISTAS[E.vista]();
   if (E.vista !== "conjunto") tenir(E.vista === "producto" ? E.id : "");
   if (E.vista === "inicio") desfile(); else cortar();
-  filmar();
+  filmar(); lucir();
   if (E.vista === "conjunto") { pintarMesa(); pista(); }
   if (E.vista === "producto") { const id = E.id, g = new Image(); g.src = ruta(id, true); g.decode().then(() => { if (E.id === id && $("#grande")) $("#grande").src = g.src; }, () => {}); }
   $("#talle-actual").textContent = GRUPOS.length > 2 ? "Talles" : `Talle ${GRUPOS.map((g) => E[g]).join(" · ")}`;
@@ -535,6 +544,7 @@ document.addEventListener("click", (e) => {
   const d = b.dataset;
   if (d.ir) ir(d.ir);
   else if ("atras" in d) { if (profundidad) history.back(); else ir("tienda"); }
+  else if ("look" in d) { armar(enPortada); ir("conjunto"); }
   else if (d.entrar) abrir(b, () => { vestirDe(d.entrar); E.puesto = null; E.n = 0; guardar(); ir("tienda", null, null, false); if (d.zona) $(`#z-${d.zona}`)?.scrollIntoView({ behavior: "instant" }); });
   else if (d.genero) { const cambia = d.genero !== E.genero, lado = d.genero === "h" ? 1 : -1; vestirDe(d.genero); E.puesto = null; E.n = 0; E.activa = COMBO[0]; guardar(); pintar(E.vista === "tienda"); $(`[data-genero=${d.genero}]`).focus({ preventScroll: true }); if (cambia) { mover($(".genero"), [{ "--tab": lado > 0 ? "0%" : "100%" }, { "--tab": lado > 0 ? "100%" : "0%" }], 280); if (E.vista === "conjunto") apoyar(); else document.querySelectorAll(".estante").forEach((x) => mover(x, [{ transform: `translateX(${lado * 70}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], 340)); } }
   else if (d.salto) $(`#z-${d.salto}`).scrollIntoView({ behavior: quieto ? "auto" : "smooth" });
