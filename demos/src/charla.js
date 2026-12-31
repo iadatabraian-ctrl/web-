@@ -113,7 +113,7 @@ export function charlaSegura(t, { dijo = "", fuentes = [], paso = "" } = {}) {
   if (/\?|^\W*(?:y |pero |hola )*(?:se puede|puedo|tiene|hacen|cuant|como|que |cual|sirve|anda)/.test(plano(dijo))) {
     const raiz = (x) => new Set((x.match(/[a-zñ]{4,}/g) ?? []).map((w) => w.slice(0, 5))), sabe = raiz(d), pregunta = raiz(plano(dijo)), dice = raiz(p);
     if ([...pregunta].some((w) => dice.has(w) && !sabe.has(w) && !COMUNES.has(w))) return "";
-    if (/^(?:hola\W+)?(?:si|no)\b/.test(p.replace(/^¡/, "")) && ![...pregunta].some((w) => sabe.has(w) && !COMUNES.has(w))) return "";
+    if (/^(?:hola\W+)?(?:sí|no|si(?=[,.;:]))(?![a-zá-úñ])/.test(s.toLowerCase().replace(/^¡/, "")) && ![...pregunta].some((w) => sabe.has(w) && !COMUNES.has(w))) return "";
   }
   if (/sin problema|no (?:tengo|se|hay) (?:info|dato|idea)|no (?:te )?(?:sabria|lo se)/.test(p)) return "";
   const frases = p.split(/[.!\n]+/);
