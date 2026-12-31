@@ -14,7 +14,7 @@ export const EJEMPLOS = { Indumentaria: "casa-lima", Calzado: "casa-anden", Cart
 
 export const plano = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9ñ$?]+/g, " ").trim();
 const AUTOMATICO = /gracias por (escribir|comunicar|contactar|tu mensaje|su mensaje|elegir)|en breve|a la brevedad|horarios? de atencion|mensaje automatico|(te|le) (vamos a responder|responderemos|contestaremos)|respuesta automatica/;
-const FUERTE = "si+|sip|dale|ok|okey|oka|claro|obvio|de una|me interesa|nos interesa|(?:pasa|manda|mostra|envia)(?:me|nos)?(?:la|lo)?|(?:quiero|queremos|quisiera) ver(?:la|lo)?|a ver|me encantaria";
+const FUERTE = "si+|sip|dale|ok|okey|oka|claro|obvio|de una|me interesa|nos interesa|(?:avanzamos|avancemos|arrancamos)|(?:pasa|manda|mostra|envia|comparti)(?:me|nos)?(?:la|lo)?|(?:quiero|queremos|quisiera) ver(?:la|lo)?|a ver|me encantaria";
 const SUAVE = "hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|gracias|muchas gracias|por favor|porfa|bueno|genial|perfecto|barbaro|que tal|como estas|como estan";
 const ENTERO = new RegExp(`^(?:(?:${FUERTE}|${SUAVE})(?: |$))+$`), HAY_SI = new RegExp(`(?:^| )(?:${FUERTE})(?: |$)`), SALUDO = /^(?:(?:hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|que tal|como estas|como estan)(?: |$))+\??$/;
 const NO = /^(?:(?:hola|buenas|gracias|muchas gracias|pero)(?: |$))*no(?: (?:muchas gracias|gracias|(?:me|nos) interesa|interesa|por ahora|por el momento|de momento|igual|igualmente|estamos interesad[oa]s|estoy interesad[oa]))*$/;
@@ -65,10 +65,10 @@ const puedeSuelta = (p) => puede(p) && !p.pide && !["muestra", "instagram"].incl
 /** Después de una respuesta suelta, la pregunta que retoma el paso. Un "sí" a cada una lleva a donde dice. */
 export function retomar(p) {
   const paso = p.dichas?.at(-1);
-  if (!paso) return p.precio || p.demoEnviada || p.bot || !EJEMPLOS[p.rubro] ? "" : "¿Te paso un ejemplo de tienda de tu rubro?";
-  if (paso === "ejemplo" || paso === "incluye") return p.precio ? "" : "¿Querés que te pase el precio?";
-  if (paso === "plazo") return p.precio ? "" : "¿Querés que te pase el precio?";
-  return paso === "precio" ? (p.demoEnviada ? "¿Arrancamos?" : "¿Te preparo la muestra con tu marca?") : "";
+  if (!paso) return p.precio || p.demoEnviada || p.bot || !EJEMPLOS[p.rubro] ? "" : "¿Te comparto un ejemplo de tienda de tu rubro?";
+  if (paso === "ejemplo" || paso === "incluye") return p.precio ? "" : "¿Querés que te comparta el precio?";
+  if (paso === "plazo") return p.precio ? "" : "¿Querés que te comparta el precio?";
+  return paso === "precio" ? (p.demoEnviada ? "¿Avanzamos?" : "¿Te preparo la muestra con tu marca?") : "";
 }
 const CHARLA = 14;
 const sumar = (p, de, texto, cuando) => [...(p.charla ?? []), { de, t: String(texto || "(foto, audio o reacción)").slice(0, 600), c: cuando }].sort((a, b) => a.c - b.c).slice(-CHARLA);
@@ -108,7 +108,7 @@ export function alEscribirVos(p, { texto, cuando }, aprobado = false) {
 const NEGOCIO = { Calzado: "calzado", Carteras: "carteras y accesorios", Joyería: "joyería", Relojería: "relojería", Perfumería: "perfumería" };
 /** Cómo se nombra el rubro en un mensaje; "" si todavía no se sabe. Igual que en el panel. */
 const negocio = (r) => (!r || r === "Por confirmar" ? "" : NEGOCIO[r] ?? r.toLowerCase().replace(/\s*\(.*?\)/g, ""));
-const CON_MUESTRA = "Si el precio te sirve, te armo gratis una muestra con tu marca antes de que pagues nada. ¿Te sirve?";
+const CON_MUESTRA = "Te preparo gratis una muestra con tu marca antes de que pagues nada. ¿Te interesa?";
 /** Mismos reemplazos que hace el panel. */
 export function armarTexto(p, m, ahora = Date.now()) {
   const local = (t, op) => new Date(t).toLocaleDateString("es-UY", { timeZone: "America/Montevideo", ...op }), semana = local(ahora, { weekday: "long" });
@@ -122,7 +122,7 @@ export function armarTexto(p, m, ahora = Date.now()) {
   // El precio cuenta también qué incluye. Si ya se lo explicó, no se repite.
   if (p.dichas?.includes("incluye") && s.includes(CON_MUESTRA)) s = s.replace(/^[^$\n]*\n+/, "");
   // El precio cierra según lo que ya vio de su muestra.
-  if (p.demoEnviada) s = s.replace(CON_MUESTRA, "¿Arrancamos?"); else if (p.dichas?.includes("muestra")) s = s.replace(CON_MUESTRA, "La muestra con tu marca la ves antes de pagar.");
+  if (p.demoEnviada) s = s.replace(CON_MUESTRA, "¿Avanzamos?"); else if (p.dichas?.includes("muestra")) s = s.replace(CON_MUESTRA, "La muestra con tu marca la ves antes de pagar.");
   if (p.demo) s = s.replaceAll("(link de la demo)", `${SITIO}/${p.demo}`);
   return s.replace(/ {2,}/g, " ").trim();
 }
@@ -229,7 +229,7 @@ async function procesar(env, m) {
 }
 
 /** Si ya le pasó el precio, no se lo vuelve a ofrecer. */
-const YA_TIENE = "¿Querés que te pase el precio?";
+const YA_TIENE = "¿Querés que te comparta el precio?";
 /** Lo que se puede contestar sin que toque un paso nuevo. */
 const SUELTAS = ["otro", "incluye", "plazo", "precio", "pedidos"];
 /** Si el último mensaje ya cerró con esa pregunta, no se la repite. */
