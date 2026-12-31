@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { charlaSegura, cierreDe, contarDe, preguntaPlazo, preguntaPrecio, redactar } from "../src/charla.js";
+import { charlaSegura, cierreDe, contarDe, preguntaSegura, preguntaPlazo, preguntaPrecio, redactar } from "../src/charla.js";
 
 const F = ["Va con tu logo. Tus clientes pagan con Mercado Pago, tarjeta o transferencia. Sale $12.000: $2.000 para comenzar y $10.000 cuando te la entrego funcionando. Después, $1.000 por año de dominio y hosting, sin mensualidad.", "No trabajo con cuotas.", "Queda funcionando entre 10 y 12 días."];
 const PRECIO = "Sale $12.000: $2.000 para comenzar y $10.000 cuando te la entrego funcionando. Después, $1.000 por año de dominio y hosting.";
@@ -19,7 +19,7 @@ test("charla: no inventa, no pregunta y no deja el precio por la mitad", () => {
 });
 test("charla: comenta lo que contaron sin suponer si es hombre o mujer", () => {
   assert.equal(charlaSegura("No hay problema. Las fiestas siempre son intensas.", { dijo: "perdón la demora, estuve a mil con las fiestas", fuentes: F }), "No hay problema. Las fiestas son intensas.");
-  assert.equal(charlaSegura("Lo manejás vos mismo.", { fuentes: F }), "");
+  assert.equal(charlaSegura("Lo manejás vos mismo.", { fuentes: F }), "Lo manejás vos.");
 });
 test("charla: no contesta sobre algo que los datos no nombran", () => {
   for (const [dijo, t] of [["se conecta con zureo?", "No, no se conecta con Zureo."], ["puedo tener 500 productos?", "Sí, podés tener 500 productos."], ["hacen envíos por dac?", "Los envíos van aparte."], ["hacen factura electrónica?", "Sí, está incluido."]]) assert.equal(charlaSegura(t, { dijo, fuentes: F }), "", t);
@@ -56,4 +56,8 @@ test("charla: si la revisión no la aprueba, prueba otra vez y después no manda
   assert.equal(await redactar(env, cupo, x), ""); assert.equal(n, 4);
   dice = "bien"; assert.equal(await redactar(env, cupo, x), "No trabajo con cuotas.\n\n¿Sigo?");
   assert.equal(await redactar(env, async () => false, x), "");
+});
+test("charla: pregunta por la tienda, abierta y sin meterse con la venta", () => {
+  for (const t of ["¿Hoy cómo llevás los pedidos, en el chat o los anotás aparte?", "¿Por dónde vendés más hoy?", "¿Qué es lo que más te consultan?"].map((x) => x.replace("Por dónde", "Dónde"))) assert.equal(preguntaSegura(t), t);
+  for (const t of ["", "¿Te gusta?", "¿Qué te parece el precio?", "¿Cómo querés avanzar?", "¿Cuándo te preparo la muestra?", "¿Cómo maneja su tienda?", "¿Qué día podés pagar?", "¿Cómo vendés? ¿Y dónde?", "Cómo vendés", "¿Qué te hace falta para dejar la seña?"]) assert.equal(preguntaSegura(t), "", t);
 });
