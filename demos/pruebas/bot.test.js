@@ -154,7 +154,7 @@ test("bot: se conecta desde el panel solo con la cuenta propia, queda apagado y 
 
 test("bot: un sí después de 'qué incluye' pasa el precio, una sola vez", () => {
   const p = ficha({ charla: [{ de: "bot", t: "x", c: 1 }], dichas: ["ejemplo", "incluye"], bot: "ejemplo", estado: "Respondió" });
-  assert.equal(elegir(p, "si"), "precio"); assert.equal(elegir({ ...p, precio: true }, "si"), undefined);
+  assert.equal(elegir(p, "si"), "precio"); assert.equal(elegir({ ...p, precio: true }, "si"), "muestra");
 });
 test("bot: el precio cierra según lo que ya vio, y lo que cuentan de su tienda lo sigue Braian", () => {
   const t = "Va con tu logo y más.\n\nSale $1.\n\nTe preparo gratis una muestra con tu marca antes de que pagues nada. ¿Te interesa?", c = [{ de: "bot", t: "x", c: 1 }];
@@ -184,7 +184,7 @@ test("bot: junta lo que escriben seguido, no contesta mensajes viejos, se corta 
   const salio = []; t.mock.method(globalThis, "fetch", async (u, op) => { salio.push(JSON.parse(op.body).message.text); return Response.json({}); });
   let i = 0; const manda = (m) => { const b = JSON.stringify({ entry: [{ messaging: [m] }] }); return servicio.fetch(new Request("https://demos.deployuy.com/ig", { method: "POST", body: b, headers: { "X-Hub-Signature-256": `sha256=${createHmac("sha256", "sec").update(b).digest("hex")}` } }), env); };
   const escribe = (text, atras = 0) => manda({ sender: { id: "11111" }, recipient: { id: "9" }, timestamp: Date.now() - atras, message: { mid: `x${i++}`, text } }), eco = (text) => manda({ sender: { id: "9" }, recipient: { id: "11111" }, timestamp: Date.now() + 60000, message: { mid: `x${i++}`, text, is_echo: true } });
-  const azar = t.mock.method(Math, "random", () => 1); nueva(); await escribe("Dale"); const h = ver().espera.h - ver().espera.c; assert.equal(h, ESPERA + AZAR); assert.ok(h + 60000 <= 5.1 * 60000, "nunca pasa de unos 5 minutos");
+  const azar = t.mock.method(Math, "random", () => 1); nueva(); await escribe("Dale"); const h = ver().espera.h - ver().espera.c; assert.equal(h, ESPERA + AZAR); assert.ok(h + 60000 <= 3 * 60000, "nunca pasa de 3 minutos");
   { const real = Date.now, d = t.mock.method(Date, "now", () => real() + ESPERA + 60000); await servicio.scheduled({ cron: "* * * * *" }, env); d.mock.restore(); assert.equal(salio.length, 0, "respeta el rato al azar"); } azar.mock.restore();
   nueva(); await escribe("Hola!"); await escribe("Dale"); await escribe("mostrame"); await minuto(t, env); assert.deepEqual(salio, ["Ejemplo"]);
   await escribe("sí, dale"); await minuto(t, env); await escribe("sí"); await minuto(t, env); assert.deepEqual(salio, ["Ejemplo", "Sale tanto", "La preparamos"]);

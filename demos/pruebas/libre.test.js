@@ -18,7 +18,7 @@ const armar = (t, ficha, embudo) => {
   const M = new Map(); let n = 0; const poner = (k, v) => M.set(k, { b: JSON.stringify(v), e: String(++n) }), ver = () => JSON.parse(M.get("crm/prospectos.json").b).t;
   const R2 = { get: async (k) => { const o = M.get(k); return o ? { etag: o.e, json: async () => JSON.parse(o.b) } : null; }, put: async (k, b) => { M.set(k, { b, e: String(++n) }); return {}; } };
   const ia = { intencion: "otro", texto: "", revision: "bien", vio: "" };
-  const env = { R2, IG_TOKEN: "tk", IG_APP_SECRET: "s", IG_VERIFY: "v", AI: { run: async (_, q) => { const s = q.messages[0].content; if (s.startsWith("Clasificás")) return { response: JSON.stringify({ intencion: ia.intencion }) }; if (s.startsWith("Revisás")) return { response: JSON.stringify({ resultado: ia.revision }) }; ia.vio = q.messages[1].content; return { response: JSON.stringify({ texto: ia.texto }) }; } } };
+  const env = { R2, IG_TOKEN: "tk", IG_APP_SECRET: "s", IG_VERIFY: "v", AI: { run: async (_, q) => { const s = q.messages[0].content; if (s.startsWith("Clasificás")) return { response: JSON.stringify({ intencion: ia.intencion }) }; if (s.startsWith("Revisás")) return { response: JSON.stringify({ resultado: ia.revision }) }; ia.vio = q.messages[1].content; return { response: JSON.stringify({ texto: ia.texto, pregunta: ia.pregunta }) }; } } };
   poner("crm/bot.json", { activo: true, ig: { id: "9", de: createHash("sha256").update("tk").digest("hex").slice(0, 16) } }); poner("crm/embudo.json", embudo);
   poner("crm/prospectos.json", { t: { cuenta: "t", igsid: "11111", rubro: "Calzado", propuesta: true, estado: "Respondió", charla: [{ de: "bot", t: "¿Te paso un ejemplo?", c: 1 }], ...ficha } });
   const salio = []; t.mock.method(globalThis, "fetch", async (u, op) => { salio.push(JSON.parse(op.body).message.text); return Response.json({}); });
@@ -51,4 +51,16 @@ test("libre: contesta sueltas hasta el tope, no repite la pregunta final y lo qu
   ia.texto = "Si algo se rompe, lo arreglo yo."; await dice("me hacés un descuento?"); assert.equal(salio.length, 2); ia.revision = "mal"; await dice("y si se rompe?"); assert.equal(salio.length, 2); ia.revision = "bien";
   poner("crm/prospectos.json", { t: { ...ver(), sueltas: TOPE_SUELTAS } }); await dice("y si se rompe?"); assert.equal(salio.length, 2);
   poner("crm/prospectos.json", { t: { ...ver(), sueltas: 0 } }); poner("crm/embudo.json", { ...EMBUDO, datos: undefined }); await dice("y si se rompe?"); assert.equal(salio.length, 2);
+});
+test("qué incluye, ya con el precio: ofrece la muestra y el sí la pide", () => {
+  const p = { cuenta: "t", rubro: "Calzado", propuesta: true, estado: "Precio enviado", precio: true, bot: "ejemplo", dichas: ["ejemplo", "precio", "plazo", "incluye"], charla: [{ de: "bot", t: "x", c: 1 }] };
+  assert.equal(retomar(p), "¿Te preparo la muestra con tu marca?"); assert.equal(elegir(p, "si"), "muestra");
+  assert.equal(retomar({ ...p, demoEnviada: true }), "¿Avanzamos?"); assert.equal(elegir({ ...p, demoEnviada: true }, "si"), "arrancar");
+  assert.equal(retomar({ ...p, dichas: ["ejemplo", "incluye"], precio: false }), "¿Querés que te comparta el precio?");
+});
+test("libre: pregunta por su tienda, y en la siguiente retoma la venta; un sí a eso no acepta nada", async (t) => {
+  const { ia, salio, dice, ver } = armar(t, { estado: "Precio enviado", precio: true, dichas: ["precio"] }, EMBUDO);
+  ia.texto = "Si algo se rompe, lo arreglo yo."; ia.pregunta = "¿Hoy cómo llevás los pedidos?";
+  await dice("y si se rompe algo?"); assert.match(salio[0], /llevás los pedidos\?$/); assert.equal(ver().abierta, true);
+  await dice("sí"); assert.match(salio[1], /muestra con tu marca\?$/); assert.equal(ver().pide ?? "", ""); assert.equal(ver().abierta, false);
 });

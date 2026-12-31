@@ -29,8 +29,8 @@ export function clasificar(texto) {
 }
 
 export const TOPE_CHAT = 6, TOPE_IA = 300;
-/** El bot contesta cuando la tienda dejó de escribir por ESPERA, más un rato al azar de hasta AZAR (el reloj pasa una vez por minuto). Lo que llega con más de ATRASO queda para vos. */
-export const ESPERA = 45000, AZAR = 200000, ATRASO = 10 * 60000;
+/** Entre 30 segundos y 3 minutos: el bot contesta cuando la tienda dejó de escribir por ESPERA, más un rato al azar de hasta AZAR (el reloj pasa una vez por minuto). Lo que llega con más de ATRASO queda para vos. */
+export const ESPERA = 30000, AZAR = 90000, ATRASO = 10 * 60000;
 /** Las charlas que ya venías llevando antes de conectar el bot siguen siendo tuyas. */
 const puede = (p) => !p.humano && !!p.propuesta && p.estado !== "Cerrado" && p.estado !== "Descartado" && (p.estado === "Contactado" || !!p.charla?.length);
 /** Lo que pide el video: "TIENDA". Con eso entra al panel alguien que no estaba en la lista. */
@@ -49,7 +49,7 @@ export function elegir(p, intencion) {
   if (m === "ver") m = p.demoEnviada ? "" : paso === "precio" ? "muestra" : !vioAlgo ? "ejemplo" : p.precio ? "muestra" : "precio";
   // El ejemplo termina preguntando cómo toma los pedidos. Lo que conteste lleva al precio.
   if (m === "pedidos") m = paso === "ejemplo" ? "precio" : "";
-  if (m === "si") m = !vioAlgo && !paso && !p.precio ? "ejemplo" : paso === "ejemplo" ? (p.precio ? "muestra" : "precio") : paso === "incluye" ? "precio" : paso === "precio" ? (p.demoEnviada ? "arrancar" : "muestra") : paso === "plazo" ? (p.precio ? "arrancar" : "precio") : "";
+  if (m === "si") m = !vioAlgo && !paso && !p.precio ? "ejemplo" : paso === "ejemplo" ? (p.precio ? "muestra" : "precio") : paso === "incluye" ? (p.precio ? (p.demoEnviada ? "arrancar" : "muestra") : "precio") : paso === "precio" ? (p.demoEnviada ? "arrancar" : "muestra") : paso === "plazo" ? (p.precio ? "arrancar" : "precio") : "";
   // Esos dos mensajes terminan preguntando cómo trabaja la tienda: lo que cuente lo sigue una persona.
   if (["muestra", "instagram"].includes(paso) && ["si", "ver", "no", "instagram", "web", "pedidos"].includes(intencion)) m = "";
   // Un "no" después de ver algo merece que lo mires vos.
@@ -60,12 +60,13 @@ export function elegir(p, intencion) {
   return Object.hasOwn(RESPUESTAS, m) && !dichas.includes(m) && (dichas.length < TOPE_CHAT || m === "arrancar") ? m : undefined;
 }
 /** Preguntas sueltas que contesta por chat antes de pasártela a vos. */
-export const TOPE_SUELTAS = 5;
+export const TOPE_SUELTAS = 8;
 const puedeSuelta = (p) => puede(p) && !p.pide && !["muestra", "instagram"].includes(p.dichas?.at(-1)) && (p.sueltas ?? 0) < TOPE_SUELTAS;
 /** Después de una respuesta suelta, la pregunta que retoma el paso. Un "sí" a cada una lleva a donde dice. */
 export function retomar(p) {
   const paso = p.dichas?.at(-1);
   if (!paso) return p.precio || p.demoEnviada || p.bot || !EJEMPLOS[p.rubro] ? "" : "¿Te comparto un ejemplo de tienda de tu rubro?";
+  if (paso === "incluye" && p.precio) return p.demoEnviada ? "¿Avanzamos?" : p.dichas.includes("muestra") ? "" : "¿Te preparo la muestra con tu marca?";
   if (paso === "ejemplo" || paso === "incluye") return p.precio ? "" : "¿Querés que te comparta el precio?";
   if (paso === "plazo") return p.precio ? "" : "¿Querés que te comparta el precio?";
   return paso === "precio" ? (p.demoEnviada ? "¿Avanzamos?" : "¿Te preparo la muestra con tu marca?") : "";
@@ -274,16 +275,21 @@ export async function atender(env, ahora = Date.now()) {
     const antes = f.charla?.findLast((x) => x.de !== "tienda")?.t ?? "", datos = embudo?.datos ?? [], cupo = () => cupoIA(env), saluda = intencion === "saludo";
     if (saluda) intencion = "";
     if (intencion === "otro" && (await cupo())) intencion = await preguntar(env, espera.t, antes).catch((e) => { console.error("ia", e.message); return ""; });
+    // Se le preguntó por su tienda: ese "sí" o "no" contesta eso, no acepta ni rechaza la propuesta.
+    if (f.abierta && ["si", "no"].includes(intencion) && !/interesa/.test(plano(espera.t))) intencion = "otro";
     // Dos preguntas juntas, y una es el precio: va el precio y la IA suma la otra respuesta.
     if (intencion === "otro" && !f.precio && preguntaPrecio(espera.t) && !esDelicado(espera.t)) intencion = "precio";
     const armado = (p, m) => { const [g, i] = RESPUESTAS[m] ?? []; return m && embudo?.[g]?.[i] ? armarTexto(p, p.precio ? embudo[g][i].m.replace(YA_TIENE, "") : embudo[g][i].m) : ""; };
     // La IA escribe el paso con sus palabras, o contesta lo que preguntaron. Solo con datos aprobados y sin temas delicados.
     const previsto = elegir(f, intencion), base = armado(f, previsto), ultima = f.charla?.findLastIndex((x) => x.de !== "tienda") ?? -1, charla = (f.charla ?? []).slice(0, ultima + 1).slice(-8);
-    let propio = "";
+    let propio = "", abierta = false;
     if (saluda && !previsto && puedeSuelta(f) && retomar(f)) propio = `¡Hola!\n\n${retomar(f)}`;
     else if (datos.length && ahora - espera.c <= ATRASO && !esDelicado(espera.t) && (previsto ? LIBRES.includes(previsto) && !incompleto(base) : SUELTAS.includes(intencion) && puedeSuelta(f))) try {
       const sabido = f.precio && embudo.pasos?.[4]?.m ? embudo.pasos[4].m.split("\n").filter((x) => x.includes("$")) : [];
-      propio = await redactar(env, cupo, { dijo: espera.t, charla, paso: previsto, base, cierre: previsto ? cierreDe(f, previsto, base, retomar(f)) : cierreSuelto(f, antes), datos, extra: sabido });
+      // Una pregunta sobre su tienda y, en la siguiente, la que sigue la venta.
+      const cierre = previsto ? cierreDe(f, previsto, base, retomar({ ...f, dichas: [...(f.dichas ?? []), previsto] })) : cierreSuelto(f, antes);
+      propio = await redactar(env, cupo, { dijo: espera.t, charla, paso: previsto, base, cierre, curioso: (!previsto || previsto === "incluye") && (!f.abierta || !cierre), datos, extra: sabido });
+      abierta = propio.endsWith("?") && !(cierre && propio.endsWith(cierre));
       const link = previsto && /^https?:\/\/\S+$/m.exec(base)?.[0]; if (propio && link) propio = `${link}\n\n${propio}`;
     } catch (e) { console.error("ia", e.message); }
     // Se anota antes de mandar: si dos pasadas se cruzan, o escribís vos en el medio, no sale dos veces.
@@ -292,11 +298,11 @@ export async function atender(env, ahora = Date.now()) {
       const manda = elegir(p, intencion), texto = propio && manda === previsto && !incompleto(propio) ? propio : armado(p, manda);
       if (!manda && !previsto && propio && puedeSuelta(p)) {
         const { espera: _, ...q } = p, t = propio;
-        return { nuevo: { ...todos, [f.cuenta]: { ...cambiar(q, { contestado: true, estado: p.estado }, Date.now()), sueltas: (p.sueltas ?? 0) + 1, charla: anotar(q, "bot", t) } }, texto: t };
+        return { nuevo: { ...todos, [f.cuenta]: { ...cambiar(q, { contestado: true, estado: p.estado }, Date.now()), sueltas: (p.sueltas ?? 0) + 1, abierta, charla: anotar(q, "bot", t) } }, texto: t };
       }
       if (!manda || incompleto(texto)) return { nuevo: { ...todos, [f.cuenta]: { ...p, espera: undefined } } };
       const q = contestar(p, manda, Date.now());
-      return { nuevo: { ...todos, [f.cuenta]: { ...q, charla: anotar(q, "bot", texto) } }, texto };
+      return { nuevo: { ...todos, [f.cuenta]: { ...q, abierta: abierta && texto === propio, charla: anotar(q, "bot", texto) } }, texto };
     });
     if (!r?.texto) continue;
     let salieron = 0;
