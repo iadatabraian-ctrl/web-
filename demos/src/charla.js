@@ -32,8 +32,8 @@ export function contarDe(m, base) {
   const t = sinPreguntas(base);
   if (m === "ejemplo") return `${t}\n(El link ya le llegó en el mensaje de arriba.)`;
   if (m !== "precio") return t;
-  const [plata, resto] = [/\$/, /^[^$]*$/].map((re) => t.split("\n").filter((x) => re.test(x) && !/gratis|muestra/.test(x)).join(" "));
-  return `EL PRECIO, SIEMPRE Y COMPLETO: ${plata}${resto ? `\nQUÉ INCLUYE, CON ESTAS MISMAS PALABRAS: ${resto}` : ""}`;
+  const [plata, plazo, resto] = [/\$/, /10 y 12 d/, /^(?!.*(?:\$|10 y 12 d))/].map((re) => t.split("\n").filter((x) => re.test(x) && !/gratis|muestra/.test(x)).join(" "));
+  return `EL PRECIO, SIEMPRE Y COMPLETO: ${plata}${plazo ? `\nEL PLAZO VA CON EL PRECIO: ${plazo}` : ""}${resto ? `\nQUÉ INCLUYE, CON ESTAS MISMAS PALABRAS: ${resto}` : ""}`;
 }
 
 export const consultaCharla = ({ dijo, charla, contar, saber }) => ({
@@ -93,13 +93,13 @@ export function charlaSegura(t, { dijo = "", fuentes = [], paso = "" } = {}) {
   s = s.replace(/[^.!?\n]*¿?[^¿?.!\n]*\?/g, "").replace(SALUDO, "").replace(/ siempre(?= (?:es|son) )/gi, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().replace(/^./, (x) => x.toUpperCase());
   if (saluda(dijo)) s = `¡Hola! ${s}`.trim();
   const p = plano(s), d = plano(fuentes.join("\n"));
-  if (s.length < 4 || s.length > 520 || s.split(/\s+/).length > (paso === "precio" ? 85 : 55) || /[?¿]/.test(s)) return "";
+  if (s.length < 4 || s.length > (paso === "precio" ? 760 : 520) || s.split(/\s+/).length > (paso === "precio" ? 110 : 55) || /[?¿]/.test(s)) return "";
   // Tono: cercano, sin modismos. Si se le escapa uno, se escribe de nuevo.
   if (/\b(?:dale|arranc\w*|buenisimo|genial|barbaro|lio|plata|mand(?:ame|anos|a|o)|capaz|posta|por aca)\b/.test(p)) return "";
   if (/\busted|\bes suya\b|\bsu (?:logo|tienda|marca|panel)\b|\ble (?:envio|comparto|mando)\b|\bcompart[ao]\b|\bpuede (?:recorrer|probar|ver)|gestion|es positivo|dicha via/.test(p)) return "";
   if (/tranquil[oa]|\bvos mism[oa]\b|\bmism[oa]s\b|\bsol[oa]s\b|\bamig[oa]|\bestimad[oa]/.test(p)) return "";
   if ((p.match(CUIDADO) ?? []).some((x) => !d.includes(x))) return "";
-  // Cada número va con lo mismo que en el dato: "$2.000 para comenzar", "12 días", nunca "12 cuotas".
+  // Cada número va con lo mismo que en el dato: "$2.000 como seña", "12 días", nunca "12 cuotas".
   for (const m of p.matchAll(/(\$ ?)?(\d[\d.]*\d|\d)( ?[a-z]+)?/g)) {
     const n = m[2].replace(/\D/g, "");
     if (Number(n) >= 1000) {
@@ -120,6 +120,7 @@ export function charlaSegura(t, { dijo = "", fuentes = [], paso = "" } = {}) {
   if (frases.some((f) => /cuotas|mensualidad|por mes/.test(f) && !/\b(no|sin|ni|nada)\b/.test(f))) return "";
   // Si el precio es de promoción, se dice hasta cuándo vale y a cuánto pasa.
   if (paso === "precio" && d.includes("$18.000") && !(/18\.000/.test(p) && /primeros 5 clientes/.test(p))) return "";
+  if (paso === "precio" && d.includes("el plazo va con el precio") && !PIDE.plazo[0].test(p)) return "";
   if ([...(PIDE[paso] ?? []), ...(paso !== "plazo" && preguntaPlazo(dijo) ? PIDE.plazo : [])].some((re) => !re.test(p))) return "";
   return /[.!]$/.test(s) ? s : `${s}.`;
 }

@@ -109,6 +109,7 @@ export function armarTexto(p, m, ahora = Date.now()) {
   let s = String(m).replaceAll("ejemplo de tienda de [rubro]", rubro && EJEMPLOS[p.rubro] ? `ejemplo de tienda de ${rubro}` : "ejemplo de tienda online").replaceAll("[nombre de la tienda]", p.nombre || p.cuenta).replaceAll("[detalle]", p.detalle || (p.ciudad ? `Vi que están en ${p.ciudad}.` : "")).replaceAll("[rubro]", rubro || "productos")
     .replaceAll("[día]", local(ahora + (semana === "viernes" ? 3 : 2) * 86400000, { weekday: "long" })).replaceAll("[mes]", local(mes, { month: "long" }).toLowerCase());
   if (rubro && !/^(indumentaria|calzado)/.test(rubro)) s = s.replace("stock, talles y cobro", "stock y cobro");
+  if (rubro && !/^(indumentaria|calzado)/.test(rubro)) s = s.replace("fotos, stock y talles", "fotos y stock");
   if (EJEMPLOS[p.rubro]) s = s.replaceAll("(link del ejemplo)", `${SITIO}/${EJEMPLOS[p.rubro]}`);
   // El precio cuenta también qué incluye. Si ya se lo explicó, no se repite.
   if (p.dichas?.includes("incluye") && s.includes(CON_MUESTRA)) s = s.replace(/^[^$\n]*\n+/, "");

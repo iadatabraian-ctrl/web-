@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { charlaSegura, cierreDe, preguntaPlazo, preguntaPrecio, redactar } from "../src/charla.js";
+import { charlaSegura, cierreDe, contarDe, preguntaPlazo, preguntaPrecio, redactar } from "../src/charla.js";
 
 const F = ["Va con tu logo. Tus clientes pagan con Mercado Pago, tarjeta o transferencia. Sale $12.000: $2.000 para comenzar y $10.000 cuando te la entrego funcionando. Después, $1.000 por año de dominio y hosting, sin mensualidad.", "No trabajo con cuotas.", "Queda funcionando entre 10 y 12 días."];
 const PRECIO = "Sale $12.000: $2.000 para comenzar y $10.000 cuando te la entrego funcionando. Después, $1.000 por año de dominio y hosting.";
@@ -33,6 +33,11 @@ test("charla: si pregunta precio y demora, contesta las dos", () => {
 test("charla: la promoción va completa: para quiénes es y a cuánto pasa", () => {
   const f = [...F, "Sale $12.000 para los primeros 5 clientes; después pasa a $18.000."], p = PRECIO.replace("Sale $12.000:", "Sale $12.000 para los primeros 5 clientes; después pasa a $18.000. Son"), si = (t) => charlaSegura(t, { fuentes: f, paso: "precio" });
   assert.ok(si(p)); assert.equal(si(PRECIO), ""); assert.equal(si(p.replace("5 clientes", "3 clientes")), ""); assert.equal(si(p.replace("después pasa a", "ahora sale")), "");
+});
+test("charla: el precio va con la seña y el plazo", () => {
+  const base = "Va con tu logo.\n\nSale $12.000 para los primeros 5 clientes; después pasa a $18.000. Se pagan $2.000 como seña de compromiso y los $10.000 restantes cuando te entrego la tienda funcionando. Más $1.000 por año de dominio y hosting, sin mensualidad.\n\nQueda funcionando entre 10 y 12 días desde que me enviás fotos y stock.\n\nTe preparo gratis una muestra con tu marca antes de que pagues nada. ¿Te interesa?", c = contarDe("precio", base), [, plata, plazo] = base.split("\n\n"), si = (t) => charlaSegura(t, { fuentes: [c], paso: "precio" });
+  assert.match(c, /EL PLAZO VA CON EL PRECIO: Queda/); assert.match(c, /PALABRAS: Va con tu logo\.$/);
+  assert.ok(si(`${plata}\n\n${plazo}`)); assert.equal(si(plata), "");
 });
 test("charla: de vos, sin modismos ni lenguaje de oficina", () => { for (const t of ["Dale, te cuento.", "Es un lío por chat.", "Mandame el logo.", "Buenísimo.", "Puede recorrerla.", "Comparta su logo.", "Es positivo que funcione."]) assert.equal(charlaSegura(t, { fuentes: F }), "", t); });
 test("charla: el cierre lleva al paso que sigue", () => {
