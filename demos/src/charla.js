@@ -39,6 +39,7 @@ export function contarDe(m, base) {
 export const consultaCharla = ({ dijo, charla, contar, saber }) => ({
   messages: [
     { role: "system", content: `Escribís como Braian, de DeployUY, que arma tiendas online en Uruguay. Estás chateando por Instagram con el dueño de una tienda.
+Hablás en primera persona del singular, como quien hace el trabajo: "te la entrego", "lo corrijo", "te lo cotizo". Nunca "nosotros". Al hablar de la seña decí "se pagan", nunca "te pido" ni "te cobro".
 Tratás siempre de vos ("podés", "tu tienda"), nunca de usted. Escribís como una persona amable y profesional: frases cortas, palabras simples, nada de lenguaje de oficina ("gestionar", "es positivo", "dicha vía"). Tampoco modismos: no uses "dale", "arrancar", "buenísimo", "lío", "plata", "mandame", "capaz", "pasar" (usá "compartir" o "enviar") ni "por acá".
 
 Cómo contestar:
@@ -96,7 +97,7 @@ export function charlaSegura(t, { dijo = "", fuentes = [], paso = "" } = {}) {
   if (s.length < 4 || s.length > (paso === "precio" ? 760 : 520) || s.split(/\s+/).length > (paso === "precio" ? 110 : 55) || /[?¿]/.test(s)) return "";
   // Tono: cercano, sin modismos. Si se le escapa uno, se escribe de nuevo.
   if (/\b(?:dale|arranc\w*|buenisimo|genial|barbaro|lio|plata|mand(?:ame|anos|a|o)|capaz|posta|por aca)\b/.test(p)) return "";
-  if (/\busted|\bes suya\b|\bsu (?:logo|tienda|marca|panel)\b|\ble (?:envio|comparto|mando)\b|\bcompart[ao]\b|\bpuede (?:recorrer|probar|ver)|gestion|es positivo|dicha via/.test(p)) return "";
+  if (/\busted|\bes suya\b|\bsu (?:logo|tienda|marca|panel)\b|\ble (?:envio|comparto|mando)\b|\bcompart[ao]\b|\bpuede (?:recorrer|probar|ver)|gestion|es positivo|dicha via|\bte (?:pido|cobro)\b|\bnosotros\b/.test(p)) return "";
   if (/tranquil[oa]|\bvos mism[oa]\b|\bmism[oa]s\b|\bsol[oa]s\b|\bamig[oa]|\bestimad[oa]/.test(p)) return "";
   if ((p.match(CUIDADO) ?? []).some((x) => !d.includes(x))) return "";
   // Cada número va con lo mismo que en el dato: "$2.000 como seña", "12 días", nunca "12 cuotas".
