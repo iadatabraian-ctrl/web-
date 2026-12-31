@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { charlaSegura, cierreDe, preguntaPlazo, preguntaPrecio, redactar } from "../src/charla.js";
 
-const F = ["Va con tu logo. Tus clientes pagan con Mercado Pago, tarjeta o transferencia. Sale $12.000: $2.000 para empezar y $10.000 cuando te la entrego funcionando. Después, $1.000 por año de dominio y hosting, sin mensualidad.", "No trabajo con cuotas.", "Queda funcionando entre 10 y 12 días."];
-const PRECIO = "Sale $12.000: $2.000 para empezar y $10.000 cuando te la entrego funcionando. Después, $1.000 por año de dominio y hosting.";
+const F = ["Va con tu logo. Tus clientes pagan con Mercado Pago, tarjeta o transferencia. Sale $12.000: $2.000 para comenzar y $10.000 cuando te la entrego funcionando. Después, $1.000 por año de dominio y hosting, sin mensualidad.", "No trabajo con cuotas.", "Queda funcionando entre 10 y 12 días."];
+const PRECIO = "Sale $12.000: $2.000 para comenzar y $10.000 cuando te la entrego funcionando. Después, $1.000 por año de dominio y hosting.";
 
 test("charla: saluda solo si la saludaron", () => {
   assert.equal(charlaSegura(`¡Hola! ${PRECIO}`, { dijo: "Hola\nMe interesa", fuentes: F, paso: "precio" }), `¡Hola! ${PRECIO}`);
@@ -11,14 +11,14 @@ test("charla: saluda solo si la saludaron", () => {
 });
 test("charla: cada número va con lo mismo que en el dato", () => {
   assert.ok(charlaSegura("Queda entre 10 y 12 días", { fuentes: F }));
-  for (const t of ["Son 12 cuotas", "No son 12 cuotas", "Son $10.000 para empezar", "Sale $9.000", "Son $2.000 cuando te la entrego", "En 5 días está", "Sale 12 mil"]) assert.equal(charlaSegura(t, { fuentes: F }), "", t);
+  for (const t of ["Son 12 cuotas", "No son 12 cuotas", "Son $10.000 para comenzar", "Sale $9.000", "Son $2.000 cuando te la entrego", "En 5 días está", "Sale 12 mil"]) assert.equal(charlaSegura(t, { fuentes: F }), "", t);
 });
 test("charla: no inventa, no pregunta y no deja el precio por la mitad", () => {
   for (const t of ["Hay cuotas", "Tiene mensualidad", "Te hago un descuento", "Es gratis", "Mañana la tenés", "¿Te sirve?", "Se integra con Google", "Vas a vender más", "Mirá https://x.com", "Quedate tranquilo", "Soy una persona", "Buenísimo 🙌", "", "a ".repeat(90)]) assert.equal(charlaSegura(t, { fuentes: F }), "", t);
   assert.equal(charlaSegura("Sale $12.000 con todo", { fuentes: F, paso: "precio" }), "");
 });
 test("charla: comenta lo que contaron sin suponer si es hombre o mujer", () => {
-  assert.equal(charlaSegura("No pasa nada. Las fiestas siempre son un lío.", { dijo: "perdón la demora, estuve a mil con las fiestas", fuentes: F }), "No pasa nada. Las fiestas son un lío.");
+  assert.equal(charlaSegura("No hay problema. Las fiestas siempre son intensas.", { dijo: "perdón la demora, estuve a mil con las fiestas", fuentes: F }), "No hay problema. Las fiestas son intensas.");
   assert.equal(charlaSegura("Lo manejás vos mismo.", { fuentes: F }), "");
 });
 test("charla: no contesta sobre algo que los datos no nombran", () => {
@@ -34,9 +34,10 @@ test("charla: la promoción va completa: para quiénes es y a cuánto pasa", () 
   const f = [...F, "Sale $12.000 para los primeros 5 clientes; después pasa a $18.000."], p = PRECIO.replace("Sale $12.000:", "Sale $12.000 para los primeros 5 clientes; después pasa a $18.000. Son"), si = (t) => charlaSegura(t, { fuentes: f, paso: "precio" });
   assert.ok(si(p)); assert.equal(si(PRECIO), ""); assert.equal(si(p.replace("5 clientes", "3 clientes")), ""); assert.equal(si(p.replace("después pasa a", "ahora sale")), "");
 });
+test("charla: de vos, sin modismos ni lenguaje de oficina", () => { for (const t of ["Dale, te cuento.", "Es un lío por chat.", "Mandame el logo.", "Buenísimo.", "Puede recorrerla.", "Comparta su logo.", "Es positivo que funcione."]) assert.equal(charlaSegura(t, { fuentes: F }), "", t); });
 test("charla: el cierre lleva al paso que sigue", () => {
-  assert.match(cierreDe({}, "precio", ""), /muestra/); assert.equal(cierreDe({ demoEnviada: true }, "precio", ""), "¿Arrancamos?");
-  assert.match(cierreDe({}, "plazo", ""), /precio/); assert.equal(cierreDe({ precio: true }, "plazo", ""), "¿Arrancamos?");
+  assert.match(cierreDe({}, "precio", ""), /muestra/); assert.equal(cierreDe({ demoEnviada: true }, "precio", ""), "¿Avanzamos?");
+  assert.match(cierreDe({}, "plazo", ""), /precio/); assert.equal(cierreDe({ precio: true }, "plazo", ""), "¿Avanzamos?");
   assert.equal(cierreDe({}, "caro", "Entiendo. ¿Con qué lo estás comparando? Así veo."), "¿Con qué lo estás comparando?");
 });
 test("charla: si la revisión no la aprueba, prueba otra vez y después no manda nada", async () => {

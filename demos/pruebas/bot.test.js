@@ -101,6 +101,7 @@ test("cierre: lo que diga la IA fuera de la lista no manda nada, y los textos sa
   assert.equal(entenderIntencion({ choices: [{ message: { content: '```json\n{"intencion":"precio"}\n```' } }] }), "precio");
   // Lunes 28/12/2026 -> miércoles, y pasado el 20 se propone el mes que sigue al próximo.
   assert.equal(armarTexto(ficha({ rubro: "Joyería" }), "[nombre de la tienda]: [rubro], stock, talles y cobro, el [día] o en [mes]", Date.UTC(2026, 11, 28, 15)), "Tienda: joyería, stock y cobro, el miércoles o en febrero");
+  for (const x of ["avanzamos", "Sí, avancemos", "compartime", "dale compartímelo"]) assert.equal(clasificar(x), "si", x);
   const m = "¿Te paso un ejemplo de tienda de [rubro]?";
   assert.equal(armarTexto(ficha({ rubro: "Calzado" }), m), "¿Te paso un ejemplo de tienda de calzado?");
   // Sin rubro, o sin tienda de muestra para ese rubro, no dice "indumentaria" ni promete una que no existe.
@@ -155,9 +156,9 @@ test("bot: un sí después de 'qué incluye' pasa el precio, una sola vez", () =
   assert.equal(elegir(p, "si"), "precio"); assert.equal(elegir({ ...p, precio: true }, "si"), undefined);
 });
 test("bot: el precio cierra según lo que ya vio, y lo que cuentan de su tienda lo sigue Braian", () => {
-  const t = "Va con tu logo y más.\n\nSale $1.\n\nSi el precio te sirve, te armo gratis una muestra con tu marca antes de que pagues nada. ¿Te sirve?", c = [{ de: "bot", t: "x", c: 1 }];
+  const t = "Va con tu logo y más.\n\nSale $1.\n\nTe preparo gratis una muestra con tu marca antes de que pagues nada. ¿Te interesa?", c = [{ de: "bot", t: "x", c: 1 }];
   assert.equal(armarTexto(ficha({}), t), t);
-  assert.equal(armarTexto(ficha({ demoEnviada: true }), t), "Va con tu logo y más.\n\nSale $1.\n\n¿Arrancamos?");
+  assert.equal(armarTexto(ficha({ demoEnviada: true }), t), "Va con tu logo y más.\n\nSale $1.\n\n¿Avanzamos?");
   assert.equal(armarTexto(ficha({ dichas: ["incluye"] }), t), t.slice(t.indexOf("Sale")));
   assert.equal(armarTexto(ficha({ dichas: ["muestra"] }), t), "Va con tu logo y más.\n\nSale $1.\n\nLa muestra con tu marca la ves antes de pagar.");
   const p = ficha({ charla: c, dichas: ["precio"], precio: true, estado: "Precio enviado" });
@@ -187,7 +188,7 @@ test("bot: junta lo que escriben seguido, no contesta mensajes viejos, se corta 
   nueva(); await escribe("Hola!"); await escribe("Dale"); await escribe("mostrame"); await minuto(t, env); assert.deepEqual(salio, ["Ejemplo"]);
   await escribe("sí, dale"); await minuto(t, env); await escribe("sí"); await minuto(t, env); assert.deepEqual(salio, ["Ejemplo", "Sale tanto", "La preparamos"]);
   await eco("Ejemplo"); await eco("Sale tanto"); await eco("La preparamos"); assert.equal(ver().pide, "muestra"); assert.equal(ver().quien, "ellos"); assert.equal(ver().humano, undefined);
-  nueva(); await escribe("sí"); await minuto(t, env); salio.length = 0; { const o = JSON.parse(M.get("crm/embudo.json").b); poner("crm/embudo.json", { ...o, pasos: [null, null, { m: "Incluye todo.\n\n¿Querés que te pase el precio?" }].map((x) => x ?? { m: "-" }) }); poner("crm/prospectos.json", { "tienda.uy": { ...ver(), precio: true } }); }
+  nueva(); await escribe("sí"); await minuto(t, env); salio.length = 0; { const o = JSON.parse(M.get("crm/embudo.json").b); poner("crm/embudo.json", { ...o, pasos: [null, null, { m: "Incluye todo.\n\n¿Querés que te comparta el precio?" }].map((x) => x ?? { m: "-" }) }); poner("crm/prospectos.json", { "tienda.uy": { ...ver(), precio: true } }); }
   env.AI = { run: async () => ({ response: '{"intencion":"incluye"}' }) }; await escribe("qué trae?"); await minuto(t, env); assert.deepEqual(salio, ["Incluye todo."]); salio.push("-");
   nueva(); await escribe("Dale", 20 * 60000); await minuto(t, env); assert.equal(salio.length, 2); assert.equal(ver().quien, "ellos");
   nueva(); await escribe("Dale"); await eco("Hola, soy Braian"); await minuto(t, env); assert.equal(salio.length, 2); assert.equal(ver().humano, true);

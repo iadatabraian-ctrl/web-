@@ -995,9 +995,9 @@ function redactar(p, m) {
     .replaceAll("[día]", f.toLocaleDateString("es-UY", { weekday: "long" })).replaceAll("[mes]", mes.toLocaleDateString("es-UY", { month: "long" }).toLowerCase());
   if (rubro && !/^(indumentaria|calzado)/.test(rubro)) s = s.replace("stock, talles y cobro", "stock y cobro");
   // El precio cierra según lo que ya vio de su muestra (igual que en demos/src/bot.js).
-  const conMuestra = "Si el precio te sirve, te armo gratis una muestra con tu marca antes de que pagues nada. ¿Te sirve?";
+  const conMuestra = "Te preparo gratis una muestra con tu marca antes de que pagues nada. ¿Te interesa?";
   if (p.dichas?.includes("incluye") && s.includes(conMuestra)) s = s.replace(/^[^$\n]*\n+/, "");
-  if (p.demoEnviada) s = s.replace(conMuestra, "¿Arrancamos?"); else if (p.dichas?.includes("muestra")) s = s.replace(conMuestra, "La muestra con tu marca la ves antes de pagar.");
+  if (p.demoEnviada) s = s.replace(conMuestra, "¿Avanzamos?"); else if (p.dichas?.includes("muestra")) s = s.replace(conMuestra, "La muestra con tu marca la ves antes de pagar.");
   if (p.demo) s = s.replace("(link de la demo)", `${SITIO}/${p.demo}`);
   if (muestraDe(p)) s = s.replace("(link del ejemplo)", `${SITIO}/${muestraDe(p)}`);
   return s.replace(/ {2,}/g, " ").trim();
@@ -1011,11 +1011,9 @@ function vence(p) {
   if (n >= (sinRespuesta ? 1 : 2) || !p.ultimo) return 0;
   return p.proximo || p.ultimo + (n ? 7 : sinRespuesta ? 3 : 2) * DIA;
 }
-/** Con cuál de los dos primeros mensajes se le escribe. Sale del nombre de la cuenta: siempre la misma, y mitad y mitad entre todas. */
-const apertura = (p) => (embudo?.pasos?.[7] && [...p.cuenta].reduce((n, x) => (n * 31 + x.charCodeAt(0)) >>> 0, 7) % 2 ? 7 : 0);
 /** Qué le toca a esta cuenta hoy, o nada. */
 function tareaDe(p) {
-  if (p.estado === "Por contactar") return p.proximo > Date.now() ? undefined : { p, tipo: "nueva", titulo: apertura(p) ? "Primer mensaje, opción 2" : "Primer mensaje", msj: ["pasos", apertura(p)], cambio: { estado: "Contactado" } };
+  if (p.estado === "Por contactar") return p.proximo > Date.now() ? undefined : { p, tipo: "nueva", titulo: "Primer mensaje", msj: ["pasos", 0], cambio: { estado: "Contactado" } };
   if (teToca(p) && !(p.proximo > Date.now())) return { p, tipo: "contestar", titulo: PIDE[p.pide] ?? "Te contestó" };
   const cuando = vence(p), dias = Math.floor((Date.now() - p.ultimo) / DIA);
   if (!cuando || cuando >= finDeHoy()) return;
@@ -1191,7 +1189,7 @@ function contestar(p, armar) {
     if (!elegido_) return sale.replaceChildren(cual);
     if (elegido_ === "no") return sale.replaceChildren(cual, el("p", { className: "ojo-aviso", textContent: "Agradecele en una línea y no insistas. Si más adelante escribe, la encontrás en Descartados." }), boton("Pasarla a Descartados", async () => { try { await mandar({ cuenta: p.cuenta, contestado: true, estado: "Descartado" }); h.close(); armar(); avisar("Pasó a Descartados"); } catch (e) { avisar(e.message, true); } }, "b1 grande"));
     const [g, i] = elegido_.split(","), area = el("textarea", { className: "globo", value: redactar(p, embudo[g][i].m), attr: { "aria-label": "Tu respuesta" } });
-    const estado = g === "pasos" ? { 0: "Contactado", 7: "Contactado", 1: "Demo enviada", 4: "Precio enviado" }[i] : undefined;
+    const estado = g === "pasos" ? { 0: "Contactado", 1: "Demo enviada", 4: "Precio enviado" }[i] : undefined;
     sale.replaceChildren(...[cual, elegido_ === "pasos,1" && !p.demo && cualDemo(), area, envio(p, () => area.value, async () => { await mandar({ cuenta: p.cuenta, contestado: true, ...(estado && { estado }), ...(elegido_ === "bot,0" && { muestra: true }) }); h.close(); armar(); avisar("Respuesta anotada"); })].filter(Boolean));
   };
   const cualDemo = () => {
@@ -1252,7 +1250,7 @@ const cualSeguimiento = (p) => (p.seguimientos ? 1 : p.precio || p.estado === "P
 function toca(p) {
   const dias = p.ultimo ? (Date.now() - p.ultimo) / DIA : 0;
   const insistir = ["seguimientos", cualSeguimiento(p)];
-  if (p.estado === "Por contactar") return ["pasos", apertura(p)];
+  if (p.estado === "Por contactar") return ["pasos", 0];
   // Contestó una consulta pero todavía no recibió la propuesta: va la apertura, no el link.
   if (p.estado === "Respondió" && p.propuesta && vaMuestra(p)) return ["bot", 0];
   if (p.estado === "Respondió" && p.bot === "ejemplo" && !p.precio && !p.demo) return ["pasos", 4];
@@ -1375,7 +1373,7 @@ function verEmbudo() {
   const fila = ([g, i, quien, titulo]) => embudo[g]?.[i] && el("details", { className: "msj" }, el("summary", {}, el("span", { textContent: titulo ?? embudo[g][i].t }), el("em", { className: quien === "Bot" ? "bot" : "", textContent: quien })), tarjeta(g, i));
   const todos = (g, quien) => (embudo[g] ?? []).map((_, i) => [g, i, quien]);
   const pintar = () => cuerpo.replaceChildren(el("h2", { textContent: "Embudo de ventas" }),
-    ...[["1. Abrís", [["pasos", 0, "Vos", "Primer mensaje"], ["pasos", 7, "Vos"]]], ["2. Te contesta", [["bot", 0, "Bot", "Dice que sí: ejemplo de su rubro"], ["bot", 1, "Bot", "Dice que no: despedida"]]], ["3. Precio", [["pasos", 4, "Bot", "Qué incluye y cuánto sale"]]], ["4. Muestra", [["bot", 2, "Bot", "Pide logo y fotos"], ["pasos", 1, "Vos", "Su muestra, lista"]]], ["5. Cierre", [["bot", 3, "Bot", "Quiere arrancar"], ["pasos", 6, "Vos", "Ponés el día"]]]].map(([t, fs]) => el("section", { className: "etapa" }, el("h3", { textContent: t }), ...fs.map(fila).filter(Boolean))),
+    ...[["1. Abrís", [["pasos", 0, "Vos", "Primer mensaje"]]], ["2. Te contesta", [["bot", 0, "Bot", "Dice que sí: ejemplo de su rubro"], ["bot", 1, "Bot", "Dice que no: despedida"]]], ["3. Precio", [["pasos", 4, "Bot", "Qué incluye y cuánto sale"]]], ["4. Muestra", [["bot", 2, "Bot", "Pide logo y fotos"], ["pasos", 1, "Vos", "Su muestra, lista"]]], ["5. Cierre", [["bot", 3, "Bot", "Quiere arrancar"], ["pasos", 6, "Vos", "Ponés el día"]]]].map(([t, fs]) => el("section", { className: "etapa" }, el("h3", { textContent: t }), ...fs.map(fila).filter(Boolean))),
     ...[["Si pregunta algo", [["pasos", 2, "Bot"], ["pasos", 5, "Bot"], ...todos("datos", "Bot")]], ["Si pone un pero", todos("objeciones", "Bot")], ["Si no contesta", todos("seguimientos", "Vos")]].map(([t, fs]) => el("details", { className: "extra" }, el("summary", { textContent: t }), ...fs.map(fila).filter(Boolean))));
   api("embudo").then((e) => { embudo = e; pintar(); }).catch((e) => avisar(e.message, true));
 }
