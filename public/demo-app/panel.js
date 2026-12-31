@@ -1067,6 +1067,8 @@ function envio(p, leer, enviar, abierto, alAbrir) {
     if (FALTA_LINK.test(m)) { e.preventDefault(); return avisar("Falta el link: elegí su demo primero.", true); }
     if (href.startsWith("https://wa.me")) e.currentTarget.href = `${href}?text=${encodeURIComponent(m)}`;
     else navigator.clipboard.writeText(m).catch(() => avisar("No se pudo copiar. Mantené apretado el texto.", true));
+    // Con el texto exacto, el panel reconoce el mensaje cuando sale y lo anota solo.
+    if (!href.startsWith("https://wa.me")) api("prospecto", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cuenta: p.cuenta, saliendo: m }) }).catch(() => {});
     alAbrir?.(); setTimeout(preguntar, 400);
   } } }, texto);
   // Ya salió: si después falla la anotación, el segundo toque solo anota.
@@ -1086,12 +1088,25 @@ function envio(p, leer, enviar, abierto, alAbrir) {
   return zona;
 }
 const enCurso = (v) => { try { if (v === undefined) return localStorage.enviando; if (v) localStorage.enviando = v; else delete localStorage.enviando; } catch { /* sin almacenamiento: solo se pierde el recordatorio */ } };
+/** Al volver de Instagram, mira si el mensaje ya se anotó solo. */
+let mirarEnvio;
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") mirarEnvio?.(); });
 async function hoy(sentido) {
   const cuerpo = el("div", { className: "hoy" }), cuenta = el("p", { className: "cuenta" });
   // `primero`: a la que recién le elegiste el rubro, para que no se vaya de la vista.
   let salteadas = [], primero = "", parte = "";
   const partes = el("div", { className: "listas", attr: { role: "group", "aria-label": "Qué mostrar" } });
   const seguir_ = () => { primero = ""; enCurso(""); armar(); };
+  mirarEnvio = async () => {
+    const c = enCurso(), solo = () => fichas?.find((p) => p.cuenta === c)?.solo ?? 0, antes = solo();
+    if (!c) return;
+    for (const ms of [600, 4000]) {
+      await new Promise((r) => setTimeout(r, ms));
+      if (enCurso() !== c || paso() || history.state?.vista) return;
+      try { fichas = await api("prospectos"); } catch { return; }
+      if (enCurso() === c && solo() !== antes) { avisar("Se anotó solo"); return seguir_(); }
+    }
+  };
   const armar = () => {
     const { lista, hechas: total, nuevasHoy } = tareas(), vuelve = enCurso();
     const deSeguir = lista.filter((x) => x.tipo !== "nueva"), nuevas = lista.filter((x) => x.tipo === "nueva");
@@ -1136,7 +1151,7 @@ async function hoy(sentido) {
   pintarLlave();
   mostrar(sentido, secciones("hoy"), el("div", { className: "cabeza" }, el("h1", {}, "Hoy"), cuenta, boton("Me contestaron", () => elegirCuenta(armar), "me-contestaron")), partes, cuerpo, llave, llaveAviso());
   if (fichas && embudo) armar(); else cuerpo.replaceChildren(...[0, 1, 2].map(() => el("i", { className: "cuenta-fila hueso" })));
-  try { [fichas, embudo] = await Promise.all([api("prospectos"), api("embudo"), traerBot()]); pintarLlave(); if (!paso() && !history.state?.vista) armar(); }
+  try { [fichas, embudo] = await Promise.all([api("prospectos"), api("embudo"), traerBot()]); if (enCurso() && Date.now() - (fichas.find((p) => p.cuenta === enCurso())?.solo ?? 0) < 12 * 3600000) enCurso(""); pintarLlave(); if (!paso() && !history.state?.vista) armar(); }
   catch (e) { if (!fichas) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
 }
 function posponer(p, fin) {

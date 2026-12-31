@@ -13,6 +13,8 @@ export function celular(v) {
   return /^\d{10,15}$/.test(n) ? n : "";
 }
 
+/** Lo que mandás en estas horas es parte del mismo mensaje, no un seguimiento nuevo. */
+export const SEGUIDO = 12 * 3600000;
 /** Aplica un cambio hecho desde el celular. `antes` es la ficha guardada, o null si es nueva. */
 export function cambiar(antes, x, ahora = Date.now()) {
   const p = antes ? { ...antes } : { cuenta: x.cuenta, estado: "Por contactar", empezo: "yo", nota: "" };
@@ -31,6 +33,8 @@ export function cambiar(antes, x, ahora = Date.now()) {
   if (x.muestra === true) p.bot = "ejemplo";
   // "Que siga el bot" / "Lo sigo yo", por chat.
   if (typeof x.humano === "boolean") return { ...p, humano: x.humano };
+  // Lo copiaste para mandarlo: si Instagram avisa que salió ese texto, se anota en esta ficha.
+  if (typeof x.saliendo === "string") return { ...p, saliendo: { t: x.saliendo.slice(0, 600), c: ahora } };
   if (x.contestado || x.seguimiento) p.pide = "";
   if (typeof x.wsp === "string") p.wsp = celular(x.wsp);
   // "Otro día": la cuenta sale de Hoy hasta esa fecha. Cualquier movimiento nuevo la borra.
@@ -44,6 +48,8 @@ export function cambiar(antes, x, ahora = Date.now()) {
   }
   // "Me dejó en visto": leyó y no contestó. Se borra cuando hay un movimiento nuevo.
   if (typeof x.visto === "boolean") return { ...p, visto: x.visto, quien: "yo" };
+  // Ya se anotó solo al salir: el toque sobre ese mismo mensaje no suma otro.
+  if (x.seguimiento && p.solo && ahora - p.solo < SEGUIDO) return p;
   // Solo cuenta como seguimiento si el último mensaje ya era tuyo; contestarle no suma.
   if (x.seguimiento) return { ...p, seguimientos: (p.seguimientos || 0) + (p.quien === "yo" ? 1 : 0), ultimo: ahora, quien: "yo", visto: false };
   // Un mensaje automático no es una respuesta: queda anotado y la cuenta vuelve al paso anterior.
@@ -57,7 +63,7 @@ export function cambiar(antes, x, ahora = Date.now()) {
   p.visto = false;
   p.seguimientos = 0;
   // Volver a "Por contactar" deshace un toque equivocado.
-  if (p.estado === "Por contactar") return { ...p, contacto: 0, ultimo: 0, quien: "", propuesta: false, automatico: false, respondio: false, demoEnviada: false, precio: false };
+  if (p.estado === "Por contactar") return { ...p, solo: 0, contacto: 0, ultimo: 0, quien: "", propuesta: false, automatico: false, respondio: false, demoEnviada: false, precio: false };
   p.contacto ||= ahora;
   p.ultimo = ahora;
   p.quien = p.estado === "Respondió" ? "ellos" : "yo";

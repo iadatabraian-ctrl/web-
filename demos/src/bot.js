@@ -4,7 +4,7 @@
 import { cierreDe, LIBRES, preguntaPrecio, redactar } from "./charla.js";
 import { preguntar, RESPUESTAS } from "./cierre.js";
 import { esDelicado } from "./libre.js";
-import { cambiar, usuario } from "./prospectos.js";
+import { cambiar, SEGUIDO, usuario } from "./prospectos.js";
 
 const API = "https://graph.facebook.com/v27.0", CUENTA = "deploy.uy", SITIO = "https://deployuy.com/demo";
 /** Instagram deja contestar hasta 24 h después del último mensaje de la otra persona. Se corta un poco antes. */
@@ -129,6 +129,32 @@ export function armarTexto(p, m, ahora = Date.now()) {
 }
 const incompleto = (t) => !t || /\(link |\[[^\]]+\]/.test(t) || new TextEncoder().encode(t).length > 1000;
 const esAprobado = (p, texto, embudo) => { const s = plano(texto); return !!embudo && Object.values(embudo).flat().some((x) => plano(armarTexto(p, x.m)) === s); };
+
+/** Los mensajes que llevan el nombre de la tienda. El detalle del medio es libre: se comparan el principio y el final. */
+const esPara = (p, s, embudo) => [["pasos", 0], ["seguimientos", 3]].some(([g, i]) => {
+  const m = embudo?.[g]?.[i]?.m; if (!m?.includes("[nombre de la tienda]")) return false;
+  const [a, b = ""] = m.split("[detalle]").map((x) => plano(armarTexto(p, x)));
+  return `${s} `.startsWith(`${a} `) && s.endsWith(b);
+});
+const copiado = (p, { texto, cuando }) => !!p.saliendo && cuando - p.saliendo.c < 86400000 && plano(p.saliendo.t) === plano(texto);
+/** A qué tienda le escribiste por primera vez, o nada. Con dos posibles no se adivina. */
+export function paraQuien(fichas, dato, embudo) {
+  const s = plano(dato.texto), libres = s ? Object.values(fichas).filter((p) => !p.igsid && !["Cerrado", "Descartado"].includes(p.estado)) : [];
+  const van = libres.filter((p) => copiado(p, dato)), l = van.length ? van : libres.filter((p) => esPara(p, s, embudo));
+  return l.length === 1 ? l[0].cuenta : undefined;
+}
+/** Un mensaje tuyo que salió: anota el primer contacto, la demo, el precio o el seguimiento, igual que el toque en el panel. */
+export function anotarEnvio(antes, dato, embudo) {
+  const p = { ...antes, igsid: dato.igsid }, s = plano(dato.texto), panel = copiado(p, dato), abre = panel || esPara(p, s, embudo);
+  const q = alEscribirVos(p, dato, abre || esAprobado(p, dato.texto, embudo));
+  if (q === p) return p;
+  delete q.saliendo;
+  const es = (i) => !!embudo?.pasos?.[i] && plano(armarTexto(p, embudo.pasos[i].m)) === s;
+  const estado = p.estado === "Por contactar" ? abre && "Contactado" : ["Cerrado", "Descartado"].includes(p.estado) ? "" : es(4) ? "Precio enviado" : es(1) ? "Demo enviada" : "";
+  if (estado && estado !== p.estado) return { ...cambiar(q, { estado }, dato.cuando), solo: dato.cuando };
+  const sigue = p.quien === "yo" && ["Contactado", "Respondió", "Demo enviada", "Precio enviado"].includes(p.estado) && dato.cuando - (p.ultimo ?? 0) >= SEGUIDO;
+  return sigue ? { ...cambiar({ ...q, solo: 0 }, { seguimiento: true }, dato.cuando), solo: dato.cuando } : q;
+}
 export const puedeResponder = (p, ahora = Date.now()) => !!p?.igsid && ahora - (p.entro ?? 0) < VENTANA;
 
 /* ---- Firma ---- */
@@ -218,12 +244,13 @@ async function procesar(env, m) {
   let cuenta = Object.values(fichas).find((p) => p.igsid === igsid)?.cuenta;
   // Solo se atiende a quien ya está en la lista o escribe "TIENDA". De los demás no se guarda nada.
   if (!cuenta && !eco) { const u = usuario((await instagram(env, `${igsid}?fields=username`)).username); if (u && (Object.hasOwn(fichas, u) || pideTienda(dato.texto))) cuenta = u; }
+  const embudo = cuenta || eco ? await leerR2(env, EMBUDO) : null;
+  if (!cuenta && eco) cuenta = paraQuien(fichas, dato, embudo);
   if (cuenta) {
-    const embudo = await leerR2(env, EMBUDO);
     await cambiarArchivo(env, FICHAS, (todos) => {
       const p = todos[cuenta] ?? (!eco && pideTienda(dato.texto) ? { cuenta, estado: "Por contactar", empezo: "ellos", nota: "Escribió TIENDA", rubro: "Por confirmar", contacto: dato.cuando } : null);
       if (!p || p.mid === mid) return null;
-      return { nuevo: { ...todos, [cuenta]: eco ? alEscribirVos(p, dato, esAprobado(p, dato.texto, embudo)) : { ...alRecibir(p, dato, bot.activo), mid } } };
+      return { nuevo: { ...todos, [cuenta]: eco ? anotarEnvio(p, dato, embudo) : { ...alRecibir(p, dato, bot.activo), mid } } };
     });
   }
   await cambiarArchivo(env, BOT, (b) => ({ nuevo: { ...b, ultimo: Date.now(), ...(b.error && !eco && { error: "" }), vistos: [...(b.vistos ?? []), mid].slice(-200) } }));
