@@ -39,6 +39,10 @@ test("charla: el precio va con la seña y el plazo", () => {
   assert.match(c, /EL PLAZO VA CON EL PRECIO: Queda/); assert.match(c, /PALABRAS: Va con tu logo\.$/);
   assert.ok(si(`${plata}\n\n${plazo}`)); assert.equal(si(plata), "");
 });
+test("charla: un \"si\" condicional no es un sí", () => {
+  const f = ["Si aparece un error, lo corrijo sin costo durante 30 días desde la entrega."], q = { dijo: "y si se rompe algo?", fuentes: f };
+  assert.ok(charlaSegura(f[0], q)); for (const t of ["Sí, lo corrijo.", "Si, lo corrijo.", "No, lo corrijo."]) assert.equal(charlaSegura(t, q), "", t);
+});
 test("charla: de vos, sin modismos ni lenguaje de oficina", () => { for (const t of ["Dale, te cuento.", "Es un lío por chat.", "Mandame el logo.", "Buenísimo.", "Puede recorrerla.", "Comparta su logo.", "Es positivo que funcione.", "Te pido la seña.", "Nosotros lo corregimos."]) assert.equal(charlaSegura(t, { fuentes: F }), "", t); });
 test("charla: el cierre lleva al paso que sigue", () => {
   assert.match(cierreDe({}, "precio", ""), /muestra/); assert.equal(cierreDe({ demoEnviada: true }, "precio", ""), "¿Avanzamos?");
