@@ -1001,11 +1001,11 @@ function puntaje(p) {
   return (p.destacado ? 100 : 0) + (p.visto ? 2 : (teToca(p) ? 60 : 0) + base);
 }
 let fichas = null;
-/** Lo que está elegido en el mapa: por cada eje, el grupo en el que entraste. */
-let dentro = {}, eje = "estado", hito = "";
+/** Lo que está elegido en Prospectos: el paso, la ciudad y el rubro. */
+let hito = "", dentro = {};
 /** Lo que pasó hasta hoy, aunque después la cuenta haya cambiado de etapa o la hayas descartado. Mismas cuentas que en Análisis. */
 const propuse = (p) => p.empezo === "yo" && !!p.propuesta;
-const HITOS = { Propuestas: propuse, Respondieron: (p) => propuse(p) && !!p.respondio, "Vieron demo": (p) => propuse(p) && !!(p.demoEnviada || p.precio), "Vieron precio": (p) => propuse(p) && !!p.precio };
+const HITOS = { "Por contactar": (p) => p.estado === "Por contactar", Propuestas: propuse, Respondieron: (p) => propuse(p) && !!p.respondio, "Vieron demo": (p) => propuse(p) && !!(p.demoEnviada || p.precio), "Vieron precio": (p) => propuse(p) && !!p.precio, Ventas: (p) => p.estado === "Cerrado", Descartadas: (p) => p.estado === "Descartado" };
 const ORDEN = (a, b) => puntaje(b) - puntaje(a) || (b.ultimo || 0) - (a.ultimo || 0) || (b.seguidores || 0) - (a.seguidores || 0);
 /* ---- Piezas vivas del CRM: el pico de Hoy, el mapa de cuentas y las cartas. Dibujan solo mientras algo se mueve. ---- */
 const suave = (x) => { const t = Math.min(1, Math.max(0, x)); return 1 - (1 - t) ** 3; };
@@ -1096,25 +1096,6 @@ function esfera(alTocar) {
   armar(); return nodo;
 }
 
-const ETAPAS = ["Por contactar", "Pregunta hecha", "Contactado", "Respondió", "Demo enviada", "Precio enviado", "Cerrado", "Descartado"];
-const EJES = { estado: "Etapa", ciudad: "Ciudad", rubro: "Rubro" };
-/** Cada grupo es una capa apilada sobre la anterior. El color sube de tono a medida que se acerca la venta. */
-const COLOR_ETAPA = { "Por contactar": "#ffe4d5", "Pregunta hecha": "#ffd6bf", Contactado: "#ffc9a8", "Respondió": "#ffa777", "Demo enviada": "#ff8748", "Precio enviado": "#ff6420", Cerrado: "#a33503", Descartado: "#efe8e3" };
-const COLOR_PUESTO = ["#ff6420", "#ff8748", "#ffa777", "#ffbd97", "#ffc9a8", "#ffd6bf", "#ffe4d5"];
-function capas(alTocar) {
-  const nodo = el("div", { className: "capas" }); let antes = "";
-  nodo.poner = (grupos, etapa) => {
-    const clave = grupos.map((g) => g.t).join("|"), entra = clave !== antes && !quieto.matches; antes = clave;
-    nodo.replaceChildren(...grupos.map((g, i) => {
-      const resto = g.l.length - 1, nombres = g.l.slice(0, resto > 1 ? 1 : 2).map((p) => p.nombre || p.cuenta).join(" y ");
-      const b = el("button", { type: "button", className: g.t === "Cerrado" ? "oscura" : "", attr: { "aria-label": `${g.t}: ${g.l.length}` }, on: { click: () => alTocar(g) } }, el("span", {}, el("b", { textContent: g.t }), el("small", { textContent: resto > 1 ? `${nombres} y ${resto} más` : nombres })), el("strong", { textContent: g.l.length }));
-      b.style.background = etapa ? COLOR_ETAPA[g.t] : COLOR_PUESTO[Math.min(i, COLOR_PUESTO.length - 1)];
-      if (entra) b.animate([{ transform: `translateY(${28 + i * 10}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, delay: i * 38, easing: "cubic-bezier(.22,1,.3,1)", fill: "backwards" });
-      return b;
-    }));
-  };
-  return nodo;
-}
 /** Cuántas hay en cada grupo: un tubo de luz por renglón. Al cambiar de pregunta los mismos tubos se estiran o se achican. */
 function tubos(alTocar) {
   const nodo = el("div", { className: "tubos" }), filas = [];
@@ -1450,34 +1431,27 @@ function contestar(p, armar) {
   const h = hoja("prospecto", el("div", { className: "ficha-cuerpo" }, el("div", { className: "quien" }, inicial(p), el("div", {}, el("h2", { textContent: p.nombre || p.cuenta }), el("small", { textContent: p.estado }))), charla(p) || "", el("label", { className: "campo" }, el("span", { textContent: "Mensaje recibido" }), dijo), sale));
   if (p.dijo && p.quien === "ellos") { dijo.value = p.dijo; dijo.dispatchEvent(new Event("input")); }
 }
-/** Parte las cuentas por el eje elegido. Las ciudades con pocas van juntas para que el mapa se lea. */
-function agrupar(l, por) {
-  const g = new Map(); for (const p of l) { const k = p[por] || (por === "ciudad" ? "Sin ciudad" : "Por confirmar"); g.set(k, [...(g.get(k) ?? []), p]); }
-  const todos = [...g].map(([t, l_]) => ({ t, l: l_, v: [t] })).sort((a, b) => b.l.length - a.l.length);
-  if (por === "estado" || todos.length <= 9) return todos;
-  const resto = todos.slice(8); return [...todos.slice(0, 8), { t: "Otras", l: resto.flatMap((x) => x.l), v: resto.map((x) => x.t) }];
-}
 async function prospectos(sentido) {
-  const hitos = el("div", { className: "hitos", attr: { role: "group", "aria-label": "Totales hasta hoy" } }), ejes = el("div", { className: "listas tres", attr: { role: "group", "aria-label": "Agrupar por" } }), puestos = el("div", { className: "puestos" }), cuerpo = el("div", { className: "cuentas" });
-  const campo_ = capas((g) => { dentro[eje] = g; const libre = Object.keys(EJES).find((k) => !dentro[k]); if (g.v.length === 1 && libre) eje = libre; tope = 8; armar(); });
+  const tira = el("div", { className: "etapas-crm", attr: { role: "group", "aria-label": "Mostrar" } }), cuerpo = el("div", { className: "cuentas" });
+  const EJES = { ciudad: ["Ciudad", "Sin ciudad"], rubro: ["Rubro", "Por confirmar"] }, listas = Object.entries(EJES).map(([k, [t]]) => [k, el("select", { attr: { "aria-label": t }, on: { change: (e) => { dentro[k] = e.target.value; tope = 8; armar(); } } })]);
   let tope = 8;
   const busca = el("input", { type: "search", className: "busca", placeholder: "Buscar tienda, ciudad o nota", autocomplete: "off", attr: { "aria-label": "Buscar tienda, ciudad o nota" }, on: { input: () => { tope = 8; armar(); } } });
-  const esta = (p, k) => !dentro[k] || dentro[k].v.includes(p[k] || (k === "ciudad" ? "Sin ciudad" : "Por confirmar"));
+  const valor = (p, k) => p[k] || EJES[k][1], esta = (p, k) => !dentro[k] || dentro[k] === valor(p, k);
   const armar = () => {
-    const q = busca.value.trim().toLowerCase().replace(/^@/, ""), coincide = (p) => [p.cuenta, p.nombre, p.nota, p.ciudad, p.rubro].join(" ").toLowerCase().includes(q);
-    hitos.replaceChildren(...Object.entries(HITOS).map(([t, f]) => el("button", { type: "button", attr: { "aria-pressed": String(t === hito) }, on: { click: () => { hito = t === hito ? "" : t; dentro = {}; eje = "estado"; tope = 8; armar(); } } }, el("b", { textContent: fichas.filter(f).length }), t)));
-    const todas = hito ? fichas.filter(HITOS[hito]) : fichas;
-    let base = todas.filter((p) => Object.keys(EJES).every((k) => esta(p, k)));
-    if (!base.length && Object.keys(dentro).length) { dentro = {}; eje = "estado"; base = todas; }
+    const q = busca.value.trim().toLowerCase().replace(/^@/, ""), coincide = (p) => [p.cuenta, p.nombre, p.nota, p.ciudad, p.rubro].join(" ").toLowerCase().includes(q), corre = tira.scrollLeft;
+    tira.replaceChildren(...Object.entries(HITOS).map(([t, f]) => [t, fichas.filter(f).length]).filter(([t, n]) => n || t === "Ventas").map(([t, n]) => el("button", { type: "button", disabled: !n, attr: { "aria-pressed": String(t === hito), "aria-label": `${t}: ${n}` }, on: { click: (e) => { hito = t === hito ? "" : t; tope = 8; armar(); [...tira.children].find((b) => b.ariaPressed === "true")?.scrollIntoView({ inline: "center", block: "nearest", behavior: quieto.matches ? "auto" : "smooth" }); } } }, el("span", { textContent: t }), el("b", { textContent: n })))); tira.scrollLeft = corre;
+    const paso = hito ? fichas.filter(HITOS[hito]) : fichas;
+    for (const [k, lista] of listas) {
+      const de = paso.filter((p) => listas.every(([o]) => o === k || esta(p, o))), n = new Map(); for (const p of de) n.set(valor(p, k), (n.get(valor(p, k)) ?? 0) + 1);
+      if (dentro[k] && !n.has(dentro[k])) n.set(dentro[k], 0);
+      lista.replaceChildren(el("option", { value: "", textContent: EJES[k][0] }), ...[...n].sort((a, b) => b[1] - a[1]).map(([v, c]) => el("option", { value: v, textContent: `${v} (${c})` }))); lista.value = dentro[k] ?? ""; lista.classList.toggle("puesto", !!dentro[k]);
+    }
     // La búsqueda mira todas las cuentas, para que no se pierda ninguna.
-    const lista_ = (q ? fichas.filter(coincide) : base).slice().sort(ORDEN);
-    ejes.replaceChildren(...Object.entries(EJES).map(([k, t]) => el("button", { type: "button", textContent: t, attr: { "aria-pressed": String(k === eje) }, on: { click: () => { eje = k; armar(); } } })));
-    puestos.replaceChildren(...Object.entries(dentro).map(([k, g]) => el("button", { type: "button", attr: { "aria-label": `Salir de ${g.t}` }, on: { click: () => { delete dentro[k]; eje = k; armar(); } } }, g.t, icono("cerrar"))));
-    const grupos = agrupar(lista_, eje); campo_.poner(eje === "estado" ? grupos.sort((a, b) => ETAPAS.indexOf(a.t) - ETAPAS.indexOf(b.t)) : grupos, eje === "estado");
+    const lista_ = (q ? fichas.filter(coincide) : paso.filter((p) => esta(p, "ciudad") && esta(p, "rubro"))).slice().sort(ORDEN);
     cuerpo.replaceChildren(...(lista_.length ? [...lista_.slice(0, tope).map((p) => fila(p, armar)), lista_.length > tope && boton(`Ver más (${lista_.length - tope})`, () => { tope += 60; armar(); }, "b2 grande")].filter(Boolean) : [el("p", { className: "ayuda", textContent: fichas.length ? "Ninguna cuenta coincide con eso." : "Todavía no hay cuentas. Sumá la primera." })]));
   };
   const ver = (id, f) => () => { history.pushState({ paso: 0, vista: id }, ""); f("va"); };
-  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos"), el("button", { type: "button", className: "redondo sumar-cuenta", attr: { "aria-label": "Nueva cuenta" }, on: { click: () => nueva(armar) } }, icono("mas"))), instalar, hitos, el("h2", { className: "donde", textContent: "Dónde están hoy" }), ejes, puestos, campo_, busca, cuerpo, el("div", { className: "par" }, boton("Análisis", ver("analisis", analisis)), boton("Embudo", verEmbudo)));
+  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos"), el("button", { type: "button", className: "redondo sumar-cuenta", attr: { "aria-label": "Nueva cuenta" }, on: { click: () => nueva(armar) } }, icono("mas"))), instalar, tira, el("div", { className: "cribas" }, busca, ...listas.map(([, l]) => l)), cuerpo, el("div", { className: "par" }, boton("Análisis", ver("analisis", analisis)), boton("Embudo", verEmbudo)));
   if (fichas) armar(); else cuerpo.replaceChildren(...[0, 1, 2, 3].map(() => el("i", { className: "cuenta-fila hueso" })));
   try { fichas = await api("prospectos"); if (history.state?.vista === "prospectos") armar(); }
   catch (e) { if (!fichas) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
@@ -1685,7 +1659,7 @@ function nueva(armar) {
   const crear = async (e) => {
     e.preventDefault();
     if (!d.rubro) return avisar("Elegí qué vende.", true);
-    try { const p = await mandar({ ...d, nueva: true }); h.close(); dentro = {}; eje = "estado"; hito = ""; armar(); avisar(`Sumada: ${p.cuenta}`); }
+    try { const p = await mandar({ ...d, nueva: true }); h.close(); dentro = {}; hito = ""; armar(); avisar(`Sumada: ${p.cuenta}`); }
     catch (err) { avisar(err.message, true); }
   };
   const h = hoja("nueva", el("h2", { textContent: "Nueva cuenta" }), el("form", { className: "ficha-cuerpo", on: { submit: crear } }, el("label", { className: "campo" }, el("span", { textContent: "Usuario o link de Instagram" }), el("input", { autocomplete: "off", autocapitalize: "none", required: true, placeholder: "@tienda", on: { input: (e) => { d.cuenta = e.target.value; pistas(); } } })), el("label", { className: "campo" }, el("span", { textContent: "Nombre de la tienda" }), el("input", { maxLength: 60, autocomplete: "off", placeholder: "Como querés saludarla", on: { input: (e) => { d.nombre = e.target.value; pistas(); } } })), el("div", { className: "campo" }, el("span", { textContent: "¿Qué vende?" }), vende), el("button", { type: "submit", className: "b1 grande", textContent: "Sumar a la lista" })));
