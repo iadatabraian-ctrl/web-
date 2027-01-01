@@ -1,29 +1,33 @@
-/* Portada de Casa Lima: la animación está en look.js. Letra: Bodoni Moda (LICENSE-Bodoni.txt), solo las letras del título. */
-@font-face{font-family:B;src:url(look.woff2?v=2);font-display:swap}
-.portada.look{container-type:inline-size;--alto:min(16.4cqw,11svh);background:#651c30;overflow:hidden}
-.portada.look::before{z-index:1;pointer-events:none;background:linear-gradient(rgb(48 7 20/.8),transparent 6.6rem)}
-.cremallera{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .3s}.cremallera.lista{opacity:1}
-.vestidor{position:absolute;z-index:2;inset:4.4rem 0 12rem;display:block;width:100%}
+.portada.look{container-type:size;overflow:hidden;background:#e4312b;--letra:min(19.4cqw,15cqh)}
+.portada.look::before,.portada.look::after{display:none}
+.portada.look h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+.vestidor{position:absolute;z-index:1;inset:0;display:block;width:100%;height:100%;overflow:hidden}
 .vestidor:focus-visible{outline-color:#fff;outline-offset:-6px}
-.vestidor img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.tirador{position:absolute;z-index:4;left:-2.6rem;top:-2.2rem;width:5.2rem;height:9.6rem;touch-action:none;cursor:grab}.tirador:active{cursor:grabbing}.plana .tirador{display:none}
-.portada.look .lema{z-index:3;pointer-events:none}.portada.look .lema button{pointer-events:auto}
-.portada.look h1{width:max-content;text-shadow:0 .04em .2em rgb(40 6 18/.6);font:var(--alto)/1 B,Didot,"Bodoni MT",Georgia,serif;letter-spacing:-.045em;margin:0 0 .12em -.03em}
-.portada.look .entradas{margin-top:0}
-.precio-look{position:absolute;z-index:3;right:1.1rem;bottom:6.1rem;width:max-content;max-width:calc(50cqw - 3.6rem);padding:.55rem .7rem;text-align:left;border-radius:3px;background:#fff;color:var(--t);font-size:.76rem;line-height:1.2;rotate:3deg;box-shadow:0 10px 24px rgb(30 4 12/.45);transform-origin:50% -1rem;transition:opacity .16s,transform .16s,visibility .16s}
-.precio-look b{display:block;margin-top:.15rem;font:1.2rem T;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.precio-look.fuera{visibility:hidden;opacity:0;transform:translateY(-.6rem) rotate(6deg)}
-.precio-look:not(.fuera){animation:p-etiqueta .5s cubic-bezier(.2,1.4,.4,1)}
-/* El título entra de golpe cuando el cierre ya está en su lugar. */
-.estreno.look .lema>*{animation:none}.estreno.tapada h1{opacity:0}
-.estreno.puesta.look h1{animation:p-golpe .5s cubic-bezier(.2,.9,.25,1) both;transform-origin:0 100%}
-@keyframes p-golpe{0%{transform:scale(1.55) rotate(-5deg);opacity:0}38%{opacity:1}60%{transform:scale(.97) rotate(.7deg)}100%{transform:none}}
-@keyframes p-etiqueta{0%{transform:translateY(-1.6rem) rotate(16deg);opacity:0}100%{transform:none}}
+.hoja{position:absolute;inset:0;overflow:hidden;background:var(--fondo);will-change:clip-path}
+/* Dos recortes de luz, teñidos con el tono claro y el oscuro de cada fondo. */
+.luz,.luz::before,.luz::after{position:absolute;inset:-9%}.luz{will-change:transform}.luz::before,.luz::after{content:"";inset:0}
+.luz::before{background:var(--oscuro);-webkit-mask:url(/demo-app/probador/sombra.webp) center/cover;mask:url(/demo-app/probador/sombra.webp) center/cover}
+.luz::after{background:var(--claro);-webkit-mask:url(/demo-app/probador/luz.webp) center/cover;mask:url(/demo-app/probador/luz.webp) center/cover}
+.rotulo{position:absolute;left:.9rem;right:0;display:grid;text-align:left;color:var(--tinta);font:var(--letra)/.86 T,system-ui,sans-serif;letter-spacing:-.065em;white-space:nowrap}
+.rotulo span{overflow:hidden;padding:.17em .1em .1em 0;margin-bottom:-.19em}.rotulo i{display:inline-block;font-style:normal}
+.hoja>img{position:absolute;left:calc(50% + var(--x)*1cqw);width:min(calc(var(--w)*1cqw),calc(var(--w)*.68cqh));max-width:none;height:auto;translate:-50% 0;rotate:var(--r);will-change:transform,translate}
+/* Prenda abajo, título arriba. */
+.abajo .rotulo{top:4.3rem}.abajo>img{top:calc(4.3rem + var(--letra)*1.5 + var(--y)*1cqh)}
+/* Prenda arriba, título abajo y por delante. */
+.arriba .rotulo{z-index:1;bottom:10.3rem}.arriba>img{bottom:calc(9.9rem + var(--letra)*1.15 + var(--y)*1cqh);max-height:calc(100cqh - 10.4rem - var(--letra)*1.15);object-fit:contain}
+/* El final: la pantalla llena de ropa. */
+.todo .rotulo{z-index:9;top:50%;translate:0 -62%}.todo>img{left:calc(var(--px)*1cqw);top:calc(var(--py)*1cqh);width:min(calc(var(--w)*1cqw),calc(var(--w)*.72cqh))}
+.portada.look .lema{z-index:3;pointer-events:none}.portada.look .lema button{pointer-events:auto}.portada.look .lema>*{animation:none}
+.portada.look .entradas{margin:0}
+.precio-look{position:absolute;z-index:3;left:1.1rem;bottom:5.5rem;padding:.55rem .8rem;text-align:left;background:#fff;color:#16181d;border-radius:3px;font-size:.9rem;line-height:1.2}
+.precio-look b{display:block;margin-top:.1rem;font:1.7rem/1 T;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.en-portada .marca{color:var(--tinta)!important}
 @media(min-width:760px){
-  .portada.look{--alto:min(17cqw,34svh)}
-  .vestidor{inset:5rem 4% 9rem 46%;width:auto}
-  .portada.look .lema{bottom:50%;translate:0 50%;width:44%}.portada.look .entradas{max-width:26rem;margin-top:1.4rem}
-  .precio-look{right:auto;left:calc(71% + 4.6rem);bottom:2.2rem;max-width:calc(29cqw - 6rem);font-size:.95rem;padding:.7rem 1rem}.precio-look b{font-size:1.6rem}
-  .en-portada nav button,.en-portada nav button[aria-current]{color:#fff}
+  .portada.look{--letra:min(12.6cqw,34cqh)}
+  .rotulo{left:4cqw}.abajo .rotulo{top:13cqh}.arriba .rotulo{bottom:25cqh}
+  .hoja>img{left:calc(76% + var(--x)*.3cqw);width:min(calc(var(--w)*.5cqw),calc(var(--w)*.95cqh))}
+  .abajo>img{top:calc(16cqh + var(--y)*1cqh)}.arriba>img{width:min(calc(var(--w)*.45cqw),calc(var(--w)*.64cqh));max-height:none;bottom:calc(5cqh + var(--y)*1cqh)}
+  .todo>img{left:calc(42cqw + var(--px)*.58cqw);width:min(calc(var(--w)*.36cqw),calc(var(--w)*.9cqh))}
+  .portada.look .lema{left:4cqw;right:auto;bottom:8cqh;width:26rem}.precio-look{left:calc(4cqw + 27.5rem);bottom:8cqh}
+  .en-portada nav button,.en-portada nav button[aria-current]{color:var(--tinta)}
 }
-@media(prefers-reduced-motion:reduce){.precio-look:not(.fuera){animation:none}}

@@ -239,19 +239,30 @@ function entradas() {
 }
 let estreno = true; // la animación de entrada se ve una sola vez
 let desvestir = () => {};
-// Casa Lima: las prendas que aparecen al abrir el cierre de la portada (look.js).
-const ESTRELLAS = D ? null : { m: ["floreado", "vestido", "enterito", "pollera"], h: ["linoblanca", "jeanoscuro", "buzobordo"] };
+// Casa Lima: las prendas que pasan por la portada (look.js).
+const ESTRELLAS = D ? null : { m: ["vestido", "floreado", "short", "enterito"], h: ["linoblanca", "jeanoscuro", "buzobordo"] };
+// Cada prenda de la portada: color, lado, palabra, tamaño, lugar e inclinación.
+const PLANAS = {
+  vestido: { fondo: "#e4312b", claro: "#f8523d", oscuro: "#b0121f", tinta: "#fff", lado: "arriba", palabra: "jean", w: 100, x: 4, y: -3, r: -4 },
+  floreado: { fondo: "#ff9fbd", claro: "#ffc3d5", oscuro: "#f2719c", tinta: "#8d1230", lado: "abajo", palabra: "flores", w: 112, x: 8, r: 5 },
+  short: { fondo: "#ffc21f", claro: "#ffdc62", oscuro: "#f29d00", tinta: "#1d2f6f", lado: "arriba", palabra: "verano", w: 122, r: 7 },
+  enterito: { fondo: "#f3e3c8", claro: "#fff8ea", oscuro: "#d9bd92", tinta: "#c6281f", lado: "abajo", palabra: "verde", w: 116, x: 2, y: -2, r: -6 },
+  linoblanca: { fondo: "#2447d8", claro: "#4b70f5", oscuro: "#122a9c", tinta: "#fff", lado: "arriba", palabra: "lino", w: 100, y: 6, r: 4 },
+  jeanoscuro: { fondo: "#ff6a2b", claro: "#ff8f4f", oscuro: "#d9430d", tinta: "#fff", lado: "abajo", palabra: "jean", w: 120, x: 6, r: 5 },
+  buzobordo: { fondo: "#ffb3c7", claro: "#ffd0dc", oscuro: "#f286a5", tinta: "#7b1128", lado: "arriba", palabra: "abrigo", w: 102, y: 7, r: -5 },
+};
+// Foto, ancho, x, y, inclinación.
+const TODO = { m: [["jeanclaro", 62, 14, 60, 10], ["camisa", 74, 78, -3, 9], ["pollera", 56, 86, 64, -10], ["cortarosa", 72, 22, -5, -12], ["vestido", 66, 54, 59, -5], ["cartera", 46, 92, 30, 8], ["topnegro", 50, 55, 8, 6]], h: [["jeanclaro", 62, 14, 60, 10], ["camisalino", 74, 78, -3, 9], ["bermudaverde", 46, 86, 64, -8], ["buzogris", 76, 22, -4, -10], ["campera", 68, 54, 59, 4], ["mochila", 46, 92, 28, 8], ["marino", 60, 54, 8, 5]] };
 function lucir() {
   desvestir(); desvestir = () => {};
   const caja = $(".vestidor"); if (!caja) return;
   const precio = $(".precio-look"), hay = ESTRELLAS[E.genero].filter((id) => Object.values(de(id).stock).some((n) => n > 0));
-  desvestir = cremallera(caja, { prendas: hay.length ? hay : ESTRELLAS[E.genero], ruta: (id) => ruta(id, true), tono: (id) => TONOS[id] || "#f0e2d8", quieto, estreno: caja.parentElement.classList.contains("estreno"),
-    alMostrar: (id) => { const p = de(id); caja.dataset.producto = precio.dataset.producto = id; caja.setAttribute("aria-label", `Ver ${p.nombre}, ${plata(p.precio)}`); precio.innerHTML = `${p.nombre}<b>${plata(p.precio)}</b>`; precio.classList.remove("fuera"); },
-    alCerrar: () => { delete caja.dataset.producto; caja.setAttribute("aria-label", "Abrir el cierre"); precio.classList.add("fuera"); } });
+  desvestir = colorPleno(caja, { prendas: hay.length ? hay : ESTRELLAS[E.genero], ruta: (id, chica) => ruta(id, !chica), final: { fondo: "#651c30", claro: "#8c2c48", oscuro: "#3f0c1b", tinta: "#fff", palabra: "todo", ropa: TODO[E.genero] }, plana: (id) => PLANAS[id] || { fondo: "#e4312b", claro: "#f8523d", oscuro: "#b0121f", tinta: "#fff", lado: "abajo", palabra: "hoy" }, quieto,
+    alMostrar: (id) => { if (!id) { delete caja.dataset.producto; delete precio.dataset.producto; caja.dataset.ir = precio.dataset.ir = "tienda"; caja.setAttribute("aria-label", "Ver todas las prendas"); precio.innerHTML = `Toda la ropa<b>Ver todo</b>`; return; } delete caja.dataset.ir; delete precio.dataset.ir; const p = de(id); caja.dataset.producto = precio.dataset.producto = id; caja.setAttribute("aria-label", `Ver ${p.nombre}, ${plata(p.precio)}`); precio.innerHTML = `${p.nombre}<b>${plata(p.precio)}</b>`; }, });
 }
 function portada() {
   const nueva = estreno; estreno = false;
-  if (!D) return `<section class="portada look${nueva && !quieto ? " estreno tapada" : ""}"><canvas class="cremallera" aria-hidden="true"></canvas><button type="button" class="vestidor" aria-label="Abrir el cierre"></button><div class="tirador" aria-hidden="true"></div><button type="button" class="precio-look fuera"></button><div class="lema"><h1>Abrí.</h1><div class="entradas">${entradas().map(([d, t]) => `<button type="button" class="boton claro" ${d}>${t}</button>`).join("")}</div></div></section>`;
+  if (!D) return `<section class="portada look"><button type="button" class="vestidor" aria-label="Ver la prenda"></button><h1>Estrená.</h1><button type="button" class="precio-look"></button><div class="lema"><div class="entradas">${entradas().map(([d, t]) => `<button type="button" class="boton claro" ${d}>${t}</button>`).join("")}</div></div></section>`;
   return `<section class="portada${nueva ? " estreno" : ""}">${PORTADA.video ? `<video src="${PORTADA.video}.mp4" poster="${PORTADA.video}.webp" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" style="object-position:${PORTADA.foco[0]}% ${PORTADA.foco[1]}%"></video><button type="button" class="pausa-video" aria-label="Pausar video"></button>` : `<img src="${PORTADA.foto}" alt="" style="object-position:${PORTADA.foco[0]}% ${PORTADA.foco[1]}%" fetchpriority="high">`}<div class="lema"><p class="nuevo">Lo nuevo de ${TIENDA}</p><h1>${PORTADA.titulo}</h1>${PORTADA.texto ? `<p>${PORTADA.texto}</p>` : ""}<div class="entradas">${entradas().map(([d, t]) => `<button type="button" class="boton claro" ${d}>${t}</button>`).join("")}</div></div></section>`;
 }
 /* Sobre la portada la barra va sin fondo y con letra clara. */
