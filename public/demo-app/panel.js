@@ -1637,7 +1637,7 @@ function ficha(p, armar) {
     const datos = [p.rubro, p.ciudad, p.seguidores && `${p.seguidores.toLocaleString("es-UY")} seguidores`].filter(Boolean).join(" · ");
     // Lo de todos los días son dos toques; el estado, que se cambia poco, va en una sola lista.
     const toque = (texto, cambio, marcado, dicho) => el("button", { type: "button", textContent: texto, attr: marcado === undefined ? {} : { "aria-pressed": String(marcado) }, on: { click: () => guardarFicha(cambio, dicho) } });
-    const manuales = !cerrada(p) && el("div", { className: "toques" }, toque(teToca(p) ? "Ya respondí" : "Le escribí hoy", { seguimiento: true }, undefined, "Seguimiento anotado"), toque("Me dejó en visto", { visto: !p.visto }, !!p.visto));
+    const manuales = !cerrada(p) && el("div", { className: "toques" }, !bot?.conectado && toque(teToca(p) ? "Respondido" : "Enviado hoy", { seguimiento: true }, undefined, "Seguimiento anotado"), toque("En visto", { visto: !p.visto }, !!p.visto));
     cuerpo.replaceChildren(...[el("header", { className: "portada" }, luz, el("div", { className: "quien" }, el("div", {}, el("h2", { textContent: p.cuenta.replace(/[._]/g, "$&\u200b") }), datos && el("small", { textContent: datos })),
       el("button", { type: "button", className: "estrella", textContent: p.destacado ? "★" : "☆", attr: { "aria-pressed": String(!!p.destacado), "aria-label": "Importante" }, on: { click: () => guardarFicha({ destacado: !p.destacado }, p.destacado ? "Ya no es importante" : "Marcada como importante") } })),
       recorrido()),
