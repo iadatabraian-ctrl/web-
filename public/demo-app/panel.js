@@ -516,7 +516,7 @@ async function editarLima(d) {
   const original = JSON.parse(new DOMParser().parseFromString(await r.text(), "text/html").getElementById("datos").textContent).productos, cambios = d.cambios ?? {};
   F = { ...vacia(), id: d.id, slug: d.slug, nombre: d.nombre, modelo: "probador", rubro: "mujer", lima: true, productos: original.map((o) => {
     const c = cambios[o.id] ?? {}, base = { nombre: o.nombre, precio: String(o.precio), talles: o.talles.join(", "), foto: `lima/${o.id}-g.webp` };
-    return { id: o.id, zona: o.zona, genero: o.genero, base, nombre: c.nombre ?? base.nombre, precio: String(c.precio ?? base.precio), talles: c.talles?.join(", ") ?? base.talles, foto: c.foto ?? base.foto, original: c.original ?? "", sinFondo: c.foto ? c.sinFondo : true, tono: c.tono ?? "" };
+    return { id: o.id, zona: o.zona, genero: o.genero, base, nombre: c.nombre ?? base.nombre, precio: String(c.precio ?? base.precio), talles: c.talles?.join(", ") ?? base.talles, foto: c.foto ?? base.foto, fuera: !!c.fuera, original: c.original ?? "", sinFondo: c.foto ? c.sinFondo : true, tono: c.tono ?? "" };
   }) };
   guardar(); ir(1);
 }
@@ -524,6 +524,7 @@ async function editarLima(d) {
 const cambiosLima = () => Object.fromEntries(F.productos.map((p) => {
   const c = {}; for (const k of ["nombre", "precio", "talles"]) if (String(p[k]).trim() !== p.base[k]) c[k] = p[k];
   if (p.foto !== p.base.foto) Object.assign(c, { foto: p.foto, original: p.original, sinFondo: p.sinFondo, tono: p.tono });
+  if (p.fuera) c.fuera = true;
   return [p.id, c];
 }).filter(([, c]) => Object.keys(c).length));
 
@@ -753,7 +754,8 @@ function productos(sentido) {
       if (img.getAttribute("src") !== src(p.foto)) img.src = src(p.foto); img.className = p.sinFondo ? "suelta" : "";
       if (document.activeElement !== nombre) nombre.value = p.nombre; if (document.activeElement !== precio) precio.value = p.precio;
       nombre.placeholder = leyendo ? "Leyendo la foto…" : "Nombre"; precio.size = Math.max(5, String(p.precio).length); ejemplo.hidden = !p.ejemplo || !p.precio;
-      fila.classList.toggle("falta", !(Number(p.precio) > 0)); fila.firstChild.setAttribute("aria-label", `Editar ${p.nombre || "este producto"}`);
+      fila.classList.toggle("fuera", !!p.fuera);
+      fila.classList.toggle("falta", !(Number(p.precio) > 0)); fila.firstChild.setAttribute("aria-label", `Editar ${p.nombre || "este producto"}${p.fuera ? ", quitado de la tienda" : ""}`);
       marca.textContent = n >= 0 ? n + 1 : ""; marca.setAttribute("aria-pressed", String(n >= 0)); marca.setAttribute("aria-label", n >= 0 ? `Rota en grande, lugar ${n + 1}. Sacarlo` : "Ponerlo a rotar en grande");
     };
     return fila;
@@ -832,10 +834,15 @@ function productos(sentido) {
       Object.assign(p, { foto: f, original: "", sinFondo, tono: "", real: null, cortado: undefined, vista: undefined }); mirar();
       await quitarFondo(p).catch((e) => avisar(e.message, true)); mirar(); ver();
     }), "suave");
+    // En Casa Lima el producto queda en la lista, apagado, para poder volver a ponerlo.
+    const sacar = F.lima && tecla("borrar", p.fuera ? "Volver a ponerlo en la tienda" : "Quitar de la tienda", () => {
+      if (!p.fuera && F.productos.filter((x) => x.genero === p.genero && !x.fuera).length <= 6) return avisar("Tienen que quedar al menos 6 productos para que la tienda se vea completa.", true);
+      p.fuera = !p.fuera; guardar(); ver(); h.close(); avisar(p.fuera ? "Quitado. Se aplica al guardar los cambios." : "Vuelve a estar en la tienda");
+    }, p.fuera ? "suave" : "suave rojo");
     const h = hoja("editar", foto, cambiar, ia, deVuelta, !esProbador() && galeria, cNombre, el("div", { className: "par" }, cPrecio, cTalles),
       !F.lima && el("div", { className: "par" }, tecla("recortar", "Recortar", async () => { if (await recortarProducto(p)) mirar(); }, "suave"), tecla("borrar", "Quitar", () => { F.productos.splice(F.productos.indexOf(p), 1); renglones.delete(p); guardar(); ver(); h.close(); }, "suave rojo")),
       !F.lima && el("details", {}, el("summary", {}, "Más opciones", icono("sigue")), el("div", { className: "lineas" }, fondo, F.productos.length < 24 && partir), tipo, esProbador() ? quien : rotan().includes(p) && rota, pegado),
-      boton("Listo", () => h.close(), "b1"));
+      sacar, boton("Listo", () => h.close(), "b1"));
   }
   /** true si recortó, false si se dejó como estaba, null si se cerró la serie. */
   async function recortarProducto(p, serie) {

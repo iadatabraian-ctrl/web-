@@ -200,8 +200,8 @@ test("Casa Lima: guarda solo los cambios, los publica sin la foto de origen y vu
   assert.equal(await ver(), 'window.LIMA={"base":"http://localhost:3700/f/","p":{}};');
   assert.equal((await mandar({}, {})).status, 403);
   assert.equal((await mandar(null)).status, 200);
-  const r = await mandar({ campera: { nombre: "</script>Bomber", precio: "3100", talles: "M, L, M", foto: F, original: O, sinFondo: true, tono: "red" }, lisa: { foto: "../x", precio: -1 }, "__proto__x": { precio: 1 }, denim: { talles: "" } });
-  assert.deepEqual((await r.json()).cambios, { campera: { nombre: "</script>Bomber", precio: 3100, talles: ["M", "L"], foto: F, sinFondo: true, original: O, tono: "" }, denim: { talles: [] } });
+  const r = await mandar({ campera: { nombre: "</script>Bomber", precio: "3100", talles: "M, L, M", foto: F, original: O, sinFondo: true, tono: "red" }, lisa: { foto: "../x", precio: -1 }, "__proto__x": { precio: 1 }, denim: { talles: "", fuera: "si" }, short: { fuera: true } });
+  assert.deepEqual((await r.json()).cambios, { campera: { nombre: "</script>Bomber", precio: 3100, talles: ["M", "L"], foto: F, sinFondo: true, original: O, tono: "" }, denim: { talles: [] }, short: { fuera: true } });
   const js = await ver();
   assert.doesNotMatch(js, /<\/script|bbbbbbbbbbbb/); assert.match(js, /"precio":3100/);
   assert.equal(JSON.parse(g["d/casa-lima.json"]).fija, true);

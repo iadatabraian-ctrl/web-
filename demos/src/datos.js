@@ -57,6 +57,7 @@ export function limpiarCambios(id, x) {
     if (precio > 0 && precio < 10000000) c.precio = precio;
     if (p.talles !== undefined) c.talles = tallesDe(p.talles);
     if (foto) Object.assign(c, { foto, sinFondo: p.sinFondo === true, original: fotoDe(id, p.original), tono: colorDe(p.tono) });
+    if (p.fuera === true) c.fuera = true;
     if (Object.keys(c).length) cambios[k] = c;
   }
   return cambios;

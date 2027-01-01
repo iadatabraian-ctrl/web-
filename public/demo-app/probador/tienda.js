@@ -62,7 +62,7 @@ const PRODUCTOS = D ? D.productos.map((p) => ({ ...p, nombre: limpio(p.nombre), 
   const e = editado(id), rebaja = e.precio ? 0 : PROMOS[id], vale = c.precio ?? e.precio ?? rebaja ?? precio;
   if (e.talles) stock = Object.fromEntries((e.talles.length ? e.talles.map(limpio) : ["Único"]).map((t) => [t, stock[t] ?? 3]));
   return { id, nombre: e.nombre ? limpio(e.nombre) : nombre, precio: vale, antes: rebaja && vale < precio ? precio : 0, zona, genero, stock: Object.fromEntries(Object.entries(stock).map(([t, n]) => [t, (t === "Único" ? c.stock : c.porTalle?.[t]) ?? n])), sinFondo: e.foto ? e.sinFondo : true };
-});
+}).filter((p) => !editado(p.id).fuera);
 // Mujer y Hombre se separan solo si la tienda marcó productos de cada uno.
 const SEPARA = PRODUCTOS.some((p) => !p.genero.includes("h")) && PRODUCTOS.some((p) => !p.genero.includes("m"));
 if (!SEPARA) PRODUCTOS.forEach((p) => { p.genero = "mh"; });
@@ -71,10 +71,17 @@ const ZONAS = Object.fromEntries(Object.entries({ arriba: "Parte de arriba", aba
 const COMBO = Object.keys(ZONAS).filter((z) => z !== "entera"), COMBINA = COMBO.length > 1, DOS = COMBO.some((z) => z === "calzado" || z === "extra") ? "" : " dos";
 /** Para una tienda del panel: el primero de cada grupo, el segundo de cada grupo, y así. */
 const armados = (g) => Array.from({ length: 4 }, (_, i) => COMBO.map((z) => PRODUCTOS.filter((p) => p.zona === z && p.genero.includes(g))).filter((l) => l.length).map((l) => l[i % l.length].id));
-const CONJUNTOS = D ? { m: armados("m"), h: armados("h") } : {
+const hayProducto = (id) => PRODUCTOS.some((p) => p.id === id);
+/** Si una prenda del conjunto se quitó de la tienda, entra otra del mismo tipo que no esté ya en otro conjunto. */
+const completar = (conjuntos) => Object.fromEntries(Object.entries(conjuntos).map(([g, l]) => [g, l.map((c, i) => c.map((id, j) => {
+  if (hayProducto(id)) return id;
+  const otras = PRODUCTOS.filter((p) => p.zona === ["arriba", "abajo", "calzado", "extra"][j] && p.genero.includes(g)), libres = otras.filter((p) => !l.flat().includes(p.id)), de = libres.length ? libres : otras;
+  return de[i % de.length]?.id;
+}).filter(Boolean))]));
+const CONJUNTOS = D ? { m: armados("m"), h: armados("h") } : completar({
   m: [["corta", "jeanancho", "blancos", "rosa"], ["topnegro", "pollera", "zapa", "vino"], ["cortarosa", "jeanchupin", "blancos", "vino"], ["top", "polleraarena", "blancos", "rosa"]],
   h: [["marino", "bermuda", "urbanas", "lentes"], ["lisa", "jeanoscuro", "urbanas", "gorra"], ["negra", "jeanclaro", "botas", "mochila"], ["linoblanca", "jeangris", "mocasin", "lentes"]],
-};
+});
 // En Casa Lima se combinan solo básicos de un mismo estilo: cualquier remera queda bien con cualquier pantalón. El resto se ve en la tienda.
 const BASICOS = D ? null : new Set([...Object.values(CONJUNTOS).flat(2), "cortanegra", "sandalia", "short", "arena", "verde", "bermudaazul", "bermudaverde"]);
 // El fondo toma un tono de la prenda que se está mirando.
@@ -260,13 +267,13 @@ const TODO = { m: [["jeanclaro", 62, 14, 60, 10], ["camisa", 74, 78, -3, 9], ["p
 function lucir() {
   desvestir(); desvestir = () => {};
   const caja = $(".vestidor"); if (!caja) return;
-  const precio = $(".precio-look"), hay = ESTRELLAS[E.genero].filter((id) => Object.values(de(id).stock).some((n) => n > 0));
+  const precio = $(".precio-look"), suyas = PRODUCTOS.filter((p) => p.genero.includes(E.genero)).map((p) => p.id), estrellas = [...ESTRELLAS[E.genero].filter(hayProducto), ...suyas.filter((id) => !PLANAS[id])].slice(0, 4), faltan = ESTRELLAS[E.genero].filter((id) => !hayProducto(id)), hay = estrellas.filter((id) => Object.values(de(id).stock).some((n) => n > 0));
   // La etiqueta cuelga del ojal: al cambiar de prenda da un golpe corto y se acomoda.
   const colgar = (nombre, valor) => {
     precio.innerHTML = `<i class="hilo" aria-hidden="true"></i><span class="carton"><span>${nombre}</span><b>${valor}</b></span>`;
     if (!quieto) precio.animate([{ rotate: "-15deg" }, { rotate: "4deg", offset: 0.45 }, { rotate: "-5deg", offset: 0.75 }, { rotate: "-3deg" }], { duration: 760, easing: "ease-out" });
   };
-  desvestir = colorPleno(caja, { prendas: hay.length ? hay : ESTRELLAS[E.genero], ruta: (id, chica) => ruta(id, !chica), final: { fondo: "#651c30", claro: "#8c2c48", oscuro: "#3f0c1b", tinta: "#fff", palabra: "todo", ropa: TODO[E.genero] }, plana: (id) => PLANAS[id] || { fondo: "#e4312b", claro: "#f8523d", oscuro: "#b0121f", tinta: "#fff", lado: "abajo", palabra: "hoy" }, quieto,
+  desvestir = colorPleno(caja, { prendas: hay.length ? hay : estrellas, ruta: (id, chica) => ruta(id, !chica), final: { fondo: "#651c30", claro: "#8c2c48", oscuro: "#3f0c1b", tinta: "#fff", palabra: "todo", ropa: TODO[E.genero].filter(([id]) => hayProducto(id)) }, plana: (id) => PLANAS[id] || { ...PLANAS[faltan[estrellas.filter((x) => !PLANAS[x]).indexOf(id) % faltan.length]], palabra: "hoy" }, quieto,
     alMostrar: (id) => { if (!id) { delete caja.dataset.producto; delete precio.dataset.producto; caja.dataset.ir = precio.dataset.ir = "tienda"; caja.setAttribute("aria-label", "Ver todas las prendas"); colgar("Toda la ropa", "Ver todo"); return; } delete caja.dataset.ir; delete precio.dataset.ir; const p = de(id); caja.dataset.producto = precio.dataset.producto = id; caja.setAttribute("aria-label", `Ver ${p.nombre}, ${plata(p.precio)}`); colgar(p.nombre, plata(p.precio)); }, });
 }
 function portada() {
@@ -327,7 +334,7 @@ const cierre = () => `<section class="cierre"><p>Demostración para ${TIENDA}</p
 
 const VISTAS = {
   inicio: () => `${portada()}<div class="ancho inicio">
-    <section class="seccion"><h2>Destacados</h2><ul class="grilla">${(D ? PRODUCTOS.slice(0, 4) : ["vestido", "linoblanca", "jeanancho", "jeanoscuro"].map(de)).map(prenda).join("")}</ul></section>
+    <section class="seccion"><h2>Destacados</h2><ul class="grilla">${(D ? PRODUCTOS.slice(0, 4) : [...new Set(["vestido", "linoblanca", "jeanancho", "jeanoscuro", ...PRODUCTOS.map((p) => p.id)])].filter(hayProducto).slice(0, 4).map(de)).map(prenda).join("")}</ul></section>
     ${COMBINA ? `<section class="arma"><div class="fijo"><h2>¿No sabés con qué combinarlo?</h2><div class="junta${DOS}" aria-hidden="true">${CONJUNTOS[E.genero][0].map((i) => foto(de(i), `data-p="${de(i).zona}" data-i="${i}"`)).join("")}</div><button type="button" class="pausa" aria-label="Pausar" hidden>${PAUSA}</button><p>Probá prendas juntas y llevate solo las que te gusten.</p><button type="button" class="boton" data-ir="conjunto">Combinar prendas</button></div></section>` : ""}${D ? cierre() : `<p class="pie">Tienda de demostración de DeployUY. Productos, precios y estrellas inventados.</p>`}</div>`,
 
   tienda: () => `<div class="ancho">${generos()}
