@@ -1005,7 +1005,7 @@ let fichas = null;
 let dentro = {}, eje = "estado", hito = "";
 /** Lo que pasó hasta hoy, aunque después la cuenta haya cambiado de etapa o la hayas descartado. Mismas cuentas que en Análisis. */
 const propuse = (p) => p.empezo === "yo" && !!p.propuesta;
-const HITOS = { Contactadas: propuse, Respondieron: (p) => propuse(p) && !!p.respondio, "Vieron demo": (p) => propuse(p) && !!(p.demoEnviada || p.precio), "Vieron precio": (p) => propuse(p) && !!p.precio };
+const HITOS = { Propuestas: propuse, Respondieron: (p) => propuse(p) && !!p.respondio, "Vieron demo": (p) => propuse(p) && !!(p.demoEnviada || p.precio), "Vieron precio": (p) => propuse(p) && !!p.precio };
 const ORDEN = (a, b) => puntaje(b) - puntaje(a) || (b.ultimo || 0) - (a.ultimo || 0) || (b.seguidores || 0) - (a.seguidores || 0);
 /* ---- Piezas vivas del CRM: el pico de Hoy, el mapa de cuentas y las cartas. Dibujan solo mientras algo se mueve. ---- */
 const suave = (x) => { const t = Math.min(1, Math.max(0, x)); return 1 - (1 - t) ** 3; };
