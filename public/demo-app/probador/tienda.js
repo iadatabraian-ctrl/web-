@@ -39,8 +39,8 @@ const PRODUCTOS = D ? D.productos.map((p) => ({ ...p, nombre: limpio(p.nombre), 
   ["verde", "Remera lisa verde", 890, "arriba", "h", { S: 2, M: 3, L: 3, XL: 1 }],
   ["linoblanca", "Lino manga corta", 1690, "arriba", "h", { S: 2, M: 4, L: 3, XL: 2 }],
   ["camisalino", "Lino manga larga", 1890, "arriba", "h", { S: 2, M: 3, L: 1, XL: 1 }],
-  ["buzogris", "Buzo liso gris", 1790, "arriba", "h", { S: 3, M: 4, L: 4, XL: 2 }],
-  ["buzobordo", "Buzo liso bordó", 1790, "arriba", "h", { S: 2, M: 3, L: 3, XL: 1 }],
+  ["buzogris", "Canguro gris", 1790, "arriba", "h", { S: 3, M: 4, L: 4, XL: 2 }],
+  ["buzobordo", "Canguro bordó", 1790, "arriba", "h", { S: 2, M: 3, L: 3, XL: 1 }],
   ["campera", "Campera bomber", 2890, "arriba", "h", { S: 2, M: 4, L: 3, XL: 1 }],
   ["denim", "Campera de jean", 3290, "arriba", "h", { S: 0, M: 2, L: 3, XL: 1 }],
   ["jeanoscuro", "Jean recto azul", 1990, "abajo", "h", { S: 2, M: 4, L: 3, XL: 1 }],
@@ -240,7 +240,7 @@ function entradas() {
 let estreno = true; // la animación de entrada se ve una sola vez
 let desvestir = () => {};
 // Casa Lima: las prendas que pasan por la portada (look.js).
-const ESTRELLAS = D ? null : { m: ["vestido", "floreado", "short", "enterito"], h: ["campera", "denim", "linoblanca"] };
+const ESTRELLAS = D ? null : { m: ["vestido", "floreado", "short", "enterito"], h: ["campera", "denim", "linoblanca", "buzobordo"] };
 // Cada prenda de la portada: color, lado, palabra, tamaño, lugar e inclinación.
 const PLANAS = {
   vestido: { fondo: "#e4312b", claro: "#f8523d", oscuro: "#b0121f", tinta: "#fff", lado: "arriba", palabra: "jean", w: 100, x: 4, y: -3, r: -4 },
@@ -249,6 +249,7 @@ const PLANAS = {
   enterito: { fondo: "#f3e3c8", claro: "#fff8ea", oscuro: "#d9bd92", tinta: "#c6281f", lado: "abajo", palabra: "verde", w: 116, x: 2, y: -2, r: -6 },
   campera: { fondo: "#2447d8", claro: "#4b70f5", oscuro: "#122a9c", tinta: "#fff", lado: "arriba", palabra: "abrigo", w: 108, r: 4 },
   denim: { fondo: "#ffc21f", claro: "#ffdc62", oscuro: "#f29d00", tinta: "#1d2f6f", lado: "abajo", palabra: "jean", w: 124, r: -4 },
+  buzobordo: { fondo: "#ffb3c7", claro: "#ffd0dc", oscuro: "#f58aa8", tinta: "#6d1029", lado: "abajo", palabra: "buzo", w: 104, r: -4 },
   linoblanca: { fondo: "#e4312b", claro: "#f8523d", oscuro: "#b0121f", tinta: "#fff", lado: "arriba", palabra: "lino", w: 100, y: 6, r: 4 },
 };
 // Foto, ancho, x, y, inclinación.
