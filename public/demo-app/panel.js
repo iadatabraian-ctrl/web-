@@ -19,7 +19,7 @@ function avisar(m, mal = false) {
 }
 const quieto = matchMedia("(prefers-reduced-motion: reduce)");
 /** Las pantallas del CRM llevan los colores de DeployUY. Armar una demo, no: ahí mandan los de la tienda. */
-const vestirCrm = (si) => { document.documentElement.classList.toggle("crm", si); $("meta[name=theme-color]").content = app.querySelector(".pico") ? "#ff5c1a" : "#ffffff"; };
+const vestirCrm = (si) => { document.documentElement.classList.toggle("crm", si); $("meta[name=theme-color]").content = app.querySelector(".orbe") ? "#ff7a2e" : "#ffffff"; };
 /** Cambia de pantalla deslizando: hacia adelante o hacia atrás. */
 function mostrar(sentido, ...nodos) {
   if (aviso.matches(".mal:popover-open")) aviso.hidePopover();
@@ -462,14 +462,14 @@ async function lista(sentido) {
   F = null;
   const b = borrador(), cuerpo = el("div", { className: "afiches" }), filtros = el("div", { className: "filtros", attr: { role: "group", "aria-label": "Filtrar demos" } }), cuenta = el("span", { className: "cuenta" });
   const armar = () => {
-    const demos = memoria, vista = (d) => !d.fija && d.visitas?.n > 0, porVencer = (d) => !d.fija && faltan(d) <= 3;
+    const fuera = ocultas(), demos = memoria.filter((d) => !fuera.includes(d.slug)), vista = (d) => !d.fija && d.visitas?.n > 0, porVencer = (d) => !d.fija && faltan(d) <= 3;
     // Genérica: tienda inventada que sirve para cualquiera del rubro. A medida: hecha para una tienda en particular.
     const generica = (d) => !!d.bot || d.slug === "casa-ruta";
     const grupos = { todas: ["Todas", demos], medida: ["A medida", demos.filter((d) => !generica(d))], genericas: ["Genéricas", demos.filter(generica)], abiertas: ["Abiertas", demos.filter(vista)], vencen: ["Por vencer", demos.filter(porVencer)] };
     if (!grupos[filtro][1].length) filtro = "todas";
     cuenta.textContent = demos.length || "";
     filtros.replaceChildren(...(demos.length ? Object.entries(grupos).filter(([, g]) => g[1].length).map(([k, g]) => el("button", { type: "button", attr: { "aria-pressed": String(k === filtro) }, on: { click: () => { filtro = k; armar(); } } }, g[0], el("b", { textContent: g[1].length }))) : []));
-    cuerpo.replaceChildren(...(demos.length ? grupos[filtro][1].map(afiche) : [el("div", { className: "estreno" }, el("img", { src: "https://deployuy.com/demo-app/estatua.webp", alt: "" }), el("h2", { textContent: "Armá la primera" }), el("p", { textContent: "Fotos, precios y un link para mandar." }))]));
+    cuerpo.replaceChildren(...(demos.length ? grupos[filtro][1].map((d) => afiche(d, armar)) : fuera.length ? [] : [el("div", { className: "estreno" }, el("img", { src: "https://deployuy.com/demo-app/estatua.webp", alt: "" }), el("h2", { textContent: "Armá la primera" }), el("p", { textContent: "Fotos, precios y un link para mandar." }))]), ...(memoria.some((d) => fuera.includes(d.slug)) ? [boton(`Mostrar las ocultas (${memoria.filter((d) => fuera.includes(d.slug)).length})`, () => { ocultas([]); armar(); }, "b2 vuelve")] : []));
   };
   mostrar(sentido, secciones("demos"), el("div", { className: "cabeza" }, el("h1", {}, "Demos"), cuenta),
     b && el("button", { type: "button", className: "seguir", on: { click: () => { F = b; ir(b.productos.length && !b.lima ? 3 : 1); } } }, b.portada ? el("img", { src: src(b.portada), alt: "" }) : el("i", { className: "muestra", style: `background:${PALETAS[b.paleta].p}` }), el("span", {}, el("small", { textContent: "Sin terminar" }), el("b", { textContent: b.nombre || "Sin nombre" })), icono("sigue")),
@@ -478,9 +478,22 @@ async function lista(sentido) {
   try { memoria = await api("demos"); if (cuerpo.isConnected || document.startViewTransition) armar(); }
   catch (e) { if (!memoria) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
 }
-function afiche(d) {
-  const [clase, texto] = estadoDe(d);
-  return el("button", { type: "button", className: "afiche", style: colores(d.paleta), on: { click: () => detalle(d) } }, el("img", { src: portadaDe(d), alt: "", loading: "lazy", style: d.mini ? "" : `object-position:${d.foco[0]}% ${d.foco[1]}%` }), el("span", { className: "pie-afiche" }, el("b", { textContent: d.nombre }), el("small", { className: clase, textContent: texto })));
+/** Las de muestra las manda el bot, así que no se borran: se ocultan de la lista en este celular y se pueden volver a ver. */
+const ocultas = (l) => { if (l) localStorage.setItem("demos-ocultas", JSON.stringify(l)); try { return JSON.parse(localStorage.getItem("demos-ocultas")) ?? []; } catch { return []; } };
+const deMuestra = (d) => !!(d.fija || d.muestra);
+async function borrarDemo(d, listo) {
+  const queda = deMuestra(d);
+  if (!(await confirmar(queda ? `¿Ocultar ${d.nombre}?` : `¿Borrar ${d.nombre}?`, queda ? "Sale de esta lista. El link sigue funcionando, porque el bot la usa de ejemplo." : "El link deja de funcionar y se borran las fotos. No se puede deshacer.", queda ? "Ocultar" : "Borrar"))) return;
+  try {
+    if (queda) ocultas([...new Set([...ocultas(), d.slug])]); else { await api(`demo/${d.slug}`, { method: "DELETE" }); memoria = memoria?.filter((x) => x.slug !== d.slug); if (borrador()?.id === d.id) tirar(); }
+    navigator.vibrate?.(12); avisar(queda ? "Oculta" : "Demo borrada"); listo();
+  } catch (e) { avisar(e.message, true); }
+}
+function afiche(d, armar) {
+  const [clase, texto] = estadoDe(d), nodo = el("article", { className: "afiche", style: colores(d.paleta) },
+    el("button", { type: "button", className: "abre", attr: { "aria-label": `Abrir ${d.nombre}` }, on: { click: () => detalle(d) } }, el("img", { src: portadaDe(d), alt: "", loading: "lazy", style: d.mini ? "" : `object-position:${d.foco[0]}% ${d.foco[1]}%` }), el("span", { className: "pie-afiche" }, el("b", { textContent: d.nombre }), el("small", { className: clase, textContent: texto }))),
+    el("button", { type: "button", className: "saca", attr: { "aria-label": `${deMuestra(d) ? "Ocultar" : "Borrar"} ${d.nombre}` }, on: { click: () => borrarDemo(d, () => { if (quieto.matches) return armar(); nodo.animate([{}, { opacity: 0, transform: "scale(.8)" }], { duration: 200, easing: "cubic-bezier(.23,1,.32,1)", fill: "forwards" }).finished.then(armar, armar); }) } }, icono("borrar")));
+  return nodo;
 }
 function detalle(d) {
   const link = linkDe(d), f = faltan(d), veces = el("dd"), ultima = el("dd");
@@ -1006,67 +1019,91 @@ function medir(c) {
   const x = c.getContext("2d"); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, w, h);
   return { x, w, h };
 }
-/** Curva que pasa por todos los puntos sin pasarse: el punto más alto es el pico real. */
-function curva(v, w, alto, bajo) {
-  const n = v.length, tope = Math.max(...v, 1), h = w / (n - 1), y = v.map((a) => bajo - (a / tope) * (bajo - alto)), s = y.slice(1).map((a, i) => (a - y[i]) / h);
-  const m = y.map((_, i) => (!i ? s[0] : i === n - 1 ? s[n - 2] : (Math.sign(s[i - 1]) + Math.sign(s[i])) * Math.min(Math.abs(s[i - 1]), Math.abs(s[i]), Math.abs(s[i - 1] + s[i]) / 4)));
-  return (px) => { const i = Math.min(n - 2, Math.max(0, Math.floor(px / h))), f = px / h - i, f2 = f * f, f3 = f2 * f; return (2 * f3 - 3 * f2 + 1) * y[i] + (f3 - 2 * f2 + f) * h * m[i] + (3 * f2 - 2 * f3) * y[i + 1] + (f3 - f2) * h * m[i + 1]; };
+const NARANJA = "#ff5c1a";
+/** Reparte `n` puntos parejos sobre una esfera. */
+const enEsfera = (i, n) => { const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
+/** Giro en matriz 3x3, por columnas: primero alrededor de Y, después de X y de Z. */
+function giro(y, x, z = 0) {
+  const [cy, sy, cx, sx, cz, sz] = [Math.cos(y), Math.sin(y), Math.cos(x), Math.sin(x), Math.cos(z), Math.sin(z)], col = (a, b, c) => { const p = cy * a + sy * c, q = -sy * a + cy * c, r = cx * b - sx * q, t = sx * b + cx * q; return [cz * p - sz * r, sz * p + cz * r, t]; };
+  return [...col(1, 0, 0), ...col(0, 1, 0), ...col(0, 0, 1)];
 }
-/** Trama de imprenta: puntos en tresbolillo cuyo tamaño lo decide `tam(x, y)`. Es el mismo punto del mapa de cuentas. */
-function trama(x, w, h, tam, paso_ = 9) {
-  x.fillStyle = "#ec4a06"; x.beginPath();
-  for (let j = 0, y = 2; y < h; y += paso_ * 0.87, j++) for (let px = j % 2 ? paso_ / 2 : 0; px < w + paso_; px += paso_) { const r = tam(px, y); if (r > 0.3) { x.moveTo(px + r, y); x.arc(px, y, Math.min(r, paso_ * 0.56), 0, 7); } }
-  x.fill();
-}
-const DIAS_PICO = 14, NARANJA = "#ff5c1a";
-/** Cabecera de Hoy: lo que va del día en grande. El borde de abajo del naranja es la curva de tiendas nuevas de dos semanas, y se recorre con el dedo. */
-function pico(alTocar) {
-  const c = el("canvas", { attr: { "aria-hidden": "true" } }), num = el("b"), de = el("span"), lectura = el("output", { className: "lectura" });
-  const nodo = el("section", { className: "pico" }, c, el("div", { className: "pico-arriba" }, el("h1", { textContent: "Hoy" }), boton("Me contestaron", alTocar, "pico-boton")), lectura, el("div", { className: "pico-cifra" }, num, de)), pie = el("div", { className: "pico-zona" }, nodo);
-  let v = null, antes = null, mezcla = 1, traza = quieto.matches ? 1 : 0, dedo = null, px = 0, cuenta = 0, meta = 0, latido = 0, demora = 0, mira = 0, onda = 9, roce = 0;
-  const arrancar = motor(c, (dt) => {
-    const { x, w, h } = medir(c); if (!v || !w) return false;
-    // Con un mensaje en el aire, la curva espera a que caiga.
-    if (demora > 0) { demora -= dt; if (demora <= 0) { mira = 2.2; latido = 0; onda = 0; } } else if (mira > 0) mira -= dt;
-    const quieta = demora > 0 ? 0 : 1;
-    mezcla = Math.min(1, mezcla + (quieta * dt) / 0.5); traza = Math.min(1, traza + dt / 1.5); cuenta += quieta * (meta - cuenta) * (1 - Math.exp(-dt * 9)); if (Math.abs(meta - cuenta) < 0.02) cuenta = meta;
-    num.textContent = Math.round(cuenta);
-    const ancho = w - 36, alto = h * 0.66, bajo = h - 12, a = curva(v, ancho, alto, bajo), b = antes && curva(antes, ancho, alto, bajo), e = suave(mezcla);
-    // Al entrar, la curva se levanta de izquierda a derecha.
-    const y = (p) => { const fin = b && e < 1 ? b(p) + (a(p) - b(p)) * e : a(p); return bajo + (fin - bajo) * suave(traza * 1.7 - (p / ancho) * 0.7); };
-    const cima = (v.lastIndexOf(Math.max(...v)) / (v.length - 1)) * ancho;
-    x.fillStyle = NARANJA; x.beginPath(); x.moveTo(0, 0); x.lineTo(w, 0); x.lineTo(w, y(ancho)); for (let p = ancho; p >= 0; p -= 2) x.lineTo(18 + p, y(p)); x.lineTo(0, y(0)); x.fill();
-    // La trama se espesa hacia la curva, se levanta bajo el dedo y hace una onda cuando cae un mensaje.
-    onda += dt; roce += ((dedo === null ? 0 : 1) - roce) * (1 - Math.exp(-dt * 12)); const ox = w - 18, oy = y(ancho), fx = 18 + px, fy = y(px), bordes = new Float32Array(Math.ceil(w / 4.5) + 4).map((_, i) => y(Math.min(ancho, Math.max(0, i * 4.5 - 18))));
-    trama(x, w, h, (gx, gy) => { const borde = bordes[Math.round(gx / 4.5)] - gy; if (borde < 3) return 0; let t = 4.6 * Math.exp(-borde / (h * 0.2)) + 0.5; if (onda < 1.3) { const d = Math.hypot(gx - ox, gy - oy) - onda * 430; t += 4.2 * Math.exp(-((d / 30) ** 2)) * (1 - onda / 1.3); } if (roce > 0.01) t += 3 * roce * Math.exp(-(((gx - fx) ** 2 + (gy - fy) ** 2) / 2600)); return Math.min(t, borde - 1.5); });
-    const destino = dedo ?? (demora > 0 || mira > 0 ? ancho : cima); px = traza < 1 ? cima : px + (destino - px) * (1 - Math.exp(-dt * 16));
-    const cy = y(px), cx = 18 + px; if (traza >= 1) latido = Math.min(1, latido + dt / 0.9);
-    if (latido > 0 && latido < 1) { x.strokeStyle = `rgba(255,92,26,${1 - latido})`; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, 9 + 16 * suave(latido), 0, 7); x.stroke(); }
-    x.fillStyle = "#fff"; x.beginPath(); x.arc(cx, cy, 10, 0, 7); x.fill(); x.fillStyle = NARANJA; x.beginPath(); x.arc(cx, cy, 6, 0, 7); x.fill();
-    const i = Math.round((px / (w - 36)) * (v.length - 1)), f = new Date(medianoche()); f.setDate(f.getDate() - (v.length - 1 - i));
-    lectura.textContent = `${v[i]} · ${i === v.length - 1 ? "hoy" : dia(f.getTime())}`; lectura.classList.toggle("ve", traza >= 1 && v[i] > 0);
-    lectura.style.translate = `${cx + 18 + lectura.offsetWidth > w - 8 ? cx - 18 - lectura.offsetWidth : cx + 18}px ${cy - 13}px`;
-    return onda < 1.3 || Math.abs((dedo === null ? 0 : 1) - roce) > 0.01 || demora > 0 || mira > 0 || mezcla < 1 || traza < 1 || latido < 1 || cuenta !== meta || Math.abs(destino - px) > 0.3;
-  });
-  const mover = (e) => { if (!v) return; const r = c.getBoundingClientRect(), n = v.length - 1; dedo = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left - 18) / (r.width - 36))) * n) / n * (r.width - 36); arrancar(); };
-  c.addEventListener("pointerdown", mover); c.addEventListener("pointermove", mover); for (const t of ["pointerleave", "pointercancel"]) c.addEventListener(t, () => { dedo = null; arrancar(); });
-  new ResizeObserver(arrancar).observe(c);
-  /** Dónde cae el próximo mensaje, en la pantalla. */
-  pie.destino = () => { const r = c.getBoundingClientRect(); return { x: r.right - 18, y: Math.max(20, r.top + scrollY + curva(v, r.width - 36, r.height * 0.66, r.height - 12)(r.width - 36.01)) }; };
-  pie.llega = () => { if (!quieto.matches) demora = 0.56; };
-  pie.poner = (hechas, total) => {
-    const inicio = medianoche(), nueva_ = Array(DIAS_PICO).fill(0);
-    for (const p of fichas) { const d = p.contacto ? Math.round((inicio - new Date(p.contacto).setHours(0, 0, 0, 0)) / DIA) : -1; if (d >= 0 && d < DIAS_PICO) nueva_[DIAS_PICO - 1 - d]++; }
-    if (v && nueva_.join() !== v.join()) { antes = v; mezcla = 0; latido = 0; }
-    v = nueva_; meta = hechas; if (quieto.matches) { cuenta = meta; mezcla = latido = 1; }
-    de.textContent = total ? `de ${total}` : "";
-    arrancar();
+const por = (m, [x, y, z]) => [m[0] * x + m[3] * y + m[6] * z, m[1] * x + m[4] * y + m[7] * z, m[2] * x + m[5] * y + m[8] * z];
+const alReves = (m, [x, y, z]) => [m[0] * x + m[1] * y + m[2] * z, m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] * y + m[8] * z];
+const VERTICE = `attribute vec4 a;attribute vec3 b;uniform mat3 m,o;uniform vec2 centro,pant;uniform float r,k,t,onda,nace;uniform vec3 golpe;varying vec3 v;
+void main(){vec3 p=a.xyz;float luz=b.y,tam=b.x;bool orbita=a.w>1.5;
+if(!orbita){float n=sin(p.x*4.+t*.9)*sin(p.y*5.-t*.7)*sin(p.z*4.+t*.5),d=acos(clamp(dot(p,golpe),-1.,1.)),g=exp(-pow((d-onda*2.4)*4.,2.))*max(0.,1.-onda*.75);p*=1.+n*.07+g*.24+(1.-nace)*(.5+b.z*1.4);luz+=g*.7;tam*=1.+g*.7;p=m*p;}else{p=o*p*(1.+(1.-nace)*.5);if(a.w>3.5)tam*=1.+.22*sin(t*4.);}
+float s=3.4/(3.4-p.z),frente=smoothstep(-1.15,.9,p.z);if(orbita&&p.z<0.&&length(p.xy)<1.)luz*=.3;if(a.w>.5&&a.w<1.5&&b.z>.5)tam*=1.+.25*sin(t*3.+p.x*9.);
+vec2 q=centro+vec2(p.x,-p.y)*r*s;gl_Position=vec4(q.x/pant.x*2.-1.,1.-q.y/pant.y*2.,0.,1.);gl_PointSize=max(1.,tam*s*k*mix(.62,1.,frente));v=vec3(clamp(luz,0.,1.)*mix(orbita?.45:.16,1.,frente)*nace,a.w,frente);}`;
+const TRAZO = `precision mediump float;varying vec3 v;void main(){vec2 c=gl_PointCoord*2.-1.;float d=length(c),f=1.-smoothstep(.72,1.,d);if(v.y>2.5&&v.y<3.5)f*=smoothstep(.42,.6,d)*.9+.12;vec3 col=mix(vec3(1.,.8,.68),vec3(1.),clamp(.75-c.y*.45-c.x*.25,0.,1.));f*=v.x;gl_FragColor=vec4(col*f,f);}`;
+let cabecera = null;
+/** Cabecera de Hoy: una esfera hecha con tus tiendas. Cada punto grande es una cuenta (más brillante si ya le escribiste) y la órbita es la meta del día: un punto por mensaje. Se gira con el dedo. Se crea una sola vez. */
+function esfera(alTocar) {
+  if (cabecera) { cabecera.alTocar = alTocar; cabecera.seguir(); return cabecera; }
+  const c = el("canvas", { attr: { "aria-hidden": "true" } }), num = el("b"), de = el("span");
+  const nodo = el("section", { className: "orbe" }, c, el("h1", { textContent: "Hoy" }), el("div", { className: "orbe-cifra" }, num, de), boton("Me contestaron", () => nodo.alTocar(), "orbe-boton"));
+  nodo.alTocar = alTocar; cabecera = nodo;
+  const gl = c.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: "low-power" });
+  let hechas = 0, total = 0, cuenta = 0, demora = 0, t = 0, onda = 9, nace = quieto.matches ? 1 : 0, gy = 0.4, gx = 0.25, vy = 0.28, vx = 0, agarre = null, golpe = [1, 0, 0], sueño = 0, puntos = 0, aire = 0, K = 1, W = 0, H = 0;
+  const u = {}, FINOS = 2400, PISTA = 200;
+  let va, vb;
+  if (gl) {
+    const pieza = (tipo, src) => { const s = gl.createShader(tipo); gl.shaderSource(s, src); gl.compileShader(s); return s; }, p = gl.createProgram();
+    gl.attachShader(p, pieza(gl.VERTEX_SHADER, VERTICE)); gl.attachShader(p, pieza(gl.FRAGMENT_SHADER, TRAZO)); gl.linkProgram(p); gl.useProgram(p);
+    for (const k of ["m", "o", "centro", "pant", "r", "k", "t", "onda", "nace", "golpe"]) u[k] = gl.getUniformLocation(p, k);
+    va = gl.createBuffer(); vb = gl.createBuffer();
+    for (const [b, nombre, n] of [[va, "a", 4], [vb, "b", 3]]) { const l = gl.getAttribLocation(p, nombre); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0); }
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
+  }
+  const RADIO = 1.42, lugar = (i) => { const a = (i / Math.max(total, 1)) * Math.PI * 2 - 0.6; return [Math.cos(a) * RADIO, 0, Math.sin(a) * RADIO]; };
+  // La órbita avanza una muesca por mensaje: lo que sigue queda siempre al frente.
+  let muesca = -2.2; const frente = () => ((hechas - aire) / Math.max(total, 1)) * Math.PI * 2 - 0.6 - Math.PI / 2;
+  const orbita = () => giro(muesca, 0.42 + gx * 0.35, -0.42), esferaM = () => giro(gy, gx);
+  const medidas = () => { const r = Math.min(H * 0.36, W * 0.26); return { r, x: W - r * 1.28, y: H * 0.49 }; };
+  const armar = () => {
+    if (!gl) return; const a = [], b = [], l = fichas ?? [];
+    for (let i = 0; i < FINOS; i++) { a.push(...enEsfera(i, FINOS), 0); b.push(1.5, 0.5, (i * 0.618) % 1); }
+    l.forEach((p, i) => { const activa = ["Respondió", "Demo enviada", "Precio enviado", "Cerrado"].includes(p.estado); a.push(...enEsfera(i, l.length).map((x) => x * 1.03), 1); b.push(activa ? 7.5 : p.contacto ? 5.6 : 3.4, p.estado === "Descartado" ? 0.25 : activa || p.contacto ? 1 : 0.72, activa ? 0.9 : 0.3); });
+    for (let i = 0; i < PISTA; i++) { const g = (i / PISTA) * Math.PI * 2; a.push(Math.cos(g) * RADIO, 0, Math.sin(g) * RADIO, 2); b.push(1.4, 0.75, 0); }
+    for (let i = 0; i < total; i++) { const listo = i < hechas - aire; a.push(...lugar(i), listo ? 2.2 : i === hechas - aire ? 4 : 3); b.push(listo ? 9 : 7, listo ? 1 : 0.95, 0); }
+    puntos = a.length / 4; gl.bindBuffer(gl.ARRAY_BUFFER, va); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b), gl.DYNAMIC_DRAW);
   };
-  return pie;
+  const arrancar = motor(c, (dt) => {
+    if (!W) return false; t += dt; sueño += dt; onda += dt; nace = Math.min(1, nace + dt / 1.1);
+    if (demora > 0) { demora -= dt; if (demora <= 0) { const q = por(orbita(), lugar(hechas - 1)), n = Math.hypot(...q); golpe = alReves(esferaM(), q.map((x) => x / n)); onda = 0; vy += 2.6; aire = 0; armar(); } }
+    muesca += (frente() - muesca) * (1 - Math.exp(-dt * 3.2)); const meta = hechas - aire; cuenta += (meta - cuenta) * (1 - Math.exp(-dt * 10)); if (Math.abs(meta - cuenta) < 0.02) cuenta = meta; num.textContent = Math.round(cuenta);
+    // Suelta: sigue con el envión y vuelve de a poco a su giro. Sin que nadie la toque, se duerme para no gastar batería.
+    if (!agarre) { const crucero = sueño > 22 ? 0 : 0.28; gy += vy * dt; gx += vx * dt + (0.25 - gx) * (1 - Math.exp(-dt * 1.4)); vy += (crucero - vy) * (1 - Math.exp(-dt * 1.7)); vx *= Math.exp(-dt * 4); }
+    if (gl) {
+      const { r, x, y } = medidas(), e = suave(nace); gl.viewport(0, 0, c.width, c.height); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniformMatrix3fv(u.m, false, esferaM()); gl.uniformMatrix3fv(u.o, false, orbita()); gl.uniform2f(u.centro, x, y); gl.uniform2f(u.pant, W, H); gl.uniform1f(u.r, r); gl.uniform1f(u.k, K); gl.uniform1f(u.t, t); gl.uniform1f(u.onda, onda); gl.uniform1f(u.nace, e); gl.uniform3fv(u.golpe, golpe); gl.drawArrays(gl.POINTS, 0, puntos);
+    }
+    return !quieto.matches && (sueño < 24 || Math.abs(vy) > 0.004) && visible || demora > 0 || cuenta !== meta;
+  });
+  let visible = true; new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) arrancar(); }).observe(c);
+  new ResizeObserver(() => { K = Math.min(devicePixelRatio || 1, 2); W = c.clientWidth; H = c.clientHeight; c.width = Math.round(W * K); c.height = Math.round(H * K); arrancar(); }).observe(c);
+  c.addEventListener("webglcontextlost", () => { cabecera = null; });
+  nodo.addEventListener("pointerdown", (e) => { if (agarre || e.target.closest("button")) return; agarre = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }; vy = vx = 0; sueño = 0; nodo.setPointerCapture(e.pointerId); arrancar(); });
+  nodo.addEventListener("pointermove", (e) => { if (e.pointerId !== agarre?.id) return; const r = medidas().r, dx = (e.clientX - agarre.x) / r, dy = (e.clientY - agarre.y) / r, s = Math.max(0.004, (e.timeStamp - agarre.t) / 1000); gy += dx; gx = Math.max(-1.1, Math.min(1.1, gx + dy)); vy = Math.max(-9, Math.min(9, vy * 0.4 + (dx / s) * 0.6)); vx = Math.max(-4, Math.min(4, dy / s)) * 0.5; agarre = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }; sueño = 0; arrancar(); });
+  for (const k of ["pointerup", "pointercancel"]) nodo.addEventListener(k, (e) => { if (e.pointerId === agarre?.id) { if (e.timeStamp - agarre.t > 90) vy = vx = 0; agarre = null; arrancar(); } });
+  /** Dónde va a acoplarse el próximo mensaje, en la pantalla. */
+  nodo.destino = () => { const r = c.getBoundingClientRect(), { r: R, x, y } = medidas(), q = por(orbita(), lugar(hechas)), s = 3.4 / (3.4 - q[2]); return { x: r.left + x + q[0] * R * s, y: r.top + scrollY + y - q[1] * R * s }; };
+  nodo.llega = () => { if (!quieto.matches) { demora = 0.6; aire = 1; } };
+  nodo.poner = (h, n) => { hechas = h; total = n; de.textContent = n ? `de ${n}` : ""; sueño = 0; if (!cuenta && !aire) cuenta = 0; armar(); arrancar(); };
+  nodo.seguir = () => { sueño = 0; requestAnimationFrame(arrancar); };
+  armar(); return nodo;
 }
 
 const TONO = { "Por contactar": "#ffd5c0", "Pregunta hecha": "#ffb894", Contactado: "#ff9a6b", "Respondió": "#ff7a3d", "Demo enviada": "#ff5c1a", "Precio enviado": "#d94306", Cerrado: "#8f2a00", Descartado: "#ece6e1" };
 const EJES = { estado: "Etapa", ciudad: "Ciudad", rubro: "Rubro" };
+const bolas = {};
+/** Una bola con luz, volumen y sombra, dibujada una vez por color. Su radio es un tercio del lado. */
+function bola(color) {
+  if (bolas[color]) return bolas[color];
+  const c = lienzo(96, 96), x = c.getContext("2d"), g = x.createRadialGradient(37, 33, 3, 48, 48, 33);
+  g.addColorStop(0, "#fff"); g.addColorStop(0.32, `color-mix(in srgb, ${color} 72%, #fff)`); g.addColorStop(0.72, color); g.addColorStop(1, `color-mix(in srgb, ${color} 84%, #b53200)`);
+  x.shadowColor = "rgba(170,52,0,.38)"; x.shadowBlur = 11; x.shadowOffsetY = 7; x.fillStyle = color; x.beginPath(); x.arc(48, 48, 31.5, 0, 7); x.fill(); x.shadowColor = "transparent"; x.fillStyle = g; x.beginPath(); x.arc(48, 48, 32, 0, 7); x.fill();
+  return (bolas[color] = c);
+}
 /** Mapa de cuentas: cada punto es una tienda. Se agrupan por etapa, ciudad o rubro, y al tocar un grupo se entra en él. */
 function mapa(alGrupo, alPunto) {
   const c = el("canvas", { attr: { "aria-hidden": "true" } }), rotulos = el("div", { className: "rotulos" }), nodo = el("div", { className: "mapa" }, c, rotulos);
@@ -1106,10 +1143,9 @@ function mapa(alGrupo, alPunto) {
       let gx = q.x, gy = q.y, gr = q.r;
       if (fuerza && foco) { const ex = q.x - foco.x, ey = q.y - foco.y, d = Math.hypot(ex, ey) || 0.01; if (d < R) { const k = (1 - d / R) ** 2 * fuerza, abre = 1 + k * 1.7; gx = foco.x + ex * abre; gy = foco.y + ey * abre; gr = q.r + k * Math.max(7, 15 - q.r); if (q.p?.cuenta === elegido) gr += 5 * fuerza; } }
       const apagado = brilla && !brilla.has(cuenta); x.globalAlpha = apagado ? 0.13 : 1;
-      x.fillStyle = TONO[q.estado] ?? "#ffd5c0"; x.beginPath(); x.arc(gx, gy, gr, 0, 7); x.fill();
+      x.drawImage(bola(TONO[q.estado] ?? "#ffd5c0"), gx - gr * 1.5, gy - gr * 1.5, gr * 3, gr * 3);
       if (q.toca && !apagado) { const k = quieto.matches ? 0.3 : (pulso * 0.6 + q.x / 90) % 1; x.strokeStyle = `rgba(201,56,2,${0.9 * (1 - k)})`; x.lineWidth = 1.5; x.beginPath(); x.arc(gx, gy, gr + 1 + k * 8, 0, 7); x.stroke(); }
       if (gr > 7.5 && q.letra) { x.fillStyle = ["Precio enviado", "Cerrado"].includes(q.estado) ? "#fff" : "#2a1409"; x.font = `700 ${Math.round(gr * 0.95)}px T,sans-serif`; x.fillText(q.letra, gx, gy + 1); }
-      if (fuerza && gr > q.r + 1) { x.strokeStyle = "#fff"; x.lineWidth = 1.5; x.beginPath(); x.arc(gx, gy, gr, 0, 7); x.stroke(); }
       if (fuerza && q.p?.cuenta === elegido) { x.strokeStyle = `rgba(143,42,0,${fuerza})`; x.lineWidth = 2.5; x.beginPath(); x.arc(gx, gy, gr + 3, 0, 7); x.stroke(); }
     }
     x.globalAlpha = 1;
@@ -1117,13 +1153,13 @@ function mapa(alGrupo, alPunto) {
   });
   const acomodar = () => {
     const w = c.clientWidth, h = c.clientHeight; if (!w || !grupos.length) { for (const q of puntos.values()) { q.tr = 0; q.p = null; } rotulos.replaceChildren(); return arrancar(); }
-    const { a, puestos } = ubicarlos(w, h), quedan = new Set(); radio = a;
+    const { a, puestos } = ubicarlos(w, h), quedan = new Set(), cuantas = grupos.reduce((n, g) => n + g.l.length, 0); radio = a; let orden = 0;
     grupos.forEach((g, i) => {
       Object.assign(g, puestos[i]);
       g.l.forEach((p, n) => {
         const ang = n * 2.39996, d = a * Math.sqrt(n + 0.35) * (g.l.length === 1 ? 0 : 1), tx = g.x + Math.cos(ang) * d, ty = g.y + Math.sin(ang) * d, tr = Math.max(1.3, a * (p.seguidores > 15000 ? 0.86 : p.seguidores > 6000 ? 0.74 : 0.62));
-        const q = puntos.get(p.cuenta) ?? { x: w / 2 + Math.cos(ang) * 8, y: h / 2 + Math.sin(ang) * 8, vx: 0, vy: 0, r: 0 };
-        Object.assign(q, { p, tx, ty, tr, estado: p.estado, toca: teToca(p), letra: inicial(p).textContent, espera: quieto.matches ? 0 : primera ? 0.1 + n * 0.0016 : Math.min(n * 0.0009, 0.22) });
+        const q = puntos.get(p.cuenta) ?? (() => { const [ex, ey, ez] = enEsfera(orden, cuantas), s = 3.4 / (3.4 - ez); return { x: w / 2 + ex * 125 * s, y: h * 0.46 + ey * 125 * s, vx: -ez * 260, vy: 0, r: 1.5 + ez }; })(); orden++;
+        Object.assign(q, { p, tx, ty, tr, estado: p.estado, toca: teToca(p), letra: inicial(p).textContent, espera: quieto.matches ? 0 : primera ? 0.3 + n * 0.0016 : Math.min(n * 0.0009, 0.22) });
         if (quieto.matches) Object.assign(q, { x: tx, y: ty, r: tr }); puntos.set(p.cuenta, q); quedan.add(p.cuenta);
       });
     });
@@ -1158,7 +1194,7 @@ function mapa(alGrupo, alPunto) {
 
 /** Cuánto asomó la carta de atrás al irse la de adelante: la nueva arranca desde ahí y no salta. */
 let asomada = 0;
-const POSE = (k) => `translateY(${(1 - k) * 1.1}rem) scale(${0.96 + 0.04 * k})`;
+const POSE = (k) => `translateY(${(1 - k) * 1.1}rem) scale(${0.9 + 0.1 * k})`;
 function copiar(carta) {
   const r = carta.getBoundingClientRect(), copia = carta.cloneNode(true);
   copia.querySelectorAll("textarea").forEach((t, i) => { t.value = carta.querySelectorAll("textarea")[i].value; });
@@ -1168,7 +1204,7 @@ function copiar(carta) {
 /** Deja una copia de la carta saliendo por el costado, a la velocidad que traía el dedo. */
 function volar(carta, sentido, x = 0, v = 0) {
   if (quieto.matches || !carta?.isConnected) return;
-  const caja = carta.parentElement.getBoundingClientRect(), { copia } = copiar(carta), fin = sentido * (innerWidth + 60), en = (d) => `translate(${caja.left + d}px,${caja.top}px)`;
+  const caja = carta.parentElement.getBoundingClientRect(), { copia } = copiar(carta), fin = sentido * (innerWidth + 60), en = (d) => `translate(${caja.left + d}px,${caja.top}px) perspective(900px) rotateY(${d / 13}deg)`;
   const ms = Math.min(420, Math.max(170, Math.abs(fin - x) / Math.max(Math.abs(v), 1.1)));
   copia.animate([{ transform: en(x) }, { transform: en(fin) }], { duration: ms, easing: "cubic-bezier(.23,.6,.5,1)" }).finished.finally(() => copia.remove());
 }
@@ -1184,7 +1220,7 @@ function aterrizar(carta, cima) {
 /** La carta es el dedo mientras se arrastra. Al soltar, sigue con la velocidad que traía. */
 function arrastrar(carta, detras, izquierda, derecha) {
   let id = null, x0 = 0, y0 = 0, dx = 0, va = false, rastro = [], raf = 0;
-  const poner = (x) => { dx = x; carta.style.transform = x ? `translateX(${x}px)` : ""; asomada = Math.min(1, Math.abs(x) / 150); if (detras) { detras.style.transform = POSE(asomada); detras.style.opacity = asomada; } carta.dataset.va = Math.abs(x) < 24 ? "" : x < 0 ? "salta" : "pasa"; };
+  const poner = (x) => { dx = x; carta.style.transform = x ? `perspective(900px) translateX(${x}px) rotateY(${x / 13}deg)` : ""; asomada = Math.min(1, Math.abs(x) / 150); if (detras) { detras.style.transform = POSE(asomada); detras.style.opacity = asomada; } carta.dataset.va = Math.abs(x) < 24 ? "" : x < 0 ? "salta" : "pasa"; };
   const volver = (v) => {
     if (quieto.matches) return poner(0); let x = dx, antes = performance.now();
     const cuadro = (t) => { const dt = Math.min(0.032, (t - antes) / 1000); antes = t; v += (-320 * x - 27 * v) * dt; x += v * dt; if (Math.abs(x) < 0.4 && Math.abs(v) < 8) { raf = 0; return poner(0); } poner(x); raf = requestAnimationFrame(cuadro); };
@@ -1344,7 +1380,7 @@ function envio(p, leer, enviar, abierto, alAbrir) {
 }
 const enCurso = (v) => { try { if (v === undefined) return localStorage.enviando; if (v) localStorage.enviando = v; else delete localStorage.enviando; } catch { /* sin almacenamiento: solo se pierde el recordatorio */ } };
 async function hoy(sentido) {
-  const cuerpo = el("div", { className: "hoy" }), cima = pico(() => elegirCuenta(armar));
+  const cuerpo = el("div", { className: "hoy" }), cima = esfera(() => elegirCuenta(armar));
   // `primero`: a la que recién le elegiste el rubro, para que no se vaya de la vista.
   let salteadas = [], primero = "", parte = "";
   const partes = el("div", { className: "listas", attr: { role: "group", "aria-label": "Qué mostrar" } });
@@ -1382,7 +1418,7 @@ async function hoy(sentido) {
   const llave = el("div", { className: "llave", hidden: true });
   const pintarLlave = () => {
     // Con Instagram conectado, las respuestas entran solas a la lista: no hace falta anotarlas.
-    cima.querySelector(".pico-boton").hidden = !!bot?.conectado;
+    cima.querySelector(".orbe-boton").hidden = !!bot?.conectado;
     llave.hidden = !bot?.conectado && !bot?.faltan; if (llave.hidden) return;
     if (!bot.conectado) {
       const listo = !bot.faltan.length, b = boton("Conectar", async () => { b.disabled = true; try { bot = await api("bot/conectar", { method: "POST" }); avisar("Instagram conectado. Las respuestas siguen apagadas"); } catch (e) { avisar(e.message, true); } b.disabled = false; pintarLlave(); }, "b1");
@@ -1671,24 +1707,20 @@ function ficha(p, armar) {
   };
   const cuerpo = el("div", { className: "ficha-cuerpo" });
   const h = hoja("prospecto", cuerpo);
-  let abiertos = false, tinta = 0;
-  // La trama de la portada se llena de izquierda a derecha a medida que avanza la venta.
-  const avance_ = el("canvas", { attr: { "aria-hidden": "true" } }), pintarAvance = motor(avance_, (dt) => {
-    const { x, w, h } = medir(avance_), va = (CAMINO.findIndex(([e]) => e === p.estado) + 0.6) / CAMINO.length; if (!w) return false;
-    tinta = quieto.matches ? va : tinta + (va - tinta) * (1 - Math.exp(-dt * 5)); trama(x, w, h, (gx, gy) => 5 / (1 + Math.exp((gx / w - tinta) * 11)) * (0.35 + 0.65 * (gy / h))); return Math.abs(va - tinta) > 0.002;
-  });
-  new ResizeObserver(pintarAvance).observe(avance_);
+  let abiertos = false;
+  // La luz de la portada acompaña el paso en el que está la venta.
+  const luz = el("i", { className: "luz" });
   /** El camino de la venta: se ve en qué paso está y se toca el paso al que llegó. */
   const recorrido = () => {
     const va = CAMINO.findIndex(([e]) => e === p.estado), pasos = el("div", { className: `recorrido${va < 0 ? " fuera" : ""}`, attr: { role: "group", "aria-label": "En qué paso está" } }, ...CAMINO.map(([e, t], i) => el("button", { type: "button", className: i <= va ? "ya" : "", textContent: t, attr: i === va ? { "aria-current": "step" } : {}, on: { click: () => i !== va && guardarFicha({ estado: e }, `${p.nombre || p.cuenta}: ${e}`) } })));
-    pasos.style.setProperty("--v", Math.max(va, 0) / (CAMINO.length - 1)); pintarAvance(); return pasos;
+    pasos.style.setProperty("--v", Math.max(va, 0) / (CAMINO.length - 1)); luz.style.setProperty("--v", Math.max(va, 0) / (CAMINO.length - 1)); return pasos;
   };
   function pintarFicha() {
     const datos = [p.rubro, p.ciudad, p.seguidores && `${p.seguidores.toLocaleString("es-UY")} seguidores`].filter(Boolean).join(" · ");
     // Lo de todos los días son dos toques; el estado, que se cambia poco, va en una sola lista.
     const toque = (texto, cambio, marcado, dicho) => el("button", { type: "button", textContent: texto, attr: marcado === undefined ? {} : { "aria-pressed": String(marcado) }, on: { click: () => guardarFicha(cambio, dicho) } });
     const manuales = !cerrada(p) && el("div", { className: "toques" }, toque(teToca(p) ? "Ya le contesté" : "Le escribí hoy", { seguimiento: true }, undefined, "Seguimiento anotado"), toque("Me dejó en visto", { visto: !p.visto }, !!p.visto));
-    cuerpo.replaceChildren(...[el("header", { className: "portada" }, avance_, el("div", { className: "quien" }, el("div", {}, el("h2", { textContent: p.cuenta.replace(/[._]/g, "$&\u200b") }), datos && el("small", { textContent: datos })),
+    cuerpo.replaceChildren(...[el("header", { className: "portada" }, luz, el("div", { className: "quien" }, el("div", {}, el("h2", { textContent: p.cuenta.replace(/[._]/g, "$&\u200b") }), datos && el("small", { textContent: datos })),
       el("button", { type: "button", className: "estrella", textContent: p.destacado ? "★" : "☆", attr: { "aria-pressed": String(!!p.destacado), "aria-label": "Importante" }, on: { click: () => guardarFicha({ destacado: !p.destacado }, p.destacado ? "Ya no es importante" : "Marcada como importante") } })),
       recorrido()),
       el("a", { className: "b1 grande", href: `https://ig.me/m/${p.cuenta}`, target: "_blank", rel: "noopener" }, icono("ver"), "Abrir el chat"),
