@@ -10,6 +10,7 @@ import { deMeta, resumir, sumarVisita } from "./visitas.js";
 import { mcp } from "./mcp.js";
 import { avisosDelMinuto, avisosDelPanel, oyente } from "./avisos.js";
 import { atender, avisoDeInstagram, cambiarArchivo, conectar, EJEMPLOS, estadoDelBot, prender, responder } from "./bot.js";
+import { revisarComentarios } from "./comentarios.js";
 import { borrarPublicacion, guardarPublicacion, listaDePublicaciones, NOMBRE, piezasSinUso, publicar, subirPieza } from "./publicar.js";
 import { conPromos } from "./promos.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
@@ -472,10 +473,10 @@ const servicio = {
     return html(avisoHtml("Página no encontrada", "Revisá que el link esté completo.", origin, env.ACTIVOS, true), origin, 404);
   },
 
-  /** Cada minuto: respuestas del bot y publicaciones aprobadas. Todos los días: borra las demos vencidas hace más de 30 días y las fotos que quedaron sin demo. */
+  /** Cada minuto: respuestas del bot, comentarios con TIENDA y publicaciones aprobadas. Todos los días: borra las demos vencidas hace más de 30 días y las fotos que quedaron sin demo. */
   async scheduled(evento, entorno) {
     const env = { ...entorno, R2: firme(entorno.R2) };
-    if (evento.cron === "* * * * *") return Promise.all([atender(env), publicar(env).catch((e) => console.error("publicar", e.message)), avisosDelMinuto(env).catch((e) => console.error("aviso", e.message))]);
+    if (evento.cron === "* * * * *") return Promise.all([atender(env), revisarComentarios(env).catch((e) => console.error("comentarios", e.message)), publicar(env).catch((e) => console.error("publicar", e.message)), avisosDelMinuto(env).catch((e) => console.error("aviso", e.message))]);
     const usadas = new Set();
     for (const d of await todas(env)) {
       if (paraBorrar(d)) await borrarDemo(env, d.slug, d.id);

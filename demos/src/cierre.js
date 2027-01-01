@@ -3,7 +3,7 @@
 import { MODELO } from "./leer.js";
 
 /** Intención -> mensaje del embudo [grupo, posición]. Lo que no está acá lo contesta una persona. */
-export const RESPUESTAS = { ejemplo: ["bot", 0], despedida: ["bot", 1], muestra: ["bot", 2], arrancar: ["bot", 3], incluye: ["pasos", 2], precio: ["pasos", 4], plazo: ["pasos", 5], caro: ["objeciones", 0], pensar: ["objeciones", 1], instagram: ["objeciones", 2], web: ["objeciones", 3] };
+export const RESPUESTAS = { ejemplo: ["bot", 0], despedida: ["bot", 1], muestra: ["bot", 2], arrancar: ["bot", 3], pregunta: ["bot", 4], incluye: ["pasos", 2], precio: ["pasos", 4], plazo: ["pasos", 5], caro: ["objeciones", 0], pensar: ["objeciones", 1], instagram: ["objeciones", 2], web: ["objeciones", 3] };
 const OPCIONES = {
   si: "acepta lo que se le ofreció, sin preguntar nada más",
   ver: "pide o acepta ver un ejemplo, una demo, una muestra o cómo quedaría, aunque diga que recién después decide",

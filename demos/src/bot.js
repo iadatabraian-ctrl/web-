@@ -4,9 +4,10 @@
 import { cierreDe, LIBRES, preguntaPrecio, redactar } from "./charla.js";
 import { preguntar, RESPUESTAS } from "./cierre.js";
 import { esDelicado } from "./libre.js";
-import { cambiar } from "./prospectos.js";
+import { cambiar, usuario } from "./prospectos.js";
 
-const API = "https://graph.facebook.com/v27.0", CUENTA = "deploy.uy", SITIO = "https://deployuy.com/demo";
+export const CUENTA = "deploy.uy";
+const API = "https://graph.facebook.com/v27.0", SITIO = "https://deployuy.com/demo";
 /** Instagram deja contestar hasta 24 h después del último mensaje de la otra persona. Se corta un poco antes. */
 export const VENTANA = 23.5 * 3600000;
 /** Tienda de muestra por rubro. Sin muestra, contesta una persona. */
@@ -33,8 +34,14 @@ export const TOPE_CHAT = 6, TOPE_IA = 300;
 export const ESPERA = 30000, AZAR = 90000, ATRASO = 10 * 60000;
 /** Las charlas que ya venías llevando antes de conectar el bot siguen siendo tuyas. */
 const puede = (p) => !p.humano && !!p.propuesta && p.estado !== "Cerrado" && p.estado !== "Descartado" && (p.estado === "Contactado" || !!p.charla?.length);
+/** Lo que pide el video: "TIENDA". Con eso entra al panel alguien que no estaba en la lista. */
+const PALABRA = /^(?:(?:hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|quiero|una|la|mi) )*tiendas?(?: (?:por favor|porfa|gracias))?$/;
+export const pideTienda = (texto) => PALABRA.test(plano(texto));
+/** Entró sola con esa palabra y todavía no se le preguntó nada. */
+const reciénLlega = (p) => p.empezo === "ellos" && !p.humano && !p.dichas?.length && p.estado === "Respondió";
 /** Con lo que quiere la tienda y en qué paso está, qué mensaje aprobado va. Nada = contesta una persona. */
 export function elegir(p, intencion) {
+  if (reciénLlega(p)) return intencion === "no" ? undefined : "pregunta";
   if (!puede(p)) return;
   const dichas = p.dichas ?? [], paso = dichas.at(-1), vioAlgo = !!(p.demoEnviada || p.bot === "ejemplo");
   let m = intencion;
@@ -66,7 +73,7 @@ export function retomar(p) {
   return paso === "precio" ? (p.demoEnviada ? "¿Avanzamos?" : "¿Te preparo la muestra con tu marca?") : "";
 }
 const CHARLA = 14;
-const sumar = (p, de, texto, cuando) => [...(p.charla ?? []), { de, t: String(texto || "(foto, audio o reacción)").slice(0, 600), c: cuando }].sort((a, b) => a.c - b.c).slice(-CHARLA);
+export const sumar = (p, de, texto, cuando) => [...(p.charla ?? []), { de, t: String(texto || "(foto, audio o reacción)").slice(0, 600), c: cuando }].sort((a, b) => a.c - b.c).slice(-CHARLA);
 
 /** Un mensaje que entró: la ficha pasa a "te toca" y, si el bot puede seguir, queda en espera junto con lo que escriban enseguida. */
 export function alRecibir(p, { texto, igsid, cuando }, activo, ahora = Date.now()) {
@@ -76,14 +83,17 @@ export function alRecibir(p, { texto, igsid, cuando }, activo, ahora = Date.now(
   // Una cuenta con demo o precio no vuelve atrás de estado.
   const vuelve = ["Contactado", "Pregunta hecha", "Descartado", "Por contactar"].includes(p.estado);
   const ficha = { ...(vuelve ? cambiar(q, { estado: "Respondió" }, cuando) : { ...q, ultimo: cuando, proximo: 0, visto: false, respondio: p.respondio || !!p.propuesta }), quien: "ellos", seguimientos: 0 };
-  if (activo && puede(p) && ahora - cuando < ATRASO) ficha.espera = { t: [p.espera?.t, dice].filter(Boolean).join("\n").slice(-600), c: ahora, h: ahora + ESPERA + Math.random() * AZAR };
+  // Ya contestó la pregunta: deja de figurar como recién llegada.
+  if (p.pide === "tienda") ficha.pide = "";
+  if (activo && (puede(p) || reciénLlega(ficha)) && ahora - cuando < ATRASO) ficha.espera = { t: [p.espera?.t, dice].filter(Boolean).join("\n").slice(-600), c: ahora, h: ahora + ESPERA + Math.random() * AZAR };
   return ficha;
 }
 
 /** La ficha después de que el bot manda `manda`. */
 export function contestar({ espera, ...p }, manda, ahora = Date.now()) {
   const dichas = [...(p.dichas ?? []), manda];
-  // Estos dos te necesitan a vos: el bot avisa que seguís vos, y la cuenta queda primera en Hoy.
+  // Estos tres te necesitan a vos: la cuenta queda primera en Hoy.
+  if (manda === "pregunta") return { ...p, dichas, pide: "tienda" };
   if (manda === "muestra" || manda === "arrancar") return { ...p, dichas, pide: manda };
   const estado = { despedida: "Descartado", precio: "Precio enviado" }[manda] ?? p.estado;
   return { ...cambiar(p, { contestado: true, estado }, ahora), dichas, ...(manda === "ejemplo" && { bot: "ejemplo" }), ...(p.pide && { pide: p.pide, quien: "ellos", dijo: p.dijo }) };
@@ -119,7 +129,7 @@ export function armarTexto(p, m, ahora = Date.now()) {
   if (p.demo) s = s.replaceAll("(link de la demo)", `${SITIO}/${p.demo}`);
   return s.replace(/ {2,}/g, " ").trim();
 }
-const incompleto = (t) => !t || /\(link |\[[^\]]+\]/.test(t) || new TextEncoder().encode(t).length > 1000;
+export const incompleto = (t) => !t || /\(link |\[[^\]]+\]/.test(t) || new TextEncoder().encode(t).length > 1000;
 const esAprobado = (p, texto, embudo) => { const s = plano(texto); return !!embudo && Object.values(embudo).flat().some((x) => plano(armarTexto(p, x.m)) === s); };
 export const puedeResponder = (p, ahora = Date.now()) => !!p?.igsid && ahora - (p.entro ?? 0) < VENTANA;
 
@@ -135,9 +145,10 @@ const huella = async (s) => aHex(await crypto.subtle.digest("SHA-256", bytes(s))
 
 /* ---- Instagram ---- */
 const JSON_ = { httpMetadata: { contentType: "application/json" } };
-const FICHAS = "crm/prospectos.json", BOT = "crm/bot.json", EMBUDO = "crm/embudo.json", USO_IA = "crm/uso-bot.json";
+export const FICHAS = "crm/prospectos.json", BOT = "crm/bot.json", EMBUDO = "crm/embudo.json";
+const USO_IA = "crm/uso-bot.json";
 const SECRETOS = ["IG_TOKEN", "IG_APP_SECRET", "IG_VERIFY"], conClaves = (env) => SECRETOS.every((x) => env[x]);
-const leerR2 = async (env, k) => (await env.R2.get(k))?.json() ?? null;
+export const leerR2 = async (env, k) => (await env.R2.get(k))?.json() ?? null;
 /** Cambia un archivo sin pisar otro guardado: si alguien escribió en el medio, se vuelve a leer y se repite. */
 export async function cambiarArchivo(env, k, f) {
   for (let i = 0; i < 6; i++) {
@@ -155,9 +166,9 @@ const cuentaIG = async (env, b) => (conClaves(env) && b?.ig?.de === (await huell
 export const conexion = async (env) => cuentaIG(env, await leerR2(env, BOT));
 export const estadoDelBot = async (env) => {
   const b = (await leerR2(env, BOT)) ?? {}, faltan = SECRETOS.filter((x) => !env[x]);
-  return { ejemplos: EJEMPLOS, conectado: !!(await cuentaIG(env, b)), faltan: faltan.length < SECRETOS.length ? faltan : null, activo: !!b.activo, error: b.error ?? "", ultimo: b.ultimo ?? 0 };
+  return { ejemplos: EJEMPLOS, conectado: !!(await cuentaIG(env, b)), faltan: faltan.length < SECRETOS.length ? faltan : null, activo: !!b.activo, error: b.error ?? "", comentarios: b.comentaError ?? "", ultimo: b.ultimo ?? 0 };
 };
-export const prender = async (env, activo) => { await cambiarBot(env, { activo: activo === true }); return estadoDelBot(env); };
+export const prender = async (env, activo) => { await cambiarBot(env, { activo: activo === true, ...(activo !== true && { comentaDesde: 0 }) }); return estadoDelBot(env); };
 
 export async function instagram(env, ruta, op = {}) {
   const r = await fetch(`${API}/${ruta}`, { ...op, headers: { Authorization: `Bearer ${env.IG_TOKEN}`, ...(op.body && { "Content-Type": "application/json" }) }, signal: AbortSignal.timeout(12000) });
@@ -187,7 +198,7 @@ export async function conectar(env) {
   if (!id) throw falla(`La clave no tiene acceso a @${CUENTA}. Generala eligiendo esa cuenta.`);
   try { if ((await instagram(env, `${id}/subscribed_apps?subscribed_fields=messages`, { method: "POST" })).success !== true) throw new Error("sin confirmar"); }
   catch (e) { console.error("conectar", e.message); throw falla(`Falta activar "messages" en los webhooks de Meta (error ${e.codigo ?? "sin confirmar"}).`); }
-  await cambiarBot(env, { ig: { id, de: await huella(env.IG_TOKEN) }, activo: false, error: "" });
+  await cambiarBot(env, { ig: { id, de: await huella(env.IG_TOKEN) }, activo: false, error: "", comentaError: "", comentaPausa: 0, comentaDesde: 0 });
   return estadoDelBot(env);
 }
 
@@ -209,12 +220,13 @@ async function procesar(env, m) {
   const dato = { texto: String(m.message.text ?? "").slice(0, 600), igsid, cuando: Math.min(Date.now(), Number(m.timestamp) || Date.now()) };
   const fichas = (await leerR2(env, FICHAS)) ?? {};
   let cuenta = Object.values(fichas).find((p) => p.igsid === igsid)?.cuenta;
-  // Solo se atiende a quien ya está en la lista. De los demás no se guarda nada.
-  if (!cuenta && !eco) { const u = String((await instagram(env, `${igsid}?fields=username`)).username ?? "").toLowerCase(); if (Object.hasOwn(fichas, u)) cuenta = u; }
+  // Solo se atiende a quien ya está en la lista o escribe "TIENDA". De los demás no se guarda nada.
+  if (!cuenta && !eco) { const u = usuario((await instagram(env, `${igsid}?fields=username`)).username); if (u && (Object.hasOwn(fichas, u) || pideTienda(dato.texto))) cuenta = u; }
   if (cuenta) {
     const embudo = await leerR2(env, EMBUDO);
     await cambiarArchivo(env, FICHAS, (todos) => {
-      const p = todos[cuenta]; if (!p || p.mid === mid) return null;
+      const p = todos[cuenta] ?? (!eco && pideTienda(dato.texto) ? { cuenta, estado: "Por contactar", empezo: "ellos", nota: "Escribió TIENDA", rubro: "Por confirmar", contacto: dato.cuando } : null);
+      if (!p || p.mid === mid) return null;
       return { nuevo: { ...todos, [cuenta]: eco ? alEscribirVos(p, dato, esAprobado(p, dato.texto, embudo)) : { ...alRecibir(p, dato, bot.activo), mid } } };
     });
   }
@@ -235,7 +247,7 @@ export async function atender(env, ahora = Date.now()) {
   const embudo = await leerR2(env, EMBUDO);
   for (const f of fichas) {
     const { espera, ...sola } = f;
-    let intencion = ahora - espera.c > ATRASO ? "" : clasificar(espera.t);
+    let intencion = ahora - espera.c > ATRASO ? "" : reciénLlega(f) && pideTienda(espera.t) ? "" : clasificar(espera.t);
     const antes = f.charla?.findLast((x) => x.de !== "tienda")?.t ?? "", datos = embudo?.datos ?? [], cupo = () => cupoIA(env), saluda = intencion === "saludo";
     if (saluda) intencion = "";
     if (intencion === "otro" && (await cupo())) intencion = await preguntar(env, espera.t, antes).catch((e) => { console.error("ia", e.message); return ""; });

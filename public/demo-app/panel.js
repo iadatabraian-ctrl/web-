@@ -1200,7 +1200,7 @@ function redactar(p, m) {
   if (muestraDe(p)) s = s.replace("(link del ejemplo)", `${SITIO}/${muestraDe(p)}`);
   return s.replace(/ {2,}/g, " ").trim();
 }
-const PIDE = { arrancar: "Quiere arrancar", muestra: "Quiere su demo" };
+const PIDE = { arrancar: "Quiere arrancar", muestra: "Quiere su demo", tienda: "Escribió TIENDA" };
 const finDeHoy = () => new Date().setHours(24, 0, 0, 0);
 /** Cuándo le toca el próximo seguimiento, o 0. Igual que en demos/src/avisos.js. */
 function vence(p) {
@@ -1329,7 +1329,7 @@ async function hoy(sentido) {
       const listo = !bot.faltan.length, b = boton("Conectar", async () => { b.disabled = true; try { bot = await api("bot/conectar", { method: "POST" }); avisar("Instagram conectado. Las respuestas siguen apagadas"); } catch (e) { avisar(e.message, true); } b.disabled = false; pintarLlave(); }, "b1");
       return llave.replaceChildren(...[el("div", {}, el("b", { textContent: "Conectar Instagram" }), el("small", { textContent: listo ? "Las tres claves están cargadas" : `Falta cargar ${bot.faltan.join(" y ")}` })), listo && b].filter(Boolean));
     }
-    llave.replaceChildren(el("div", {}, el("b", { textContent: "Respuestas automáticas" }), el("small", { textContent: bot.error || (bot.activo ? "Responde y avisa cuando quieren arrancar" : "Apagadas: respuesta manual") })),
+    llave.replaceChildren(el("div", {}, el("b", { textContent: "Respuestas automáticas" }), el("small", { textContent: bot.error || bot.comentarios || (bot.activo ? "Responde chats y comentarios con TIENDA" : "Apagadas: respuesta manual") })),
       el("button", { type: "button", className: "interruptor", attr: { role: "switch", "aria-checked": String(!!bot.activo), "aria-label": "Respuestas automáticas" }, on: { click: async (e) => { const b = e.currentTarget; b.disabled = true; try { bot = await api("bot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ activo: !bot.activo }) }); navigator.vibrate?.(12); } catch (err) { avisar(err.message, true); } pintarLlave(); } } }));
     llave.classList.toggle("falla", !!bot.error);
   };
@@ -1451,6 +1451,8 @@ function toca(p) {
   const dias = p.ultimo ? (Date.now() - p.ultimo) / DIA : 0;
   const insistir = ["seguimientos", cualSeguimiento(p)];
   if (p.estado === "Por contactar") return ["pasos", 0];
+  // Escribió ella: no va la apertura. Con el rubro elegido, sigue el ejemplo.
+  if (p.empezo === "ellos" && !p.propuesta && p.estado === "Respondió") return vaMuestra(p) ? ["bot", 0] : undefined;
   // Contestó una consulta pero todavía no recibió la propuesta: va la apertura, no el link.
   if (p.estado === "Respondió" && p.propuesta && vaMuestra(p)) return ["bot", 0];
   if (p.estado === "Respondió" && p.bot === "ejemplo" && !p.precio && !p.demo) return ["pasos", 4];
@@ -1542,7 +1544,7 @@ function verEmbudo() {
   const fila = ([g, i, quien, titulo]) => embudo[g]?.[i] && el("details", { className: "msj" }, el("summary", {}, el("span", { textContent: titulo ?? embudo[g][i].t }), el("em", { className: quien === "Bot" ? "bot" : "", textContent: quien })), tarjeta(g, i));
   const todos = (g, quien) => (embudo[g] ?? []).map((_, i) => [g, i, quien]);
   const pintar = () => cuerpo.replaceChildren(el("h2", { textContent: "Embudo de ventas" }),
-    ...[["1. Abrís", [["pasos", 0, "Vos", "Primer mensaje"]]], ["2. Responde", [["bot", 0, "Bot", "Dice que sí: ejemplo de su rubro"], ["bot", 1, "Bot", "Dice que no: despedida"]]], ["3. Precio", [["pasos", 4, "Bot", "Qué incluye y cuánto sale"]]], ["4. Muestra", [["bot", 2, "Bot", "Pide logo y fotos"], ["pasos", 1, "Vos", "Su muestra, lista"]]], ["5. Cierre", [["bot", 3, "Bot", "Quiere arrancar"], ["pasos", 6, "Vos", "Ponés el día"]]]].map(([t, fs]) => el("section", { className: "etapa" }, el("h3", { textContent: t }), ...fs.map(fila).filter(Boolean))),
+    ...[["1. Abrís", [["pasos", 0, "Vos", "Primer mensaje"]]], ["2. Responde", [["bot", 4, "Bot", "Escribe TIENDA y no estaba en la lista"], ["bot", 0, "Bot", "Dice que sí: ejemplo de su rubro"], ["bot", 1, "Bot", "Dice que no: despedida"]]], ["3. Precio", [["pasos", 4, "Bot", "Qué incluye y cuánto sale"]]], ["4. Muestra", [["bot", 2, "Bot", "Pide logo y fotos"], ["pasos", 1, "Vos", "Su muestra, lista"]]], ["5. Cierre", [["bot", 3, "Bot", "Quiere arrancar"], ["pasos", 6, "Vos", "Ponés el día"]]]].map(([t, fs]) => el("section", { className: "etapa" }, el("h3", { textContent: t }), ...fs.map(fila).filter(Boolean))),
     ...[["Si pregunta algo", [["pasos", 2, "Bot"], ["pasos", 5, "Bot"], ...todos("datos", "Bot")]], ["Si pone un pero", todos("objeciones", "Bot")], ["Si no responde", todos("seguimientos", "Vos")]].map(([t, fs]) => el("details", { className: "extra" }, el("summary", { textContent: t }), ...fs.map(fila).filter(Boolean))));
   api("embudo").then((e) => { embudo = e; pintar(); }).catch((e) => avisar(e.message, true));
 }
