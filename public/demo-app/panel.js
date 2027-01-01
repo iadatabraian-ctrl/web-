@@ -1481,22 +1481,8 @@ const botonCopiar = (texto) => boton("Copiar", async () => {
 });
 /** Todo el embudo junto, para leerlo de corrido y corregir cualquier mensaje. */
 /* ---- Análisis: por qué se frenó cada charla. Es una lectura de los chats a una fecha y no toca las métricas de Prospectos. ---- */
-const CORTO = { silencio: "Silencio total", trasconsulta: "Respondió la consulta", precio: "Vio el precio", no: "Dijo que no", sinpropuesta: "Sin pro\u00adpuesta", automatico: "Auto\u00admático", demo: "Vio la demo", espera: "En espera" };
 const fechaCorta = (f) => `${+f.slice(8)}/${+f.slice(5, 7)}`;
 const PASOS = ["Propuestas", "Respondieron", "Demo", "Precio", "Ventas"];
-/** Reparte un rectángulo en bloques del tamaño de cada valor. Devuelve [x, y, ancho, alto] en porcentaje. */
-function mosaico(valores, proporcion) {
-  let x = 0, y = 0, w = 100, h = 100 * proporcion, resto = [...valores];
-  const salida = [], total = valores.reduce((a, b) => a + b, 0), area = (v) => (v / total) * 100 * 100 * proporcion;
-  while (resto.length) {
-    const lado = Math.min(w, h), peor = (fila) => { const s = fila.reduce((a, v) => a + area(v), 0), g = s / lado; return Math.max(...fila.map((v) => Math.max(area(v) / g / g, (g * g) / area(v)))); };
-    let n = 1; while (n < resto.length && peor(resto.slice(0, n + 1)) <= peor(resto.slice(0, n))) n++;
-    const fila = resto.slice(0, n), g = fila.reduce((a, v) => a + area(v), 0) / lado; let p = 0; resto = resto.slice(n);
-    for (const v of fila) { const l = area(v) / g; salida.push(w > h ? [x, y + p, g, l] : [x + p, y, l, g]); p += l; }
-    if (w > h) { x += g; w -= g; } else { y += g; h -= g; }
-  }
-  return salida.map(([a, b, c, d]) => [a, b / proporcion, c, d / proporcion]);
-}
 /** Embudo con volumen: cada paso es un tramo macizo y su tapa crece con la cantidad de tiendas. */
 function embudo3d(llegaron, abrir) {
   const total = llegaron[0].length, ancho = (n) => (n ? Math.max(18, 176 * Math.sqrt(n / total)) : 0), TONOS = [["#ffe3d2", "#ffc39f", "#f0996a"], ["#ffc8a4", "#ff9a61", "#e06a2a"], ["#ffad7c", "#ff7a35", "#d04a0a"], ["#ff9560", "#f9560f", "#b53200"], ["#ff8748", "#d94306", "#8f2a00"]];
@@ -1530,18 +1516,19 @@ async function analisis(sentido) {
   const abrir = (titulo, cs) => cs.length && hoja("prospecto", el("div", { className: "ficha-cuerpo" }, el("h2", { textContent: titulo }), ...cs.map(cuenta_)));
   const pct = (n, d) => (d ? Math.round((n / d) * 100) : 0);
   const contestadas = leidas.filter((c) => c.minutos).sort((x, y) => x.minutos - y.minutos), rapidas = contestadas.filter((c) => c.minutos <= 10);
-  const frenos = a.motivos.map(([k, t]) => ({ t, corto: CORTO[k], l: leidas.filter((c) => c.motivo === k) })).filter((g) => g.l.length).sort((x, y) => y.l.length - x.l.length);
   const mejor = a.aperturas.map(([k, t]) => { const l = leidas.filter((c) => c.propuesta && c.apertura === k); return { t, l, si: l.filter((c) => c.minutos).length }; }).filter((g) => g.l.length).sort((x, y) => y.si / y.l.length - x.si / x.l.length)[0];
   if (!prop.length) return cuerpo.replaceChildren(el("p", { className: "ayuda", textContent: "Todavía no hay propuestas para analizar." }));
-  // Cada bloque ocupa según su cantidad de tiendas. Los muy chicos tienen un mínimo para que se lean.
-  const donde = el("div", { className: "relieve" }, ...mosaico(frenos.map((g) => Math.max(g.l.length, leidas.length * 0.07)), 0.74).map(([x, y, w, h], i) => el("button", { type: "button", className: `n${Math.min(i, 4)}`, style: `left:${x}%;top:${y}%;width:calc(${w}% - 5px);height:calc(${h}% - 5px)`, attr: { "aria-label": `${frenos[i].t}: ${frenos[i].l.length}` }, on: { click: () => abrir(`${frenos[i].t} · ${frenos[i].l.length}`, frenos[i].l) } }, el("b", { textContent: frenos[i].l.length }), el("span", { textContent: frenos[i].corto ?? frenos[i].t }))));
+  // Sale de las fichas al momento. En curso: con movimiento en los últimos 3 días y sin descartar.
+  const ficha_ = new Map(fichas.map((p) => [p.cuenta, p])), sigue = (c) => { const p = ficha_.get(c.cuenta); return p.estado !== "Descartado" && Date.now() - p.ultimo < 3 * DIA; };
+  const abiertas = prop.filter((c) => c.paso < 4), cortes = [["Sin responder", 0], ["Después de responder", 1], ["Después de la demo", 2], ["Después del precio", 3]].map(([t, n]) => ({ t, n, l: abiertas.filter((c) => c.paso === n && !sigue(c)) })).concat({ t: "En curso", n: 9, l: abiertas.filter(sigue) }).filter((g) => g.l.length);
+  const tocar = (g) => ({ click: () => abrir(`${g.t} · ${g.l.length}`, g.l) }), cortadas = cortes.filter((g) => g.n < 9), peor = [...cortadas].sort((x, y) => y.l.length - x.l.length)[0], suma = cortadas.reduce((n, g) => n + g.l.length, 0);
+  const lingote = el("div", { className: "lingote", attr: { "aria-hidden": "true" } }, ...cortes.map((g) => el("i", { className: `c${g.n}`, style: `flex-grow:${g.l.length}`, on: tocar(g) })));
+  const detalle_ = el("div", { className: "cortes" }, ...cortes.map((g) => el("button", { type: "button", on: tocar(g) }, el("i", { className: `c${g.n}` }), el("span", { textContent: g.t }), el("b", { textContent: g.l.length }))));
   const dato = (n, t, titulo, cs) => el("button", { type: "button", on: { click: () => abrir(titulo, cs) } }, el("b", { textContent: n }), el("span", { textContent: t }));
   cuerpo.replaceChildren(
     el("section", { className: "rio" }, el("h2", { textContent: `Respondió el ${pct(llegaron[1].length, prop.length)}%` }), embudo3d(llegaron, abrir)),
-    el("section", {}, el("h2", { textContent: "Dónde se cortan" }), el("p", { textContent: `Según las ${leidas.length} charlas leídas el ${fechaCorta(a.leido)}.` }), donde),
-    el("div", { className: "datazos" }, ...[contestadas.length && dato(`${rapidas.length} de ${contestadas.length}`, "respondieron en menos de 10 minutos", "Cuánto tardaron", contestadas), mejor?.si && dato(`${pct(mejor.si, mejor.l.length)}%`, `respondió a “${mejor.t}”, el mejor comienzo (${mejor.si} de ${mejor.l.length})`, mejor.t, mejor.l)].filter(Boolean)),
-    el("section", { className: "hacer" }, el("h2", { textContent: "Qué hacer ahora" }), el("p", { textContent: a.titular }), el("ol", {}, ...a.hacer.map((t) => el("li", { textContent: t })))),
-    el("details", {}, el("summary", { textContent: `Las ${a.cuentas.length} charlas leídas` }), ...a.cuentas.map(cuenta_)));
+    el("section", {}, el("h2", { textContent: "Dónde se cortan" }), peor && el("p", { textContent: `Lo más común: ${peor.t.toLowerCase()}, ${peor.l.length} de ${suma}.` }), lingote, detalle_),
+    el("details", {}, el("summary", { textContent: `${a.cuentas.length} charlas leídas el ${fechaCorta(a.leido)}` }), el("div", { className: "datazos" }, ...[contestadas.length && dato(`${rapidas.length} de ${contestadas.length}`, "respondieron en menos de 10 minutos", "Cuánto tardaron", contestadas), mejor?.si && dato(`${pct(mejor.si, mejor.l.length)}%`, `respondió a “${mejor.t}”, el mejor comienzo (${mejor.si} de ${mejor.l.length})`, mejor.t, mejor.l)].filter(Boolean)), ...a.cuentas.map(cuenta_)));
 }
 function verEmbudo() {
   const cuerpo = el("div", { className: "ficha-cuerpo todo" }, el("h2", { textContent: "Embudo de ventas" }), el("i", { className: "cuenta-fila hueso" }));
