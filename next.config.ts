@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
       beforeFiles: [],
       afterFiles: [
         { source: "/demo/casa-lima", destination: "/demo-app/probador/index.html" },
+        // Lo que se edita de Casa Lima desde el panel: lo entrega el servicio de demos.
+        { source: "/demo/casa-lima/cambios.js", destination: `${DEMOS}/d/casa-lima/cambios.js` },
         { source: "/demo/casa-lima/panel", destination: "/demo-app/probador/panel.html" },
       ],
       fallback: [

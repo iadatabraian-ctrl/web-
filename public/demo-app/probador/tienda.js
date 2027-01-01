@@ -9,6 +9,8 @@ const leerDemo = (k, v) => { try { return JSON.parse(localStorage.getItem(`demo-
 const cambiado = (id) => leerDemo("cambios", {})[id] ?? {};
 /* Promos de ejemplo de Casa Lima (las demás salen de demos/src/promos.js). Los mismos precios están en panel.html. */
 const PROMOS = {camisa: 1350, jeanancho: 1860, cartera: 1990, linoblanca: 1350, jeangris: 1590, urbanas: 2790};
+/** Lo que se cambió de Casa Lima desde el panel (/demo/casa-lima/cambios.js). Si no llega, se ve la original. */
+const LIMA = D ? { p: {} } : window.LIMA ?? { p: {} }, editado = (id) => (Object.hasOwn(LIMA.p, id) ? LIMA.p[id] : {});
 const PRODUCTOS = D ? D.productos.map((p) => ({ ...p, nombre: limpio(p.nombre), stock: Object.fromEntries((p.talles.length ? p.talles.map(limpio) : ["Único"]).map((t) => [t, p.talles.length ? cambiado(p.id).porTalle?.[t] ?? 5 : cambiado(p.id).stock ?? 5])), precio: cambiado(p.id).precio ?? p.precio })).map((p) => ({ ...p, antes: p.antes > p.precio ? p.antes : 0 })) : [
   ["corta", "Remera corta blanca", 950, "arriba", "m", { S: 4, M: 4, L: 2, XL: 1 }],
   ["cortarosa", "Remera corta rosa", 950, "arriba", "m", { S: 3, M: 4, L: 2, XL: 1 }],
@@ -57,8 +59,9 @@ const PRODUCTOS = D ? D.productos.map((p) => ({ ...p, nombre: limpio(p.nombre), 
   ["lentes", "Lentes de madera", 1290, "extra", "h", { Único: 4 }],
 ].map(([id, nombre, precio, zona, genero, stock]) => {
   const c = cambiado(id);
-  const vale = c.precio ?? PROMOS[id] ?? precio;
-  return { id, nombre, precio: vale, antes: PROMOS[id] && vale < precio ? precio : 0, zona, genero, stock: Object.fromEntries(Object.entries(stock).map(([t, n]) => [t, (t === "Único" ? c.stock : c.porTalle?.[t]) ?? n])), sinFondo: true };
+  const e = editado(id), rebaja = e.precio ? 0 : PROMOS[id], vale = c.precio ?? e.precio ?? rebaja ?? precio;
+  if (e.talles) stock = Object.fromEntries((e.talles.length ? e.talles.map(limpio) : ["Único"]).map((t) => [t, stock[t] ?? 3]));
+  return { id, nombre: e.nombre ? limpio(e.nombre) : nombre, precio: vale, antes: rebaja && vale < precio ? precio : 0, zona, genero, stock: Object.fromEntries(Object.entries(stock).map(([t, n]) => [t, (t === "Único" ? c.stock : c.porTalle?.[t]) ?? n])), sinFondo: e.foto ? e.sinFondo : true };
 });
 // Mujer y Hombre se separan solo si la tienda marcó productos de cada uno.
 const SEPARA = PRODUCTOS.some((p) => !p.genero.includes("h")) && PRODUCTOS.some((p) => !p.genero.includes("m"));
@@ -92,9 +95,9 @@ const plata = (n) => "$ " + n.toLocaleString("es-UY");
 const de = (id) => PRODUCTOS.find((p) => p.id === id);
 const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const flecha = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
-const ruta = (id, grande) => D ? D.base + de(id).foto : `/demo-app/probador/img/${id}${grande ? "-g" : ""}.webp`;
+const ruta = (id, grande) => D ? D.base + de(id).foto : editado(id).foto ? LIMA.base + LIMA.p[id].foto : `/demo-app/probador/img/${id}${grande ? "-g" : ""}.webp`;
 const foto = (p, extra = "") => `<img class="ropa${p.sinFondo ? "" : " con-fondo"}" src="${ruta(p.id)}" alt="" draggable="false" ${extra}>`;
-const tenir = (id) => document.documentElement.style.setProperty("--f", D ? de(id)?.tono || D.fondo : TONOS[id] || "#f3ece4");
+const tenir = (id) => document.documentElement.style.setProperty("--f", D ? de(id)?.tono || D.fondo : editado(id).tono || TONOS[id] || "#f3ece4");
 const toque = () => { try { navigator.vibrate?.(8); } catch { /* sin vibración */ } };
 
 const MEMORIA = D ? `probador-${SLUG}` : "probador";

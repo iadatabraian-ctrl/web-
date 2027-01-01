@@ -6,6 +6,7 @@ import { cambiar, editarEmbudo, usuario, celular } from "../src/prospectos.js";
 import { esc, hacerSlug, json, limpiar, losQueRotan, paraBorrar, slugLibre, tintaSobre, vencida } from "../src/datos.js";
 import { tiendaHtml } from "../src/paginas.js";
 import { anotarUso, fotoDeInstagram, leerPerfil, nombreDe, paraElPanel, resumir, sumarPerfil, TOPE_TRAER, vigente } from "../src/traer.js";
+import servicio from "../src/index.js";
 
 const id = "0123456789abcdef";
 const foto = (n) => `${id}/${String(n).padStart(12, "0")}.webp`;
@@ -188,4 +189,21 @@ test("traer: avisa sin crédito, cuenta privada o inexistente, y limita el gasto
   assert.equal(await status(201, [{ error: "not_found" }]), 404);
   assert.equal(await status(201, [{ private: true }]), 422);
   assert.equal(await status(201, []), 404);
+});
+
+test("Casa Lima: guarda solo los cambios, los publica sin la foto de origen y vuelve a la original", async () => {
+  const ID = "0000000000000006", F = `${ID}/aaaaaaaaaaaa.webp`, O = `${ID}/bbbbbbbbbbbb.webp`;
+  const g = { "d/casa-lima.json": JSON.stringify({ id: ID, slug: "casa-lima", nombre: "Casa Lima", fija: true, vence: 4102444800000 }) };
+  const env = { DEV_SIN_LOGIN: "1", ACTIVOS: "https://v", R2: { get: async (k) => (g[k] ? { etag: "e", json: async () => JSON.parse(g[k]) } : null), put: async (k, v) => { g[k] = v; return {}; } } };
+  const mandar = (cambios, h = { "X-Panel": "1", Origin: "http://localhost:3700" }) => servicio.fetch(new Request("http://localhost:3700/panel/api/lima", { method: "POST", headers: h, body: JSON.stringify({ cambios }) }), env);
+  const ver = async () => (await servicio.fetch(new Request("http://localhost:3700/d/casa-lima/cambios.js"), env)).text();
+  assert.equal(await ver(), 'window.LIMA={"base":"http://localhost:3700/f/","p":{}};');
+  assert.equal((await mandar({}, {})).status, 403);
+  assert.equal((await mandar(null)).status, 200);
+  const r = await mandar({ campera: { nombre: "</script>Bomber", precio: "3100", talles: "M, L, M", foto: F, original: O, sinFondo: true, tono: "red" }, lisa: { foto: "../x", precio: -1 }, "__proto__x": { precio: 1 }, denim: { talles: "" } });
+  assert.deepEqual((await r.json()).cambios, { campera: { nombre: "</script>Bomber", precio: 3100, talles: ["M", "L"], foto: F, sinFondo: true, original: O, tono: "" }, denim: { talles: [] } });
+  const js = await ver();
+  assert.doesNotMatch(js, /<\/script|bbbbbbbbbbbb/); assert.match(js, /"precio":3100/);
+  assert.equal(JSON.parse(g["d/casa-lima.json"]).fija, true);
+  await mandar({}); assert.match(await ver(), /"p":\{\}/);
 });

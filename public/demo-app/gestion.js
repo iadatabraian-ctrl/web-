@@ -1,5 +1,12 @@
 /* Panel de ejemplo del negocio. Lee y escribe el mismo localStorage que la tienda: cambiar un precio acá se ve allá. */
 const D = JSON.parse(document.getElementById("datos").textContent);
+// Casa Lima: lo que se cambió desde el panel de DeployUY. Las fotos nuevas llegan con su dirección completa.
+for (const p of window.LIMA ? D.productos : []) {
+  const e = Object.hasOwn(LIMA.p, p.id) ? LIMA.p[p.id] : {};
+  if (e.nombre) p.nombre = e.nombre; if (e.foto) p.foto = LIMA.base + e.foto; if (e.precio) { p.precio = e.precio; delete p.antes; }
+  if (e.talles) { p.porTalle = Object.fromEntries(e.talles.map((t) => [t, p.porTalle?.[t] ?? 3])); p.talles = e.talles; }
+}
+const dirFoto = (f) => (/^https?:/.test(f) ? f : D.base + f);
 const $ = (s) => document.querySelector(s);
 const leer = (k, v) => { try { return JSON.parse(localStorage.getItem(`demo-${D.slug}-${k}`)) ?? v; } catch { return v; } };
 const guardar = (k, v) => { try { localStorage.setItem(`demo-${D.slug}-${k}`, JSON.stringify(v)); } catch { /* modo privado */ } };
@@ -50,7 +57,7 @@ function pintarPedidos() {
     const sello = p.estado === "enviado" ? (retiro ? "Entregado" : "Enviado") : p.estado === "enviar" ? "Pendiente" : "Para cobrar";
     const codigo = !retiro && p.estado === "enviar" && el("input", { type: "text", maxLength: 40, placeholder: "Código de seguimiento DAC (opcional)", ariaLabel: "Código de seguimiento de DAC", value: codigos[p.n] ?? "" });
     codigo && codigo.addEventListener("input", () => { codigos[p.n] = codigo.value.trim(); guardar("codigos", codigos); });
-    const fotoDe = (l) => { const f = D.productos.find((x) => x.nombre === l.nombre)?.foto; return f ? el("img", { src: D.base + f, alt: "", loading: "lazy" }) : el("span"); };
+    const fotoDe = (l) => { const f = D.productos.find((x) => x.nombre === l.nombre)?.foto; return f ? el("img", { src: dirFoto(f), alt: "", loading: "lazy" }) : el("span"); };
     const detalle = el("details", { open: abiertos.has(p.n) }, el("summary", { textContent: "Ver detalle" }),
       el("ul", {}, ...p.lineas.map((l) => el("li", {}, fotoDe(l), el("div", {}, el("b", { textContent: l.nombre }), el("span", { textContent: l.talle ? `Talle ${l.talle}` : "Talle único" })), el("strong", { textContent: `× ${l.cant}` })))),
       el("dl", {}, ...[["Pedido", `#${p.n}`], ["Entrega", p.entrega], !retiro && ["Dirección", "Calle de ejemplo 1234"], ["Celular", "099 000 000"], ["Pago", p.pago], p.estado === "enviado" && codigos[p.n] && ["Seguimiento DAC", codigos[p.n]]].filter(Boolean).map(([k, v]) => el("div", {}, el("dt", { textContent: k }), el("dd", { textContent: v })))),
@@ -95,7 +102,7 @@ function pintarProductos() {
     };
     resumen();
     return el("details", { className: "fila-p", name: "producto" },
-      el("summary", {}, el("img", { src: D.base + p.foto, alt: "", loading: "lazy" }), el("div", {}, el("b", { textContent: p.nombre }), valor, queda)),
+      el("summary", {}, el("img", { src: dirFoto(p.foto), alt: "", loading: "lazy" }), el("div", {}, el("b", { textContent: p.nombre }), valor, queda)),
       el("label", { className: "precio" }, "Precio", precio),
       el("div", { className: "stock" }, ...(p.talles.length ? p.talles.map((t) => contador(`Talle ${t}`, () => v.porTalle[t], (x) => { v.porTalle[t] = x; })) : [contador("Stock", () => v.stock, (x) => { v.stock = x; })])));
   }));
@@ -151,7 +158,7 @@ function pintarMes() {
   const puestos = [...ventas].sort((x, y) => y.u - x.u).slice(0, 3);
   const podio = el("ol", { className: "podio" }, ...puestos.map((x, i) => {
     const barra = el("i"); barra.style.setProperty("--w", `${Math.round((x.u / puestos[0].u) * 100)}%`);
-    return el("li", {}, el("figure", {}, el("img", { src: D.base + x.p.foto, alt: "", loading: "lazy" }), el("em", { textContent: i + 1 })),
+    return el("li", {}, el("figure", {}, el("img", { src: dirFoto(x.p.foto), alt: "", loading: "lazy" }), el("em", { textContent: i + 1 })),
       el("div", {}, el("b", { textContent: x.p.nombre }), el("span", { textContent: `${x.u} vendidos · ${pesos(x.u * x.p.precio)}` }), el("div", { className: "medida" }, barra)));
   }));
   const stock = (p) => { const v = cambios[p.id] ?? {}; return p.talles.length ? suma(p.talles, (t) => v.porTalle?.[t] ?? p.porTalle?.[t] ?? 5) : v.stock ?? p.stock ?? 5; };
@@ -164,7 +171,7 @@ function pintarMes() {
       dato(el("b", { textContent: pesos(Math.max(...actual)) }), "Tu mejor día")),
     bloque("Lo que más sale", podio),
     bloque("Se están agotando", faltan.length
-      ? el("ul", { className: "faltan" }, ...faltan.map((p) => el("li", {}, el("img", { src: D.base + p.foto, alt: "", loading: "lazy" }), el("b", { textContent: p.nombre }), el("span", { textContent: stock(p) ? `Quedan ${stock(p)}` : "Agotado" }))))
+      ? el("ul", { className: "faltan" }, ...faltan.map((p) => el("li", {}, el("img", { src: dirFoto(p.foto), alt: "", loading: "lazy" }), el("b", { textContent: p.nombre }), el("span", { textContent: stock(p) ? `Quedan ${stock(p)}` : "Agotado" }))))
       : el("p", { className: "chico", textContent: "Nada por ahora. Cuando a un producto le queden 2 o menos, aparece acá." })),
     el("p", { className: "chico", textContent: "Cifras de ejemplo, no son ventas reales." }));
   subir(cifra, total, pesos); subir(nPedidos, pedidos, (n) => Math.round(n)); subir(promedio, total / pedidos, pesos);
@@ -194,7 +201,7 @@ function pintarClientes() {
     bt.append(el("b", { textContent: todos.filter(f).length }), t); bt.setAttribute("aria-pressed", String(quienes === k));
     return bt;
   }));
-  const foto = (n) => { const f = D.productos.find((x) => x.nombre === n)?.foto; return f ? el("img", { src: D.base + f, alt: "", loading: "lazy" }) : el("span"); };
+  const foto = (n) => { const f = D.productos.find((x) => x.nombre === n)?.foto; return f ? el("img", { src: dirFoto(f), alt: "", loading: "lazy" }) : el("span"); };
   $("#clientes").replaceChildren(filtros, ...lista.map((c) => {
     const ficha = el("details", { className: "cliente-f", open: abierto === c.nombre },
       el("summary", {}, el("i", { textContent: c.nombre[0] }), el("span", {}, el("b", { textContent: c.nombre }), el("small", { textContent: `${c.compras.length} ${c.compras.length === 1 ? "compra" : "compras"} · última ${hacia(c.ultima)}` })), el("strong", { textContent: pesos(c.total) })),
