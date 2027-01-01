@@ -32,6 +32,7 @@ const USO = {
   entera: "wearing the garment, full body in frame",
   extra: "wearing or holding the product the way it is normally used, framed close so the product is large and in sharp focus",
 };
+const PIEZA = { calzado: "footwear", arriba: "upper-body garment", abajo: "trousers, shorts or skirt", entera: "full-length garment or matching set", extra: "product" };
 export const TIPOS_ESCENA = { persona: MOMENTOS.length, fondo: FONDOS.length, angulo: CAMARAS.objeto.length };
 const elegida = (o, k, si) => (Object.hasOwn(o, k) ? o[k] : o[si]);
 const FIEL = "Use the exact product shown in image 0: keep its shape, proportions, colour, material, stitching, hardware, logo and lettering unchanged.";
@@ -39,6 +40,7 @@ const FIEL = "Use the exact product shown in image 0: keep its shape, proportion
 export const pedidoDeEscena = ({ con, n, zona, quien }) => {
   const i = Number.isInteger(n) && n >= 0 ? n : 0;
   if (con === "angulo") return `Professional e-commerce product photograph from a new camera angle. ${FIEL} Show only that product, ${CAMARAS[zona === "calzado" || zona === "extra" ? "objeto" : "prenda"][i % CAMARAS.objeto.length]}. Do not add parts, pockets, prints or details that are not in image 0. Seamless light warm grey studio backdrop, soft even light, realistic contact shadow. No people, no props, no added text, no watermark.`;
+  if (con === "catalogo") return `Professional e-commerce catalog photograph. Take only the ${elegida(PIEZA, zona, "extra")} shown in image 0 and prepare it for a professional catalog. ${FIEL} ${zona === "calzado" || zona === "extra" ? "Clean, well lit, standing in its natural position, three-quarter view." : "Ghost mannequin (invisible mannequin) effect, perfectly frontal and symmetrical, freshly ironed, well structured, with its natural volume; the collar or waistband fully visible."} If a person, a hand, a hanger or another garment appears in image 0, leave it out and complete the part it was covering. The product is complete, centred and large in the frame, with a small margin on every side. Realistic material texture, soft even studio light. Plain flat uniform mid grey background, no shadow, no props, no added text, no watermark.`;
   return con === "persona"
     ? `Candid lifestyle advertising photograph. ${FIEL} Show ${elegida(QUIEN, quien, "mh")}, clearly an adult, genuinely enjoying the moment, ${elegida(USO, zona, "extra")}, ${MOMENTOS[i % MOMENTOS.length]}. The person is dressed in simple neutral everyday clothes that do not compete with the product, in a relaxed, modest, non-revealing pose. Natural skin and hands, correct anatomy, realistic light and shadows. The product is the hero of the image. No added text, no watermark, no other logos.`
     : `Professional advertising product photograph. ${FIEL} Show only that product, complete and large in the frame, ${FONDOS[i % FONDOS.length]}. Realistic contact shadows, crisp material texture, editorial styling. No people, no added text, no watermark, no other products for sale.`;

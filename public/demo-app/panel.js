@@ -751,22 +751,22 @@ function productos(sentido) {
   const sumar = el("div", {}), mas = el("details", {}, el("summary", {}, "Más opciones", icono("sigue")), el("div", { className: "lineas" }, unaPorUna, faltaFondo), talles);
   function editar(i) {
     const p = F.productos[i], foto = el("img", { src: src(p.foto), alt: "", className: p.sinFondo ? "suelta" : "" });
-    const mirar = () => { foto.src = src(p.foto); foto.className = p.sinFondo ? "suelta" : ""; $("span", fondo).textContent = p.original ? "Volver a la foto con fondo" : "Quitar el fondo"; deVuelta.hidden = !p.real; };
-    const deVuelta = tecla("foto", "Volver a la foto principal real", () => { const de = p.real.original || p.real.foto; Object.assign(p, { cortado: undefined, vista: undefined }, p.real, { real: null, mas: (p.mas ?? []).filter((f) => f !== de) }); guardar(); mirar(); verGaleria(); ver(); rota.marcar(); }, "suave");
-    const ia = tecla("foto", "Fotos con IA", async () => {
+    const mirar = () => { foto.src = src(p.foto); foto.className = p.sinFondo ? "suelta" : ""; fondo.hidden = !p.original || !!p.real; deVuelta.hidden = !p.real; };
+    const deVuelta = tecla("foto", "Volver a la foto real", () => { const de = p.real.original || p.real.foto; Object.assign(p, { cortado: undefined, vista: undefined }, p.real, { real: null, mas: (p.mas ?? []).filter((f) => f !== de) }); guardar(); mirar(); verGaleria(); ver(); rota.marcar(); }, "suave");
+    const ia = tecla("foto", "Dejar lista para catálogo", async () => {
       ia.disabled = true;
       try { await escenaIA(p); } catch (e) { avisar(e.message, true); }
       ia.disabled = false; guardar(); mirar(); verGaleria(); ver(); rota.marcar();
     }, "suave");
-    const fondo = tecla("foto", "", async () => {
-      if (p.original) { Object.assign(p, { foto: p.original, original: "", sinFondo: false, tono: "", cortado: undefined }); await sacarBarras(p); }
-      else { fondo.disabled = true; $("span", fondo).textContent = "Quitando el fondo…"; try { await quitarFondo(p); } catch (e) { avisar(e.message, true); } fondo.disabled = false; }
+    // Solo para recortes hechos sobre la foto real: los de catálogo vuelven con «Volver a la foto real».
+    const fondo = tecla("foto", "Volver a la foto con fondo", async () => {
+      Object.assign(p, { foto: p.original, original: "", sinFondo: false, tono: "", cortado: undefined }); await sacarBarras(p);
       guardar(); mirar(); ver(); rota.marcar();
     }, "linea");
     const elegir = (titulo, opciones, valor, poner) => { const f = el("fieldset", { className: "estados" }, el("legend", { textContent: titulo }), ...Object.entries(opciones).map(([k, t]) => el("button", { type: "button", textContent: t, attr: { "aria-pressed": String(valor() === k) }, on: { click: () => { poner(k); guardar(); marcar(); ver(); } } }))); const marcar = () => Object.keys(opciones).forEach((k, j) => f.querySelectorAll("button")[j].setAttribute("aria-pressed", String(valor() === k))); return Object.assign(f, { marcar }); };
     const tipo = elegir("Qué es", TIPOS, () => zonaDe(p), (k) => { p.zona = k; }), quien = elegir("Para quién", { mh: "Los dos", m: "Mujer", h: "Hombre" }, () => p.genero || "mh", (k) => { p.genero = k; });
     const rota = elegir("Cómo se ve en grande", { entera: "Foto entera", flota: "Flotando" }, () => vistaDe(p), (k) => {
-      if (k === "flota" && !p.sinFondo) return avisar("Para que flote, primero quitale el fondo.", true);
+      if (k === "flota" && !p.sinFondo) return avisar("Para que flote, primero dejala lista para catálogo.", true);
       if (k === "entera" && p.sinFondo && !p.original) return avisar("Esta foto se subió sin fondo: no hay una entera para mostrar.", true);
       p.vista = k;
     });
@@ -799,7 +799,7 @@ function productos(sentido) {
         }, m.length ? "otra" : "suave")] : []));
     };
     verGaleria();
-    const h = hoja("editar", foto, !esProbador() && ia, !esProbador() && deVuelta, !esProbador() && galeria, cNombre, el("div", { className: "par" }, cPrecio, cTalles),
+    const h = hoja("editar", foto, ia, deVuelta, !esProbador() && galeria, cNombre, el("div", { className: "par" }, cPrecio, cTalles),
       el("div", { className: "par" }, tecla("recortar", "Recortar", async () => { if (await recortarProducto(p)) mirar(); }, "suave"), tecla("borrar", "Quitar", () => { F.productos.splice(F.productos.indexOf(p), 1); renglones.delete(p); guardar(); ver(); h.close(); }, "suave rojo")),
       el("details", {}, el("summary", {}, "Más opciones", icono("sigue")), el("div", { className: "lineas" }, fondo, F.productos.length < 24 && partir), tipo, esProbador() ? quien : rotan().includes(p) && rota, pegado),
       boton("Listo", () => h.close(), "b1"));
@@ -823,16 +823,16 @@ function productos(sentido) {
     const base = p.real || p, de = base.original || base.foto, img = await abrirSubida(de), k = Math.min(1, 504 / Math.max(img.width, img.height)), l = lienzo(img.width * k, img.height * k), x = l.getContext("2d");
     x.fillStyle = "#fff"; x.fillRect(0, 0, l.width, l.height); x.drawImage(img, 0, 0, l.width, l.height);
     const chica = await new Promise((ok) => l.toBlob(ok, "image/jpeg", 0.9));
-    const van = { persona: Math.floor(Math.random() * 4), fondo: Math.floor(Math.random() * 6), angulo: 0 }, hechas = [], quien = p.genero || (F.rubro === "mujer" ? "m" : F.rubro === "hombre" ? "h" : "mh");
+    const van = { persona: Math.floor(Math.random() * 4), fondo: Math.floor(Math.random() * 6), angulo: 0, catalogo: 0 }, hechas = [], quien = p.genero || (F.rubro === "mujer" ? "m" : F.rubro === "hombre" ? "h" : "mh");
     let elegida = null, cerrada = false, quedan = 1;
     return new Promise((ok) => {
-      const nueva = el("img", { alt: "", hidden: true }), espera = el("i", { textContent: "Elegí abajo: ángulo, persona o fondo" }), nota = el("p", { className: "nota", attr: { role: "status" } }), tira = el("div", { className: "tira", hidden: true });
+      const nueva = el("img", { alt: "", hidden: true }), espera = el("i", { textContent: "Elegí abajo qué foto querés" }), nota = el("p", { className: "nota", attr: { role: "status" } }), tira = el("div", { className: "tira", hidden: true });
       const ver1 = (h) => { elegida = h; nueva.src = h.url; nueva.hidden = false; espera.hidden = true; listas(); [...tira.children].forEach((x, i) => x.setAttribute("aria-pressed", String(hechas[i] === h))); };
-      const libres = (si) => { persona.disabled = fondo.disabled = angulo.disabled = !si || !quedan; };
+      const libres = (si) => { catalogo.disabled = persona.disabled = fondo.disabled = angulo.disabled = !si || !quedan; };
       const hacer = async (con) => {
         usar.disabled = suma.disabled = true; libres(false); nueva.hidden = true; espera.hidden = false; espera.className = "hueso"; espera.textContent = "Haciendo la foto…"; nota.textContent = "";
         try {
-          const r = await pedir(`escena?${new URLSearchParams({ con, n: van[con]++, zona: p.zona || ADIVINA.find(([, x]) => x.test(p.nombre))?.[0] || { botas: "calzado", calzado: "calzado", carteras: "extra", joyas: "extra", relojes: "extra", lentes: "extra", perfumes: "extra" }[F.rubro] || "arriba", quien })}`, { method: "POST", body: chica }), b = await r.blob(), h = { img: await createImageBitmap(b), url: URL.createObjectURL(b) };
+          const r = await pedir(`escena?${new URLSearchParams({ con, n: van[con]++, zona: p.zona || ADIVINA.find(([, x]) => x.test(p.nombre))?.[0] || { botas: "calzado", calzado: "calzado", carteras: "extra", joyas: "extra", relojes: "extra", lentes: "extra", perfumes: "extra" }[F.rubro] || "arriba", quien })}`, { method: "POST", body: chica }), b = await r.blob(), h = { con, img: await createImageBitmap(b), url: URL.createObjectURL(b) };
           if (cerrada) return URL.revokeObjectURL(h.url);
           quedan = Number(r.headers.get("X-Quedan")); hechas.push(h);
           tira.append(el("button", { type: "button", attr: { "aria-label": `Variante ${hechas.length}` }, on: { click: () => ver1(h) } }, el("img", { src: h.url, alt: "" }))); tira.hidden = hechas.length < 2; ver1(h);
@@ -845,18 +845,28 @@ function productos(sentido) {
         const h = elegida; usar.disabled = suma.disabled = true; libres(false);
         try { const f = h.foto ??= await subir(await achicar(h.img, null)); p.mas = [...(p.mas ?? []), f]; h.sumada = true; guardar(); avisar("Sumada a las fotos del producto"); } catch (e) { avisar(e.message, true); }
         libres(true); listas();
-      }, "b1");
-      const usar = boton("Usar como foto principal", async () => {
+      }, "b2");;
+      const usar = boton("Usar esta foto", async () => {
         usar.disabled = suma.disabled = true; libres(false);
-        try { const foto = elegida.foto ?? await subir(await achicar(elegida.img, null)); p.mas = [de, ...(p.mas ?? []).filter((f) => f !== foto && f !== de)].slice(0, MAS); const real = p.real || { foto: p.foto, original: p.original ?? "", sinFondo: !!p.sinFondo, tono: p.tono ?? "", cortado: p.cortado, vista: p.vista }; Object.assign(p, { foto, real, original: "", sinFondo: false, tono: "", cortado: undefined, vista: "entera" }); d.usada = true; d.close(); } catch (e) { avisar(e.message, true); libres(true); listas(); }
-      }, "b2"), persona = boton("Persona", () => hacer("persona"), "b2"), fondo = boton("Fondo", () => hacer("fondo"), "b2"), angulo = boton("Ángulo", () => hacer("angulo"), "b2");
+        try { const foto = elegida.foto ?? await subir(await achicar(elegida.img, null)); if (elegida.con !== "catalogo") p.mas = [de, ...(p.mas ?? []).filter((f) => f !== foto && f !== de)].slice(0, MAS); const real = p.real || { foto: p.foto, original: p.original ?? "", sinFondo: !!p.sinFondo, tono: p.tono ?? "", cortado: p.cortado, vista: p.vista }; Object.assign(p, { foto, real, original: "", sinFondo: false, tono: "", cortado: undefined, vista: elegida.con === "catalogo" ? undefined : "entera" });
+          // La de catálogo va sin fondo. Si el recorte falla, queda la foto con fondo y se puede quitar después.
+          if (elegida.con === "catalogo") { usar.textContent = "Quitando el fondo…"; await quitarFondo(p).catch((e) => avisar(e.message, true)); }
+          d.usada = true; d.close(); } catch (e) { avisar(e.message, true); usar.textContent = "Usar esta foto"; libres(true); listas(); }
+      }, "b1"), persona = boton("Persona", () => hacer("persona"), "b2"), fondo = boton("Fondo", () => hacer("fondo"), "b2"), angulo = boton("Ángulo", () => hacer("angulo"), "b2"), catalogo = boton("Otra de catálogo", () => hacer("catalogo"), "b2");
+      // Recorta la foto real, sin volver a dibujarla: sirve si la IA cambió algo o si ya se usaron las de hoy.
+      const solo = boton("Solo quitar el fondo", async () => {
+        solo.disabled = usar.disabled = suma.disabled = true; libres(false); solo.textContent = "Quitando el fondo…";
+        try { if (p.real) Object.assign(p, { vista: undefined }, p.real, { real: null }); if (!p.sinFondo) await quitarFondo(p); d.usada = true; d.close(); } catch (e) { avisar(e.message, true); solo.disabled = false; solo.textContent = "Solo quitar el fondo"; libres(true); listas(); }
+      }, "b2");
       listas();
       // Ni ropa de niños ni ropa interior o de baño: ahí solo se cambia el fondo.
       const sinPersona = F.rubro === "infantil" || /niñ|beb[eé]|infantil|bikini|malla|lencer|corpi|bombacha|b[oó]xer|tanga|interior/i.test(p.nombre);
       const figura = (texto, ...fotos) => el("button", { type: "button", className: "foto", attr: { "aria-label": `${texto}: ver en grande o volver a las dos` }, on: { click: () => { par.classList.toggle("una"); par.querySelectorAll(".foto").forEach((f) => f.classList.toggle("si", f.contains(fotos.at(-1)))); } } }, ...fotos, el("span", { textContent: texto }));
       const par = el("div", { className: "par" }, figura("La real", el("img", { src: src(de), alt: "" })), figura("Con IA", espera, nueva));
-      const d = hoja("escena", el("h2", { textContent: "Fotos con IA" }), par, tira, nota, el("div", { className: "par" }, angulo, !sinPersona && persona, fondo), suma, usar);
+      const d = hoja("escena", el("h2", { textContent: "Lista para catálogo" }), par, tira, nota, usar, solo,
+        el("details", {}, el("summary", {}, "Otras fotos con IA", icono("sigue")), el("div", { className: "otras" }, catalogo, !esProbador() && angulo, !esProbador() && !sinPersona && persona, !esProbador() && fondo, !esProbador() && suma)));
       d.addEventListener("close", () => { cerrada = true; hechas.forEach((h) => URL.revokeObjectURL(h.url)); ok(!!d.usada); });
+      hacer("catalogo");
     });
   }
   /** Una foto con varios productos: queda un producto por cada uno. */
