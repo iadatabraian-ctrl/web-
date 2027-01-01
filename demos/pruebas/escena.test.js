@@ -55,6 +55,14 @@ test("escena: personas adultas, y nada escrito por afuera llega al pedido", () =
   assert.equal(pedidoDeEscena({ con: "persona", n: 0, zona: "constructor", quien: "a child" }), pedidoDeEscena({ con: "persona", n: 0 }));
 });
 
+test("escena: catálogo, una prenda sola y planchada para cada tipo", () => {
+  const de = (zona) => pedidoDeEscena({ con: "catalogo", n: 0, zona });
+  const todas = ["calzado", "arriba", "abajo", "entera", "extra"].map(de);
+  assert.equal(new Set(todas).size, 5); assert.doesNotMatch(todas.join(), /undefined/);
+  assert.match(de("abajo"), /ironed/); assert.doesNotMatch(de("calzado"), /ironed|mannequin/);
+  assert.equal(de("constructor"), de("extra").replace("Clean, well lit, standing in its natural position, three-quarter view.", de("arriba").match(/Ghost.*?visible\./)[0]));
+});
+
 test("escena: otro ángulo, según sea prenda u objeto", () => {
   const de = (zona) => Array.from({ length: TIPOS_ESCENA.angulo }, (_, n) => pedidoDeEscena({ con: "angulo", n, zona }));
   for (const z of ["calzado", "arriba"]) { assert.equal(new Set(de(z)).size, TIPOS_ESCENA.angulo); assert.doesNotMatch(de(z).join(), /undefined/); }
