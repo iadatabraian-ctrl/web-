@@ -991,7 +991,7 @@ function redactar(p, m) {
   const mes = new Date(); mes.setMonth(mes.getMonth() + (mes.getDate() > 20 ? 2 : 1), 1);
   const rubro = negocio(p);
   // Sin rubro o sin tienda de muestra de ese rubro, no se promete una.
-  let s = m.replaceAll("ejemplo de tienda de [rubro]", rubro && (!bot?.ejemplos || muestraDe(p)) ? `ejemplo de tienda de ${rubro}` : "ejemplo de tienda online").replaceAll("[nombre de la tienda]", p.nombre || p.cuenta).replaceAll("[detalle]", p.detalle || (p.ciudad ? `Vi que están en ${p.ciudad}.` : "")).replaceAll("[rubro]", rubro || "productos")
+  let s = m.replaceAll("ejemplo de tienda de [rubro]", rubro && (!bot?.ejemplos || muestraDe(p)) ? `ejemplo de tienda de ${rubro}` : "ejemplo de tienda online").replaceAll("una de ejemplo de [rubro]", rubro && (!bot?.ejemplos || muestraDe(p)) ? `una de ejemplo de ${rubro}` : "una de ejemplo").replaceAll("[nombre de la tienda]", p.nombre || p.cuenta).replaceAll("[detalle]", p.detalle || "").replaceAll("[rubro]", rubro || "productos")
     .replaceAll("[día]", f.toLocaleDateString("es-UY", { weekday: "long" })).replaceAll("[mes]", mes.toLocaleDateString("es-UY", { month: "long" }).toLowerCase());
   if (rubro && !/^(indumentaria|calzado)/.test(rubro)) s = s.replace("stock, talles y cobro", "stock y cobro").replace("fotos, stock y talles", "fotos y stock");
   // El precio cierra según lo que ya vio de su muestra (igual que en demos/src/bot.js).

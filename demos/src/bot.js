@@ -116,7 +116,7 @@ export function armarTexto(p, m, ahora = Date.now()) {
   const hoy = new Date(ahora - 3 * 3600000), mes = Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() + (hoy.getUTCDate() > 20 ? 2 : 1), 1, 12);
   const rubro = negocio(p.rubro);
   // Sin rubro o sin tienda de muestra de ese rubro, no se promete una.
-  let s = String(m).replaceAll("ejemplo de tienda de [rubro]", rubro && EJEMPLOS[p.rubro] ? `ejemplo de tienda de ${rubro}` : "ejemplo de tienda online").replaceAll("[nombre de la tienda]", p.nombre || p.cuenta).replaceAll("[detalle]", p.detalle || (p.ciudad ? `Vi que están en ${p.ciudad}.` : "")).replaceAll("[rubro]", rubro || "productos")
+  let s = String(m).replaceAll("ejemplo de tienda de [rubro]", rubro && EJEMPLOS[p.rubro] ? `ejemplo de tienda de ${rubro}` : "ejemplo de tienda online").replaceAll("una de ejemplo de [rubro]", rubro && EJEMPLOS[p.rubro] ? `una de ejemplo de ${rubro}` : "una de ejemplo").replaceAll("[nombre de la tienda]", p.nombre || p.cuenta).replaceAll("[detalle]", p.detalle || "").replaceAll("[rubro]", rubro || "productos")
     .replaceAll("[día]", local(ahora + (semana === "viernes" ? 3 : 2) * 86400000, { weekday: "long" })).replaceAll("[mes]", local(mes, { month: "long" }).toLowerCase());
   if (rubro && !/^(indumentaria|calzado)/.test(rubro)) s = s.replace("stock, talles y cobro", "stock y cobro");
   if (rubro && !/^(indumentaria|calzado)/.test(rubro)) s = s.replace("fotos, stock y talles", "fotos y stock");
