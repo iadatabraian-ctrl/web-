@@ -980,7 +980,7 @@ function creada({ link }, hecha, nueva) {
 /* ---- Prospectos: cuentas contactadas y sus métricas ---- */
 const ESTADOS = ["Por contactar", "Pregunta hecha", "Contactado", "Respondió", "Demo enviada", "Precio enviado", "Cerrado", "Descartado"];
 /** Hoy es el inicio; lo demás son subpáginas, así el botón atrás vuelve al inicio. */
-const PANTALLAS = () => ({ prospectos, clientes, demos: lista, analisis });
+const PANTALLAS = () => ({ prospectos, clientes, demos: lista, publicar, analisis });
 function secciones(actual) {
   const ir_ = (id) => {
     if (id === actual) return;
@@ -988,7 +988,7 @@ function secciones(actual) {
     history[history.state?.vista ? "replaceState" : "pushState"]({ paso: 0, vista: id }, "");
     PANTALLAS()[id]("va");
   };
-  return el("nav", { className: "secciones" }, ...[["hoy", "Hoy"], ["prospectos", "Prospectos"], ["clientes", "Clientes"], ["demos", "Demos"]].map(([id, t]) => el("button", { type: "button", textContent: t, attr: { "aria-current": id === actual ? "page" : "false" }, on: { click: () => ir_(id) } })));
+  return el("nav", { className: "secciones" }, ...[["hoy", "Hoy"], ["prospectos", "Prospectos"], ["clientes", "Clientes"], ["demos", "Demos"], ["publicar", "Publicar"]].map(([id, t]) => el("button", { type: "button", textContent: t, attr: { "aria-current": id === actual ? "page" : "false" }, on: { click: () => ir_(id) } })));
 }
 const cerrada = (p) => p.estado === "Cerrado" || p.estado === "Descartado" || p.estado === "Por contactar";
 const teToca = (p) => !cerrada(p) && p.quien === "ellos";
@@ -1623,6 +1623,100 @@ function nueva(armar) {
     catch (err) { avisar(err.message, true); }
   };
   const h = hoja("nueva", el("h2", { textContent: "Nueva cuenta" }), el("form", { className: "ficha-cuerpo", on: { submit: crear } }, el("label", { className: "campo" }, el("span", { textContent: "Usuario o link de Instagram" }), el("input", { autocomplete: "off", autocapitalize: "none", required: true, placeholder: "@tienda", on: { input: (e) => { d.cuenta = e.target.value; pistas(); } } })), el("label", { className: "campo" }, el("span", { textContent: "Nombre de la tienda" }), el("input", { maxLength: 60, autocomplete: "off", placeholder: "Como querés saludarla", on: { input: (e) => { d.nombre = e.target.value; pistas(); } } })), el("div", { className: "campo" }, el("span", { textContent: "¿Qué vende?" }), vende), el("button", { type: "submit", className: "b1 grande", textContent: "Sumar a la lista" })));
+}
+
+/* ---- Publicar: lo que sale solo en @deploy.uy, después de tu aprobación ---- */
+let agendadas = null;
+const pieza = (a) => `/p/${a}`, esVideo = (a) => a.endsWith(".mp4"), DOS = (n) => String(n).padStart(2, "0");
+const CLASES = { reel: "Reel", foto: "Publicación", carrusel: "Carrusel" };
+const fechaLocal = (ms) => { const f = new Date(ms); return `${f.getFullYear()}-${DOS(f.getMonth() + 1)}-${DOS(f.getDate())}T${DOS(f.getHours())}:${DOS(f.getMinutes())}`; };
+const diaHora = (ms) => { const f = new Date(ms); return `${f.toLocaleDateString("es-UY", { weekday: "long", day: "numeric", month: "long" })}, ${DOS(f.getHours())}:${DOS(f.getMinutes())}`; };
+const diaCorto = (ms) => { const f = new Date(ms); return `${f.toLocaleDateString("es-UY", { weekday: "short", day: "numeric" }).replace(/[.,]/g, "")} ${DOS(f.getHours())}:${DOS(f.getMinutes())}`; };
+const rotulo = (p) => ({ aprobada: diaCorto(p.fecha), borrador: "Sin aprobar", saliendo: "Saliendo", publicada: "Publicada", error: "No salió" })[p.estado];
+/** El video se mueve solo donde es protagonista; en la grilla queda quieto en su portada. */
+function vistaPieza(p, vivo = false) {
+  const [a] = p.archivos;
+  if (!esVideo(a) || (!vivo && p.portada)) return el("img", { src: pieza(esVideo(a) ? p.portada : a), alt: "", loading: vivo ? "eager" : "lazy" });
+  const v = el("video", { src: pieza(a) + (p.portada ? "" : "#t=1.5"), muted: true, playsInline: true, loop: true, preload: vivo ? "auto" : "metadata" });
+  if (p.portada) v.poster = pieza(p.portada); if (vivo && !quieto.matches) v.autoplay = true;
+  return v;
+}
+/** La primera tarde libre después de la última aprobada: 19:00. */
+function proximoHueco() {
+  const f = new Date(Math.max(Date.now(), ...(agendadas?.lista ?? []).filter((p) => p.estado === "aprobada").map((p) => p.fecha)));
+  f.setDate(f.getDate() + 1); return f.setHours(19, 0, 0, 0);
+}
+async function publicar(sentido) {
+  const cuerpo = el("div", { className: "agenda" }, el("i", { className: "sale-hueco hueso" })), armar = () => {
+    const { lista: l, conectado } = agendadas, sale = l.filter((p) => ["aprobada", "saliendo"].includes(p.estado)).sort((a, b) => a.fecha - b.fecha)[0];
+    // Como tu perfil: lo último en salir, arriba. Lo que te necesita va primero.
+    const orden = [...l].sort((a, b) => (b.estado === "error") - (a.estado === "error") || b.fecha - a.fecha);
+    cuerpo.replaceChildren(...[
+      !conectado && el("p", { className: "ojo-aviso", textContent: "Instagram no está conectado. Podés cargar y aprobar, pero no sale nada hasta que lo conectes desde Hoy." }),
+      sale && el("button", { type: "button", className: "sale", on: { click: () => editarPublicacion(sale, armar) } },
+        el("span", { className: "sale-texto" }, el("small", { textContent: sale.estado === "saliendo" ? "Saliendo ahora" : `${sale.tipo === "foto" ? "Próxima" : "Próximo"} ${CLASES[sale.tipo].toLowerCase()}` }), el("b", { textContent: new Date(sale.fecha).toLocaleDateString("es-UY", { weekday: "long", day: "numeric" }).replace(",", "") }), el("strong", { textContent: `${DOS(new Date(sale.fecha).getHours())}:${DOS(new Date(sale.fecha).getMinutes())}` })),
+        el("span", { className: "sale-pieza" }, vistaPieza(sale, true))),
+      l.length ? el("div", { className: "perfil" }, ...orden.map((p) => el("button", { type: "button", className: `cuadro de-${p.estado}`, attr: { "aria-label": `${CLASES[p.tipo]}. ${rotulo(p)}` }, on: { click: () => editarPublicacion(p, armar) } }, vistaPieza(p), p.tipo !== "foto" && el("i", { className: "marca-tipo" }, icono(p.tipo === "reel" ? "video" : "copiar")), el("small", { textContent: rotulo(p) }))))
+        : el("div", { className: "sale vacia" }, el("span", { className: "sale-texto" }, el("b", { textContent: "Cargá la primera" }), el("small", { textContent: "Elegís la foto o el video, el texto y la hora. Sale cuando la aprobás." }))),
+    ].filter(Boolean));
+  };
+  const elegir = elegirFotos("mas", "Nueva publicación", true, (a) => cargarPiezas(a, armar), "b1 grande", "image/*,video/mp4,video/quicktime");
+  mostrar(sentido, secciones("publicar"), el("div", { className: "cabeza" }, el("h1", {}, "Publicar")), cuerpo, el("div", { className: "dedo" }, elegir));
+  if (agendadas) armar();
+  try { agendadas = await api("publicaciones"); armar(); } catch (e) { if (agendadas) avisar(e.message, true); else cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => publicar()))); }
+}
+/** Instagram pide JPG de hasta 1440 de ancho. La foto no se recorta nunca: si la forma no entra, se avisa. */
+async function aJpg(archivo, { portada = false } = {}) {
+  const img = await abrirArchivo(archivo), r = img.width / img.height;
+  if (!portada && (r < 0.795 || r > 1.92)) throw new Error(`"${archivo.name}" es demasiado ${r < 1 ? "alta" : "ancha"} para Instagram. Usá 1080 × 1350.`);
+  if (archivo.type === "image/jpeg" && img.width <= 1440 && archivo.size < 8e6) return archivo;
+  const w = Math.min(img.width, 1440), c = lienzo(w, w / r), x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("No pude preparar esa foto."))), "image/jpeg", 0.95));
+}
+const subirPieza = async (b) => (await api("pieza", { method: "POST", body: b })).archivo;
+async function cargarPiezas(archivos, armar) {
+  const l = [...archivos].sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true })), videos = l.filter((a) => a.type.startsWith("video/")), fotos = l.filter((a) => !a.type.startsWith("video/"));
+  if (!l.length) return;
+  if (videos.length > 1 || (videos.length && fotos.length > 1)) return avisar("Un reel lleva un video y, si querés, una foto de portada.", true);
+  if (fotos.length > 10) return avisar("Un carrusel lleva hasta 10 fotos.", true);
+  if (videos[0]?.size > 60e6) return avisar("El video pesa más de 60 MB.", true);
+  const botonera = $(".dedo .archivo"), dice = $("span", botonera), antes = dice.textContent; botonera.inert = true; dice.textContent = "Subiendo…";
+  try {
+    const p = { archivos: [], portada: "", texto: "", fecha: proximoHueco(), estado: "nueva" };
+    if (videos.length) { const portada = fotos[0] && (await aJpg(fotos[0], { portada: true })); p.archivos.push(await subirPieza(videos[0])); if (portada) p.portada = await subirPieza(portada); }
+    else { const listas = []; for (const f of fotos) listas.push(await aJpg(f)); for (const [i, f] of listas.entries()) { if (listas.length > 1) dice.textContent = `Subiendo ${i + 1} de ${listas.length}`; p.archivos.push(await subirPieza(f)); } }
+    p.tipo = videos.length ? "reel" : fotos.length > 1 ? "carrusel" : "foto"; editarPublicacion(p, armar);
+  } catch (e) { avisar(e.message, true); } finally { botonera.inert = false; dice.textContent = antes; }
+}
+function editarPublicacion(original, armar) {
+  const p = { ...original, archivos: [...original.archivos] }, fija = ["saliendo", "publicada"].includes(p.estado), frente = el("div", { className: "pieza-frente" }), tira = el("div", { className: "pieza-tira" });
+  const pintarPieza = () => {
+    frente.replaceChildren(vistaPieza(p, true));
+    tira.hidden = p.tipo !== "carrusel";
+    tira.replaceChildren(...p.archivos.map((a, i) => el("button", { type: "button", disabled: fija || !i, attr: { "aria-label": i ? `Mover la foto ${i + 1} al lugar ${i}` : "Primera foto" }, on: { click: () => { p.archivos.splice(i - 1, 2, a, p.archivos[i - 1]); pintarPieza(); } } }, el("img", { src: pieza(a), alt: "" }), el("b", { textContent: i + 1 }))));
+  };
+  pintarPieza();
+  const texto = el("textarea", { className: "globo", value: p.texto, maxLength: 2200, readOnly: fija, placeholder: "Texto de la publicación", attr: { "aria-label": "Texto de la publicación" } });
+  const fecha = el("input", { type: "datetime-local", value: fechaLocal(p.fecha), min: fechaLocal(Date.now()) });
+  const guardar_ = async (aprobar, dice) => {
+    const cuando_ = new Date(fecha.value).getTime(); if (!cuando_) return avisar("Elegí el día y la hora.", true);
+    if (aprobar && !texto.value.trim()) { texto.focus(); return avisar("Falta el texto de la publicación.", true); }
+    botones.inert = true;
+    try {
+      const g = await api("publicacion", { method: "POST", body: JSON.stringify({ id: p.id, archivos: p.archivos, portada: p.portada, texto: texto.value, fecha: cuando_, aprobar }) });
+      agendadas.lista = [...agendadas.lista.filter((x) => x.id !== g.id), g]; navigator.vibrate?.(12); armar(); d.close(); avisar(dice ?? `Sale el ${diaHora(g.fecha)}`);
+    } catch (e) { avisar(e.message, true); } botones.inert = false;
+  };
+  const borrar = async () => {
+    if (!(await confirmar("¿Borrar esta publicación?", p.estado === "publicada" ? "Sale de esta lista. En Instagram sigue publicada." : "Se borra del panel y no sale en Instagram.", "Borrar"))) return;
+    try { await api(`publicacion/${p.id}`, { method: "DELETE" }); agendadas.lista = agendadas.lista.filter((x) => x.id !== p.id); armar(); d.close(); avisar("Borrada"); } catch (e) { avisar(e.message, true); }
+  };
+  const portada = p.tipo === "reel" && !fija && elegirFotos("foto", p.portada ? "Cambiar portada" : "Elegir portada", false, async ([a]) => { if (!a) return; try { p.portada = await subirPieza(await aJpg(a, { portada: true })); pintarPieza(); avisar("Portada lista"); } catch (e) { avisar(e.message, true); } });
+  const aprobada = p.estado === "aprobada";
+  const botones = el("div", { className: "pieza-botones" }, ...(fija ? [p.link && el("a", { className: "b1 grande", href: p.link, target: "_blank", rel: "noopener", textContent: "Ver en Instagram" })]
+    : [boton(aprobada ? "Guardar cambios" : "Aprobar y programar", () => guardar_(true), "b1 grande"), boton(aprobada ? "Pausar" : "Guardar sin aprobar", () => guardar_(false, aprobada ? "En pausa: no sale hasta que la apruebes" : "Guardada sin aprobar"))]), p.id && p.estado !== "saliendo" && boton("Borrar", borrar, "b2 vuelve"));
+  const d = hoja("de-pieza", el("h2", { textContent: CLASES[p.tipo], tabIndex: -1, autofocus: true }), p.estado === "error" && el("p", { className: "ojo-aviso", attr: { role: "alert" }, textContent: p.error }), frente, tira, tira.hidden || fija ? null : el("small", { textContent: "Tocá una foto para adelantarla un lugar." }), portada, texto,
+    fija ? el("p", { className: "ayuda", textContent: p.estado === "saliendo" ? "Está saliendo. Puede demorar unos minutos." : `Publicada el ${diaHora(p.salio)}` }) : el("label", { className: "campo" }, el("span", { textContent: "Sale en @deploy.uy" }), fecha), botones);
 }
 
 /* Clientes: lo que ya está funcionando. Una cuenta marcada como Cerrado aparece sola. */
