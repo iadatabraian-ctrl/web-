@@ -257,8 +257,13 @@ function lucir() {
   desvestir(); desvestir = () => {};
   const caja = $(".vestidor"); if (!caja) return;
   const precio = $(".precio-look"), hay = ESTRELLAS[E.genero].filter((id) => Object.values(de(id).stock).some((n) => n > 0));
+  // La etiqueta cuelga del ojal: al cambiar de prenda da un golpe corto y se acomoda.
+  const colgar = (nombre, valor) => {
+    precio.innerHTML = `<i class="hilo" aria-hidden="true"></i><span class="carton"><span>${nombre}</span><b>${valor}</b></span>`;
+    if (!quieto) precio.animate([{ rotate: "-15deg" }, { rotate: "4deg", offset: 0.45 }, { rotate: "-5deg", offset: 0.75 }, { rotate: "-3deg" }], { duration: 760, easing: "ease-out" });
+  };
   desvestir = colorPleno(caja, { prendas: hay.length ? hay : ESTRELLAS[E.genero], ruta: (id, chica) => ruta(id, !chica), final: { fondo: "#651c30", claro: "#8c2c48", oscuro: "#3f0c1b", tinta: "#fff", palabra: "todo", ropa: TODO[E.genero] }, plana: (id) => PLANAS[id] || { fondo: "#e4312b", claro: "#f8523d", oscuro: "#b0121f", tinta: "#fff", lado: "abajo", palabra: "hoy" }, quieto,
-    alMostrar: (id) => { if (!id) { delete caja.dataset.producto; delete precio.dataset.producto; caja.dataset.ir = precio.dataset.ir = "tienda"; caja.setAttribute("aria-label", "Ver todas las prendas"); precio.innerHTML = `Toda la ropa<b>Ver todo</b>`; return; } delete caja.dataset.ir; delete precio.dataset.ir; const p = de(id); caja.dataset.producto = precio.dataset.producto = id; caja.setAttribute("aria-label", `Ver ${p.nombre}, ${plata(p.precio)}`); precio.innerHTML = `${p.nombre}<b>${plata(p.precio)}</b>`; }, });
+    alMostrar: (id) => { if (!id) { delete caja.dataset.producto; delete precio.dataset.producto; caja.dataset.ir = precio.dataset.ir = "tienda"; caja.setAttribute("aria-label", "Ver todas las prendas"); colgar("Toda la ropa", "Ver todo"); return; } delete caja.dataset.ir; delete precio.dataset.ir; const p = de(id); caja.dataset.producto = precio.dataset.producto = id; caja.setAttribute("aria-label", `Ver ${p.nombre}, ${plata(p.precio)}`); colgar(p.nombre, plata(p.precio)); }, });
 }
 function portada() {
   const nueva = estreno; estreno = false;
