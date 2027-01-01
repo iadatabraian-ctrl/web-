@@ -1096,22 +1096,6 @@ function esfera(alTocar) {
   armar(); return nodo;
 }
 
-/** Cuántas hay en cada grupo: un tubo de luz por renglón. Al cambiar de pregunta los mismos tubos se estiran o se achican. */
-function tubos(alTocar) {
-  const nodo = el("div", { className: "tubos" }), filas = [];
-  nodo.poner = (grupos) => {
-    const mayor = Math.max(1, ...grupos.map((g) => g.l.length));
-    grupos.forEach((g, i) => {
-      let f = filas[i];
-      if (!f) { const num = el("b"), nombre = el("span"), luz = el("i"); f = filas[i] = { num, nombre, luz, b: el("button", { type: "button", on: { click: () => alTocar(f.g) } }, num, nombre, el("i", { className: "tubo" }, luz)) }; luz.style.transform = "translateX(-100%)"; luz.style.transitionDelay = `${i * 45}ms`; }
-      if (!f.b.isConnected) nodo.append(f.b);
-      f.g = g; f.num.textContent = g.l.length; f.nombre.textContent = g.corto ?? g.t; f.b.setAttribute("aria-label", `${g.t}: ${g.l.length}`); f.b.classList.toggle("gris", g.t === "Descartado");
-      requestAnimationFrame(() => requestAnimationFrame(() => { f.luz.style.transform = `translateX(${Math.max((g.l.length / mayor) * 100, 6) - 100}%)`; }));
-    });
-    filas.slice(grupos.length).forEach((f) => { f.b.remove(); f.luz.style.transform = "translateX(-100%)"; });
-  };
-  return nodo;
-}
 
 /** Cuánto asomó la carta de atrás al irse la de adelante: la nueva arranca desde ahí y no salta. */
 let asomada = 0;
@@ -1497,38 +1481,38 @@ const botonCopiar = (texto) => boton("Copiar", async () => {
 });
 /** Todo el embudo junto, para leerlo de corrido y corregir cualquier mensaje. */
 /* ---- Análisis: por qué se frenó cada charla. Es una lectura de los chats a una fecha y no toca las métricas de Prospectos. ---- */
-const CORTO = { silencio: "Silencio total", trasconsulta: "Respondió la consulta", precio: "Vio el precio", no: "Dijo que no", sinpropuesta: "Sin propuesta", automatico: "Respuesta automática", demo: "Vio la demo", espera: "En espera" };
+const CORTO = { silencio: "Silencio total", trasconsulta: "Respondió la consulta", precio: "Vio el precio", no: "Dijo que no", sinpropuesta: "Sin pro\u00adpuesta", automatico: "Auto\u00admático", demo: "Vio la demo", espera: "En espera" };
 const fechaCorta = (f) => `${+f.slice(8)}/${+f.slice(5, 7)}`;
-const PASOS = ["Propuestas", "Respondió", "Demo", "Precio", "Venta"];
-/** Un hilo por tienda, de la propuesta a la venta. El que se corta cae en el paso donde quedó la charla. */
-function hilos(llegaron) {
-  const c = el("canvas", { className: "hilos", attr: { "aria-hidden": "true" } }), total = llegaron[0].length, orden = [...llegaron[0]].sort((a, b) => b.paso - a.paso); let t = 0, trazos = null, ancho = 0;
-  const trazar = (w, h) => {
-    const X = (s) => w * (0.1 + 0.2 * s), centro = h * 0.4, d = Math.min(6.2, (h * 0.74) / total), y = (s, k) => centro + (k - (llegaron[s].length - 1) / 2) * d;
-    ancho = w; trazos = orden.map((q, k) => {
-      const p = new Path2D(), fin = q.paso; p.moveTo(-4, y(0, k)); p.lineTo(X(0), y(0, k));
-      for (let s = 1; s <= fin; s++) { const m = (X(s) + X(s - 1)) / 2; p.bezierCurveTo(m, y(s - 1, k), m, y(s, k), X(s), y(s, k)); }
-      if (fin === 4) p.lineTo(w + 4, y(4, k));
-      const cae = new Path2D(); if (fin < 4) { const y0 = y(fin, k), lejos = ((k - llegaron[fin + 1].length) % 9) / 9; cae.moveTo(X(fin), y0); cae.bezierCurveTo(X(fin) + w * 0.07, y0, X(fin) + w * (0.07 + lejos * 0.05), y0 + 10, X(fin) + w * (0.085 + lejos * 0.06), h); }
-      return { p, cae, fin, x: X(fin), g: Math.max(0.8, d * 0.5) };
-    });
-  };
-  const nodo = c, arrancar = motor(c, (dt) => {
-    const { x, w, h } = medir(c); if (!w) return false; if (w !== ancho) trazar(w, h);
-    t += dt; const k = quieto.matches ? 1 : suave(t / 1.5); x.save(); x.beginPath(); x.rect(0, 0, w * k, h); x.clip(); x.lineCap = "round";
-    const vivo = x.createLinearGradient(0, 0, w, 0); vivo.addColorStop(0, "#ffb183"); vivo.addColorStop(0.35, "#ff7a35"); vivo.addColorStop(0.75, "#e24a08"); vivo.addColorStop(1, "#b53200");
-    const corta = x.createLinearGradient(0, 0, w, 0); corta.addColorStop(0, "#ffd9c4"); corta.addColorStop(0.3, "#ffb58c"); corta.addColorStop(1, "#f2854f");
-    for (const q of [...trazos].reverse()) {
-      x.lineWidth = q.g; x.strokeStyle = q.fin ? vivo : corta; x.stroke(q.p);
-      if (q.fin < 4) { const g = x.createLinearGradient(0, h * 0.35, 0, h * 0.97); g.addColorStop(0, q.fin ? "rgba(240,110,50,.75)" : "rgba(255,190,155,.8)"); g.addColorStop(1, "rgba(255,210,185,0)"); x.strokeStyle = g; x.stroke(q.cae); }
-    }
-    // La luz corre por los hilos que siguieron.
-    if (!quieto.matches) { x.strokeStyle = "rgba(255,255,255,.85)"; trazos.slice(0, 60).forEach((q, i) => { x.lineWidth = q.g * 0.7; x.setLineDash([16, 210]); x.lineDashOffset = -((t * 95 + i * 67) % 226); x.stroke(q.p); }); x.setLineDash([]); }
-    x.restore(); return !quieto.matches && t < 16;
-  });
-  new ResizeObserver(arrancar).observe(c);
-  c.addEventListener("pointerdown", () => { t = Math.max(1.5, Math.min(t, 2)); arrancar(); });
-  return nodo;
+const PASOS = ["Propuestas", "Respondieron", "Demo", "Precio", "Ventas"];
+/** Reparte un rectángulo en bloques del tamaño de cada valor. Devuelve [x, y, ancho, alto] en porcentaje. */
+function mosaico(valores, proporcion) {
+  let x = 0, y = 0, w = 100, h = 100 * proporcion, resto = [...valores];
+  const salida = [], total = valores.reduce((a, b) => a + b, 0), area = (v) => (v / total) * 100 * 100 * proporcion;
+  while (resto.length) {
+    const lado = Math.min(w, h), peor = (fila) => { const s = fila.reduce((a, v) => a + area(v), 0), g = s / lado; return Math.max(...fila.map((v) => Math.max(area(v) / g / g, (g * g) / area(v)))); };
+    let n = 1; while (n < resto.length && peor(resto.slice(0, n + 1)) <= peor(resto.slice(0, n))) n++;
+    const fila = resto.slice(0, n), g = fila.reduce((a, v) => a + area(v), 0) / lado; let p = 0; resto = resto.slice(n);
+    for (const v of fila) { const l = area(v) / g; salida.push(w > h ? [x, y + p, g, l] : [x + p, y, l, g]); p += l; }
+    if (w > h) { x += g; w -= g; } else { y += g; h -= g; }
+  }
+  return salida.map(([a, b, c, d]) => [a, b / proporcion, c, d / proporcion]);
+}
+/** Embudo con volumen: cada paso es un tramo macizo y su tapa crece con la cantidad de tiendas. */
+function embudo3d(llegaron, abrir) {
+  const total = llegaron[0].length, ancho = (n) => (n ? Math.max(18, 176 * Math.sqrt(n / total)) : 0), TONOS = [["#ffe3d2", "#ffc39f", "#f0996a"], ["#ffc8a4", "#ff9a61", "#e06a2a"], ["#ffad7c", "#ff7a35", "#d04a0a"], ["#ff9560", "#f9560f", "#b53200"], ["#ff8748", "#d94306", "#8f2a00"]];
+  const svg = (t, a = {}) => { const n = document.createElementNS("http://www.w3.org/2000/svg", t); for (const k in a) n.setAttribute(k, a[k]); return n; };
+  return el("div", { className: "embudo3d" }, ...PASOS.map((t, i) => {
+    const n = llegaron[i].length, a = ancho(n) / 2, b = Math.max(ancho(llegaron[i + 1]?.length ?? n) / 2, a * 0.28, n ? 8 : 0), [claro, medio, oscuro] = TONOS[i], dibujo = svg("svg", { viewBox: "0 0 190 58", "aria-hidden": "true" }), alto = 46;
+    if (n) {
+      const g = svg("linearGradient", { id: `emb${i}` }); for (const [o, c] of [[0, oscuro], [0.26, medio], [0.4, claro], [0.62, medio], [1, oscuro]]) g.append(svg("stop", { offset: o, "stop-color": c }));
+      const tapa = svg("linearGradient", { id: `tap${i}`, x2: 1, y2: 1 }); for (const [o, c] of [[0, "#fff"], [0.35, claro], [1, medio]]) tapa.append(svg("stop", { offset: o, "stop-color": c }));
+      const ra = a * 0.13 + 1, rb = b * 0.13 + 1;
+      dibujo.append(g, tapa, svg("path", { d: `M${95 - a} 14C${95 - a} ${14 + alto * 0.2} ${95 - b} ${14 + alto * 0.42} ${95 - b} ${alto}A${b} ${rb} 0 0 0 ${95 + b} ${alto}C${95 + b} ${14 + alto * 0.42} ${95 + a} ${14 + alto * 0.2} ${95 + a} 14Z`, fill: `url(#emb${i})` }), svg("ellipse", { cx: 95, cy: 14, rx: a, ry: ra, fill: `url(#tap${i})` }));
+    } else dibujo.append(svg("ellipse", { cx: 95, cy: 20, rx: 22, ry: 6, fill: "none", stroke: "#e39a72", "stroke-width": 1.6, "stroke-dasharray": "4 4" }));
+    const antes = i && llegaron[i - 1].length, fila = el("button", { type: "button", disabled: !n, attr: { "aria-label": `${t}: ${n}` }, on: { click: () => abrir(`${t} · ${n}`, llegaron[i]) } }, dibujo, el("b", { textContent: n }), el("span", {}, t, antes > 0 && el("small", { textContent: `pasó el ${Math.round((n / antes) * 100)}%` })));
+    if (!quieto.matches) dibujo.animate([{ transform: "translateY(-26px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 460, delay: (PASOS.length - 1 - i) * 70, easing: "cubic-bezier(.22,1,.3,1)", fill: "backwards" });
+    return fila;
+  }));
 }
 async function analisis(sentido) {
   const cuerpo = el("div", { className: "analisis" }, ...[0, 1, 2].map(() => el("i", { className: "cuenta-fila hueso" })));
@@ -1549,11 +1533,11 @@ async function analisis(sentido) {
   const frenos = a.motivos.map(([k, t]) => ({ t, corto: CORTO[k], l: leidas.filter((c) => c.motivo === k) })).filter((g) => g.l.length).sort((x, y) => y.l.length - x.l.length);
   const mejor = a.aperturas.map(([k, t]) => { const l = leidas.filter((c) => c.propuesta && c.apertura === k); return { t, l, si: l.filter((c) => c.minutos).length }; }).filter((g) => g.l.length).sort((x, y) => y.si / y.l.length - x.si / x.l.length)[0];
   if (!prop.length) return cuerpo.replaceChildren(el("p", { className: "ayuda", textContent: "Todavía no hay propuestas para analizar." }));
-  const donde = tubos((g) => abrir(`${g.t} · ${g.l.length}`, g.l)); donde.poner(frenos);
+  // Cada bloque ocupa según su cantidad de tiendas. Los muy chicos tienen un mínimo para que se lean.
+  const donde = el("div", { className: "relieve" }, ...mosaico(frenos.map((g) => Math.max(g.l.length, leidas.length * 0.07)), 0.74).map(([x, y, w, h], i) => el("button", { type: "button", className: `n${Math.min(i, 4)}`, style: `left:${x}%;top:${y}%;width:calc(${w}% - 5px);height:calc(${h}% - 5px)`, attr: { "aria-label": `${frenos[i].t}: ${frenos[i].l.length}` }, on: { click: () => abrir(`${frenos[i].t} · ${frenos[i].l.length}`, frenos[i].l) } }, el("b", { textContent: frenos[i].l.length }), el("span", { textContent: frenos[i].corto ?? frenos[i].t }))));
   const dato = (n, t, titulo, cs) => el("button", { type: "button", on: { click: () => abrir(titulo, cs) } }, el("b", { textContent: n }), el("span", { textContent: t }));
   cuerpo.replaceChildren(
-    el("section", { className: "rio" }, el("h2", { textContent: `Respondió el ${pct(llegaron[1].length, prop.length)}%` }), el("p", { textContent: "Cada hilo es una tienda. El que cae es una charla que se cortó ahí." }),
-      el("div", { className: "hitos pasos" }, ...PASOS.map((t, i) => el("button", { type: "button", disabled: !llegaron[i].length, attr: { "aria-label": `${t}: ${llegaron[i].length}` }, on: { click: () => abrir(`${t} · ${llegaron[i].length}`, llegaron[i]) } }, el("b", { textContent: llegaron[i].length }), t))), hilos(llegaron)),
+    el("section", { className: "rio" }, el("h2", { textContent: `Respondió el ${pct(llegaron[1].length, prop.length)}%` }), embudo3d(llegaron, abrir)),
     el("section", {}, el("h2", { textContent: "Dónde se cortan" }), el("p", { textContent: `Según las ${leidas.length} charlas leídas el ${fechaCorta(a.leido)}.` }), donde),
     el("div", { className: "datazos" }, ...[contestadas.length && dato(`${rapidas.length} de ${contestadas.length}`, "respondieron en menos de 10 minutos", "Cuánto tardaron", contestadas), mejor?.si && dato(`${pct(mejor.si, mejor.l.length)}%`, `respondió a “${mejor.t}”, el mejor comienzo (${mejor.si} de ${mejor.l.length})`, mejor.t, mejor.l)].filter(Boolean)),
     el("section", { className: "hacer" }, el("h2", { textContent: "Qué hacer ahora" }), el("p", { textContent: a.titular }), el("ol", {}, ...a.hacer.map((t) => el("li", { textContent: t })))),
