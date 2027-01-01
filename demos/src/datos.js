@@ -44,6 +44,24 @@ export const ZONAS = ["arriba", "abajo", "entera", "calzado", "extra"];
 const texto = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const pct = (v) => Math.min(100, Math.max(0, Math.round(Number(v)) || 0));
 
+const tallesDe = (v) => [...new Set((Array.isArray(v) ? v : String(v ?? "").split(",")).map((t) => texto(t, 8)).filter(Boolean))].slice(0, 10);
+const colorDe = (v) => (/^#[0-9a-f]{6}$/.test(v) ? v : "");
+
+/** Casa Lima vive en el código de la web: acá se guarda solo lo que cambió de cada producto, por su id. */
+export function limpiarCambios(id, x) {
+  const cambios = {};
+  for (const [k, p] of Object.entries(x && typeof x === "object" && !Array.isArray(x) ? x : {}).slice(0, 80)) {
+    if (!/^[a-z]{2,20}$/.test(k) || !p || typeof p !== "object") continue;
+    const nombre = texto(p.nombre, 50), precio = Math.round(Number(p.precio)), foto = fotoDe(id, p.foto), c = {};
+    if (nombre) c.nombre = nombre;
+    if (precio > 0 && precio < 10000000) c.precio = precio;
+    if (p.talles !== undefined) c.talles = tallesDe(p.talles);
+    if (foto) Object.assign(c, { foto, sinFondo: p.sinFondo === true, original: fotoDe(id, p.original), tono: colorDe(p.tono) });
+    if (Object.keys(c).length) cambios[k] = c;
+  }
+  return cambios;
+}
+
 /** Devuelve { demo } lista para guardar, o { error } con lo que falta. */
 export function limpiar(x) {
   if (!x || typeof x !== "object" || !idValido(x.id)) return { error: "La demo no es válida. Volvé a empezar." };
@@ -62,10 +80,10 @@ export function limpiar(x) {
       nombre: texto(p.nombre, 50) || `Producto ${i + 1}`,
       precio: precio > 0 && precio < 10000000 ? precio : 0,
       ejemplo: p.ejemplo === true,
-      talles: [...new Set((Array.isArray(p.talles) ? p.talles : String(p.talles ?? "").split(",")).map((t) => texto(t, 8)).filter(Boolean))].slice(0, 10),
+      talles: tallesDe(p.talles),
       zona: ZONAS.includes(p.zona) ? p.zona : "arriba",
       genero: ["m", "h"].includes(p.genero) ? p.genero : "mh",
-      tono: /^#[0-9a-f]{6}$/.test(p.tono) ? p.tono : "",
+      tono: colorDe(p.tono),
       original: fotoDe(x.id, p.original),
       // Otras fotos del mismo producto: ángulos, detalles o con una persona. Se ven en la ficha, después de la principal.
       mas: [...new Set((Array.isArray(p.mas) ? p.mas : []).map((f) => fotoDe(x.id, f)).filter((f) => f && f !== foto))].slice(0, 5),
@@ -75,7 +93,7 @@ export function limpiar(x) {
       cortado: typeof p.cortado === "boolean" ? p.cortado : undefined,
       escena: fotoDe(x.id, p.escena),
       escenaDe: fotoDe(x.id, p.escenaDe),
-      fondo: /^#[0-9a-f]{6}$/.test(p.fondo) ? p.fondo : "",
+      fondo: colorDe(p.fondo),
     }];
   });
   if (productos.length < 3) return { error: "Subí al menos 3 fotos de productos." };

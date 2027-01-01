@@ -10,13 +10,11 @@
 .luz::after{background:var(--claro);-webkit-mask:url(/demo-app/probador/luz.webp) center/cover;mask:url(/demo-app/probador/luz.webp) center/cover}
 .rotulo{position:absolute;left:.9rem;right:0;display:grid;text-align:left;color:var(--tinta);font:var(--letra)/.86 T,system-ui,sans-serif;letter-spacing:-.065em;white-space:nowrap}
 .rotulo span{overflow:hidden;padding:.17em .1em .1em 0;margin-bottom:-.19em}.rotulo i{display:inline-block;font-style:normal}
-.hoja>img{position:absolute;left:calc(50% + var(--x)*1cqw);width:min(calc(var(--w)*1cqw),calc(var(--w)*.68cqh));max-width:none;height:auto;translate:-50% 0;rotate:var(--r);will-change:transform,translate}
-/* Prenda abajo, título arriba. */
-.abajo .rotulo{top:4.3rem}.abajo>img{top:calc(4.3rem + var(--letra)*1.5 + var(--y)*1cqh)}
-/* Prenda arriba, título abajo y por delante. */
-.arriba .rotulo{z-index:1;bottom:10.3rem}.arriba>img{bottom:calc(9.9rem + var(--letra)*1.15 + var(--y)*1cqh);max-height:calc(100cqh - 10.4rem - var(--letra)*1.15);object-fit:contain}
-/* El final: la pantalla llena de ropa. */
-.todo .rotulo{z-index:9;top:50%;translate:0 -62%}.todo>img{left:calc(var(--px)*1cqw);top:calc(var(--py)*1cqh);width:min(calc(var(--w)*1cqw),calc(var(--w)*.72cqh))}
+/* El título va siempre arriba y la prenda entera abajo, sin taparse. */
+.hoja>img{position:absolute;left:50%;top:calc(4.6rem + var(--letra)*1.85);width:94cqw;height:calc(100cqh - 9.9rem - var(--letra)*1.85);max-width:none;object-fit:contain;translate:-50% 0;rotate:var(--r);will-change:transform,translate}
+.rotulo{z-index:9;top:4.3rem}
+/* El final: la pantalla llena de ropa, debajo del título. */
+.todo>img{left:calc(var(--px)*1cqw);top:calc(4.6rem + var(--letra)*1.85 + (var(--py) + 5)*.58cqh);width:min(calc(var(--w)*.86cqw),calc(var(--w)*.6cqh));height:auto}
 .portada.look .lema{z-index:3;pointer-events:none}.portada.look .lema button{pointer-events:auto}.portada.look .lema>*{animation:none}
 .portada.look .entradas{margin:0}
 /* Etiqueta de cartón con ojal e hilo, como la de una prenda nueva. */
@@ -29,10 +27,9 @@
 .en-portada .marca{color:var(--tinta)!important}
 @media(min-width:760px){
   .portada.look{--letra:min(12.6cqw,34cqh)}
-  .rotulo{left:4cqw}.abajo .rotulo{top:13cqh}.arriba .rotulo{bottom:25cqh}
-  .hoja>img{left:calc(76% + var(--x)*.3cqw);width:min(calc(var(--w)*.5cqw),calc(var(--w)*.95cqh))}
-  .abajo>img{top:calc(16cqh + var(--y)*1cqh)}.arriba>img{width:min(calc(var(--w)*.45cqw),calc(var(--w)*.64cqh));max-height:none;bottom:calc(5cqh + var(--y)*1cqh)}
-  .todo>img{left:calc(42cqw + var(--px)*.58cqw);width:min(calc(var(--w)*.36cqw),calc(var(--w)*.9cqh))}
+  .rotulo{left:4cqw;top:13cqh}
+  .hoja>img{left:76%;top:11cqh;width:46cqw;height:84cqh}
+  .todo>img{left:calc(56cqw + var(--px)*.44cqw);top:calc(var(--py)*1cqh);width:min(calc(var(--w)*.34cqw),calc(var(--w)*.9cqh));height:auto}
   .portada.look .lema{left:4cqw;right:auto;bottom:8cqh;width:26rem}.precio-look{left:calc(4cqw + 28.5rem);bottom:7.6cqh}
   .en-portada nav button,.en-portada nav button[aria-current]{color:var(--tinta)}
 }

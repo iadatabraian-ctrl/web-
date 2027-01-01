@@ -1,5 +1,5 @@
 import { verificar } from "./access.js";
-import { hacerSlug, idValido, limpiar, nuevoVencimiento, paraBorrar, SITIO, slugLibre, slugValido, vencida } from "./datos.js";
+import { hacerSlug, idValido, limpiarCambios, limpiar, nuevoVencimiento, paraBorrar, SITIO, slugLibre, slugValido, vencida } from "./datos.js";
 import { cliente } from "./clientes.js";
 import { hacerEscena, TOPE_ESCENAS } from "./escena.js";
 import { consulta, consultaCajas, entender, entenderCajas, MODELO, precioDe, tallesDe, TOPE } from "./leer.js";
@@ -58,7 +58,7 @@ const CRM = "crm/prospectos.json";
 const CLIENTES = "crm/clientes.json";
 const EQUIPOS = "crm/mis-equipos.json";
 const USO = "crm/uso-nombres.json", USO_ESCENAS = "crm/uso-escenas.json";
-const TRAIDAS = "crm/traer.json";
+const TRAIDAS = "crm/traer.json", LIMA = "casa-lima";
 
 async function listar(env, prefix, extra = {}) {
   const todo = [];
@@ -341,6 +341,16 @@ async function api(req, env, url) {
     return datos({ slug, link: `${SITIO}/${slug}` });
   }
 
+  // Casa Lima: solo los cambios sobre la original. Sin cambios, vuelve a ser la original.
+  if (ruta === "lima" && req.method === "POST") {
+    const d = await leer(env, demoKey(LIMA)), x = await req.json().catch(() => null);
+    if (!d) return datos({ error: "No encontré Casa Lima." }, 404);
+    if (!x || typeof x.cambios !== "object") return datos({ error: "No llegaron los cambios. Probá de nuevo." }, 400);
+    const cambios = limpiarCambios(d.id, x.cambios);
+    await env.R2.put(demoKey(LIMA), JSON.stringify({ ...d, cambios }), { httpMetadata: { contentType: "application/json" } });
+    return datos({ cambios });
+  }
+
   const m = ruta.match(/^demo\/([a-z0-9-]+)(\/renovar)?$/);
   const original = ruta.match(/^demo\/([a-z0-9-]+)\/original$/)?.[1];
   if (original && req.method === "POST") {
@@ -428,6 +438,14 @@ const servicio = {
       const o = /^\/f\/[a-f0-9]{16}\/[a-f0-9]{12}\.(webp|jpg)$/.test(ruta) && (await env.R2.get(ruta.slice(1)));
       if (!o) return new Response("No existe", { status: 404 });
       return new Response(o.body, { headers: { ...FIJAS, "Content-Type": o.httpMetadata.contentType, "Cache-Control": "public, max-age=1296000, immutable", "Access-Control-Allow-Origin": "*", ETag: o.httpEtag } });
+    }
+
+    // Lo que se editó de Casa Lima. Va como código para que la tienda lo tenga antes de dibujarse; si algo falla, queda la original.
+    if (ruta === `/d/${LIMA}/cambios.js`) {
+      const p = (await leer(env, demoKey(LIMA)).catch(() => null))?.cambios ?? {};
+      const publico = Object.fromEntries(Object.entries(p).map(([k, { original, ...c }]) => [k, c]));
+      const js = JSON.stringify({ base: `${origin}/f/`, p: publico }).replace(/</g, "\\u003c");
+      return new Response(`window.LIMA=${js};`, { headers: { ...FIJAS, "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
     }
 
     const m = ruta.match(/^\/d\/([a-z0-9-]+)(\/panel)?\/?$/);
