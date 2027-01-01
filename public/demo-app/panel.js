@@ -1259,7 +1259,7 @@ function llaveAviso() {
     const reg = await navigator.serviceWorker.register("/panel/avisos.js", { scope: "/panel" }), { clave } = await api("avisos");
     await navigator.serviceWorker.ready;
     const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(clave.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)) }), { endpoint, keys } = s.toJSON();
-    try { await enviar({ endpoint, ...keys }); avisar("Listo: te mandé uno de prueba"); } catch (e) { await s.unsubscribe(); throw e; }
+    try { await enviar({ endpoint, ...keys }); avisar("Listo: se envió uno de prueba"); } catch (e) { await s.unsubscribe(); throw e; }
   };
   const apagar = async (s) => { await enviar({ endpoint: s.endpoint, quitar: true }); await s.unsubscribe(); avisar("Avisos apagados"); };
   const mirar = async () => pintar(await navigator.serviceWorker.getRegistration("/panel").then((r) => r?.pushManager.getSubscription()).catch(() => null));
