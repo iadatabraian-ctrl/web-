@@ -14,6 +14,8 @@ Primera publicación: crear el bucket, crear la aplicación de Access para `demo
 
 ## Bot de Instagram
 
+`src/publicar.js` publica en @deploy.uy lo que aprobás en Publicar (permiso `instagram_content_publish`), y `src/comentarios.js` le escribe un privado a quien comenta TIENDA (permiso `instagram_manage_comments`). Los dos pasan una vez por minuto.
+
 `src/bot.js` recibe los avisos oficiales de Instagram en `/ig`, y `src/cierre.js` decide qué quiere la tienda. La IA solo elige una intención de una lista: lo que se envía sale siempre de `crm/embudo.json`, cada texto una vez por chat. Contesta entre 1 y 5 minutos después, al azar, del último mensaje (reloj `* * * * *`), juntando lo que hayan escrito seguido; si pasaron más de 10 minutos, lo deja para vos. Se calla si escribe una persona, en las charlas anteriores a la conexión y ante cualquier duda. Necesita los secretos `IG_TOKEN`, `IG_APP_SECRET` e `IG_VERIFY`, y se conecta y se prende desde Hoy. Usa la API de Instagram con Unified Login: `IG_APP_SECRET` es la clave secreta de la app de Meta.
 
 ## Buscar tiendas para contactar

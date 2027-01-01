@@ -6,7 +6,8 @@ import { preguntar, RESPUESTAS } from "./cierre.js";
 import { esDelicado } from "./libre.js";
 import { cambiar, SEGUIDO, usuario } from "./prospectos.js";
 
-const API = "https://graph.facebook.com/v27.0", CUENTA = "deploy.uy", SITIO = "https://deployuy.com/demo";
+export const CUENTA = "deploy.uy";
+const API = "https://graph.facebook.com/v27.0", SITIO = "https://deployuy.com/demo";
 /** Instagram deja contestar hasta 24 h después del último mensaje de la otra persona. Se corta un poco antes. */
 export const VENTANA = 23.5 * 3600000;
 /** Tienda de muestra por rubro. Sin muestra, contesta una persona. */
@@ -72,7 +73,7 @@ export function retomar(p) {
   return paso === "precio" ? (p.demoEnviada ? "¿Avanzamos?" : "¿Te preparo la muestra con tu marca?") : "";
 }
 const CHARLA = 14;
-const sumar = (p, de, texto, cuando) => [...(p.charla ?? []), { de, t: String(texto || "(foto, audio o reacción)").slice(0, 600), c: cuando }].sort((a, b) => a.c - b.c).slice(-CHARLA);
+export const sumar = (p, de, texto, cuando) => [...(p.charla ?? []), { de, t: String(texto || "(foto, audio o reacción)").slice(0, 600), c: cuando }].sort((a, b) => a.c - b.c).slice(-CHARLA);
 
 /** Un mensaje que entró: la ficha pasa a "te toca" y, si el bot puede seguir, queda en espera junto con lo que escriban enseguida. */
 export function alRecibir(p, { texto, igsid, cuando }, activo, ahora = Date.now()) {
@@ -128,7 +129,7 @@ export function armarTexto(p, m, ahora = Date.now()) {
   if (p.demo) s = s.replaceAll("(link de la demo)", `${SITIO}/${p.demo}`);
   return s.replace(/ {2,}/g, " ").trim();
 }
-const incompleto = (t) => !t || /\(link |\[[^\]]+\]/.test(t) || new TextEncoder().encode(t).length > 1000;
+export const incompleto = (t) => !t || /\(link |\[[^\]]+\]/.test(t) || new TextEncoder().encode(t).length > 1000;
 const esAprobado = (p, texto, embudo) => { const s = plano(texto); return !!embudo && Object.values(embudo).flat().some((x) => plano(armarTexto(p, x.m)) === s); };
 
 /** Los mensajes que llevan el nombre de la tienda. El detalle del medio es libre: se comparan el principio y el final. */
@@ -170,9 +171,10 @@ const huella = async (s) => aHex(await crypto.subtle.digest("SHA-256", bytes(s))
 
 /* ---- Instagram ---- */
 const JSON_ = { httpMetadata: { contentType: "application/json" } };
-const FICHAS = "crm/prospectos.json", BOT = "crm/bot.json", EMBUDO = "crm/embudo.json", USO_IA = "crm/uso-bot.json";
+export const FICHAS = "crm/prospectos.json", BOT = "crm/bot.json", EMBUDO = "crm/embudo.json";
+const USO_IA = "crm/uso-bot.json";
 const SECRETOS = ["IG_TOKEN", "IG_APP_SECRET", "IG_VERIFY"], conClaves = (env) => SECRETOS.every((x) => env[x]);
-const leerR2 = async (env, k) => (await env.R2.get(k))?.json() ?? null;
+export const leerR2 = async (env, k) => (await env.R2.get(k))?.json() ?? null;
 /** Cambia un archivo sin pisar otro guardado: si alguien escribió en el medio, se vuelve a leer y se repite. */
 export async function cambiarArchivo(env, k, f) {
   for (let i = 0; i < 6; i++) {
@@ -190,9 +192,9 @@ const cuentaIG = async (env, b) => (conClaves(env) && b?.ig?.de === (await huell
 export const conexion = async (env) => cuentaIG(env, await leerR2(env, BOT));
 export const estadoDelBot = async (env) => {
   const b = (await leerR2(env, BOT)) ?? {}, faltan = SECRETOS.filter((x) => !env[x]);
-  return { ejemplos: EJEMPLOS, conectado: !!(await cuentaIG(env, b)), faltan: faltan.length < SECRETOS.length ? faltan : null, activo: !!b.activo, error: b.error ?? "", ultimo: b.ultimo ?? 0 };
+  return { ejemplos: EJEMPLOS, conectado: !!(await cuentaIG(env, b)), faltan: faltan.length < SECRETOS.length ? faltan : null, activo: !!b.activo, error: b.error ?? "", comentarios: b.comentaError ?? "", ultimo: b.ultimo ?? 0 };
 };
-export const prender = async (env, activo) => { await cambiarBot(env, { activo: activo === true }); return estadoDelBot(env); };
+export const prender = async (env, activo) => { await cambiarBot(env, { activo: activo === true, ...(activo !== true && { comentaDesde: 0 }) }); return estadoDelBot(env); };
 
 export async function instagram(env, ruta, op = {}) {
   const r = await fetch(`${API}/${ruta}`, { ...op, headers: { Authorization: `Bearer ${env.IG_TOKEN}`, ...(op.body && { "Content-Type": "application/json" }) }, signal: AbortSignal.timeout(12000) });
@@ -222,7 +224,7 @@ export async function conectar(env) {
   if (!id) throw falla(`La clave no tiene acceso a @${CUENTA}. Generala eligiendo esa cuenta.`);
   try { if ((await instagram(env, `${id}/subscribed_apps?subscribed_fields=messages`, { method: "POST" })).success !== true) throw new Error("sin confirmar"); }
   catch (e) { console.error("conectar", e.message); throw falla(`Falta activar "messages" en los webhooks de Meta (error ${e.codigo ?? "sin confirmar"}).`); }
-  await cambiarBot(env, { ig: { id, de: await huella(env.IG_TOKEN) }, activo: false, error: "" });
+  await cambiarBot(env, { ig: { id, de: await huella(env.IG_TOKEN) }, activo: false, error: "", comentaError: "", comentaPausa: 0, comentaDesde: 0 });
   return estadoDelBot(env);
 }
 
