@@ -10,6 +10,7 @@ import { deMeta, resumir, sumarVisita } from "./visitas.js";
 import { mcp } from "./mcp.js";
 import { avisosDelMinuto, avisosDelPanel, oyente } from "./avisos.js";
 import { atender, avisoDeInstagram, cambiarArchivo, conectar, EJEMPLOS, estadoDelBot, prender, responder } from "./bot.js";
+import { borrarPublicacion, guardarPublicacion, listaDePublicaciones, NOMBRE, piezasSinUso, publicar, subirPieza } from "./publicar.js";
 import { conPromos } from "./promos.js";
 import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./paginas.js";
 
@@ -17,6 +18,7 @@ import { avisoHtml, gestionHtml, panelHtml, probadorHtml, tiendaHtml } from "./p
    /d/<slug>          tienda de demostración (se ve como deployuy.com/demo/<slug>)
    /d/<slug>/panel    panel de ejemplo de esa tienda, sin datos en el servidor
    /f/<id>/<archivo>  fotos y videos de portada · /v/<slug> cuenta una visita y desde qué dispositivo (src/visitas.js)
+   /p/<archivo>       piezas de las publicaciones, para que Instagram las baje (src/publicar.js)
    /ig                avisos de Instagram, solo con la firma de Meta (src/bot.js)
    /panel             panel privado para crear demos (Cloudflare Access)
    /mcp               consultar y anotar el CRM desde un chat (Cloudflare Access, src/mcp.js)
@@ -162,6 +164,14 @@ async function api(req, env, url) {
     try { await responder(env, usuario(x?.cuenta), x?.texto); return datos({ ok: true }); }
     catch (e) { if (!e.status) throw e; return datos({ error: e.message }, e.status); }
   }
+
+  // Publicaciones de @deploy.uy: se cargan acá y salen a su hora solo si están aprobadas.
+  if (ruta === "publicaciones" && req.method === "GET") return datos(await listaDePublicaciones(env));
+  if (ruta === "pieza" || ruta === "publicacion" || ruta.startsWith("publicacion/")) try {
+    if (ruta === "pieza" && req.method === "POST") return datos(await subirPieza(req, env));
+    if (ruta === "publicacion" && req.method === "POST") return datos(await guardarPublicacion(env, await req.json().catch(() => null)));
+    if (ruta.startsWith("publicacion/") && req.method === "DELETE") { await borrarPublicacion(env, ruta.slice(12)); return datos({ ok: true }); }
+  } catch (e) { if (!e.status) throw e; return datos({ error: e.message }, e.status); }
 
   // Nombre, logo y últimas fotos públicas de una tienda, para no subirlas a mano.
   if (ruta === "traer" && req.method === "POST") {
@@ -414,6 +424,8 @@ const servicio = {
       return mcp(req, env);
     }
 
+    if (ruta.startsWith("/p/") && lee) return NOMBRE.test(ruta.slice(3)) ? video(req, env, ruta.slice(1)) : new Response("No existe", { status: 404 });
+
     if (ruta === "/ig") return avisoDeInstagram(req, env, url).catch((e) => { console.error("ig", e.message); return new Response(null, { status: 500 }); });
 
     if (ruta.startsWith("/v/") && req.method === "POST") {
@@ -460,16 +472,17 @@ const servicio = {
     return html(avisoHtml("Página no encontrada", "Revisá que el link esté completo.", origin, env.ACTIVOS, true), origin, 404);
   },
 
-  /** Cada minuto: respuestas del bot. Todos los días: borra las demos vencidas hace más de 30 días y las fotos que quedaron sin demo. */
+  /** Cada minuto: respuestas del bot y publicaciones aprobadas. Todos los días: borra las demos vencidas hace más de 30 días y las fotos que quedaron sin demo. */
   async scheduled(evento, entorno) {
     const env = { ...entorno, R2: firme(entorno.R2) };
-    if (evento.cron === "* * * * *") return Promise.all([atender(env), avisosDelMinuto(env).catch((e) => console.error("aviso", e.message))]);
+    if (evento.cron === "* * * * *") return Promise.all([atender(env), publicar(env).catch((e) => console.error("publicar", e.message)), avisosDelMinuto(env).catch((e) => console.error("aviso", e.message))]);
     const usadas = new Set();
     for (const d of await todas(env)) {
       if (paraBorrar(d)) await borrarDemo(env, d.slug, d.id);
       else usadas.add(d.id);
     }
     const viejas = (await listar(env, "f/")).filter((o) => !usadas.has(o.key.split("/")[1]) && Date.now() - o.uploaded.getTime() > 8 * 86400000).map((o) => o.key);
+    viejas.push(...(await piezasSinUso(env, await listar(env, "p/"))));
     for (let i = 0; i < viejas.length; i += 900) await env.R2.delete(viejas.slice(i, i + 900));
   },
 };

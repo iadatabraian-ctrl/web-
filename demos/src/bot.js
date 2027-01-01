@@ -187,18 +187,19 @@ const cupoIA = async (env) => { if (!env.AI) return false; const dia = new Date(
 const cambiarBot = (env, x) => cambiarArchivo(env, BOT, (b) => ({ nuevo: { ...b, ...x } }));
 /** La cuenta conectada vale solo para la clave con la que se conectó: si se carga otra, hay que conectar de nuevo. */
 const cuentaIG = async (env, b) => (conClaves(env) && b?.ig?.de === (await huella(env.IG_TOKEN)) ? b.ig.id : "");
+export const conexion = async (env) => cuentaIG(env, await leerR2(env, BOT));
 export const estadoDelBot = async (env) => {
   const b = (await leerR2(env, BOT)) ?? {}, faltan = SECRETOS.filter((x) => !env[x]);
   return { ejemplos: EJEMPLOS, conectado: !!(await cuentaIG(env, b)), faltan: faltan.length < SECRETOS.length ? faltan : null, activo: !!b.activo, error: b.error ?? "", ultimo: b.ultimo ?? 0 };
 };
 export const prender = async (env, activo) => { await cambiarBot(env, { activo: activo === true }); return estadoDelBot(env); };
 
-async function instagram(env, ruta, op = {}) {
+export async function instagram(env, ruta, op = {}) {
   const r = await fetch(`${API}/${ruta}`, { ...op, headers: { Authorization: `Bearer ${env.IG_TOKEN}`, ...(op.body && { "Content-Type": "application/json" }) }, signal: AbortSignal.timeout(12000) });
   const x = await r.json().catch(() => ({}));
   if (r.ok) return x;
   if (r.status === 401 || x.error?.code === 190) await cambiarBot(env, { error: "Instagram se desconectó. Hay que cargar un IG_TOKEN nuevo en Cloudflare." });
-  throw Object.assign(new Error(`Instagram ${r.status} ${x.error?.code ?? ""}`), { codigo: x.error?.code });
+  throw Object.assign(new Error(`Instagram ${r.status} ${x.error?.code ?? ""}`), { codigo: x.error?.code, sub: x.error?.error_subcode, pasajero: x.error?.is_transient === true });
 }
 /** Un link solo en su línea sale primero y aparte: así Instagram lo muestra como recuadro con foto. */
 export function partes(texto) {

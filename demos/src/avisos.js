@@ -127,6 +127,11 @@ export async function avisosDelMinuto(env, ahora = Date.now(), pedir = (...a) =>
   for (const a of salen) await mandarAviso(g, a, ahora, pedir);
   if (g.equipos.length !== antes) await guardarAvisos(env, g);
 }
+/** Un aviso suelto: una publicación que salió o que falló. */
+export async function avisarYa(env, aviso, ahora = Date.now(), pedir = (...a) => fetch(...a)) {
+  const g = await (await env.R2.get(AVISOS))?.json();
+  if (g?.equipos.length) await mandarAviso(g, aviso, ahora, pedir);
+}
 /** Lo que corre en el celular al llegar un aviso. */
 export const oyente = (icono) => `self.addEventListener("install",()=>self.skipWaiting());self.addEventListener("activate",(e)=>e.waitUntil(self.clients.claim()));
 self.addEventListener("push",(e)=>{let d={};try{d=e.data.json()}catch{}e.waitUntil(self.registration.showNotification(d.titulo||"DeployUY",{body:d.texto||"",icon:${JSON.stringify(icono)},tag:d.tag||"panel",renotify:true}))});
