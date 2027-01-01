@@ -1005,7 +1005,7 @@ let fichas = null;
 let hito = "", dentro = {};
 /** Lo que pasó hasta hoy, aunque después la cuenta haya cambiado de etapa o la hayas descartado. Mismas cuentas que en Análisis. */
 const propuse = (p) => p.empezo === "yo" && !!p.propuesta;
-const HITOS = { "Por contactar": (p) => p.estado === "Por contactar", Propuestas: propuse, Respondieron: (p) => propuse(p) && !!p.respondio, "Vieron demo": (p) => propuse(p) && !!(p.demoEnviada || p.precio), "Vieron precio": (p) => propuse(p) && !!p.precio, Ventas: (p) => p.estado === "Cerrado", Descartadas: (p) => p.estado === "Descartado" };
+const HITOS = { "Por contactar": (p) => p.estado === "Por contactar", Propuestas: propuse, Respondieron: (p) => propuse(p) && !!p.respondio, "Demo enviada": (p) => propuse(p) && !!(p.demoEnviada || p.precio), "Precio enviado": (p) => propuse(p) && !!p.precio, Ventas: (p) => p.estado === "Cerrado", Descartadas: (p) => p.estado === "Descartado" };
 const ORDEN = (a, b) => puntaje(b) - puntaje(a) || (b.ultimo || 0) - (a.ultimo || 0) || (b.seguidores || 0) - (a.seguidores || 0);
 /* ---- Piezas vivas del CRM: el pico de Hoy, el mapa de cuentas y las cartas. Dibujan solo mientras algo se mueve. ---- */
 const suave = (x) => { const t = Math.min(1, Math.max(0, x)); return 1 - (1 - t) ** 3; };
@@ -1482,7 +1482,7 @@ const botonCopiar = (texto) => boton("Copiar", async () => {
 /** Todo el embudo junto, para leerlo de corrido y corregir cualquier mensaje. */
 /* ---- Análisis: por qué se frenó cada charla. Es una lectura de los chats a una fecha y no toca las métricas de Prospectos. ---- */
 const fechaCorta = (f) => `${+f.slice(8)}/${+f.slice(5, 7)}`;
-const PASOS = ["Propuestas", "Respondieron", "Demo", "Precio", "Ventas"];
+const PASOS = ["Propuestas", "Respondieron", "Demo enviada", "Precio enviado", "Ventas"];
 /** Embudo con volumen: cada paso es un tramo macizo y su tapa crece con la cantidad de tiendas. */
 function embudo3d(llegaron, abrir) {
   const total = llegaron[0].length, ancho = (n) => (n ? Math.max(18, 176 * Math.sqrt(n / total)) : 0), TONOS = [["#ffe3d2", "#ffc39f", "#f0996a"], ["#ffc8a4", "#ff9a61", "#e06a2a"], ["#ffad7c", "#ff7a35", "#d04a0a"], ["#ff9560", "#f9560f", "#b53200"], ["#ff8748", "#d94306", "#8f2a00"]];
@@ -1518,16 +1518,22 @@ async function analisis(sentido) {
   const contestadas = leidas.filter((c) => c.minutos).sort((x, y) => x.minutos - y.minutos), rapidas = contestadas.filter((c) => c.minutos <= 10);
   const mejor = a.aperturas.map(([k, t]) => { const l = leidas.filter((c) => c.propuesta && c.apertura === k); return { t, l, si: l.filter((c) => c.minutos).length }; }).filter((g) => g.l.length).sort((x, y) => y.si / y.l.length - x.si / x.l.length)[0];
   if (!prop.length) return cuerpo.replaceChildren(el("p", { className: "ayuda", textContent: "Todavía no hay propuestas para analizar." }));
-  // Sale de las fichas al momento. En curso: con movimiento en los últimos 3 días y sin descartar.
-  const ficha_ = new Map(fichas.map((p) => [p.cuenta, p])), sigue = (c) => { const p = ficha_.get(c.cuenta); return p.estado !== "Descartado" && Date.now() - p.ultimo < 3 * DIA; };
-  const abiertas = prop.filter((c) => c.paso < 4), cortes = [["Sin responder", 0], ["Después de responder", 1], ["Después de la demo", 2], ["Después del precio", 3]].map(([t, n]) => ({ t, n, l: abiertas.filter((c) => c.paso === n && !sigue(c)) })).concat({ t: "En curso", n: 9, l: abiertas.filter(sigue) }).filter((g) => g.l.length);
-  const tocar = (g) => ({ click: () => abrir(`${g.t} · ${g.l.length}`, g.l) }), cortadas = cortes.filter((g) => g.n < 9), peor = [...cortadas].sort((x, y) => y.l.length - x.l.length)[0], suma = cortadas.reduce((n, g) => n + g.l.length, 0);
-  const lingote = el("div", { className: "lingote", attr: { "aria-hidden": "true" } }, ...cortes.map((g) => el("i", { className: `c${g.n}`, style: `flex-grow:${g.l.length}`, on: tocar(g) })));
-  const detalle_ = el("div", { className: "cortes" }, ...cortes.map((g) => el("button", { type: "button", on: tocar(g) }, el("i", { className: `c${g.n}` }), el("span", { textContent: g.t }), el("b", { textContent: g.l.length }))));
+  // Sale de las fichas al momento. Activas: con movimiento en los últimos 3 días y sin descartar.
+  const activa = (p) => p.estado !== "Descartado" && Date.now() - p.ultimo < 3 * DIA, abiertas = fichas.filter((p) => propuse(p) && paso(p) < 4);
+  const CORTES = [[0, "No respondieron la propuesta", "Recibieron la propuesta y pasaron más de 3 días sin respuesta."], [1, "Respondieron, sin llegar a la demo", "Hubo respuesta, pero la charla se frenó antes de enviar la demo."], [2, "Recibieron la demo y no siguieron", "La demo se envió, pero no se llegó a pasar el precio."], [3, "Recibieron el precio y no compraron", "Ya tienen el precio y no hubo avance."], [9, "Siguen activas", "Hubo un mensaje en los últimos 3 días: es pronto para darlas por cortadas."]];
+  const cortes = CORTES.map(([n, t, que]) => ({ n, t, que, l: abiertas.filter((p) => (n === 9 ? activa(p) : paso(p) === n && !activa(p))).sort((x, y) => y.ultimo - x.ultimo) })).filter((g) => g.l.length);
+  const cortadas = cortes.filter((g) => g.n < 9), peor = [...cortadas].sort((x, y) => y.l.length - x.l.length)[0], suma = cortadas.reduce((n, g) => n + g.l.length, 0);
+  const resumen_ = (l) => { const d = l.filter((p) => p.estado === "Descartado").length, f = l.filter((p) => p.estado !== "Descartado" && p.proximo > 0).length, nada = l.length - d - f; return [f && `${f} con fecha para volver a escribir`, nada && `${nada} sin próximo paso`, d && `${d} ${d === 1 ? "descartada" : "descartadas"}`].filter(Boolean); };
+  const tienda_ = (p) => { const n = Math.floor((Date.now() - p.ultimo) / DIA); return el("button", { type: "button", className: "corte-tienda", on: { click: () => ficha(p, () => {}) } }, el("b", { textContent: p.nombre || p.cuenta }), el("small", { textContent: [p.estado === "Descartado" ? "Descartada" : p.proximo > 0 ? `Volver a escribir el ${dia(p.proximo)}` : n < 1 ? "Último mensaje hoy" : `Último mensaje hace ${n} ${n === 1 ? "día" : "días"}`, p.nota].filter(Boolean).join(" · ") }), icono("sigue")); };
+  const detalle_ = el("div", { className: "cortes" }, ...cortes.map((g) => {
+    const tiendas = el("div", {}, ...g.l.slice(0, 5).map(tienda_)); if (g.l.length > 5) tiendas.append(boton(`Ver las ${g.l.length}`, () => tiendas.replaceChildren(...g.l.map(tienda_)), "b2 grande"));
+    return el("details", { attr: { name: "corte" } }, el("summary", {}, el("i", { className: `c${g.n}` }), el("span", { textContent: g.t }), el("b", { textContent: g.l.length }), icono("sigue")), el("p", { textContent: g.que }), el("ul", {}, ...resumen_(g.l).map((t) => el("li", { textContent: t }))), tiendas);
+  }));
+  const lingote = el("div", { className: "lingote", attr: { "aria-hidden": "true" } }, ...cortes.map((g, i) => el("i", { className: `c${g.n}`, style: `flex-grow:${g.l.length}`, on: { click: () => { const d = detalle_.children[i]; d.open = !d.open; } } })));
   const dato = (n, t, titulo, cs) => el("button", { type: "button", on: { click: () => abrir(titulo, cs) } }, el("b", { textContent: n }), el("span", { textContent: t }));
   cuerpo.replaceChildren(
     el("section", { className: "rio" }, el("h2", { textContent: `Respondió el ${pct(llegaron[1].length, prop.length)}%` }), embudo3d(llegaron, abrir)),
-    el("section", {}, el("h2", { textContent: "Dónde se cortan" }), peor && el("p", { textContent: `Lo más común: ${peor.t.toLowerCase()}, ${peor.l.length} de ${suma}.` }), lingote, detalle_),
+    el("section", {}, el("h2", { textContent: "Dónde se cortan" }), peor && el("p", { textContent: `De ${suma} charlas cortadas, ${peor.l.length} ${peor.n ? "se frenaron en el mismo punto" : "no respondieron la propuesta"}. Cada renglón se abre con el detalle.` }), lingote, detalle_),
     el("details", {}, el("summary", { textContent: `${a.cuentas.length} charlas leídas el ${fechaCorta(a.leido)}` }), el("div", { className: "datazos" }, ...[contestadas.length && dato(`${rapidas.length} de ${contestadas.length}`, "respondieron en menos de 10 minutos", "Cuánto tardaron", contestadas), mejor?.si && dato(`${pct(mejor.si, mejor.l.length)}%`, `respondió a “${mejor.t}”, el mejor comienzo (${mejor.si} de ${mejor.l.length})`, mejor.t, mejor.l)].filter(Boolean)), ...a.cuentas.map(cuenta_)));
 }
 function verEmbudo() {
