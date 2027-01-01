@@ -107,6 +107,9 @@ test("cierre: lo que diga la IA fuera de la lista no manda nada, y los textos sa
   // Sin rubro, o sin tienda de muestra para ese rubro, no dice "indumentaria" ni promete una que no existe.
   for (const rubro of [undefined, "", "Por confirmar", "Lentes"]) assert.equal(armarTexto(ficha({ rubro }), m), "¿Te paso un ejemplo de tienda online?");
   assert.equal(armarTexto(ficha({ rubro: "Lentes" }), "Venta de [rubro]"), "Venta de lentes");
+  const n = "Online. [detalle]\n\nTengo una de ejemplo de [rubro] donde se compra.";
+  assert.equal(armarTexto(ficha({ rubro: "Calzado", detalle: "Vi que hacen envíos." }), n), "Online. Vi que hacen envíos.\n\nTengo una de ejemplo de calzado donde se compra.");
+  for (const rubro of ["", "Lentes"]) assert.equal(armarTexto(ficha({ rubro, detalle: "", ciudad: "Salto" }), n), "Online. \n\nTengo una de ejemplo donde se compra.");
 });
 test("cierre por /ig: pregunta a la IA, manda el texto aprobado y respeta el corte", async (t) => {
   const M = new Map(); let n = 0, consultas = 0, dice = "precio";
