@@ -19,8 +19,13 @@
 .todo .rotulo{z-index:9;top:50%;translate:0 -62%}.todo>img{left:calc(var(--px)*1cqw);top:calc(var(--py)*1cqh);width:min(calc(var(--w)*1cqw),calc(var(--w)*.72cqh))}
 .portada.look .lema{z-index:3;pointer-events:none}.portada.look .lema button{pointer-events:auto}.portada.look .lema>*{animation:none}
 .portada.look .entradas{margin:0}
-.precio-look{position:absolute;z-index:3;left:1.1rem;bottom:5.5rem;padding:.55rem .8rem;text-align:left;background:#fff;color:#16181d;border-radius:3px;font-size:.9rem;line-height:1.2}
-.precio-look b{display:block;margin-top:.1rem;font:1.7rem/1 T;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+/* Etiqueta de cartón con ojal e hilo, como la de una prenda nueva. */
+.precio-look{position:absolute;z-index:3;left:1.1rem;bottom:5.4rem;padding:0;background:none;color:#16181d;text-align:left;rotate:-3deg;transform-origin:1.35rem 50%;filter:drop-shadow(0 .1rem .1rem rgb(0 0 0/.18)) drop-shadow(0 .6rem .8rem rgb(0 0 0/.22))}
+.carton{display:block;padding:.6rem 1.1rem .65rem 2.5rem;font-size:.84rem;line-height:1.2;background:linear-gradient(100deg,#efe3cd,#fbf5ea 22%,#fffdf8);border-radius:.3rem;
+  clip-path:polygon(1.05rem 0,100% 0,100% 100%,1.05rem 100%,0 72%,0 28%);-webkit-mask:radial-gradient(circle at 1.35rem 50%,#0000 .24rem,#000 .27rem);mask:radial-gradient(circle at 1.35rem 50%,#0000 .24rem,#000 .27rem)}
+.carton::before{content:"";position:absolute;left:1.35rem;top:50%;width:.98rem;height:.98rem;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,#0000 .25rem,#b98b4e .28rem,#e2bd83 .38rem,#a87a3e .47rem,#0000 .49rem)}
+.carton b{display:block;margin-top:.1rem;font:1.85rem/1 T;letter-spacing:-.055em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hilo{position:absolute;z-index:1;left:-.15rem;bottom:calc(50% - .68rem);width:3.75rem;height:4.375rem;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 70' fill='none' stroke-linecap='round' stroke-width='2'%3E%3Cpath stroke='%23000' stroke-opacity='.22' d='M24 59C12 47 1 24 9 11C17 0 28 28 24 59' transform='translate(2 3)'/%3E%3Cpath stroke='%23f7efe0' d='M24 59C12 47 1 24 9 11C17 0 28 28 24 59'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
 .en-portada .marca{color:var(--tinta)!important}
 @media(min-width:760px){
   .portada.look{--letra:min(12.6cqw,34cqh)}
@@ -28,6 +33,6 @@
   .hoja>img{left:calc(76% + var(--x)*.3cqw);width:min(calc(var(--w)*.5cqw),calc(var(--w)*.95cqh))}
   .abajo>img{top:calc(16cqh + var(--y)*1cqh)}.arriba>img{width:min(calc(var(--w)*.45cqw),calc(var(--w)*.64cqh));max-height:none;bottom:calc(5cqh + var(--y)*1cqh)}
   .todo>img{left:calc(42cqw + var(--px)*.58cqw);width:min(calc(var(--w)*.36cqw),calc(var(--w)*.9cqh))}
-  .portada.look .lema{left:4cqw;right:auto;bottom:8cqh;width:26rem}.precio-look{left:calc(4cqw + 27.5rem);bottom:8cqh}
+  .portada.look .lema{left:4cqw;right:auto;bottom:8cqh;width:26rem}.precio-look{left:calc(4cqw + 28.5rem);bottom:7.6cqh}
   .en-portada nav button,.en-portada nav button[aria-current]{color:var(--tinta)}
 }
