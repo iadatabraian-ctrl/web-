@@ -6,6 +6,7 @@ for (const p of window.LIMA ? D.productos : []) {
   if (e.nombre) p.nombre = e.nombre; if (e.foto) p.foto = LIMA.base + e.foto; if (e.precio) { p.precio = e.precio; delete p.antes; }
   if (e.talles) { p.porTalle = Object.fromEntries(e.talles.map((t) => [t, p.porTalle?.[t] ?? 3])); p.talles = e.talles; }
 }
+if (window.LIMA) D.productos = D.productos.filter((p) => !(Object.hasOwn(LIMA.p, p.id) && LIMA.p[p.id].fuera));
 const dirFoto = (f) => (/^https?:/.test(f) ? f : D.base + f);
 const $ = (s) => document.querySelector(s);
 const leer = (k, v) => { try { return JSON.parse(localStorage.getItem(`demo-${D.slug}-${k}`)) ?? v; } catch { return v; } };
