@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { limpiar } from "../src/datos.js";
 import servicio from "../src/index.js";
-import { ALTO, ANCHO, MODELO_ESCENA, pedidoDeEscena, TIPOS_ESCENA, TOPE_ESCENAS } from "../src/escena.js";
+import { ALTO, ANCHO, MODELO_CATALOGO, MODELO_ESCENA, pedidoDeEscena, TIPOS_ESCENA, TOPE_CATALOGO, TOPE_ESCENAS } from "../src/escena.js";
 
 const jpg = new Uint8Array(40); jpg.set([0xff, 0xd8, 0xff, 0xe0]);
 const armar = (run) => {
@@ -55,12 +55,21 @@ test("escena: personas adultas, y nada escrito por afuera llega al pedido", () =
   assert.equal(pedidoDeEscena({ con: "persona", n: 0, zona: "constructor", quien: "a child" }), pedidoDeEscena({ con: "persona", n: 0 }));
 });
 
-test("escena: catálogo, una prenda sola y planchada para cada tipo", () => {
+test("escena: catálogo, rearma la prenda y deja los objetos como son", () => {
   const de = (zona) => pedidoDeEscena({ con: "catalogo", n: 0, zona });
   const todas = ["calzado", "arriba", "abajo", "entera", "extra"].map(de);
   assert.equal(new Set(todas).size, 5); assert.doesNotMatch(todas.join(), /undefined/);
-  assert.match(de("abajo"), /ironed/); assert.doesNotMatch(de("calzado"), /ironed|mannequin/);
-  assert.equal(de("constructor"), de("extra").replace("Clean, well lit, standing in its natural position, three-quarter view.", de("arriba").match(/Ghost.*?visible\./)[0]));
+  for (const z of ["arriba", "abajo", "entera"]) { assert.match(de(z), /Rebuild its silhouette/); assert.doesNotMatch(de(z), /keep its shape/); }
+  for (const z of ["calzado", "extra"]) { assert.match(de(z), /keep its shape/); assert.doesNotMatch(de(z), /mannequin|ironed/); }
+  assert.equal(de("constructor"), de("extra"));
+});
+
+test("escena: el catálogo usa el modelo grande hasta su tope y después sigue con el chico", async () => {
+  const usados = [], { g, pedir } = armar(async (m) => { usados.push(m); return { image: Buffer.from(jpg).toString("base64") }; });
+  g["crm/uso-escenas.json"] = JSON.stringify({ dia: new Date().toISOString().slice(0, 10), n: 1 });
+  await pedir("escena?con=fondo&n=0");
+  for (let i = 0; i <= TOPE_CATALOGO; i++) assert.equal((await pedir("escena?con=catalogo&zona=arriba&n=0")).status, 200);
+  assert.deepEqual(usados, [MODELO_ESCENA, ...Array(TOPE_CATALOGO).fill(MODELO_CATALOGO), MODELO_ESCENA]);
 });
 
 test("escena: otro ángulo, según sea prenda u objeto", () => {

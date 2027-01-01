@@ -854,7 +854,8 @@ function productos(sentido) {
   /** Foto con escena hecha por IA: se compara con la real y se elige. Devuelve true si se usa. */
   async function escenaIA(p) {
     const base = p.real || p, de = base.original || base.foto, img = await abrirSubida(de), k = Math.min(1, 504 / Math.max(img.width, img.height)), l = lienzo(img.width * k, img.height * k), x = l.getContext("2d");
-    x.fillStyle = "#fff"; x.fillRect(0, 0, l.width, l.height); x.drawImage(img, 0, 0, l.width, l.height);
+    // Una prenda blanca ya recortada no se distingue sobre blanco: va sobre gris.
+    x.fillStyle = "#9a9a9a"; x.fillRect(0, 0, l.width, l.height); x.drawImage(img, 0, 0, l.width, l.height);
     const chica = await new Promise((ok) => l.toBlob(ok, "image/jpeg", 0.9));
     const van = { persona: Math.floor(Math.random() * 4), fondo: Math.floor(Math.random() * 6), angulo: 0, catalogo: 0 }, hechas = [], quien = p.genero || (F.rubro === "mujer" ? "m" : F.rubro === "hombre" ? "h" : "mh");
     let elegida = null, cerrada = false, quedan = 1;

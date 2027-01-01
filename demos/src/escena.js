@@ -1,6 +1,8 @@
 /* Foto de producto con escena de revista (Workers AI). El modelo recibe la foto real y la vuelve a dibujar: puede cambiar detalles, por eso el panel la muestra al lado de la original antes de usarla. */
 export const MODELO_ESCENA = "@cf/black-forest-labs/flux-2-klein-4b";
-/** Por día. Cada una usa unas 110 neuronas (104,2 por la salida de hasta 1 MP y 5 por la entrada): son unas 1.100 de las 10.000 gratis diarias, que se comparten con los nombres y el bot. */
+/** El modelo grande, para dejar una prenda lista para catálogo: tiene que rearmarle la forma, y el chico la copia. Usa unas 1.400 neuronas por foto: con 4 por día quedan para los nombres y el bot. Después siguen con el chico. */
+export const MODELO_CATALOGO = "@cf/black-forest-labs/flux-2-klein-9b", TOPE_CATALOGO = 4;
+/** Por día, en total. Con el modelo chico cada una usa unas 110 neuronas (104,2 por la salida de hasta 1 MP y 5 por la entrada): son hasta 6.300 de las 10.000 gratis diarias, que se comparten con los nombres y el bot. */
 export const TOPE_ESCENAS = 10;
 export const ANCHO = 880, ALTO = 1104;
 
@@ -33,6 +35,12 @@ const USO = {
   extra: "wearing or holding the product the way it is normally used, framed close so the product is large and in sharp focus",
 };
 const PIEZA = { calzado: "footwear", arriba: "upper-body garment", abajo: "trousers, shorts or skirt", entera: "full-length garment or matching set", extra: "product" };
+/** Cómo tiene que quedar armada cada prenda. Se dice lo que se quiere ver: pedirle que mantenga la forma hace que copie también las arrugas y la caída. */
+const ARMADA = {
+  arriba: "The neckline is clean and centred, the shoulders are level and well defined, both sleeves are mirror images hanging at the same angle with crisp even cuffs, the side seams run straight down and the bottom hem is one straight horizontal line.",
+  abajo: "The waistband is straight, level and gently open, both legs are mirror images of the same width and length, with straight clean side seams and level even hems.",
+  entera: "The neckline is clean and centred, the shoulders are level, the waist is well defined, both sides are mirror images and the skirt or legs fall straight and evenly to a level hem.",
+};
 export const TIPOS_ESCENA = { persona: MOMENTOS.length, fondo: FONDOS.length, angulo: CAMARAS.objeto.length };
 const elegida = (o, k, si) => (Object.hasOwn(o, k) ? o[k] : o[si]);
 const FIEL = "Use the exact product shown in image 0: keep its shape, proportions, colour, material, stitching, hardware, logo and lettering unchanged.";
@@ -40,19 +48,24 @@ const FIEL = "Use the exact product shown in image 0: keep its shape, proportion
 export const pedidoDeEscena = ({ con, n, zona, quien }) => {
   const i = Number.isInteger(n) && n >= 0 ? n : 0;
   if (con === "angulo") return `Professional e-commerce product photograph from a new camera angle. ${FIEL} Show only that product, ${CAMARAS[zona === "calzado" || zona === "extra" ? "objeto" : "prenda"][i % CAMARAS.objeto.length]}. Do not add parts, pockets, prints or details that are not in image 0. Seamless light warm grey studio backdrop, soft even light, realistic contact shadow. No people, no props, no added text, no watermark.`;
-  if (con === "catalogo") return `Professional e-commerce catalog photograph. Take only the ${elegida(PIEZA, zona, "extra")} shown in image 0 and prepare it for a professional catalog. ${FIEL} ${zona === "calzado" || zona === "extra" ? "Clean, well lit, standing in its natural position, three-quarter view." : "Ghost mannequin (invisible mannequin) effect, perfectly frontal and symmetrical, freshly ironed, well structured, with its natural volume; the collar or waistband fully visible."} If a person, a hand, a hanger or another garment appears in image 0, leave it out and complete the part it was covering. The product is complete, centred and large in the frame, with a small margin on every side. Realistic material texture, soft even studio light. Plain flat uniform mid grey background, no shadow, no props, no added text, no watermark.`;
+  if (con === "catalogo") {
+    const pieza = elegida(PIEZA, zona, "extra"), fin = "If a person, a hand, a hanger or another garment appears in image 0, leave it out and complete the part it was covering. The product is complete, centred and large in the frame, with a small margin on every side. Soft even studio light. Plain flat uniform mid grey background, no shadow, no props, no added text, no watermark.";
+    return Object.hasOwn(ARMADA, zona)
+      ? `Re-photograph the ${pieza} from image 0 as a brand new, perfectly pressed garment for a premium online store catalog. It is worn by an invisible ghost mannequin, seen straight from the front, filled out with a firm, structured, three-dimensional shape. Rebuild its silhouette: ${ARMADA[zona]} The fabric is smooth, taut and freshly steam-ironed, with the creases, folds, sagging and twisted outline of image 0 removed; only soft natural shading gives it volume. It is still the same garment: same colour, same fabric with its real visible weave, same type of neckline, same sleeve or leg length, same closures, pockets, seams, prints, logos and lettering. ${fin}`
+      : `Professional e-commerce catalog photograph. Take only the ${pieza} shown in image 0 and prepare it for a professional catalog. ${FIEL} Clean, well lit, standing in its natural position, three-quarter view. Realistic material texture. ${fin}`;
+  }
   return con === "persona"
     ? `Candid lifestyle advertising photograph. ${FIEL} Show ${elegida(QUIEN, quien, "mh")}, clearly an adult, genuinely enjoying the moment, ${elegida(USO, zona, "extra")}, ${MOMENTOS[i % MOMENTOS.length]}. The person is dressed in simple neutral everyday clothes that do not compete with the product, in a relaxed, modest, non-revealing pose. Natural skin and hands, correct anatomy, realistic light and shadows. The product is the hero of the image. No added text, no watermark, no other logos.`
     : `Professional advertising product photograph. ${FIEL} Show only that product, complete and large in the frame, ${FONDOS[i % FONDOS.length]}. Realistic contact shadows, crisp material texture, editorial styling. No people, no added text, no watermark, no other products for sale.`;
 };
 
 /** Una sola llamada, sin reintentos: cada intento gasta de la cuota. Devuelve los bytes de la imagen. */
-export async function hacerEscena(env, foto, tipo, pedido) {
+export async function hacerEscena(env, foto, tipo, pedido, modelo = MODELO_ESCENA) {
   const f = new FormData();
   f.append("prompt", pedidoDeEscena(pedido));
   f.append("input_image_0", new Blob([foto], { type: tipo }), "producto.jpg");
   f.append("width", String(ANCHO)); f.append("height", String(ALTO));
-  const r = new Response(f), x = await env.AI.run(MODELO_ESCENA, { multipart: { body: r.body, contentType: r.headers.get("Content-Type") } });
+  const r = new Response(f), x = await env.AI.run(modelo, { multipart: { body: r.body, contentType: r.headers.get("Content-Type") } });
   if (typeof x?.image !== "string" || !x.image) throw new Error("El modelo no devolvió una imagen");
   return Uint8Array.from(atob(x.image), (c) => c.charCodeAt(0));
 }
