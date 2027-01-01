@@ -1043,7 +1043,7 @@ let cabecera = null;
 function esfera(alTocar) {
   if (cabecera) { cabecera.alTocar = alTocar; cabecera.seguir(); return cabecera; }
   const c = el("canvas", { attr: { "aria-hidden": "true" } }), num = el("b"), de = el("span");
-  const nodo = el("section", { className: "orbe" }, c, el("h1", { textContent: "Hoy" }), el("div", { className: "orbe-cifra" }, num, de), boton("Me contestaron", () => nodo.alTocar(), "orbe-boton"));
+  const nodo = el("section", { className: "orbe" }, c, el("h1", { textContent: "Hoy" }), el("div", { className: "orbe-cifra" }, num, de), boton("Respondieron", () => nodo.alTocar(), "orbe-boton"));
   nodo.alTocar = alTocar; cabecera = nodo;
   const gl = c.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: "low-power" });
   let hechas = 0, total = 0, cuenta = 0, demora = 0, t = 0, onda = 9, nace = quieto.matches ? 1 : 0, gy = 0.4, gx = 0.25, vy = 0.28, vx = 0, agarre = null, golpe = [1, 0, 0], sueño = 0, puntos = 0, aire = 0, K = 1, W = 0, H = 0;
@@ -1230,10 +1230,10 @@ function vence(p) {
 /** Qué le toca a esta cuenta hoy, o nada. */
 function tareaDe(p) {
   if (p.estado === "Por contactar") return p.proximo > Date.now() ? undefined : { p, tipo: "nueva", titulo: "Primer mensaje", msj: ["pasos", 0], cambio: { estado: "Contactado" } };
-  if (teToca(p) && !(p.proximo > Date.now())) return { p, tipo: "contestar", titulo: PIDE[p.pide] ?? "Te contestó" };
+  if (teToca(p) && !(p.proximo > Date.now())) return { p, tipo: "contestar", titulo: PIDE[p.pide] ?? "Respondió" };
   const cuando = vence(p), dias = Math.floor((Date.now() - p.ultimo) / DIA);
   if (!cuando || cuando >= finDeHoy()) return;
-  return { p, tipo: "seguir", cuando, titulo: `Seguimiento · le escribiste hace ${dias} ${dias === 1 ? "día" : "días"}`, msj: ["seguimientos", cualSeguimiento(p)], cambio: { seguimiento: true } };
+  return { p, tipo: "seguir", cuando, titulo: `Seguimiento · último mensaje hace ${dias} ${dias === 1 ? "día" : "días"}`, msj: ["seguimientos", cualSeguimiento(p)], cambio: { seguimiento: true } };
 }
 /** Los seguimientos que vienen, por día. Al tocar uno se abre su ficha. */
 function agenda(armar) {
@@ -1251,7 +1251,7 @@ function llaveAviso() {
   const pintar = (hay) => {
     const negado = Notification.permission === "denied";
     zona.hidden = false;
-    zona.replaceChildren(el("div", {}, el("b", { textContent: "Avisos en este celular" }), el("small", { textContent: negado ? "Está bloqueado: permitilo en los ajustes del navegador" : "Si quieren arrancar, si te contestan y el bot no sigue, y a las 16:00 los seguimientos" })),
+    zona.replaceChildren(el("div", {}, el("b", { textContent: "Avisos en este celular" }), el("small", { textContent: negado ? "Está bloqueado: permitilo en los ajustes del navegador" : "Si quieren arrancar, si responden y el bot no sigue, y a las 16:00 los seguimientos" })),
       el("button", { type: "button", className: "interruptor", disabled: negado, attr: { role: "switch", "aria-checked": String(!!hay), "aria-label": "Avisos en este celular" }, on: { click: async (e) => { e.currentTarget.disabled = true; await (hay ? apagar(hay) : prender_()).catch((err) => avisar(err.message, true)); mirar(); } } }));
   };
   const prender_ = async () => {
@@ -1259,7 +1259,7 @@ function llaveAviso() {
     const reg = await navigator.serviceWorker.register("/panel/avisos.js", { scope: "/panel" }), { clave } = await api("avisos");
     await navigator.serviceWorker.ready;
     const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(clave.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)) }), { endpoint, keys } = s.toJSON();
-    try { await enviar({ endpoint, ...keys }); avisar("Listo: te mandé uno de prueba"); } catch (e) { await s.unsubscribe(); throw e; }
+    try { await enviar({ endpoint, ...keys }); avisar("Listo: se envió uno de prueba"); } catch (e) { await s.unsubscribe(); throw e; }
   };
   const apagar = async (s) => { await enviar({ endpoint: s.endpoint, quitar: true }); await s.unsubscribe(); avisar("Avisos apagados"); };
   const mirar = async () => pintar(await navigator.serviceWorker.getRegistration("/panel").then((r) => r?.pushManager.getSubscription()).catch(() => null));
@@ -1319,7 +1319,7 @@ async function hoy(sentido) {
     const i = orden.findIndex((x) => x.p.cuenta === (vuelve || primero)); if (i > 0) orden.unshift(...orden.splice(i, 1));
     cima.poner(hechas, hechas + todas.length);
     const [x, ...resto] = orden;
-    if (!x) return cuerpo.replaceChildren(el("div", { className: "vacio" }, el("h2", { textContent: siguiendo ? "Seguimientos al día" : hechas ? "Terminaste por hoy" : "Hoy no hay nada pendiente" }), el("p", { textContent: siguiendo ? (nuevas.length ? `Te quedan ${nuevas.length} mensajes nuevos.` : "Cuando a alguien le toque, aparece acá.") : nuevasHoy >= TOPE_NUEVAS ? `Llegaste a ${TOPE_NUEVAS} cuentas nuevas. Más en un día puede hacer que Instagram te limite.` : "No quedan cuentas por contactar." })), ...(siguiendo ? agenda(armar) : []));
+    if (!x) return cuerpo.replaceChildren(el("div", { className: "vacio" }, el("h2", { textContent: siguiendo ? "Seguimientos al día" : hechas ? "Terminaste por hoy" : "Hoy no hay nada pendiente" }), el("p", { textContent: siguiendo ? (nuevas.length ? `${nuevas.length === 1 ? "Queda 1 mensaje nuevo" : `Quedan ${nuevas.length} mensajes nuevos`}.` : "Cuando a alguien le toque, aparece acá.") : nuevasHoy >= TOPE_NUEVAS ? `Límite de hoy: ${TOPE_NUEVAS} cuentas nuevas. Con más, Instagram puede limitar la cuenta.` : "No quedan cuentas por contactar." })), ...(siguiendo ? agenda(armar) : []));
     const { p } = x, datos = [p.rubro !== "Por confirmar" && p.rubro, p.ciudad, p.seguidores && `${p.seguidores.toLocaleString("es-UY")} seguidores`].filter(Boolean).join(" · ");
     const cabeza = el("button", { type: "button", className: "turno-quien", attr: { "aria-label": `Abrir la ficha de ${p.nombre || p.cuenta}` }, on: { click: () => ficha(p, armar) } }, el("span", { className: `tipo de-${x.tipo}`, textContent: x.titulo }), el("h2", { textContent: (p.nombre || p.cuenta).replace(/[._]/g, "$&\u200b") }), el("small", { textContent: [`@${p.cuenta}`, datos].filter(Boolean).join(" · ") }), icono("sigue"));
     const carta = el("section", { className: "turno" }), irse = (sentido, x, v) => { volar(carta, sentido, x, v); seguir_(); };
@@ -1327,12 +1327,12 @@ async function hoy(sentido) {
     const opciones = el("div", { className: "lados" }, el("button", { type: "button", on: { click: () => saltar() } }, icono("atras"), "Saltar"), el("button", { type: "button", on: { click: otroDia } }, "Otro día", icono("sigue")));
     const nota = p.nota && !/^prioridad \d/i.test(p.nota) ? p.nota : "", ojo = x.tipo === "nueva" ? [p.aviso, nota].filter(Boolean).join(" ") : nota;
     let accion;
-    if (x.tipo === "contestar") accion = [p.dijo ? el("blockquote", { className: "dijo", textContent: p.dijo }) : el("p", { className: "ojo-aviso", textContent: "Pegá lo que te dijo y te sugiero qué contestar." }), boton("Ver qué contestarle", () => contestar(p, armar), "b1 grande")];
+    if (x.tipo === "contestar") accion = [p.dijo ? el("blockquote", { className: "dijo", textContent: p.dijo }) : el("p", { className: "ojo-aviso", textContent: "Pegá el mensaje recibido para ver una respuesta sugerida." }), boton("Ver respuesta sugerida", () => contestar(p, armar), "b1 grande")];
     // Sin saber qué vende, el primer mensaje saldría mal: primero se elige.
     else if (x.tipo === "nueva" && sinRubro(p)) accion = [el("p", { className: "falta-rubro", textContent: "¿Qué vende? Miralo en su perfil y elegí: con eso se arma el mensaje." }), queVende("", async (rubro) => { try { await mandar({ cuenta: p.cuenta, rubro }); salteadas = salteadas.filter((c) => c !== p.cuenta); primero = p.cuenta; armar(); } catch (e) { avisar(e.message, true); } }, pista(p.cuenta, p.nombre, p.nota, p.detalle, p.aviso)), el("a", { className: "b2", href: `https://www.instagram.com/${p.cuenta}/`, target: "_blank", rel: "noopener" }, "Ver su perfil")];
     else {
       const plantilla = embudo?.[x.msj[0]]?.[x.msj[1]]?.m ?? "", area = el("textarea", { className: "globo", value: redactar(p, plantilla), attr: { "aria-label": `Mensaje para ${p.nombre || p.cuenta}` } });
-      accion = [area, ojo && el("p", { className: "ojo-hoy", textContent: ojo }), envio(p, () => area.value, async () => { await mandar({ cuenta: p.cuenta, ...x.cambio }); avisar(x.tipo === "nueva" ? "Anotado. Si no contesta, vuelve en 3 días" : "Seguimiento anotado"); aterrizar(carta, cima); cima.llega(); scrollTo({ top: 0, behavior: quieto.matches ? "auto" : "smooth" }); seguir_(); }, vuelve === p.cuenta, (no) => enCurso(no ? "" : p.cuenta))];
+      accion = [area, ojo && el("p", { className: "ojo-hoy", textContent: ojo }), envio(p, () => area.value, async () => { await mandar({ cuenta: p.cuenta, ...x.cambio }); avisar(x.tipo === "nueva" ? "Anotado. Si no responde, vuelve en 3 días" : "Seguimiento anotado"); aterrizar(carta, cima); cima.llega(); scrollTo({ top: 0, behavior: quieto.matches ? "auto" : "smooth" }); seguir_(); }, vuelve === p.cuenta, (no) => enCurso(no ? "" : p.cuenta))];
     }
     carta.append(cabeza, ...accion.filter(Boolean)); const sigue = resto[0], detras = sigue && el("div", { className: "turno detras", attr: { "aria-hidden": "true" }, style: `transform:${POSE(0)}` }, el("span", { className: `tipo de-${sigue.tipo}`, textContent: sigue.titulo }), el("h2", { textContent: sigue.p.nombre || sigue.p.cuenta }));
     arrastrar(carta, detras, saltar, otroDia); if (!quieto.matches) carta.animate([{ transform: POSE(asomada), opacity: asomada }, { transform: "none", opacity: 1 }], { duration: 300, easing: "cubic-bezier(.23,1,.32,1)" }); asomada = 0;
@@ -1347,7 +1347,7 @@ async function hoy(sentido) {
       const listo = !bot.faltan.length, b = boton("Conectar", async () => { b.disabled = true; try { bot = await api("bot/conectar", { method: "POST" }); avisar("Instagram conectado. Las respuestas siguen apagadas"); } catch (e) { avisar(e.message, true); } b.disabled = false; pintarLlave(); }, "b1");
       return llave.replaceChildren(...[el("div", {}, el("b", { textContent: "Conectar Instagram" }), el("small", { textContent: listo ? "Las tres claves están cargadas" : `Falta cargar ${bot.faltan.join(" y ")}` })), listo && b].filter(Boolean));
     }
-    llave.replaceChildren(el("div", {}, el("b", { textContent: "Respuestas automáticas" }), el("small", { textContent: bot.error || (bot.activo ? "Contesta y te avisa cuando quieren arrancar" : "Apagadas: contestás vos") })),
+    llave.replaceChildren(el("div", {}, el("b", { textContent: "Respuestas automáticas" }), el("small", { textContent: bot.error || (bot.activo ? "Responde y avisa cuando quieren arrancar" : "Apagadas: respuesta manual") })),
       el("button", { type: "button", className: "interruptor", attr: { role: "switch", "aria-checked": String(!!bot.activo), "aria-label": "Respuestas automáticas" }, on: { click: async (e) => { const b = e.currentTarget; b.disabled = true; try { bot = await api("bot", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ activo: !bot.activo }) }); navigator.vibrate?.(12); } catch (err) { avisar(err.message, true); } pintarLlave(); } } }));
     llave.classList.toggle("falla", !!bot.error);
   };
@@ -1392,7 +1392,7 @@ function elegirCuenta(armar) {
     cuerpo.replaceChildren(...(van.length ? van.map((p) => el("button", { type: "button", className: "cuenta-fila", on: { click: () => { h.close(); contestar(p, armar); } } }, inicial(p), el("span", {}, el("b", { textContent: p.nombre || p.cuenta }), el("small", { textContent: p.estado })), el("em", { textContent: dia(p.ultimo) }))) : [el("p", { className: "ayuda", textContent: "Ninguna cuenta contactada coincide." })]));
   };
   if (!fichas) return;
-  const h = hoja("filtrar", el("h2", { textContent: "¿Quién te contestó?" }), el("input", { type: "search", className: "busca", placeholder: "Buscar", autocomplete: "off", attr: { "aria-label": "Buscar cuenta" }, on: { input: (e) => pintar_(e.target.value.trim().toLowerCase().replace(/^@/, "")) } }), cuerpo);
+  const h = hoja("filtrar", el("h2", { textContent: "¿Quién respondió?" }), el("input", { type: "search", className: "busca", placeholder: "Buscar", autocomplete: "off", attr: { "aria-label": "Buscar cuenta" }, on: { input: (e) => pintar_(e.target.value.trim().toLowerCase().replace(/^@/, "")) } }), cuerpo);
   pintar_();
 }
 function contestar(p, armar) {
@@ -1401,12 +1401,12 @@ function contestar(p, armar) {
   const opciones = [["bot", "Primera respuesta"], ["pasos", "Paso a paso"], ["objeciones", "Si pone un pero"]].filter(([g]) => embudo[g]);
   const pintar_ = () => {
     if (!dijo.value.trim() && !elegido_) return sale.replaceChildren();
-    const lista_ = el("select", { on: { change: (e) => { elegido_ = e.target.value; pintar_(); } } }, el("option", { value: "", textContent: "Elegí qué contestar" }), ...opciones.map(([g, t]) => el("optgroup", { label: t }, ...embudo[g].map((x, i) => el("option", { value: `${g},${i}`, textContent: x.t })))), el("option", { value: "no", textContent: "Dijo que no" }));
+    const lista_ = el("select", { on: { change: (e) => { elegido_ = e.target.value; pintar_(); } } }, el("option", { value: "", textContent: "Elegir respuesta" }), ...opciones.map(([g, t]) => el("optgroup", { label: t }, ...embudo[g].map((x, i) => el("option", { value: `${g},${i}`, textContent: x.t })))), el("option", { value: "no", textContent: "Dijo que no" }));
     lista_.value = elegido_;
-    const cual = el("label", { className: "campo" }, el("span", { textContent: elegido_ ? "Te sugiero" : "No me queda claro" }), lista_);
+    const cual = el("label", { className: "campo" }, el("span", { textContent: elegido_ ? "Respuesta sugerida" : "No me queda claro" }), lista_);
     if (!elegido_) return sale.replaceChildren(cual);
     if (elegido_ === "no") return sale.replaceChildren(cual, el("p", { className: "ojo-aviso", textContent: "Agradecele en una línea y no insistas. Si más adelante escribe, la encontrás en Descartados." }), boton("Pasarla a Descartados", async () => { try { await mandar({ cuenta: p.cuenta, contestado: true, estado: "Descartado" }); h.close(); armar(); avisar("Pasó a Descartados"); } catch (e) { avisar(e.message, true); } }, "b1 grande"));
-    const [g, i] = elegido_.split(","), area = el("textarea", { className: "globo", value: redactar(p, embudo[g][i].m), attr: { "aria-label": "Tu respuesta" } });
+    const [g, i] = elegido_.split(","), area = el("textarea", { className: "globo", value: redactar(p, embudo[g][i].m), attr: { "aria-label": "Respuesta" } });
     const estado = g === "pasos" ? { 0: "Contactado", 1: "Demo enviada", 4: "Precio enviado" }[i] : undefined;
     sale.replaceChildren(...[cual, elegido_ === "pasos,1" && !p.demo && cualDemo(), area, envio(p, () => area.value, async () => { await mandar({ cuenta: p.cuenta, contestado: true, ...(estado && { estado }), ...(elegido_ === "bot,0" && { muestra: true }) }); h.close(); armar(); avisar("Respuesta anotada"); })].filter(Boolean));
   };
@@ -1415,7 +1415,7 @@ function contestar(p, armar) {
     if (!demos_) api("demos").then((d) => { demos_ = d; pintar_(); }).catch((e) => avisar(e.message, true));
     return el("label", { className: "campo" }, el("span", { textContent: "Su demo" }), s, el("small", { textContent: "Si todavía no está hecha, armala ahora." }), boton("Armar su demo", () => { h.close(); empezar(p); }));
   };
-  const h = hoja("prospecto", el("div", { className: "ficha-cuerpo" }, el("div", { className: "quien" }, inicial(p), el("div", {}, el("h2", { textContent: p.nombre || p.cuenta }), el("small", { textContent: p.estado }))), charla(p) || "", el("label", { className: "campo" }, el("span", { textContent: "¿Qué te dijo?" }), dijo), sale));
+  const h = hoja("prospecto", el("div", { className: "ficha-cuerpo" }, el("div", { className: "quien" }, inicial(p), el("div", {}, el("h2", { textContent: p.nombre || p.cuenta }), el("small", { textContent: p.estado }))), charla(p) || "", el("label", { className: "campo" }, el("span", { textContent: "Mensaje recibido" }), dijo), sale));
   if (p.dijo && p.quien === "ellos") { dijo.value = p.dijo; dijo.dispatchEvent(new Event("input")); }
 }
 /** Parte las cuentas por el eje elegido. Las ciudades con pocas van juntas para que el mapa se lea. */
@@ -1452,7 +1452,7 @@ async function prospectos(sentido) {
 }
 const inicial = (p) => el("i", { className: "inicial", textContent: (p.nombre || p.cuenta).normalize("NFD").replace(/[^a-z0-9]/gi, "")[0]?.toUpperCase() ?? "?", attr: { "aria-hidden": "true" } });
 function fila(p, armar) {
-  const marca = teToca(p) ? ["contestar", "Contestale"] : seguir(p) ? ["seguir", `Hace ${Math.floor((Date.now() - p.ultimo) / DIA)} días`] : p.visto ? ["", "En visto"] : ["", p.ultimo ? dia(p.ultimo) : p.seguidores ? `${Math.round(p.seguidores / 1000)} mil` : ""];
+  const marca = teToca(p) ? ["contestar", "Responder"] : seguir(p) ? ["seguir", `Hace ${Math.floor((Date.now() - p.ultimo) / DIA)} días`] : p.visto ? ["", "En visto"] : ["", p.ultimo ? dia(p.ultimo) : p.seguidores ? `${Math.round(p.seguidores / 1000)} mil` : ""];
   return el("button", { type: "button", className: "cuenta-fila", on: { click: () => ficha(p, armar) } }, inicial(p), el("span", {}, el("b", { textContent: `${p.destacado ? "★ " : ""}${p.cuenta}` }), el("small", { textContent: [p.estado, p.ciudad].filter(Boolean).join(" · ") })), el("em", { className: marca[0], textContent: marca[1] }));
 }
 async function mandar(cambio) {
@@ -1489,9 +1489,9 @@ const botonCopiar = (texto) => boton("Copiar", async () => {
 });
 /** Todo el embudo junto, para leerlo de corrido y corregir cualquier mensaje. */
 /* ---- Análisis: por qué se frenó cada charla. Es una lectura de los chats a una fecha y no toca las métricas de Prospectos. ---- */
-const CORTO = { silencio: "Silencio total", trasconsulta: "Contestó la consulta", precio: "Vio el precio", no: "Dijo que no", sinpropuesta: "Sin propuesta", automatico: "Respuesta automática", demo: "Vio la demo", espera: "En espera" };
+const CORTO = { silencio: "Silencio total", trasconsulta: "Respondió la consulta", precio: "Vio el precio", no: "Dijo que no", sinpropuesta: "Sin propuesta", automatico: "Respuesta automática", demo: "Vio la demo", espera: "En espera" };
 const fechaCorta = (f) => `${+f.slice(8)}/${+f.slice(5, 7)}`;
-const PASOS = ["Propuestas", "Contestó", "Demo", "Precio", "Venta"];
+const PASOS = ["Propuestas", "Respondió", "Demo", "Precio", "Venta"];
 /** Un hilo por tienda, de la propuesta a la venta. El que se corta cae en el paso donde quedó la charla. */
 function hilos(llegaron) {
   const c = el("canvas", { className: "hilos", attr: { "aria-hidden": "true" } }), total = llegaron[0].length, orden = [...llegaron[0]].sort((a, b) => b.paso - a.paso); let t = 0, trazos = null, ancho = 0;
@@ -1544,10 +1544,10 @@ async function analisis(sentido) {
   const donde = tubos((g) => abrir(`${g.t} · ${g.l.length}`, g.l)); donde.poner(frenos);
   const dato = (n, t, titulo, cs) => el("button", { type: "button", on: { click: () => abrir(titulo, cs) } }, el("b", { textContent: n }), el("span", { textContent: t }));
   cuerpo.replaceChildren(
-    el("section", { className: "rio" }, el("h2", { textContent: `Te contestó el ${pct(llegaron[1].length, prop.length)}%` }), el("p", { textContent: "Cada hilo es una tienda. El que cae es una charla que se cortó ahí." }),
+    el("section", { className: "rio" }, el("h2", { textContent: `Respondió el ${pct(llegaron[1].length, prop.length)}%` }), el("p", { textContent: "Cada hilo es una tienda. El que cae es una charla que se cortó ahí." }),
       el("div", { className: "hitos pasos" }, ...PASOS.map((t, i) => el("button", { type: "button", disabled: !llegaron[i].length, attr: { "aria-label": `${t}: ${llegaron[i].length}` }, on: { click: () => abrir(`${t} · ${llegaron[i].length}`, llegaron[i]) } }, el("b", { textContent: llegaron[i].length }), t))), hilos(llegaron)),
     el("section", {}, el("h2", { textContent: "Dónde se cortan" }), el("p", { textContent: `Según las ${leidas.length} charlas leídas el ${fechaCorta(a.leido)}.` }), donde),
-    el("div", { className: "datazos" }, ...[contestadas.length && dato(`${rapidas.length} de ${contestadas.length}`, "contestaron en menos de 10 minutos", "Cuánto tardaron", contestadas), mejor?.si && dato(`${pct(mejor.si, mejor.l.length)}%`, `contestó a “${mejor.t}”, el mejor comienzo (${mejor.si} de ${mejor.l.length})`, mejor.t, mejor.l)].filter(Boolean)),
+    el("div", { className: "datazos" }, ...[contestadas.length && dato(`${rapidas.length} de ${contestadas.length}`, "respondieron en menos de 10 minutos", "Cuánto tardaron", contestadas), mejor?.si && dato(`${pct(mejor.si, mejor.l.length)}%`, `respondió a “${mejor.t}”, el mejor comienzo (${mejor.si} de ${mejor.l.length})`, mejor.t, mejor.l)].filter(Boolean)),
     el("section", { className: "hacer" }, el("h2", { textContent: "Qué hacer ahora" }), el("p", { textContent: a.titular }), el("ol", {}, ...a.hacer.map((t) => el("li", { textContent: t })))),
     el("details", {}, el("summary", { textContent: `Las ${a.cuentas.length} charlas leídas` }), ...a.cuentas.map(cuenta_)));
 }
@@ -1574,8 +1574,8 @@ function verEmbudo() {
   const fila = ([g, i, quien, titulo]) => embudo[g]?.[i] && el("details", { className: "msj" }, el("summary", {}, el("span", { textContent: titulo ?? embudo[g][i].t }), el("em", { className: quien === "Bot" ? "bot" : "", textContent: quien })), tarjeta(g, i));
   const todos = (g, quien) => (embudo[g] ?? []).map((_, i) => [g, i, quien]);
   const pintar = () => cuerpo.replaceChildren(el("h2", { textContent: "Embudo de ventas" }),
-    ...[["1. Abrís", [["pasos", 0, "Vos", "Primer mensaje"]]], ["2. Te contesta", [["bot", 0, "Bot", "Dice que sí: ejemplo de su rubro"], ["bot", 1, "Bot", "Dice que no: despedida"]]], ["3. Precio", [["pasos", 4, "Bot", "Qué incluye y cuánto sale"]]], ["4. Muestra", [["bot", 2, "Bot", "Pide logo y fotos"], ["pasos", 1, "Vos", "Su muestra, lista"]]], ["5. Cierre", [["bot", 3, "Bot", "Quiere arrancar"], ["pasos", 6, "Vos", "Ponés el día"]]]].map(([t, fs]) => el("section", { className: "etapa" }, el("h3", { textContent: t }), ...fs.map(fila).filter(Boolean))),
-    ...[["Si pregunta algo", [["pasos", 2, "Bot"], ["pasos", 5, "Bot"], ...todos("datos", "Bot")]], ["Si pone un pero", todos("objeciones", "Bot")], ["Si no contesta", todos("seguimientos", "Vos")]].map(([t, fs]) => el("details", { className: "extra" }, el("summary", { textContent: t }), ...fs.map(fila).filter(Boolean))));
+    ...[["1. Abrís", [["pasos", 0, "Vos", "Primer mensaje"]]], ["2. Responde", [["bot", 0, "Bot", "Dice que sí: ejemplo de su rubro"], ["bot", 1, "Bot", "Dice que no: despedida"]]], ["3. Precio", [["pasos", 4, "Bot", "Qué incluye y cuánto sale"]]], ["4. Muestra", [["bot", 2, "Bot", "Pide logo y fotos"], ["pasos", 1, "Vos", "Su muestra, lista"]]], ["5. Cierre", [["bot", 3, "Bot", "Quiere arrancar"], ["pasos", 6, "Vos", "Ponés el día"]]]].map(([t, fs]) => el("section", { className: "etapa" }, el("h3", { textContent: t }), ...fs.map(fila).filter(Boolean))),
+    ...[["Si pregunta algo", [["pasos", 2, "Bot"], ["pasos", 5, "Bot"], ...todos("datos", "Bot")]], ["Si pone un pero", todos("objeciones", "Bot")], ["Si no responde", todos("seguimientos", "Vos")]].map(([t, fs]) => el("details", { className: "extra" }, el("summary", { textContent: t }), ...fs.map(fila).filter(Boolean))));
   api("embudo").then((e) => { embudo = e; pintar(); }).catch((e) => avisar(e.message, true));
 }
 function mensajes(p) {
@@ -1620,7 +1620,7 @@ function ficha(p, armar) {
     const datos = [p.rubro, p.ciudad, p.seguidores && `${p.seguidores.toLocaleString("es-UY")} seguidores`].filter(Boolean).join(" · ");
     // Lo de todos los días son dos toques; el estado, que se cambia poco, va en una sola lista.
     const toque = (texto, cambio, marcado, dicho) => el("button", { type: "button", textContent: texto, attr: marcado === undefined ? {} : { "aria-pressed": String(marcado) }, on: { click: () => guardarFicha(cambio, dicho) } });
-    const manuales = !cerrada(p) && el("div", { className: "toques" }, toque(teToca(p) ? "Ya le contesté" : "Le escribí hoy", { seguimiento: true }, undefined, "Seguimiento anotado"), toque("Me dejó en visto", { visto: !p.visto }, !!p.visto));
+    const manuales = !cerrada(p) && el("div", { className: "toques" }, toque(teToca(p) ? "Ya respondí" : "Le escribí hoy", { seguimiento: true }, undefined, "Seguimiento anotado"), toque("Me dejó en visto", { visto: !p.visto }, !!p.visto));
     cuerpo.replaceChildren(...[el("header", { className: "portada" }, luz, el("div", { className: "quien" }, el("div", {}, el("h2", { textContent: p.cuenta.replace(/[._]/g, "$&\u200b") }), datos && el("small", { textContent: datos })),
       el("button", { type: "button", className: "estrella", textContent: p.destacado ? "★" : "☆", attr: { "aria-pressed": String(!!p.destacado), "aria-label": "Importante" }, on: { click: () => guardarFicha({ destacado: !p.destacado }, p.destacado ? "Ya no es importante" : "Marcada como importante") } })),
       recorrido()),
@@ -1638,8 +1638,8 @@ function ficha(p, armar) {
         el("label", { className: "campo" }, el("span", { textContent: "WhatsApp" }), el("input", { type: "tel", value: p.wsp ?? "", placeholder: "099 123 456", enterKeyHint: "done", on: { change: (e) => guardarFicha({ wsp: e.target.value }, "WhatsApp guardado") } })),
         !sinRubro(p) && el("div", { className: "campo" }, el("span", { textContent: "Vende" }), queVende(p.rubro, (rubro) => guardarFicha({ rubro }, `Rubro: ${rubro}`))),
         el("label", { className: "campo" }, el("span", { textContent: "Estado" }), el("select", { on: { change: (e) => guardarFicha({ estado: e.target.value }, e.target.value) } }, ...ESTADOS.map((e) => el("option", { value: e, textContent: e, selected: e === p.estado })))),
-        ["Pregunta hecha", "Contactado", "Respondió"].includes(p.estado) && el("div", { className: "toques" }, toque("Contestó un automático", { automatico: !p.automatico }, !!p.automatico, p.automatico ? "Marca quitada" : "Anotado: no cuenta como respuesta")),
-        bot?.conectado && p.igsid && !cerrada(p) && el("div", { className: "toques" }, toque("Contesta el bot", { humano: false }, !p.humano, "El bot sigue esta charla"), toque("Contesto yo", { humano: true }, !!p.humano, "El bot no escribe más en esta charla")),
+        ["Pregunta hecha", "Contactado", "Respondió"].includes(p.estado) && el("div", { className: "toques" }, toque("Respondió un automático", { automatico: !p.automatico }, !!p.automatico, p.automatico ? "Marca quitada" : "Anotado: no cuenta como respuesta")),
+        bot?.conectado && p.igsid && !cerrada(p) && el("div", { className: "toques" }, toque("Responde el bot", { humano: false }, !p.humano, "El bot sigue esta charla"), toque("Respondo yo", { humano: true }, !!p.humano, "El bot no escribe más en esta charla")),
         p.contacto ? el("p", { className: "ayuda", textContent: `Primer mensaje: ${dia(p.contacto)}. Último movimiento: ${dia(p.ultimo)}.` }) : null,
         p.estado !== "Cerrado" && tecla("borrar", "Borrar lead", borrar, "b2 borra")].filter(Boolean)))].filter(Boolean));
   }
@@ -1698,7 +1698,7 @@ async function clientes(sentido) {
     const suyos = new Set(clientela.map((c) => c.id)), urge = (c) => { const p = proximo(c); return p ? p.n : 9999; };
     const todos = [...clientela, ...(fichas ?? []).filter((p) => p.estado === "Cerrado" && !suyos.has(p.cuenta)).map((p) => ({ id: p.cuenta, nombre: p.nombre || p.cuenta }))].sort((a, b) => urge(a) - urge(b));
     const debe = todos.reduce((n, c) => n + deudor(c), 0), cobrado = todos.reduce((n, c) => n + (c.cobrado || 0), 0);
-    num.textContent = pesos(debe); texto.textContent = `por cobrar. Ya cobraste ${pesos(cobrado)}`; orbita.cargar(todos);
+    num.textContent = pesos(debe); texto.textContent = `por cobrar. Cobrado: ${pesos(cobrado)}`; orbita.cargar(todos);
     cuerpo.replaceChildren(...(todos.length ? todos.map((c) => {
       const p = proximo(c), d = deudor(c);
       return el("button", { type: "button", on: { click: () => abrir(c) } }, pagado(c), el("span", {}, el("b", { textContent: c.nombre }), el("small", { className: p && p.n <= 7 ? "ya" : "", textContent: p ? `${p.tipo} ${faltanDias(p.n)}` : "Sin fechas cargadas" })), el("em", {}, d ? pesos(d) : c.total ? "Pagado" : "", d > 0 && el("small", { textContent: "debe" })));
@@ -1721,8 +1721,8 @@ function fichaCliente(c, armar) {
   const portada = (titulo, sub) => el("header", { className: "portada" }, el("i", { className: "luz", style: `--v:${c.total ? Math.min(1, (c.cobrado || 0) / c.total) : 0}` }), el("div", { className: "quien" }, el("div", {}, el("h2", { textContent: titulo }), sub && el("small", { textContent: sub }))),
     c.total > 0 && el("div", { className: "barra" }, el("i", { style: `--c:${Math.min(1, (c.cobrado || 0) / c.total)}` }), el("span", { textContent: `Cobrado ${pesos(c.cobrado)}` }), el("span", { textContent: `de ${pesos(c.total)}` })));
   const cobrar = () => {
-    const monto = el("input", { type: "number", inputMode: "numeric", min: 1, max: deudor(c), value: deudor(c), attr: { "aria-label": "Cuánto cobraste" } });
-    const zona = el("form", { className: "cobro", on: { submit: async (e) => { e.preventDefault(); const n = Math.round(Number(monto.value)); if (!(n > 0) || n > deudor(c)) return avisar(`Poné un monto entre $1 y ${pesos(deudor(c))}.`, true); try { await guardar_({ cobrado: (c.cobrado || 0) + n }, `Cobro anotado: ${pesos(n)}`); } catch (err) { avisar(err.message, true); } } } }, el("label", { className: "campo" }, el("span", { textContent: "¿Cuánto cobraste?" }), monto), el("button", { type: "submit", className: "b1", textContent: "Anotar" }));
+    const monto = el("input", { type: "number", inputMode: "numeric", min: 1, max: deudor(c), value: deudor(c), attr: { "aria-label": "Monto cobrado" } });
+    const zona = el("form", { className: "cobro", on: { submit: async (e) => { e.preventDefault(); const n = Math.round(Number(monto.value)); if (!(n > 0) || n > deudor(c)) return avisar(`Poné un monto entre $1 y ${pesos(deudor(c))}.`, true); try { await guardar_({ cobrado: (c.cobrado || 0) + n }, `Cobro anotado: ${pesos(n)}`); } catch (err) { avisar(err.message, true); } } } }, el("label", { className: "campo" }, el("span", { textContent: "Monto cobrado" }), monto), el("button", { type: "submit", className: "b1", textContent: "Anotar" }));
     return zona;
   };
   const pintarCliente = (editar) => {
