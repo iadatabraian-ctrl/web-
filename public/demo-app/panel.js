@@ -7,7 +7,7 @@ const el = (t, p = {}, ...h) => { const { on = {}, attr = {}, ...r } = p; const 
 const boton = (texto, f, clase = "b2") => el("button", { type: "button", className: clase, textContent: texto, on: { click: f } });
 /** Las fotos originales de Casa Lima están en la web; las demás, en el servidor de demos. */
 const src = (f) => (f.startsWith("lima/") ? `${BASE}probador/img/${f.slice(5)}` : `/f/${f}`);
-const ICONOS = { video: "M4 7h11v10H4zM15 11l5-3v8l-5-3", mas: "M12 5v14M5 12h14", copiar: "M9 9h10v11H9zM5 15V4h10", ver: "M14 5h5v5M19 5l-9 9M17 14v5H5V7h5", compartir: "M12 15V4M8 8l4-4 4 4M5 13v7h14v-7", editar: "M5 19l1-4L16 5l3 3L9 18zM14 7l3 3", renovar: "M19 12a7 7 0 1 1-2-5M19 4v4h-4", borrar: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13", panel: "M4 5h16v14H4zM4 10h16M10 10v9", atras: "M15 5l-7 7 7 7", sigue: "M9 5l7 7-7 7", foto: "M4 6h16v13H4zM4 16l5-5 4 4 3-3 4 4M15 10h.01", recortar: "M7 3v14h14M3 7h14v14", primero: "M12 20V9M7 13l5-5 5 5M5 4h14", listo: "M5 12l5 5L19 7", cerrar: "M6 6l12 12M18 6L6 18", bajar: "M12 4v11M8 11l4 4 4-4M5 20h14" };
+const ICONOS = { "ir-hoy": "M4 11l8-7 8 7v9h-5v-6H9v6H4z", "ir-prospectos": "M4 5h16v11h-9l-4 4v-4H4z", "ir-clientes": "M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 20.5c.6-7.3 15.4-7.3 16 0z", "ir-demos": "M7 3h10v18H7zM10.5 18h3", "ir-publicar": "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 12.5v5M9.5 15h5", video: "M4 7h11v10H4zM15 11l5-3v8l-5-3", mas: "M12 5v14M5 12h14", copiar: "M9 9h10v11H9zM5 15V4h10", ver: "M14 5h5v5M19 5l-9 9M17 14v5H5V7h5", compartir: "M12 15V4M8 8l4-4 4 4M5 13v7h14v-7", editar: "M5 19l1-4L16 5l3 3L9 18zM14 7l3 3", renovar: "M19 12a7 7 0 1 1-2-5M19 4v4h-4", borrar: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13", panel: "M4 5h16v14H4zM4 10h16M10 10v9", atras: "M15 5l-7 7 7 7", sigue: "M9 5l7 7-7 7", foto: "M4 6h16v13H4zM4 16l5-5 4 4 3-3 4 4M15 10h.01", recortar: "M7 3v14h14M3 7h14v14", primero: "M12 20V9M7 13l5-5 5 5M5 4h14", listo: "M5 12l5 5L19 7", cerrar: "M6 6l12 12M18 6L6 18", bajar: "M12 4v11M8 11l4 4 4-4M5 20h14" };
 function icono(n) { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.setAttribute("class", "ic"); p.setAttribute("d", ICONOS[n]); s.append(p); return s; }
 const tecla = (ic, texto, f, clase = "") => el("button", { type: "button", className: clase, on: { click: f } }, icono(ic), el("span", { textContent: texto }));
 let t;
@@ -988,7 +988,7 @@ function secciones(actual) {
     history[history.state?.vista ? "replaceState" : "pushState"]({ paso: 0, vista: id }, "");
     PANTALLAS()[id]("va");
   };
-  return el("nav", { className: "secciones" }, ...[["hoy", "Hoy"], ["prospectos", "Prospectos"], ["clientes", "Clientes"], ["demos", "Demos"], ["publicar", "Publicar"]].map(([id, t]) => el("button", { type: "button", textContent: t, attr: { "aria-current": id === actual ? "page" : "false" }, on: { click: () => ir_(id) } })));
+  return el("nav", { className: "secciones" }, ...[["hoy", "Hoy"], ["prospectos", "Prospectos"], ["clientes", "Clientes"], ["demos", "Demos"], ["publicar", "Publicar"]].map(([id, t]) => el("button", { type: "button", attr: { "aria-current": id === actual ? "page" : "false" }, on: { click: () => ir_(id) } }, icono(`ir-${id}`), t)));
 }
 const cerrada = (p) => p.estado === "Cerrado" || p.estado === "Descartado" || p.estado === "Por contactar";
 const teToca = (p) => !cerrada(p) && p.quien === "ellos";
