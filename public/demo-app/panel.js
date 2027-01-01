@@ -1766,20 +1766,50 @@ let clientela = null;
 const deudor = (c) => Math.max((c.total || 0) - (c.cobrado || 0), 0);
 const corta = (f) => new Date(`${f}T12:00:00`).toLocaleDateString("es-UY", { day: "numeric", month: "short", year: "2-digit" }).replace(".", "");
 const enDias = (f) => Math.ceil((new Date(`${f}T12:00:00`) - Date.now()) / DIA);
-async function clientes(sentido) {
-  const panel = el("div", { className: "resumen" }), cuerpo = el("div", { className: "cuentas" });
-  const armar = () => {
-    const suyos = new Set(clientela.map((c) => c.id));
-    const todos = [...clientela, ...(fichas ?? []).filter((p) => p.estado === "Cerrado" && !suyos.has(p.cuenta)).map((p) => ({ id: p.cuenta, nombre: p.cuenta }))];
-    const prox = todos.map((c) => c.renueva).filter(Boolean).sort()[0];
-    const cifra = (t, v) => el("div", {}, el("dd", { textContent: v }), el("dt", { textContent: t }));
-    panel.replaceChildren(el("dl", { className: "dos" }, cifra("Por cobrar", `$${todos.reduce((n, c) => n + deudor(c), 0).toLocaleString("es-UY")}`), cifra("Próxima renovación", prox ? corta(prox) : "Sin fecha")));
-    cuerpo.replaceChildren(...(todos.length ? todos.map((c) => {
-      const marca = deudor(c) ? ["contestar", `Debe $${deudor(c).toLocaleString("es-UY")}`] : c.renueva && enDias(c.renueva) <= 30 ? ["seguir", `Renueva en ${enDias(c.renueva)} días`] : ["", ""];
-      return el("button", { type: "button", className: "cuenta-fila", on: { click: () => fichaCliente(c, armar) } }, inicial({ cuenta: c.nombre.toLowerCase() }), el("span", {}, el("b", { textContent: c.nombre }), el("small", { textContent: [c.persona, c.sitio?.replace("https://", "")].filter(Boolean).join(" · ") })), el("em", { className: marca[0], textContent: marca[1] }));
-    }) : [el("p", { className: "ayuda", textContent: "Todavía no hay clientes. Al marcar una cuenta como Cerrado, aparece acá." })]));
+const pesos = (n) => `$${(n || 0).toLocaleString("es-UY")}`;
+const faltanDias = (n) => (n < -1 ? `hace ${-n} días` : n === -1 ? "ayer" : n === 0 ? "hoy" : n === 1 ? "mañana" : `en ${n} días`);
+/** Lo próximo de un cliente: la entrega si todavía no pasó, y si no, la renovación. */
+function proximo(c) {
+  const e = c.entrega && enDias(c.entrega), r = c.renueva && enDias(c.renueva);
+  if (c.entrega && e >= 0) return { tipo: "Entrega", n: e, f: c.entrega };
+  return c.renueva ? { tipo: r < 0 ? "Venció" : "Renueva", n: r, f: c.renueva } : null;
+}
+/** El año que viene en una órbita: hoy al frente, los meses alrededor y cada cliente en su fecha. Se gira con el dedo. */
+function anillo(alTocar) {
+  const nodo = el("div", { className: "anio" }); let cosas = [], g = quieto.matches ? 0 : -2.4, v = 0, dedo = null, W = 0;
+  const poner = ({ nodo: n, a }) => { const t = a + g, z = Math.cos(t), x = Math.sin(t), r = W * 0.4; n.style.transform = `translate(-50%,-50%) translate(${x * r}px,${z * r * 0.34 - x * r * 0.2}px) scale(${0.62 + 0.38 * (z + 1) / 2})`; n.style.opacity = 0.28 + 0.72 * (z + 1) / 2; n.style.zIndex = Math.round((z + 1) * 50); };
+  const arrancar = motor(nodo, (dt) => { if (!dedo) { g += v * dt; v *= Math.exp(-dt * 3); if (Math.abs(v) < 0.5) g += (Math.round(g / (Math.PI * 2)) * Math.PI * 2 - g) * (1 - Math.exp(-dt * 3.4)); } cosas.forEach(poner); return !!dedo || Math.abs(v) > 0.02 || Math.abs(g - Math.round(g / (Math.PI * 2)) * Math.PI * 2) > 0.002; });
+  nodo.cargar = (todos) => {
+    const ang = (n) => (Math.min(n, 364) / 365) * Math.PI * 2; cosas = [];
+    for (let i = 0; i < 73; i++) cosas.push({ nodo: el("i"), a: (i / 73) * Math.PI * 2 });
+    for (let m = 1; m <= 11; m++) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + m); cosas.push({ nodo: el("span", { textContent: d.toLocaleDateString("es-UY", { month: "short" }).replace(".", "") }), a: ang((d - Date.now()) / DIA) }); }
+    cosas.push({ nodo: el("b", { textContent: "Hoy" }), a: 0 });
+    for (const c of todos) for (const [f, t] of [[c.entrega, "Entrega"], [c.renueva, "Renovación"]]) { const n = f ? enDias(f) : -1; if (n >= 0 && n < 365) cosas.push({ nodo: el("button", { type: "button", className: t === "Entrega" ? "entrega" : "", textContent: c.nombre[0].toUpperCase(), attr: { "aria-label": `${t} de ${c.nombre}: ${corta(f)}` }, on: { click: () => alTocar(c) } }), a: ang(n) }); }
+    nodo.replaceChildren(...cosas.map((x) => x.nodo)); arrancar();
   };
-  mostrar(sentido, secciones("clientes"), el("div", { className: "cabeza" }, el("h1", {}, "Clientes")), panel, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nuevo cliente", () => fichaCliente({ id: `c-${Date.now().toString(36)}`, nombre: "" }, armar), "b1 grande")));
+  new ResizeObserver(() => { W = nodo.clientWidth; arrancar(); }).observe(nodo);
+  nodo.addEventListener("pointerdown", (e) => { if (dedo) return; dedo = { id: e.pointerId, x: e.clientX, t: e.timeStamp, va: false }; v = 0; });
+  nodo.addEventListener("pointermove", (e) => { if (e.pointerId !== dedo?.id) return; const d = e.clientX - dedo.x; if (!dedo.va) { if (Math.abs(d) < 8) return; nodo.setPointerCapture(e.pointerId); dedo.va = true; } const k = d / (W * 0.4); g += k; v = Math.max(-8, Math.min(8, k / Math.max(0.004, (e.timeStamp - dedo.t) / 1000))); dedo.x = e.clientX; dedo.t = e.timeStamp; arrancar(); });
+  for (const t of ["pointerup", "pointercancel"]) nodo.addEventListener(t, (e) => { if (e.pointerId === dedo?.id) { if (e.timeStamp - dedo.t > 90) v = 0; dedo = null; arrancar(); } });
+  return nodo;
+}
+/** Cuánto pagó, como un anillo que se completa. */
+const pagado = (c) => { const k = c.total ? Math.min(1, (c.cobrado || 0) / c.total) : 0, n = el("i", { className: `aro${c.total ? "" : " sin"}`, textContent: (c.nombre[0] ?? "?").toUpperCase(), attr: { "aria-hidden": "true" } }); n.style.setProperty("--c", k); return n; };
+async function clientes(sentido) {
+  const num = el("b"), texto = el("span"), cuerpo = el("div", { className: "clientela" });
+  const abrir = (c) => fichaCliente(c, () => armar()), orbita = anillo(abrir);
+  const armar = () => {
+    const suyos = new Set(clientela.map((c) => c.id)), urge = (c) => { const p = proximo(c); return p ? p.n : 9999; };
+    const todos = [...clientela, ...(fichas ?? []).filter((p) => p.estado === "Cerrado" && !suyos.has(p.cuenta)).map((p) => ({ id: p.cuenta, nombre: p.nombre || p.cuenta }))].sort((a, b) => urge(a) - urge(b));
+    const debe = todos.reduce((n, c) => n + deudor(c), 0), cobrado = todos.reduce((n, c) => n + (c.cobrado || 0), 0);
+    num.textContent = pesos(debe); texto.textContent = `por cobrar. Ya cobraste ${pesos(cobrado)}`; orbita.cargar(todos);
+    cuerpo.replaceChildren(...(todos.length ? todos.map((c) => {
+      const p = proximo(c), d = deudor(c);
+      return el("button", { type: "button", on: { click: () => abrir(c) } }, pagado(c), el("span", {}, el("b", { textContent: c.nombre }), el("small", { className: p && p.n <= 7 ? "ya" : "", textContent: p ? `${p.tipo} ${faltanDias(p.n)}` : "Sin fechas cargadas" })), el("em", {}, d ? pesos(d) : c.total ? "Pagado" : "", d > 0 && el("small", { textContent: "debe" })));
+    }) : [el("p", { className: "ayuda", textContent: "Todavía no hay clientes. Cuando marcás una cuenta como Cerrada, aparece acá." })]));
+  };
+  const nuevo = () => abrir({ id: `c-${Date.now().toString(36)}`, nombre: "" });
+  mostrar(sentido, secciones("clientes"), el("section", { className: "orbe caja" }, el("h1", { textContent: "Clientes" }), el("button", { type: "button", className: "redondo", attr: { "aria-label": "Nuevo cliente" }, on: { click: nuevo } }, icono("mas")), el("div", { className: "orbe-cifra" }, num, texto), orbita), cuerpo);
   if (clientela) armar(); else cuerpo.replaceChildren(el("i", { className: "cuenta-fila hueso" }));
   try { [clientela, fichas] = await Promise.all([api("clientes"), api("prospectos")]); if (history.state?.vista === "clientes") armar(); }
   catch (e) { avisar(e.message, true); }
@@ -1787,24 +1817,35 @@ async function clientes(sentido) {
 function fichaCliente(c, armar) {
   const cuerpo = el("div", { className: "ficha-cuerpo" });
   const h = hoja("prospecto", cuerpo);
-  const abrir = (t, href) => href && el("a", { className: "b2", href, target: "_blank", rel: "noopener" }, icono("ver"), t);
+  const abrir = (t, href, ic = "ver") => href && el("a", { className: "b2", href, target: "_blank", rel: "noopener" }, icono(ic), t);
+  const guardar_ = async (cambio, dicho) => {
+    const nuevo = await api("cliente", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id, nombre: c.nombre, ...cambio }) });
+    c = nuevo; clientela = [...clientela.filter((x) => x.id !== c.id), c]; navigator.vibrate?.(12); avisar(dicho); armar(); pintarCliente(false);
+  };
+  const portada = (titulo, sub) => el("header", { className: "portada" }, el("i", { className: "luz", style: `--v:${c.total ? Math.min(1, (c.cobrado || 0) / c.total) : 0}` }), el("div", { className: "quien" }, el("div", {}, el("h2", { textContent: titulo }), sub && el("small", { textContent: sub }))),
+    c.total > 0 && el("div", { className: "barra" }, el("i", { style: `--c:${Math.min(1, (c.cobrado || 0) / c.total)}` }), el("span", { textContent: `Cobrado ${pesos(c.cobrado)}` }), el("span", { textContent: `de ${pesos(c.total)}` })));
+  const cobrar = () => {
+    const monto = el("input", { type: "number", inputMode: "numeric", min: 1, max: deudor(c), value: deudor(c), attr: { "aria-label": "Cuánto cobraste" } });
+    const zona = el("form", { className: "cobro", on: { submit: async (e) => { e.preventDefault(); const n = Math.round(Number(monto.value)); if (!(n > 0) || n > deudor(c)) return avisar(`Poné un monto entre $1 y ${pesos(deudor(c))}.`, true); try { await guardar_({ cobrado: (c.cobrado || 0) + n }, `Cobro anotado: ${pesos(n)}`); } catch (err) { avisar(err.message, true); } } } }, el("label", { className: "campo" }, el("span", { textContent: "¿Cuánto cobraste?" }), monto), el("button", { type: "submit", className: "b1", textContent: "Anotar" }));
+    return zona;
+  };
   const pintarCliente = (editar) => {
-    const dato = (t, v) => v && el("div", {}, el("dt", { textContent: t }), el("dd", { textContent: v }));
-    if (!editar) return cuerpo.replaceChildren(...[el("h2", { textContent: c.nombre }),
-      el("div", { className: "toques" }, abrir("Ver tienda", c.sitio), abrir("Su panel", c.panel)),
-      el("dl", { className: "datos" }, ...[dato("Contacto", c.persona), dato("Renovación", c.renueva && corta(c.renueva)), dato("Entrega", c.entrega && corta(c.entrega)), dato("Precio", c.total && `$${c.total.toLocaleString("es-UY")}`), dato("Cobrado", c.total && `$${(c.cobrado || 0).toLocaleString("es-UY")}`)].filter(Boolean)),
-      c.nota && el("p", { className: "ojo-aviso", textContent: c.nota }),
-      c.enlaces?.length && el("div", { className: "enlaces" }, ...c.enlaces.filter(([, u]) => u.startsWith("https://")).map(([t, u]) => abrir(t, u))),
-      boton("Editar datos", () => pintarCliente(true))].filter(Boolean));
-    const campos = [["nombre", "Nombre", "text"], ["persona", "Contacto", "text"], ["sitio", "Link de la tienda", "url"], ["panel", "Link de su panel", "url"], ["renueva", "Renovación", "date"], ["entrega", "Entrega prometida", "date"], ["total", "Precio ($)", "number"], ["cobrado", "Cobrado ($)", "number"], ["nota", "Nota (sin contraseñas)", "text"]];
-    const entradas = campos.map(([k, , type]) => [k, el("input", { type, value: c[k] || "" })]);
-    cuerpo.replaceChildren(el("h2", { textContent: c.nombre || "Nuevo cliente" }), ...campos.map(([, t], i) => el("label", { className: "campo" }, el("span", { textContent: t }), entradas[i][1])),
-      boton("Guardar", async () => {
-        try {
-          const nuevo = await api("cliente", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id, ...Object.fromEntries(entradas.map(([k, e]) => [k, e.value])) }) });
-          c = nuevo; clientela = [...clientela.filter((x) => x.id !== c.id), c]; avisar("Guardado"); armar(); pintarCliente(false);
-        } catch (e) { avisar(e.message, true); }
-      }, "b1 grande"));
+    if (!editar) {
+      const d = deudor(c), r = c.renueva ? enDias(c.renueva) : null, fecha_ = (t, f) => f && el("div", {}, el("dt", { textContent: t }), el("dd", {}, corta(f), el("small", { textContent: faltanDias(enDias(f)) })));
+      const cobro = d > 0 && boton(`Anotar cobro`, () => { const z = cobrar(); cobro.replaceWith(z); z.querySelector("input").select(); }, "b1 grande");
+      const unAnio = () => { const f = new Date(`${c.renueva}T12:00:00`); f.setFullYear(f.getFullYear() + 1); return f.toLocaleDateString("en-CA"); };
+      return cuerpo.replaceChildren(...[portada(c.nombre, c.persona), cobro,
+        r !== null && r <= 30 && boton("Ya renovó", async () => { if (!(await confirmar(`¿${c.nombre} renovó?`, `La próxima renovación pasa al ${corta(unAnio())}.`, "Sí, renovó"))) return; try { await guardar_({ renueva: unAnio() }, "Renovación anotada"); } catch (e) { avisar(e.message, true); } }, `${d > 0 ? "b2" : "b1"} grande`),
+        (c.sitio || c.panel) && el("div", { className: "toques" }, ...[abrir("Ver tienda", c.sitio), abrir("Su panel", c.panel, "panel")].filter(Boolean)),
+        (c.entrega || c.renueva) && el("dl", { className: "datos fechas" }, ...[fecha_("Entrega", c.entrega), fecha_("Renovación", c.renueva)].filter(Boolean)),
+        c.nota && el("p", { className: "ojo-aviso", textContent: c.nota }),
+        c.enlaces?.length && el("div", { className: "enlaces" }, ...c.enlaces.filter(([, u]) => u.startsWith("https://")).map(([t, u]) => abrir(t, u))),
+        tecla("editar", "Editar datos", () => pintarCliente(true), "b2")].filter(Boolean));
+    }
+    const campos = [["nombre", "Nombre", "text"], ["persona", "Contacto", "text"], ["total", "Precio ($)", "number"], ["cobrado", "Cobrado ($)", "number"], ["entrega", "Entrega prometida", "date"], ["renueva", "Renovación", "date"], ["sitio", "Link de la tienda", "url"], ["panel", "Link de su panel", "url"], ["nota", "Nota (sin contraseñas)", "text"]];
+    const entradas = campos.map(([k, , type]) => [k, el("input", { type, value: c[k] || "" })]), campo = (i) => el("label", { className: "campo" }, el("span", { textContent: campos[i][1] }), entradas[i][1]);
+    cuerpo.replaceChildren(portada(c.nombre || "Nuevo cliente", ""), campo(0), campo(1), el("div", { className: "par" }, campo(2), campo(3)), el("div", { className: "par" }, campo(4), campo(5)), campo(6), campo(7), campo(8),
+      boton("Guardar", async () => { try { await guardar_(Object.fromEntries(entradas.map(([k, e]) => [k, e.value])), "Guardado"); } catch (e) { avisar(e.message, true); } }, "b1 grande"));
   };
   pintarCliente(!c.nombre);
   return h;
