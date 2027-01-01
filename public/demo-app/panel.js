@@ -1098,6 +1098,23 @@ function esfera(alTocar) {
 
 const ETAPAS = ["Por contactar", "Pregunta hecha", "Contactado", "Respondió", "Demo enviada", "Precio enviado", "Cerrado", "Descartado"];
 const EJES = { estado: "Etapa", ciudad: "Ciudad", rubro: "Rubro" };
+/** Cada grupo es una capa apilada sobre la anterior. El color sube de tono a medida que se acerca la venta. */
+const COLOR_ETAPA = { "Por contactar": "#ffe4d5", "Pregunta hecha": "#ffd6bf", Contactado: "#ffc9a8", "Respondió": "#ffa777", "Demo enviada": "#ff8748", "Precio enviado": "#ff6420", Cerrado: "#a33503", Descartado: "#efe8e3" };
+const COLOR_PUESTO = ["#ff6420", "#ff8748", "#ffa777", "#ffbd97", "#ffc9a8", "#ffd6bf", "#ffe4d5"];
+function capas(alTocar) {
+  const nodo = el("div", { className: "capas" }); let antes = "";
+  nodo.poner = (grupos, etapa) => {
+    const clave = grupos.map((g) => g.t).join("|"), entra = clave !== antes && !quieto.matches; antes = clave;
+    nodo.replaceChildren(...grupos.map((g, i) => {
+      const resto = g.l.length - 1, nombres = g.l.slice(0, resto > 1 ? 1 : 2).map((p) => p.nombre || p.cuenta).join(" y ");
+      const b = el("button", { type: "button", className: g.t === "Cerrado" ? "oscura" : "", attr: { "aria-label": `${g.t}: ${g.l.length}` }, on: { click: () => alTocar(g) } }, el("span", {}, el("b", { textContent: g.t }), el("small", { textContent: resto > 1 ? `${nombres} y ${resto} más` : nombres })), el("strong", { textContent: g.l.length }));
+      b.style.background = etapa ? COLOR_ETAPA[g.t] : COLOR_PUESTO[Math.min(i, COLOR_PUESTO.length - 1)];
+      if (entra) b.animate([{ transform: `translateY(${28 + i * 10}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, delay: i * 38, easing: "cubic-bezier(.22,1,.3,1)", fill: "backwards" });
+      return b;
+    }));
+  };
+  return nodo;
+}
 /** Cuántas hay en cada grupo: un tubo de luz por renglón. Al cambiar de pregunta los mismos tubos se estiran o se achican. */
 function tubos(alTocar) {
   const nodo = el("div", { className: "tubos" }), filas = [];
@@ -1442,7 +1459,7 @@ function agrupar(l, por) {
 }
 async function prospectos(sentido) {
   const hitos = el("div", { className: "hitos", attr: { role: "group", "aria-label": "Totales hasta hoy" } }), ejes = el("div", { className: "listas tres", attr: { role: "group", "aria-label": "Agrupar por" } }), puestos = el("div", { className: "puestos" }), cuerpo = el("div", { className: "cuentas" });
-  const campo_ = tubos((g) => { dentro[eje] = g; const libre = Object.keys(EJES).find((k) => !dentro[k]); if (g.v.length === 1 && libre) eje = libre; tope = 8; armar(); });
+  const campo_ = capas((g) => { dentro[eje] = g; const libre = Object.keys(EJES).find((k) => !dentro[k]); if (g.v.length === 1 && libre) eje = libre; tope = 8; armar(); });
   let tope = 8;
   const busca = el("input", { type: "search", className: "busca", placeholder: "Buscar tienda, ciudad o nota", autocomplete: "off", attr: { "aria-label": "Buscar tienda, ciudad o nota" }, on: { input: () => { tope = 8; armar(); } } });
   const esta = (p, k) => !dentro[k] || dentro[k].v.includes(p[k] || (k === "ciudad" ? "Sin ciudad" : "Por confirmar"));
@@ -1456,7 +1473,7 @@ async function prospectos(sentido) {
     const lista_ = (q ? fichas.filter(coincide) : base).slice().sort(ORDEN);
     ejes.replaceChildren(...Object.entries(EJES).map(([k, t]) => el("button", { type: "button", textContent: t, attr: { "aria-pressed": String(k === eje) }, on: { click: () => { eje = k; armar(); } } })));
     puestos.replaceChildren(...Object.entries(dentro).map(([k, g]) => el("button", { type: "button", attr: { "aria-label": `Salir de ${g.t}` }, on: { click: () => { delete dentro[k]; eje = k; armar(); } } }, g.t, icono("cerrar"))));
-    const grupos = agrupar(lista_, eje); campo_.poner(eje === "estado" ? grupos.sort((a, b) => ETAPAS.indexOf(a.t) - ETAPAS.indexOf(b.t)) : grupos);
+    const grupos = agrupar(lista_, eje); campo_.poner(eje === "estado" ? grupos.sort((a, b) => ETAPAS.indexOf(a.t) - ETAPAS.indexOf(b.t)) : grupos, eje === "estado");
     cuerpo.replaceChildren(...(lista_.length ? [...lista_.slice(0, tope).map((p) => fila(p, armar)), lista_.length > tope && boton(`Ver más (${lista_.length - tope})`, () => { tope += 60; armar(); }, "b2 grande")].filter(Boolean) : [el("p", { className: "ayuda", textContent: fichas.length ? "Ninguna cuenta coincide con eso." : "Todavía no hay cuentas. Sumá la primera." })]));
   };
   const ver = (id, f) => () => { history.pushState({ paso: 0, vista: id }, ""); f("va"); };
