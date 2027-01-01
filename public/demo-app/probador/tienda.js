@@ -240,19 +240,19 @@ function entradas() {
 let estreno = true; // la animación de entrada se ve una sola vez
 let desvestir = () => {};
 // Casa Lima: las prendas que pasan por la portada (look.js).
-const ESTRELLAS = D ? null : { m: ["vestido", "floreado", "short", "enterito"], h: ["linoblanca", "jeanoscuro", "buzobordo"] };
+const ESTRELLAS = D ? null : { m: ["vestido", "floreado", "short", "enterito"], h: ["campera", "denim", "linoblanca"] };
 // Cada prenda de la portada: color, lado, palabra, tamaño, lugar e inclinación.
 const PLANAS = {
   vestido: { fondo: "#e4312b", claro: "#f8523d", oscuro: "#b0121f", tinta: "#fff", lado: "arriba", palabra: "jean", w: 100, x: 4, y: -3, r: -4 },
   floreado: { fondo: "#ff9fbd", claro: "#ffc3d5", oscuro: "#f2719c", tinta: "#8d1230", lado: "abajo", palabra: "flores", w: 112, x: 8, r: 5 },
   short: { fondo: "#ffc21f", claro: "#ffdc62", oscuro: "#f29d00", tinta: "#1d2f6f", lado: "arriba", palabra: "verano", w: 122, r: 7 },
   enterito: { fondo: "#f3e3c8", claro: "#fff8ea", oscuro: "#d9bd92", tinta: "#c6281f", lado: "abajo", palabra: "verde", w: 116, x: 2, y: -2, r: -6 },
-  linoblanca: { fondo: "#2447d8", claro: "#4b70f5", oscuro: "#122a9c", tinta: "#fff", lado: "arriba", palabra: "lino", w: 100, y: 6, r: 4 },
-  jeanoscuro: { fondo: "#ff6a2b", claro: "#ff8f4f", oscuro: "#d9430d", tinta: "#fff", lado: "abajo", palabra: "jean", w: 120, x: 6, r: 5 },
-  buzobordo: { fondo: "#ffb3c7", claro: "#ffd0dc", oscuro: "#f286a5", tinta: "#7b1128", lado: "arriba", palabra: "abrigo", w: 102, y: 7, r: -5 },
+  campera: { fondo: "#2447d8", claro: "#4b70f5", oscuro: "#122a9c", tinta: "#fff", lado: "arriba", palabra: "abrigo", w: 108, r: 4 },
+  denim: { fondo: "#ffc21f", claro: "#ffdc62", oscuro: "#f29d00", tinta: "#1d2f6f", lado: "abajo", palabra: "jean", w: 124, r: -4 },
+  linoblanca: { fondo: "#e4312b", claro: "#f8523d", oscuro: "#b0121f", tinta: "#fff", lado: "arriba", palabra: "lino", w: 100, y: 6, r: 4 },
 };
 // Foto, ancho, x, y, inclinación.
-const TODO = { m: [["jeanclaro", 62, 14, 60, 10], ["camisa", 74, 78, -3, 9], ["pollera", 56, 86, 64, -10], ["cortarosa", 72, 22, -5, -12], ["vestido", 66, 54, 59, -5], ["cartera", 46, 92, 30, 8], ["topnegro", 50, 55, 8, 6]], h: [["jeanclaro", 62, 14, 60, 10], ["camisalino", 74, 78, -3, 9], ["bermudaverde", 46, 86, 64, -8], ["buzogris", 76, 22, -4, -10], ["campera", 68, 54, 59, 4], ["mochila", 46, 92, 28, 8], ["marino", 60, 54, 8, 5]] };
+const TODO = { m: [["jeanclaro", 62, 14, 60, 10], ["camisa", 74, 78, -3, 9], ["pollera", 56, 86, 64, -10], ["cortarosa", 72, 22, -5, -12], ["vestido", 66, 54, 59, -5], ["cartera", 46, 92, 30, 8], ["topnegro", 50, 55, 8, 6]], h: [["jeanclaro", 62, 14, 60, 10], ["camisalino", 74, 78, -3, 9], ["botas", 52, 86, 70, -6], ["denim", 78, 22, -5, -8], ["campera", 68, 54, 59, 4], ["mochila", 46, 92, 28, 8], ["marino", 60, 54, 8, 5]] };
 function lucir() {
   desvestir(); desvestir = () => {};
   const caja = $(".vestidor"); if (!caja) return;
