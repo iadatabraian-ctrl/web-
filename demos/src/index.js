@@ -138,6 +138,16 @@ async function api(req, env, url) {
     return datos(todos[cuenta]);
   }
 
+  // Borrar un lead: se va la ficha entera, con la charla guardada. Un cliente no se borra desde acá.
+  if (ruta.startsWith("prospecto/") && req.method === "DELETE") {
+    const cuenta = usuario(ruta.slice(10)), o = await env.R2.get(CRM), todos = o ? await o.json() : {};
+    if (!cuenta || !Object.hasOwn(todos, cuenta)) return datos({ error: "Esa cuenta ya no está en la lista." }, 404);
+    if (todos[cuenta].estado === "Cerrado") return datos({ error: "Es un cliente: cambiale el estado antes de borrarlo." }, 409);
+    delete todos[cuenta];
+    if (!(await env.R2.put(CRM, JSON.stringify(todos), { httpMetadata: { contentType: "application/json" }, onlyIf: { etagMatches: o.etag } }))) return datos({ error: "Se guardó otro cambio al mismo tiempo. Probá otra vez." }, 409);
+    return datos({ ok: true });
+  }
+
   if (ruta === "avisos") {
     const r = await avisosDelPanel(env, req.method === "POST" ? (await req.json().catch(() => null)) ?? {} : null);
     return datos(r, r.error ? 400 : 200);

@@ -1414,6 +1414,14 @@ function ficha(p, armar) {
     try { p = await mandar({ cuenta: p.cuenta, ...cambio }); navigator.vibrate?.(12); if (dicho) avisar(dicho); pintarFicha(); armar(); }
     catch (e) { avisar(e.message, true); pintarFicha(); }
   };
+  const borrar = async () => {
+    if (!(await confirmar(`¿Borrar ${p.nombre || p.cuenta}?`, "Se borran sus datos y la charla guardada, y no se puede deshacer. Si solo no querés escribirle más, pasala a Descartado.", "Borrar"))) return;
+    try {
+      await api(`prospecto/${p.cuenta}`, { method: "DELETE" });
+      fichas = fichas.filter((f) => f.cuenta !== p.cuenta); if (enCurso() === p.cuenta) enCurso("");
+      h.close(); armar(); avisar("Lead borrado");
+    } catch (e) { avisar(e.message, true); }
+  };
   const cuerpo = el("div", { className: "ficha-cuerpo" });
   const h = hoja("prospecto", cuerpo);
   function pintarFicha() {
@@ -1438,7 +1446,8 @@ function ficha(p, armar) {
       !sinRubro(p) && el("details", { className: "cambia-rubro" }, el("summary", { textContent: `Vende: ${p.rubro}` }), queVende(p.rubro, (rubro) => guardarFicha({ rubro }, `Rubro: ${rubro}`))),
       el("label", { className: "campo" }, el("span", { textContent: "WhatsApp" }), el("input", { type: "tel", value: p.wsp ?? "", placeholder: "099 123 456", enterKeyHint: "done", on: { change: (e) => guardarFicha({ wsp: e.target.value }, "WhatsApp guardado") } })),
       p.contacto ? el("p", { className: "ayuda", textContent: `Primer mensaje: ${dia(p.contacto)}. Último movimiento: ${dia(p.ultimo)}.` }) : null,
-      p.demo ? el("a", { className: "b2", href: `${SITIO}/${p.demo}#yo`, target: "_blank" }, icono("panel"), "Ver su demo") : !cerrada(p) && p.estado !== "Por contactar" && tecla("panel", "Armar su demo", () => { h.close(); empezar(p); }, "b2")].filter(Boolean));
+      p.demo ? el("a", { className: "b2", href: `${SITIO}/${p.demo}#yo`, target: "_blank" }, icono("panel"), "Ver su demo") : !cerrada(p) && p.estado !== "Por contactar" && tecla("panel", "Armar su demo", () => { h.close(); empezar(p); }, "b2"),
+      p.estado !== "Cerrado" && tecla("borrar", "Borrar lead", borrar, "b2 borra")].filter(Boolean));
   }
   pintarFicha();
 }

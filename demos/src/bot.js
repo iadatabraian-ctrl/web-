@@ -311,7 +311,7 @@ export async function atender(env, ahora = Date.now()) {
       console.error("bot", e.message);
       if (salieron) continue; // El link ya llegó: repetirlo sería peor que dejar el texto sin salir.
       // No salió: queda como si el bot no hubiera contestado, y te toca a vos.
-      await cambiarArchivo(env, FICHAS, (todos) => { const p = todos[f.cuenta]; return { nuevo: { ...todos, [f.cuenta]: { ...sola, mid: p.mid, humano: p.humano } } }; });
+      await cambiarArchivo(env, FICHAS, (todos) => { const p = todos[f.cuenta]; return p ? { nuevo: { ...todos, [f.cuenta]: { ...sola, mid: p.mid, humano: p.humano } } } : null; });
     }
   }
 }
