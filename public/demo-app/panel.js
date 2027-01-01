@@ -1096,102 +1096,22 @@ function esfera(alTocar) {
   armar(); return nodo;
 }
 
-const TONO = { "Por contactar": "#ffd5c0", "Pregunta hecha": "#ffb894", Contactado: "#ff9a6b", "Respondió": "#ff7a3d", "Demo enviada": "#ff5c1a", "Precio enviado": "#d94306", Cerrado: "#8f2a00", Descartado: "#ece6e1" };
+const ETAPAS = ["Por contactar", "Pregunta hecha", "Contactado", "Respondió", "Demo enviada", "Precio enviado", "Cerrado", "Descartado"];
 const EJES = { estado: "Etapa", ciudad: "Ciudad", rubro: "Rubro" };
-const bolas = {};
-/** Una bola con luz, volumen y sombra, dibujada una vez por color. Su radio es un tercio del lado. */
-function bola(color) {
-  if (bolas[color]) return bolas[color];
-  const c = lienzo(96, 96), x = c.getContext("2d"), g = x.createRadialGradient(37, 33, 3, 48, 48, 33);
-  g.addColorStop(0, "#fff"); g.addColorStop(0.32, `color-mix(in srgb, ${color} 72%, #fff)`); g.addColorStop(0.72, color); g.addColorStop(1, `color-mix(in srgb, ${color} 84%, #b53200)`);
-  x.shadowColor = "rgba(170,52,0,.38)"; x.shadowBlur = 11; x.shadowOffsetY = 7; x.fillStyle = color; x.beginPath(); x.arc(48, 48, 31.5, 0, 7); x.fill(); x.shadowColor = "transparent"; x.fillStyle = g; x.beginPath(); x.arc(48, 48, 32, 0, 7); x.fill();
-  return (bolas[color] = c);
-}
-/** Mapa de cuentas: cada punto es una tienda. Se agrupan por etapa, ciudad o rubro, y al tocar un grupo se entra en él. */
-function mapa(alGrupo, alPunto) {
-  const c = el("canvas", { attr: { "aria-hidden": "true" } }), rotulos = el("div", { className: "rotulos" }), nodo = el("div", { className: "mapa" }, c, rotulos);
-  const puntos = new Map(); let grupos = [], radio = 4, brilla = null, pulso = 0, primera = true, lupa = null, fuerza = 0, elegido = null;
-  const cartel = el("output", { className: "cartel" }, el("b"), el("span")); nodo.append(cartel);
-  /** Ubica los grupos sin que se pisen, del más grande al más chico, y elige el tamaño más grande que entre. */
-  const ubicarlos = (w, h) => {
-    for (let a = grupos.length === 1 || grupos.reduce((n, g) => n + g.l.length, 0) < 40 ? 27 : 15; a > 1.5; a *= 0.95) {
-      const puestos = [];
-      for (const g of grupos) {
-        const r = Math.max(a * Math.sqrt(g.l.length), 7), mw = Math.max(r + 4, 49), arriba = r + 5, abajo = r + 37;
-        let mejor = null;
-        for (let y = arriba; y <= h - abajo; y += 7) for (let x = mw; x <= w - mw; x += 7) {
-          const d = ((x - w / 2) / w) ** 2 + ((y - h * 0.46) / h) ** 2;
-          if ((!mejor || d < mejor.d) && puestos.every((q) => Math.abs(x - q.x) > mw + q.mw || y + abajo < q.y - q.arriba || y - arriba > q.y + q.abajo || Math.hypot(x - q.x, y - q.y) > r + q.r + 44)) mejor = { d, x, y };
-        }
-        if (!mejor) break;
-        puestos.push({ ...mejor, r, mw, arriba, abajo });
-      }
-      if (puestos.length === grupos.length) return { a, puestos };
-    }
-    return { a: 2, puestos: grupos.map((_, i) => ({ x: w / 2, y: (h / grupos.length) * (i + 0.4), r: 8 })) };
-  };
-  const arrancar = motor(c, (dt) => {
-    const { x, w, h } = medir(c); if (!w) return false;
-    let mueve = false; pulso += dt; fuerza += ((lupa ? 1 : 0) - fuerza) * (1 - Math.exp(-dt * (lupa ? 16 : 24))); if (!lupa && fuerza < 0.01) fuerza = 0; if (fuerza) mueve = mueve || !lupa || fuerza < 0.99;
-    const foco = lupa ?? nodo.foco, R = 78;
-    x.textAlign = "center"; x.textBaseline = "middle";
-    for (const [cuenta, q] of puntos) {
-      if (q.espera > 0) { q.espera -= dt; mueve = true; } else {
-        // Resorte: llega rápido y se asienta sin rebotar de más.
-        q.vx += ((q.tx - q.x) * 95 - q.vx * 17) * dt; q.vy += ((q.ty - q.y) * 95 - q.vy * 17) * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += (q.tr - q.r) * (1 - Math.exp(-dt * 10));
-        if (Math.abs(q.tx - q.x) + Math.abs(q.ty - q.y) + Math.abs(q.tr - q.r) > 0.15 || Math.abs(q.vx) + Math.abs(q.vy) > 1) mueve = true;
-      }
-      if (!q.tr && q.r < 0.2) { if (!q.p) puntos.delete(cuenta); continue; }
-      // Lupa: los puntos cercanos al dedo crecen y se abren, así se distingue cada tienda.
-      let gx = q.x, gy = q.y, gr = q.r;
-      if (fuerza && foco) { const ex = q.x - foco.x, ey = q.y - foco.y, d = Math.hypot(ex, ey) || 0.01; if (d < R) { const k = (1 - d / R) ** 2 * fuerza, abre = 1 + k * 1.7; gx = foco.x + ex * abre; gy = foco.y + ey * abre; gr = q.r + k * Math.max(7, 15 - q.r); if (q.p?.cuenta === elegido) gr += 5 * fuerza; } }
-      const apagado = brilla && !brilla.has(cuenta); x.globalAlpha = apagado ? 0.13 : 1;
-      x.drawImage(bola(TONO[q.estado] ?? "#ffd5c0"), gx - gr * 1.5, gy - gr * 1.5, gr * 3, gr * 3);
-      if (q.toca && !apagado) { const k = quieto.matches ? 0.3 : (pulso * 0.6 + q.x / 90) % 1; x.strokeStyle = `rgba(201,56,2,${0.9 * (1 - k)})`; x.lineWidth = 1.5; x.beginPath(); x.arc(gx, gy, gr + 1 + k * 8, 0, 7); x.stroke(); }
-      if (gr > 7.5 && q.letra) { x.fillStyle = ["Precio enviado", "Cerrado"].includes(q.estado) ? "#fff" : "#2a1409"; x.font = `700 ${Math.round(gr * 0.95)}px T,sans-serif`; x.fillText(q.letra, gx, gy + 1); }
-      if (fuerza && q.p?.cuenta === elegido) { x.strokeStyle = `rgba(143,42,0,${fuerza})`; x.lineWidth = 2.5; x.beginPath(); x.arc(gx, gy, gr + 3, 0, 7); x.stroke(); }
-    }
-    x.globalAlpha = 1;
-    return mueve || (!quieto.matches && [...puntos.values()].some((q) => q.toca && q.tr) && pulso < 9);
-  });
-  const acomodar = () => {
-    const w = c.clientWidth, h = c.clientHeight; if (!w || !grupos.length) { for (const q of puntos.values()) { q.tr = 0; q.p = null; } rotulos.replaceChildren(); return arrancar(); }
-    const { a, puestos } = ubicarlos(w, h), quedan = new Set(), cuantas = grupos.reduce((n, g) => n + g.l.length, 0); radio = a; let orden = 0;
+/** Cuántas hay en cada grupo: un tubo de luz por renglón. Al cambiar de pregunta los mismos tubos se estiran o se achican. */
+function tubos(alTocar) {
+  const nodo = el("div", { className: "tubos" }), filas = [];
+  nodo.poner = (grupos) => {
+    const mayor = Math.max(1, ...grupos.map((g) => g.l.length));
     grupos.forEach((g, i) => {
-      Object.assign(g, puestos[i]);
-      g.l.forEach((p, n) => {
-        const ang = n * 2.39996, d = a * Math.sqrt(n + 0.35) * (g.l.length === 1 ? 0 : 1), tx = g.x + Math.cos(ang) * d, ty = g.y + Math.sin(ang) * d, tr = Math.max(1.3, a * (p.seguidores > 15000 ? 0.86 : p.seguidores > 6000 ? 0.74 : 0.62));
-        const q = puntos.get(p.cuenta) ?? (() => { const [ex, ey, ez] = enEsfera(orden, cuantas), s = 3.4 / (3.4 - ez); return { x: w / 2 + ex * 125 * s, y: h * 0.46 + ey * 125 * s, vx: -ez * 260, vy: 0, r: 1.5 + ez }; })(); orden++;
-        Object.assign(q, { p, tx, ty, tr, estado: p.estado, toca: teToca(p), letra: inicial(p).textContent, espera: quieto.matches ? 0 : primera ? 0.3 + n * 0.0016 : Math.min(n * 0.0009, 0.22) });
-        if (quieto.matches) Object.assign(q, { x: tx, y: ty, r: tr }); puntos.set(p.cuenta, q); quedan.add(p.cuenta);
-      });
+      let f = filas[i];
+      if (!f) { const num = el("b"), nombre = el("span"), luz = el("i"); f = filas[i] = { num, nombre, luz, b: el("button", { type: "button", on: { click: () => alTocar(f.g) } }, num, nombre, el("i", { className: "tubo" }, luz)) }; luz.style.transform = "translateX(-100%)"; luz.style.transitionDelay = `${i * 45}ms`; }
+      if (!f.b.isConnected) nodo.append(f.b);
+      f.g = g; f.num.textContent = g.l.length; f.nombre.textContent = g.corto ?? g.t; f.b.setAttribute("aria-label", `${g.t}: ${g.l.length}`); f.b.classList.toggle("gris", g.t === "Descartado");
+      requestAnimationFrame(() => requestAnimationFrame(() => { f.luz.style.transform = `translateX(${Math.max((g.l.length / mayor) * 100, 6) - 100}%)`; }));
     });
-    for (const [k, q] of puntos) if (!quedan.has(k)) { q.tr = 0; q.p = null; q.toca = false; }
-    rotulos.replaceChildren(...grupos.map((g) => el("button", { type: "button", style: `left:${g.x}px;top:${g.y - g.r}px;height:${g.r * 2 + 36}px;width:${Math.max(g.r * 2, 64)}px`, attr: { "aria-label": `${g.t}: ${g.l.length} ${g.l.length === 1 ? "cuenta" : "cuentas"}` }, on: { click: (e) => {
-      // Con pocas cuentas los puntos son grandes: se toca la tienda. Si no, se entra al grupo.
-      const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, cerca = radio > 9 && e.detail && g.l.map((p) => [Math.hypot(puntos.get(p.cuenta).tx - x, puntos.get(p.cuenta).ty - y), p]).sort((m, n) => m[0] - n[0])[0];
-      navigator.vibrate?.(8); if (cerca && cerca[0] < radio * 1.1) alPunto(cerca[1]); else alGrupo(g);
-    } } }, el("span", {}, el("b", { textContent: g.l.length }), g.t))));
-    primera = false; pulso = 0; arrancar();
+    filas.slice(grupos.length).forEach((f) => { f.b.remove(); f.luz.style.transform = "translateX(-100%)"; });
   };
-  // Con el dedo apoyado un instante se abre la lupa; se recorre y, al soltar, entra en esa tienda.
-  let espera = 0, toque_ = null, hubo = false;
-  const apuntar = (e) => {
-    const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; lupa = nodo.foco = { x, y };
-    let cerca = null, d = 34; for (const q of puntos.values()) { if (!q.p || (brilla && !brilla.has(q.p.cuenta))) continue; const k = Math.hypot(q.tx - x, q.ty - y); if (k < d) { d = k; cerca = q.p; } }
-    if (cerca?.cuenta !== elegido) { elegido = cerca?.cuenta ?? null; if (cerca) { navigator.vibrate?.(4); cartel.firstChild.textContent = cerca.nombre || cerca.cuenta; cartel.lastChild.textContent = [cerca.ciudad, cerca.seguidores && `${cerca.seguidores.toLocaleString("es-UY")} seguidores`].filter(Boolean).join(" · "); } }
-    cartel.classList.toggle("ve", !!cerca); const m = cartel.offsetWidth; cartel.style.transform = `translate(${Math.min(r.width - m - 8, Math.max(8, x - m / 2))}px,${y > 120 ? y - 108 : y + 58}px)`; arrancar();
-  };
-  const abrir = (e) => { clearTimeout(espera); hubo = true; try { nodo.setPointerCapture(e.pointerId); } catch {} navigator.vibrate?.(10); apuntar(e); localStorage.setItem("lupa", "1"); };
-  const cerrar = (e) => { clearTimeout(espera); if (e.pointerId !== toque_?.id) return; toque_ = null; if (!lupa) return; const p = e.type === "pointerup" && puntos.get(elegido)?.p; lupa = null; cartel.classList.remove("ve"); arrancar(); if (p) alPunto(p); };
-  nodo.addEventListener("pointerdown", (e) => { if (toque_ || e.button) return; hubo = false; toque_ = { id: e.pointerId, x: e.clientX, y: e.clientY }; espera = setTimeout(() => abrir(e), 200); });
-  nodo.addEventListener("pointermove", (e) => { if (e.pointerId !== toque_?.id) return; if (lupa) return apuntar(e); const ax = Math.abs(e.clientX - toque_.x), ay = Math.abs(e.clientY - toque_.y); if (ax > 9 && ax > ay) abrir(e); else if (ay > 9) { clearTimeout(espera); toque_ = null; } });
-  for (const t of ["pointerup", "pointercancel"]) nodo.addEventListener(t, cerrar);
-  nodo.addEventListener("touchmove", (e) => { if (lupa) e.preventDefault(); }, { passive: false }); nodo.addEventListener("contextmenu", (e) => e.preventDefault());
-  nodo.addEventListener("click", (e) => { if (hubo) { e.preventDefault(); e.stopPropagation(); hubo = false; } }, true);
-  new ResizeObserver(acomodar).observe(c);
-  nodo.poner = (g) => { grupos = g.sort((a, b) => b.l.length - a.l.length); acomodar(); };
-  nodo.iluminar = (s) => { brilla = s; arrancar(); };
   return nodo;
 }
 
@@ -1522,7 +1442,7 @@ function agrupar(l, por) {
 }
 async function prospectos(sentido) {
   const hitos = el("div", { className: "hitos", attr: { role: "group", "aria-label": "Totales hasta hoy" } }), ejes = el("div", { className: "listas tres", attr: { role: "group", "aria-label": "Agrupar por" } }), puestos = el("div", { className: "puestos" }), cuerpo = el("div", { className: "cuentas" });
-  const campo_ = mapa((g) => { dentro[eje] = g; const libre = Object.keys(EJES).find((k) => !dentro[k]); if (g.v.length === 1 && libre) eje = libre; tope = 8; armar(); }, (p) => ficha(p, armar));
+  const campo_ = tubos((g) => { dentro[eje] = g; const libre = Object.keys(EJES).find((k) => !dentro[k]); if (g.v.length === 1 && libre) eje = libre; tope = 8; armar(); });
   let tope = 8;
   const busca = el("input", { type: "search", className: "busca", placeholder: "Buscar tienda, ciudad o nota", autocomplete: "off", attr: { "aria-label": "Buscar tienda, ciudad o nota" }, on: { input: () => { tope = 8; armar(); } } });
   const esta = (p, k) => !dentro[k] || dentro[k].v.includes(p[k] || (k === "ciudad" ? "Sin ciudad" : "Por confirmar"));
@@ -1536,11 +1456,11 @@ async function prospectos(sentido) {
     const lista_ = (q ? fichas.filter(coincide) : base).slice().sort(ORDEN);
     ejes.replaceChildren(...Object.entries(EJES).map(([k, t]) => el("button", { type: "button", textContent: t, attr: { "aria-pressed": String(k === eje) }, on: { click: () => { eje = k; armar(); } } })));
     puestos.replaceChildren(...Object.entries(dentro).map(([k, g]) => el("button", { type: "button", attr: { "aria-label": `Salir de ${g.t}` }, on: { click: () => { delete dentro[k]; eje = k; armar(); } } }, g.t, icono("cerrar"))));
-    campo_.poner(agrupar((q ? fichas : base).slice().sort(ORDEN), eje)); campo_.iluminar(q ? new Set(lista_.map((p) => p.cuenta)) : null);
+    const grupos = agrupar(lista_, eje); campo_.poner(eje === "estado" ? grupos.sort((a, b) => ETAPAS.indexOf(a.t) - ETAPAS.indexOf(b.t)) : grupos);
     cuerpo.replaceChildren(...(lista_.length ? [...lista_.slice(0, tope).map((p) => fila(p, armar)), lista_.length > tope && boton(`Ver más (${lista_.length - tope})`, () => { tope += 60; armar(); }, "b2 grande")].filter(Boolean) : [el("p", { className: "ayuda", textContent: fichas.length ? "Ninguna cuenta coincide con eso." : "Todavía no hay cuentas. Sumá la primera." })]));
   };
   const ver = (id, f) => () => { history.pushState({ paso: 0, vista: id }, ""); f("va"); };
-  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos"), el("button", { type: "button", className: "redondo sumar-cuenta", attr: { "aria-label": "Nueva cuenta" }, on: { click: () => nueva(armar) } }, icono("mas"))), instalar, hitos, ejes, puestos, campo_, !localStorage.getItem("lupa") && el("p", { className: "ayuda pista-lupa", textContent: "Apoyá el dedo en el mapa y recorrelo para ver cada tienda." }), busca, cuerpo, el("div", { className: "par" }, boton("Análisis", ver("analisis", analisis)), boton("Embudo", verEmbudo)));
+  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos"), el("button", { type: "button", className: "redondo sumar-cuenta", attr: { "aria-label": "Nueva cuenta" }, on: { click: () => nueva(armar) } }, icono("mas"))), instalar, hitos, el("h2", { className: "donde", textContent: "Dónde están hoy" }), ejes, puestos, campo_, busca, cuerpo, el("div", { className: "par" }, boton("Análisis", ver("analisis", analisis)), boton("Embudo", verEmbudo)));
   if (fichas) armar(); else cuerpo.replaceChildren(...[0, 1, 2, 3].map(() => el("i", { className: "cuenta-fila hueso" })));
   try { fichas = await api("prospectos"); if (history.state?.vista === "prospectos") armar(); }
   catch (e) { if (!fichas) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
@@ -1586,21 +1506,39 @@ const botonCopiar = (texto) => boton("Copiar", async () => {
 });
 /** Todo el embudo junto, para leerlo de corrido y corregir cualquier mensaje. */
 /* ---- Análisis: por qué se frenó cada charla. Es una lectura de los chats a una fecha y no toca las métricas de Prospectos. ---- */
-const CORTO = { silencio: "Silencio total", trasconsulta: "Contestó la consulta", precio: "Vio el precio", no: "Dijo que no", sinpropuesta: "Sin propuesta", automatico: "Auto", demo: "Demo", espera: "En espera" };
-/** Reparte un rectángulo en bloques del tamaño de cada valor. Devuelve [x, y, ancho, alto] en porcentaje. */
-function mosaico(valores, proporcion) {
-  let x = 0, y = 0, w = 100, h = 100 * proporcion, resto = [...valores];
-  const salida = [], total = valores.reduce((a, b) => a + b, 0), area = (v) => (v / total) * 100 * 100 * proporcion;
-  while (resto.length) {
-    const lado = Math.min(w, h), peor = (fila) => { const s = fila.reduce((a, v) => a + area(v), 0), g = s / lado; return Math.max(...fila.map((v) => Math.max(area(v) / g / g, (g * g) / area(v)))); };
-    let n = 1; while (n < resto.length && peor(resto.slice(0, n + 1)) <= peor(resto.slice(0, n))) n++;
-    const fila = resto.slice(0, n), g = fila.reduce((a, v) => a + area(v), 0) / lado; let p = 0; resto = resto.slice(n);
-    for (const v of fila) { const l = area(v) / g; salida.push(w > h ? [x, y + p, g, l] : [x + p, y, l, g]); p += l; }
-    if (w > h) { x += g; w -= g; } else { y += g; h -= g; }
-  }
-  return salida.map(([a, b, c, d]) => [a, b / proporcion, c, d / proporcion]);
-}
+const CORTO = { silencio: "Silencio total", trasconsulta: "Contestó la consulta", precio: "Vio el precio", no: "Dijo que no", sinpropuesta: "Sin propuesta", automatico: "Respuesta automática", demo: "Vio la demo", espera: "En espera" };
 const fechaCorta = (f) => `${+f.slice(8)}/${+f.slice(5, 7)}`;
+const PASOS = ["Propuestas", "Contestó", "Demo", "Precio", "Venta"];
+/** Un hilo por tienda, de la propuesta a la venta. El que se corta cae en el paso donde quedó la charla. */
+function hilos(llegaron) {
+  const c = el("canvas", { className: "hilos", attr: { "aria-hidden": "true" } }), total = llegaron[0].length, orden = [...llegaron[0]].sort((a, b) => b.paso - a.paso); let t = 0, trazos = null, ancho = 0;
+  const trazar = (w, h) => {
+    const X = (s) => w * (0.1 + 0.2 * s), centro = h * 0.4, d = Math.min(6.2, (h * 0.74) / total), y = (s, k) => centro + (k - (llegaron[s].length - 1) / 2) * d;
+    ancho = w; trazos = orden.map((q, k) => {
+      const p = new Path2D(), fin = q.paso; p.moveTo(-4, y(0, k)); p.lineTo(X(0), y(0, k));
+      for (let s = 1; s <= fin; s++) { const m = (X(s) + X(s - 1)) / 2; p.bezierCurveTo(m, y(s - 1, k), m, y(s, k), X(s), y(s, k)); }
+      if (fin === 4) p.lineTo(w + 4, y(4, k));
+      const cae = new Path2D(); if (fin < 4) { const y0 = y(fin, k), lejos = ((k - llegaron[fin + 1].length) % 9) / 9; cae.moveTo(X(fin), y0); cae.bezierCurveTo(X(fin) + w * 0.07, y0, X(fin) + w * (0.07 + lejos * 0.05), y0 + 10, X(fin) + w * (0.085 + lejos * 0.06), h); }
+      return { p, cae, fin, x: X(fin), g: Math.max(0.8, d * 0.5) };
+    });
+  };
+  const nodo = c, arrancar = motor(c, (dt) => {
+    const { x, w, h } = medir(c); if (!w) return false; if (w !== ancho) trazar(w, h);
+    t += dt; const k = quieto.matches ? 1 : suave(t / 1.5); x.save(); x.beginPath(); x.rect(0, 0, w * k, h); x.clip(); x.lineCap = "round";
+    const vivo = x.createLinearGradient(0, 0, w, 0); vivo.addColorStop(0, "#ffb183"); vivo.addColorStop(0.35, "#ff7a35"); vivo.addColorStop(0.75, "#e24a08"); vivo.addColorStop(1, "#b53200");
+    const corta = x.createLinearGradient(0, 0, w, 0); corta.addColorStop(0, "#ffd9c4"); corta.addColorStop(0.3, "#ffb58c"); corta.addColorStop(1, "#f2854f");
+    for (const q of [...trazos].reverse()) {
+      x.lineWidth = q.g; x.strokeStyle = q.fin ? vivo : corta; x.stroke(q.p);
+      if (q.fin < 4) { const g = x.createLinearGradient(0, h * 0.35, 0, h * 0.97); g.addColorStop(0, q.fin ? "rgba(240,110,50,.75)" : "rgba(255,190,155,.8)"); g.addColorStop(1, "rgba(255,210,185,0)"); x.strokeStyle = g; x.stroke(q.cae); }
+    }
+    // La luz corre por los hilos que siguieron.
+    if (!quieto.matches) { x.strokeStyle = "rgba(255,255,255,.85)"; trazos.slice(0, 60).forEach((q, i) => { x.lineWidth = q.g * 0.7; x.setLineDash([16, 210]); x.lineDashOffset = -((t * 95 + i * 67) % 226); x.stroke(q.p); }); x.setLineDash([]); }
+    x.restore(); return !quieto.matches && t < 16;
+  });
+  new ResizeObserver(arrancar).observe(c);
+  c.addEventListener("pointerdown", () => { t = Math.max(1.5, Math.min(t, 2)); arrancar(); });
+  return nodo;
+}
 async function analisis(sentido) {
   const cuerpo = el("div", { className: "analisis" }, ...[0, 1, 2].map(() => el("i", { className: "cuenta-fila hueso" })));
   mostrar(sentido, el("div", { className: "cabeza" }, el("h1", {}, "Análisis")), cuerpo, el("div", { className: "dedo" }, boton("Volver a Prospectos", () => history.back(), "b1 grande")));
@@ -1608,69 +1546,27 @@ async function analisis(sentido) {
   try { [a, fichas] = await Promise.all([api("analisis"), api("prospectos")]); } catch (e) { return cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => analisis()))); }
   if (!a.cuentas) return cuerpo.replaceChildren(el("p", { className: "ayuda", textContent: "Todavía no hay ningún análisis cargado." }));
   // Los números salen de la lista de prospectos en el momento; de la lectura de los chats, solo el motivo, la apertura y los tiempos.
-  const motivo = Object.fromEntries(a.motivos), leidas = a.cuentas.filter((c) => c.propuesta), contestadas = leidas.filter((c) => c.minutos);
-  const chat = new Map(a.cuentas.map((c) => [c.cuenta, c])), alDia = (ms) => (ms ? new Date(ms).toLocaleDateString("en-CA") : "");
-  const prop = fichas.filter((p) => p.empezo === "yo" && p.propuesta).map((p) => ({ que: p.nota || p.estado, ...chat.get(p.cuenta), cuenta: p.cuenta, fecha: chat.get(p.cuenta)?.fecha ?? alDia(p.contacto), ficha: p }));
-  const resp = prop.filter((c) => c.ficha.respondio);
+  const motivo = Object.fromEntries(a.motivos), chat = new Map(a.cuentas.map((c) => [c.cuenta, c])), alDia = (ms) => (ms ? new Date(ms).toLocaleDateString("en-CA") : "");
+  const paso = (p) => (p.estado === "Cerrado" ? 4 : p.precio ? 3 : p.demoEnviada ? 2 : p.respondio ? 1 : 0);
+  const prop = fichas.filter(propuse).map((p) => ({ que: p.nota || p.estado, ...chat.get(p.cuenta), cuenta: p.cuenta, fecha: chat.get(p.cuenta)?.fecha ?? alDia(p.contacto), paso: paso(p) })).sort((x, y) => x.paso - y.paso);
+  const deFicha = new Map(prop.map((c) => [c.cuenta, c])), leidas = a.cuentas.map((c) => deFicha.get(c.cuenta) ?? { ...c, paso: 0 });
+  const llegaron = PASOS.map((_, i) => prop.filter((c) => c.paso >= i));
   const cuenta_ = (c) => el("div", { className: "caso" }, el("b", { textContent: `@${c.cuenta}` }), el("small", { textContent: [c.fecha && fechaCorta(c.fecha), motivo[c.motivo]].filter(Boolean).join(" · ") }), c.dijo && el("blockquote", { className: "dijo", textContent: c.dijo }), el("p", { textContent: c.que }));
-  const abrir = (titulo, cs) => hoja("prospecto", el("div", { className: "ficha-cuerpo" }, el("h2", { textContent: titulo }), ...cs.map(cuenta_)));
-  const poner = (e, v) => { for (const k in v) e.style.setProperty(`--${k}`, v[k]); return e; };
-  const seccion = (clase, titulo, nota, ...h) => el("section", { className: `grafica ${clase}` }, el("h2", { textContent: titulo }), nota && el("small", { textContent: nota }), ...h);
-  const toque = (clase, titulo, cs, ...h) => el("button", { type: "button", className: clase, disabled: !cs.length, attr: { "aria-label": `${titulo}: ${cs.length}` }, on: { click: () => abrir(`${titulo} · ${cs.length}`, cs) } }, ...h);
-  const estado = (c) => (c.ficha.respondio ? "si" : c.ficha.estado === "Contactado" && Date.now() - c.ficha.ultimo < 3 * DIA ? "falta" : "no");
-  const punto = (c) => el("i", { className: `pto ${estado(c)}` });
+  const abrir = (titulo, cs) => cs.length && hoja("prospecto", el("div", { className: "ficha-cuerpo" }, el("h2", { textContent: titulo }), ...cs.map(cuenta_)));
   const pct = (n, d) => (d ? Math.round((n / d) * 100) : 0);
-
-  // Un punto por tienda
-  const orden = { si: 0, falta: 1, no: 2 }, grupos = [["si", "Contestaron"], ["falta", "En espera"], ["no", "Sin respuesta"]];
-  const portada = el("section", { className: "tablero" }, el("p", { className: "cifra" }, el("b", { textContent: `${pct(resp.length, prop.length)}%` }), el("span", { textContent: `Te contestaron ${resp.length} de ${prop.length} propuestas. Cada punto es una tienda.` })),
-    el("div", { className: "ptos", attr: { "aria-hidden": "true" } }, ...[...prop].sort((x, y) => orden[estado(x)] - orden[estado(y)]).map(punto)),
-    el("div", { className: "leyenda" }, ...grupos.map(([k, t]) => { const cs = prop.filter((c) => estado(c) === k); return toque("", t, cs, el("i", { className: `pto ${k}` }), el("b", { textContent: cs.length }), el("span", { textContent: t })); })));
-
-  // Embudo: el ancho de cada tramo es la cantidad de tiendas
-  const pasos = [["Propuesta", prop], ["Contestaron", resp], ["Demo", prop.filter((c) => c.ficha.demoEnviada || c.ficha.precio)], ["Precio", prop.filter((c) => c.ficha.precio)], ["Compraron", prop.filter((c) => c.ficha.estado === "Cerrado")]];
-  const tubo = el("div", { className: "tubo" }, ...pasos.map(([t, cs], i) => poner(toque("", t, cs, el("i"), el("b", { textContent: cs.length }), el("span", {}, t, i > 0 && el("small", { textContent: pasos[i - 1][1].length ? `pasó el ${pct(cs.length, pasos[i - 1][1].length)}%` : "" }))), { a: cs.length / (prop.length || 1), z: (pasos[i + 1]?.[1] ?? cs).length / (prop.length || 1) })));
-
-  // Mosaico de motivos
-  const mot = a.motivos.map(([k, t]) => ({ k, t, cs: a.cuentas.filter((c) => c.motivo === k) })).filter((f) => f.cs.length).sort((x, y) => y.cs.length - x.cs.length);
-  const mosa = el("div", { className: "mosaico" }, ...mosaico(mot.map((f) => f.cs.length), 0.8).map(([x, y, w, h], i) => poner(toque(`${mot[i].k === "espera" ? "falta" : i ? "" : "mayor"}`, mot[i].t, mot[i].cs, el("b", { textContent: mot[i].cs.length }), el("span", { textContent: CORTO[mot[i].k] ?? mot[i].t })), { x: `${x}%`, y: `${y}%`, w: `${w}%`, h: `${h}%` })));
-
-  // Por día: una barra con las escritas y la parte que contestó; los días vacíos seguidos van juntos
-  const fechas = prop.map((c) => c.fecha).filter(Boolean).sort(), dias = [];
-  if (fechas.length) for (let d = new Date(`${fechas[0]}T12:00Z`); d <= new Date(`${fechas.at(-1)}T12:00Z`); d.setUTCDate(d.getUTCDate() + 1)) dias.push(d.toISOString().slice(0, 10));
-  const porDia = dias.map((f) => prop.filter((c) => c.fecha === f)), maximo = Math.max(1, ...porDia.map((cs) => cs.length));
-  const nombreDia = (f) => `${["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"][new Date(`${f}T12:00Z`).getUTCDay()]} ${+f.slice(8)}`;
-  const filasDia = []; let vacios = [];
-  const cerrar = () => { if (!vacios.length) return; const [p, u] = [vacios[0], vacios[vacios.length - 1]]; filasDia.push(el("p", { textContent: vacios.length === 1 ? `${nombreDia(p)}: sin escribir` : `Del ${+p.slice(8)} al ${+u.slice(8)}: ${vacios.length} días sin escribir` })); vacios = []; };
-  dias.forEach((f, i) => {
-    const cs = porDia[i]; if (!cs.length) return vacios.push(f);
-    cerrar(); const si = cs.filter((c) => c.ficha.respondio).length;
-    filasDia.push(poner(toque("", `Escritas el ${nombreDia(f)}: ${si} contestaron, total`, cs, el("span", { textContent: nombreDia(f) }), el("i", {}, el("i")), el("b", { textContent: cs.length }), el("small", { textContent: si ? `${si} ${si === 1 ? "contestó" : "contestaron"}` : "nadie" })), { a: `${(cs.length / maximo) * 100}%`, s: `${(si / cs.length) * 100}%` }));
-  });
-  cerrar();
-  const cal = el("div", { className: "dias" }, ...filasDia);
-
-  // Un anillo por tipo de primer mensaje
-  const anillos = el("div", { className: "anillos" }, ...a.aperturas.map(([k, t]) => { const de = leidas.filter((c) => c.apertura === k), si = de.filter((c) => c.minutos); return poner(toque("", t, de, el("i", {}, el("b", { textContent: `${pct(si.length, de.length)}%` })), el("span", { textContent: t }), el("small", { textContent: `${si.length} de ${de.length}` })), { v: `${pct(si.length, de.length)}%` }); }));
-
-  // Reloj: a cuántos minutos contestó cada una. La escala se estira al principio, donde está la mayoría.
-  const tope = Math.max(360, ...contestadas.map((c) => c.minutos)), lugar = (m) => `${(Math.log(1 + m) / Math.log(1 + tope)) * 100}%`, filas = [];
-  const marcas = [...contestadas].sort((x, y) => x.minutos - y.minutos).map((c) => { const x = parseFloat(lugar(c.minutos)); let f = filas.findIndex((u) => x - u > 7.5); if (f < 0) f = filas.length; filas[f] = x; return poner(el("i", { className: "pto si" }), { x: `${x}%`, f }); });
-  const rapidas = contestadas.filter((c) => c.minutos <= 10);
-  const reloj = toque("reloj", "Cuánto tardaron en contestar", contestadas, poner(el("span", { className: "pista" }, ...marcas), { filas: filas.length }), el("span", { className: "horas" }, ...[[1, "1 min"], [10, "10 min"], [60, "1 h"], [300, "5 h"]].map(([m, t]) => poner(el("small", { textContent: t }), { x: lugar(m) }))));
-
+  const contestadas = leidas.filter((c) => c.minutos).sort((x, y) => x.minutos - y.minutos), rapidas = contestadas.filter((c) => c.minutos <= 10);
+  const frenos = a.motivos.map(([k, t]) => ({ t, corto: CORTO[k], l: leidas.filter((c) => c.motivo === k) })).filter((g) => g.l.length).sort((x, y) => y.l.length - x.l.length);
+  const mejor = a.aperturas.map(([k, t]) => { const l = leidas.filter((c) => c.propuesta && c.apertura === k); return { t, l, si: l.filter((c) => c.minutos).length }; }).filter((g) => g.l.length).sort((x, y) => y.si / y.l.length - x.si / x.l.length)[0];
+  if (!prop.length) return cuerpo.replaceChildren(el("p", { className: "ayuda", textContent: "Todavía no hay propuestas para analizar." }));
+  const donde = tubos((g) => abrir(`${g.t} · ${g.l.length}`, g.l)); donde.poner(frenos);
+  const dato = (n, t, titulo, cs) => el("button", { type: "button", on: { click: () => abrir(titulo, cs) } }, el("b", { textContent: n }), el("span", { textContent: t }));
   cuerpo.replaceChildren(
-    portada,
-    el("p", { className: "titular", textContent: a.titular }),
-    seccion("", "El embudo", "Tocá cualquier parte para ver las cuentas", tubo),
-    seccion("", "Dónde se frenaron", "Cuanto más grande el bloque, más tiendas", mosa),
-    seccion("", "A cuántas escribiste por día", "Barra entera: tiendas escritas. Naranja: las que contestaron", cal),
-    seccion("", "Qué primer mensaje funcionó", "Son pocas: sirve de pista, no de prueba", anillos),
-    seccion("", "Cuánto tardan en contestar", `${rapidas.length} de las ${contestadas.length} que contestaron lo hicieron en menos de 10 minutos`, reloj),
-    seccion("", "Qué hacer", "", el("ol", {}, ...a.hacer.map((t) => el("li", { textContent: t })))),
-    el("details", {}, el("summary", { textContent: `Las ${a.cuentas.length} leídas, una por una` }), ...a.cuentas.map(cuenta_)),
-    el("p", { className: "ayuda", textContent: `Solo tiendas a las que les escribiste vos. El porcentaje, el embudo y el calendario salen de tu lista al momento; los motivos, los mensajes y los tiempos, de los chats leídos el ${fechaCorta(a.leido)}.` }),
-  );
+    el("section", { className: "rio" }, el("h2", { textContent: `Te contestó el ${pct(llegaron[1].length, prop.length)}%` }), el("p", { textContent: "Cada hilo es una tienda. El que cae es una charla que se cortó ahí." }),
+      el("div", { className: "hitos pasos" }, ...PASOS.map((t, i) => el("button", { type: "button", disabled: !llegaron[i].length, attr: { "aria-label": `${t}: ${llegaron[i].length}` }, on: { click: () => abrir(`${t} · ${llegaron[i].length}`, llegaron[i]) } }, el("b", { textContent: llegaron[i].length }), t))), hilos(llegaron)),
+    el("section", {}, el("h2", { textContent: "Dónde se cortan" }), el("p", { textContent: `Según las ${leidas.length} charlas leídas el ${fechaCorta(a.leido)}.` }), donde),
+    el("div", { className: "datazos" }, ...[contestadas.length && dato(`${rapidas.length} de ${contestadas.length}`, "contestaron en menos de 10 minutos", "Cuánto tardaron", contestadas), mejor?.si && dato(`${pct(mejor.si, mejor.l.length)}%`, `contestó a “${mejor.t}”, el mejor comienzo (${mejor.si} de ${mejor.l.length})`, mejor.t, mejor.l)].filter(Boolean)),
+    el("section", { className: "hacer" }, el("h2", { textContent: "Qué hacer ahora" }), el("p", { textContent: a.titular }), el("ol", {}, ...a.hacer.map((t) => el("li", { textContent: t })))),
+    el("details", {}, el("summary", { textContent: `Las ${a.cuentas.length} charlas leídas` }), ...a.cuentas.map(cuenta_)));
 }
 function verEmbudo() {
   const cuerpo = el("div", { className: "ficha-cuerpo todo" }, el("h2", { textContent: "Embudo de ventas" }), el("i", { className: "cuenta-fila hueso" }));
