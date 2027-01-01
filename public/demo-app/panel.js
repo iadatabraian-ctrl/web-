@@ -18,13 +18,15 @@ function avisar(m, mal = false) {
   aviso.showPopover(); clearTimeout(t); t = setTimeout(() => aviso.hidePopover(), mal ? 6000 : 2400);
 }
 const quieto = matchMedia("(prefers-reduced-motion: reduce)");
+/** Las pantallas del CRM llevan los colores de DeployUY. Armar una demo, no: ahí mandan los de la tienda. */
+const vestirCrm = (si) => { document.documentElement.classList.toggle("crm", si); $("meta[name=theme-color]").content = app.querySelector(".pico") ? "#ff5c1a" : "#ffffff"; };
 /** Cambia de pantalla deslizando: hacia adelante o hacia atrás. */
 function mostrar(sentido, ...nodos) {
   if (aviso.matches(".mal:popover-open")) aviso.hidePopover();
-  const cambio = () => { app.replaceChildren(...nodos.flat().filter(Boolean)); scrollTo(0, 0); };
+  const cambio = () => { app.replaceChildren(...nodos.flat().filter(Boolean)); vestirCrm(!!app.querySelector(":scope>.secciones,:scope>.analisis")); scrollTo(0, 0); };
   if (!sentido || !document.startViewTransition || quieto.matches) return cambio();
   document.documentElement.dataset.va = sentido;
-  document.startViewTransition(cambio);
+  document.startViewTransition(cambio).ready.catch(() => {});
 }
 /** Hoja que sube desde abajo. El botón atrás del celular la cierra. */
 function hoja(clase, ...nodos) {
@@ -985,30 +987,166 @@ function puntaje(p) {
   // Quien dejó en visto baja al fondo, salvo que la marques como importante.
   return (p.destacado ? 100 : 0) + (p.visto ? 2 : (teToca(p) ? 60 : 0) + base);
 }
-const NIVEL = (p) => (puntaje(p) >= 50 ? "Alta" : puntaje(p) >= 30 ? "Media" : "Baja");
-const TRAMO = (p) => (p.estado === "Descartado" || p.estado === "Cerrado" ? p.estado + "s" : p.visto && !p.destacado ? "Sin interés por ahora" : `Prioridad ${NIVEL(p).toLowerCase()}`);
-/* Dos listas que no se mezclan: a quién ya le escribiste y a quién todavía no. */
-const LISTAS = { contactados: ["Contactados", (p) => p.estado !== "Por contactar"], nuevas: ["Por contactar", (p) => p.estado === "Por contactar"] };
-const GRUPOS = [["todas", "Todas", () => true], ["importantes", "Importantes", (p) => NIVEL(p) === "Alta"], ["contestar", "Te toca contestar", teToca], ["seguir", "Seguimiento", seguir], ["visto", "En visto", (p) => !!p.visto], ["cerrado", "Cerrados", (p) => p.estado === "Cerrado"], ["no", "Descartados", (p) => p.estado === "Descartado"]];
-let fichas = null, grupo = "todas", pestana = "contactados";
-const elegido = { rubro: "", ciudad: "", orden: "prioridad" };
-const ORDENES = [["prioridad", "Prioridad"], ["recientes", "Recientes"], ["antiguas", "Más demoradas"], ["seguidores", "Más seguidores"]];
-const ORDEN = { prioridad: (a, b) => puntaje(b) - puntaje(a) || (b.ultimo || 0) - (a.ultimo || 0) || (b.seguidores || 0) - (a.seguidores || 0), recientes: (a, b) => (b.ultimo || 0) - (a.ultimo || 0), antiguas: (a, b) => (a.ultimo || Infinity) - (b.ultimo || Infinity), seguidores: (a, b) => (b.seguidores || 0) - (a.seguidores || 0) };
-const deLista = () => fichas.filter(LISTAS[pestana][1]);
-const pasa = (p) => (!elegido.rubro || p.rubro === elegido.rubro) && (!elegido.ciudad || p.ciudad === elegido.ciudad);
-/** Todos los filtros juntos en una hoja, para que la lista quede a la vista. */
-function filtrar(armar) {
-  const cuerpo = el("div", { className: "ficha-cuerpo" });
-  const h = hoja("filtrar", el("h2", { textContent: "Filtrar" }), cuerpo);
-  const grupoDe = (titulo, clave, opciones) => el("fieldset", { className: "estados" }, el("legend", { textContent: titulo }), ...opciones.map(([v, t]) => el("button", { type: "button", textContent: t, attr: { "aria-pressed": String((clave ? elegido[clave] : grupo) === v) }, on: { click: () => { if (clave) elegido[clave] = v; else grupo = v; armar(); pintarHoja(); } } })));
-  function pintarHoja() {
-    const base = deLista(), valores = (k, todos) => [["", todos], ...[...new Set(base.map((p) => p[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")).map((v) => [v, v])];
-    const mostrarlos = GRUPOS.map(([k, t, f]) => [k, t, base.filter(f).length]).filter((g) => g[2]).map(([k, t, n]) => [k, `${t} ${n}`]);
-    cuerpo.replaceChildren(...[pestana === "contactados" && grupoDe("Mostrar", "", mostrarlos), grupoDe("Ordenar por", "orden", ORDENES.filter((o) => pestana === "contactados" || o[0] === "seguidores" || o[0] === "prioridad")), grupoDe("Rubro", "rubro", valores("rubro", "Todos")), grupoDe("Ciudad", "ciudad", valores("ciudad", "Todas")),
-      el("button", { type: "button", className: "b1 grande", textContent: `Ver ${base.filter((p) => GRUPOS.find((g) => g[0] === grupo)[2](p) && pasa(p)).length} cuentas`, on: { click: () => h.close() } })].filter(Boolean));
-  }
-  pintarHoja();
+let fichas = null;
+/** Lo que está elegido en el mapa: por cada eje, el grupo en el que entraste. */
+let dentro = {}, eje = "estado";
+const ORDEN = (a, b) => puntaje(b) - puntaje(a) || (b.ultimo || 0) - (a.ultimo || 0) || (b.seguidores || 0) - (a.seguidores || 0);
+/* ---- Piezas vivas del CRM: el pico de Hoy, el mapa de cuentas y las cartas. Dibujan solo mientras algo se mueve. ---- */
+const suave = (x) => { const t = Math.min(1, Math.max(0, x)); return 1 - (1 - t) ** 3; };
+/** Corre `paso_(dt)` en cada cuadro hasta que devuelva false o el lienzo salga de la pantalla. */
+function motor(nodo, paso_) {
+  let raf = 0, antes = 0;
+  const cuadro = (ahora) => { raf = 0; const dt = Math.min(0.05, (ahora - antes) / 1000 || 0.016); antes = ahora; if (nodo.isConnected && paso_(dt)) raf = requestAnimationFrame(cuadro); };
+  return () => { if (!raf) { antes = performance.now(); raf = requestAnimationFrame(cuadro); } };
 }
+/** Ajusta el lienzo a su tamaño en pantalla y devuelve su contexto en píxeles de CSS. */
+function medir(c) {
+  const k = Math.min(devicePixelRatio || 1, 2), w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * k) || c.height !== Math.round(h * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
+  const x = c.getContext("2d"); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, w, h);
+  return { x, w, h };
+}
+/** Curva que pasa por todos los puntos sin pasarse: el punto más alto es el pico real. */
+function curva(v, w, alto, bajo) {
+  const n = v.length, tope = Math.max(...v, 1), h = w / (n - 1), y = v.map((a) => bajo - (a / tope) * (bajo - alto)), s = y.slice(1).map((a, i) => (a - y[i]) / h);
+  const m = y.map((_, i) => (!i ? s[0] : i === n - 1 ? s[n - 2] : (Math.sign(s[i - 1]) + Math.sign(s[i])) * Math.min(Math.abs(s[i - 1]), Math.abs(s[i]), Math.abs(s[i - 1] + s[i]) / 4)));
+  return (px) => { const i = Math.min(n - 2, Math.max(0, Math.floor(px / h))), f = px / h - i, f2 = f * f, f3 = f2 * f; return (2 * f3 - 3 * f2 + 1) * y[i] + (f3 - 2 * f2 + f) * h * m[i] + (3 * f2 - 2 * f3) * y[i + 1] + (f3 - f2) * h * m[i + 1]; };
+}
+const DIAS_PICO = 14, NARANJA = "#ff5c1a";
+/** Cabecera de Hoy: lo que va del día en grande. El borde de abajo del naranja es la curva de tiendas nuevas de dos semanas, y se recorre con el dedo. */
+function pico(alTocar) {
+  const c = el("canvas", { attr: { "aria-hidden": "true" } }), num = el("b"), de = el("span"), lectura = el("output", { className: "lectura" }), titulo = el("small");
+  const nodo = el("section", { className: "pico" }, c, el("div", { className: "pico-arriba" }, el("h1", { textContent: "Hoy" }), boton("Me contestaron", alTocar, "pico-boton")), lectura, el("div", { className: "pico-cifra" }, num, de)), pie = el("div", { className: "pico-zona" }, nodo, titulo);
+  let v = null, antes = null, mezcla = 1, traza = quieto.matches ? 1 : 0, dedo = null, px = 0, cuenta = 0, meta = 0, latido = 0;
+  const arrancar = motor(c, (dt) => {
+    const { x, w, h } = medir(c); if (!v || !w) return false;
+    mezcla = Math.min(1, mezcla + dt / 0.7); traza = Math.min(1, traza + dt / 1.5); cuenta += (meta - cuenta) * (1 - Math.exp(-dt * 9)); if (Math.abs(meta - cuenta) < 0.02) cuenta = meta;
+    num.textContent = Math.round(cuenta);
+    const ancho = w - 36, alto = h * 0.66, bajo = h - 12, a = curva(v, ancho, alto, bajo), b = antes && curva(antes, ancho, alto, bajo), e = suave(mezcla);
+    // Al entrar, la curva se levanta de izquierda a derecha.
+    const y = (p) => { const fin = b && e < 1 ? b(p) + (a(p) - b(p)) * e : a(p); return bajo + (fin - bajo) * suave(traza * 1.7 - (p / ancho) * 0.7); };
+    const cima = (v.lastIndexOf(Math.max(...v)) / (v.length - 1)) * ancho;
+    x.fillStyle = NARANJA; x.beginPath(); x.moveTo(0, 0); x.lineTo(w, 0); x.lineTo(w, y(ancho)); for (let p = ancho; p >= 0; p -= 2) x.lineTo(18 + p, y(p)); x.lineTo(0, y(0)); x.fill();
+    const destino = dedo ?? cima; px = traza < 1 ? cima : px + (destino - px) * (1 - Math.exp(-dt * 16));
+    const cy = y(px), cx = 18 + px; if (traza >= 1) latido = Math.min(1, latido + dt / 0.9);
+    if (latido > 0 && latido < 1) { x.strokeStyle = `rgba(255,92,26,${1 - latido})`; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, 9 + 16 * suave(latido), 0, 7); x.stroke(); }
+    x.fillStyle = "#fff"; x.beginPath(); x.arc(cx, cy, 10, 0, 7); x.fill(); x.fillStyle = NARANJA; x.beginPath(); x.arc(cx, cy, 6, 0, 7); x.fill();
+    const i = Math.round((px / (w - 36)) * (v.length - 1)), f = new Date(medianoche()); f.setDate(f.getDate() - (v.length - 1 - i));
+    lectura.textContent = `${v[i]} · ${i === v.length - 1 ? "hoy" : dia(f.getTime())}`; lectura.classList.toggle("ve", traza >= 1 && v[i] > 0);
+    lectura.style.translate = `${cx + 18 + lectura.offsetWidth > w - 8 ? cx - 18 - lectura.offsetWidth : cx + 18}px ${cy - 13}px`;
+    return mezcla < 1 || traza < 1 || latido < 1 || cuenta !== meta || Math.abs(destino - px) > 0.3;
+  });
+  const mover = (e) => { const r = c.getBoundingClientRect(), n = v.length - 1; dedo = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left - 18) / (r.width - 36))) * n) / n * (r.width - 36); arrancar(); };
+  c.addEventListener("pointerdown", mover); c.addEventListener("pointermove", mover); for (const t of ["pointerleave", "pointercancel"]) c.addEventListener(t, () => { dedo = null; arrancar(); });
+  new ResizeObserver(arrancar).observe(c);
+  pie.poner = (hechas, total) => {
+    const inicio = medianoche(), nueva_ = Array(DIAS_PICO).fill(0);
+    for (const p of fichas) { const d = p.contacto ? Math.round((inicio - new Date(p.contacto).setHours(0, 0, 0, 0)) / DIA) : -1; if (d >= 0 && d < DIAS_PICO) nueva_[DIAS_PICO - 1 - d]++; }
+    if (v && nueva_.join() !== v.join()) { antes = v; mezcla = 0; latido = 0; }
+    v = nueva_; meta = hechas; if (quieto.matches) { cuenta = meta; mezcla = latido = 1; }
+    de.textContent = total ? `de ${total}` : ""; titulo.textContent = `${v.reduce((a, b) => a + b, 0)} tiendas nuevas en dos semanas`;
+    arrancar();
+  };
+  return pie;
+}
+
+const TONO = { "Por contactar": "#dcc9bb", "Pregunta hecha": "#ffc4a5", Contactado: "#ffa679", "Respondió": "#ff8147", "Demo enviada": "#ff5c1a", "Precio enviado": "#d94306", Cerrado: "#8f2a00", Descartado: "#eee6df" };
+const EJES = { estado: "Etapa", ciudad: "Ciudad", rubro: "Rubro" };
+/** Mapa de cuentas: cada punto es una tienda. Se agrupan por etapa, ciudad o rubro, y al tocar un grupo se entra en él. */
+function mapa(alGrupo, alPunto) {
+  const c = el("canvas", { attr: { "aria-hidden": "true" } }), rotulos = el("div", { className: "rotulos" }), nodo = el("div", { className: "mapa" }, c, rotulos);
+  const puntos = new Map(); let grupos = [], radio = 4, brilla = null, pulso = 0, primera = true;
+  /** Ubica los grupos sin que se pisen, del más grande al más chico, y elige el tamaño más grande que entre. */
+  const ubicarlos = (w, h) => {
+    for (let a = grupos.length === 1 || grupos.reduce((n, g) => n + g.l.length, 0) < 40 ? 27 : 15; a > 1.5; a *= 0.95) {
+      const puestos = [];
+      for (const g of grupos) {
+        const r = Math.max(a * Math.sqrt(g.l.length), 7), mw = Math.max(r + 4, 49), arriba = r + 5, abajo = r + 37;
+        let mejor = null;
+        for (let y = arriba; y <= h - abajo; y += 7) for (let x = mw; x <= w - mw; x += 7) {
+          const d = ((x - w / 2) / w) ** 2 + ((y - h * 0.46) / h) ** 2;
+          if ((!mejor || d < mejor.d) && puestos.every((q) => Math.abs(x - q.x) > mw + q.mw || y + abajo < q.y - q.arriba || y - arriba > q.y + q.abajo || Math.hypot(x - q.x, y - q.y) > r + q.r + 44)) mejor = { d, x, y };
+        }
+        if (!mejor) break;
+        puestos.push({ ...mejor, r, mw, arriba, abajo });
+      }
+      if (puestos.length === grupos.length) return { a, puestos };
+    }
+    return { a: 2, puestos: grupos.map((_, i) => ({ x: w / 2, y: (h / grupos.length) * (i + 0.4), r: 8 })) };
+  };
+  const arrancar = motor(c, (dt) => {
+    const { x, w, h } = medir(c); if (!w) return false;
+    let mueve = false; pulso += dt;
+    x.textAlign = "center"; x.textBaseline = "middle";
+    for (const [cuenta, q] of puntos) {
+      if (q.espera > 0) { q.espera -= dt; mueve = true; } else {
+        // Resorte: llega rápido y se asienta sin rebotar de más.
+        q.vx += ((q.tx - q.x) * 95 - q.vx * 17) * dt; q.vy += ((q.ty - q.y) * 95 - q.vy * 17) * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += (q.tr - q.r) * (1 - Math.exp(-dt * 10));
+        if (Math.abs(q.tx - q.x) + Math.abs(q.ty - q.y) + Math.abs(q.tr - q.r) > 0.15 || Math.abs(q.vx) + Math.abs(q.vy) > 1) mueve = true;
+      }
+      if (!q.tr && q.r < 0.2) { if (!q.p) puntos.delete(cuenta); continue; }
+      const apagado = brilla && !brilla.has(cuenta); x.globalAlpha = apagado ? 0.13 : 1;
+      x.fillStyle = TONO[q.estado] ?? "#dcc9bb"; x.beginPath(); x.arc(q.x, q.y, q.r, 0, 7); x.fill();
+      if (q.toca && !apagado) { const k = quieto.matches ? 0.3 : (pulso * 0.6 + q.x / 90) % 1; x.strokeStyle = `rgba(201,56,2,${0.9 * (1 - k)})`; x.lineWidth = 1.5; x.beginPath(); x.arc(q.x, q.y, q.r + 1 + k * 8, 0, 7); x.stroke(); }
+      if (q.r > 7.5 && q.letra) { x.fillStyle = ["Precio enviado", "Cerrado"].includes(q.estado) ? "#fff" : "#2a1409"; x.font = `700 ${Math.round(q.r * 0.95)}px T,sans-serif`; x.fillText(q.letra, q.x, q.y + 1); }
+    }
+    x.globalAlpha = 1;
+    return mueve || (!quieto.matches && [...puntos.values()].some((q) => q.toca && q.tr));
+  });
+  const acomodar = () => {
+    const w = c.clientWidth, h = c.clientHeight; if (!w || !grupos.length) { for (const q of puntos.values()) { q.tr = 0; q.p = null; } rotulos.replaceChildren(); return arrancar(); }
+    const { a, puestos } = ubicarlos(w, h), quedan = new Set(); radio = a;
+    grupos.forEach((g, i) => {
+      Object.assign(g, puestos[i]);
+      g.l.forEach((p, n) => {
+        const ang = n * 2.39996, d = a * Math.sqrt(n + 0.35) * (g.l.length === 1 ? 0 : 1), tx = g.x + Math.cos(ang) * d, ty = g.y + Math.sin(ang) * d, tr = Math.max(1.3, a * (p.seguidores > 15000 ? 0.86 : p.seguidores > 6000 ? 0.74 : 0.62));
+        const q = puntos.get(p.cuenta) ?? { x: w / 2 + Math.cos(ang) * 8, y: h / 2 + Math.sin(ang) * 8, vx: 0, vy: 0, r: 0 };
+        Object.assign(q, { p, tx, ty, tr, estado: p.estado, toca: teToca(p), letra: inicial(p).textContent, espera: quieto.matches ? 0 : primera ? 0.1 + n * 0.0016 : Math.min(n * 0.0009, 0.22) });
+        if (quieto.matches) Object.assign(q, { x: tx, y: ty, r: tr }); puntos.set(p.cuenta, q); quedan.add(p.cuenta);
+      });
+    });
+    for (const [k, q] of puntos) if (!quedan.has(k)) { q.tr = 0; q.p = null; q.toca = false; }
+    rotulos.replaceChildren(...grupos.map((g) => el("button", { type: "button", style: `left:${g.x}px;top:${g.y - g.r}px;height:${g.r * 2 + 36}px;width:${Math.max(g.r * 2, 64)}px`, attr: { "aria-label": `${g.t}: ${g.l.length} ${g.l.length === 1 ? "cuenta" : "cuentas"}` }, on: { click: (e) => {
+      // Con pocas cuentas los puntos son grandes: se toca la tienda. Si no, se entra al grupo.
+      const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, cerca = radio > 9 && e.detail && g.l.map((p) => [Math.hypot(puntos.get(p.cuenta).tx - x, puntos.get(p.cuenta).ty - y), p]).sort((m, n) => m[0] - n[0])[0];
+      navigator.vibrate?.(8); if (cerca && cerca[0] < radio * 1.1) alPunto(cerca[1]); else alGrupo(g);
+    } } }, el("span", {}, el("b", { textContent: g.l.length }), g.t))));
+    primera = false; arrancar();
+  };
+  new ResizeObserver(acomodar).observe(c);
+  nodo.poner = (g) => { grupos = g.sort((a, b) => b.l.length - a.l.length); acomodar(); };
+  nodo.iluminar = (s) => { brilla = s; arrancar(); };
+  return nodo;
+}
+
+/** Deja una copia de la carta volando hacia `dx, dy` mientras la pantalla ya muestra la siguiente. */
+function volar(carta, dx, dy) {
+  if (quieto.matches || !carta?.isConnected) return;
+  const r = carta.getBoundingClientRect(), copia = carta.cloneNode(true), de = carta.style.transform || "none";
+  copia.querySelectorAll("textarea").forEach((t, i) => { t.value = carta.querySelectorAll("textarea")[i].value; });
+  Object.assign(copia.style, { position: "fixed", left: `${r.left}px`, top: `${r.top}px`, width: `${carta.offsetWidth}px`, height: `${carta.offsetHeight}px`, margin: 0, zIndex: 9, pointerEvents: "none", transform: "none" });
+  copia.inert = true; document.body.append(copia);
+  copia.animate([{ transform: de, opacity: 1 }, { transform: `translate(${dx}px,${dy}px) rotate(${dx / 28}deg) scale(.92)`, opacity: 0 }], { duration: 380, easing: "cubic-bezier(.4,0,.6,1)" }).finished.finally(() => copia.remove());
+}
+/** La carta sigue al dedo: a la izquierda se saltea, a la derecha pasa a otro día. */
+function arrastrar(carta, izquierda, derecha) {
+  let x0 = null, y0 = 0, dx = 0, va = false, t0 = 0;
+  const soltar = (e) => {
+    if (x0 === null) return; x0 = null; if (!va) return;
+    const rapido = Math.abs(dx) / (performance.now() - t0) > 0.55, paso_ = e.type === "pointerup" && (Math.abs(dx) > 105 || (rapido && Math.abs(dx) > 40)); carta.classList.remove("agarrada");
+    if (paso_ && dx < 0) izquierda(); else { carta.style.transform = ""; carta.style.removeProperty("--hacia"); if (paso_) derecha(); }
+  };
+  carta.addEventListener("pointerdown", (e) => { if (e.button || e.target === document.activeElement && e.target.matches("textarea,input")) return; x0 = e.clientX; y0 = e.clientY; dx = 0; va = false; t0 = performance.now(); });
+  carta.addEventListener("pointermove", (e) => {
+    if (x0 === null) return; dx = e.clientX - x0;
+    if (!va) { if (Math.abs(e.clientY - y0) > 10) { x0 = null; return; } if (Math.abs(dx) < 10) return; va = true; carta.setPointerCapture(e.pointerId); carta.classList.add("agarrada"); }
+    carta.style.transform = `translateX(${dx}px) rotate(${dx / 28}deg)`; carta.style.setProperty("--hacia", Math.max(-1, Math.min(1, dx / 105)));
+  });
+  carta.addEventListener("pointerup", soltar); carta.addEventListener("pointercancel", soltar);
+  // Un arrastre que termina sobre un botón no lo toca.
+  carta.addEventListener("click", (e) => { if (va) { e.preventDefault(); e.stopPropagation(); va = false; } }, true);
+}
+
 /* ---- Hoy: a quién le toca, con el mensaje listo. Instagram no deja enviar el primero desde afuera: se copia y se abre el chat. ---- */
 const TOPE_NUEVAS = 10;
 const medianoche = () => new Date().setHours(0, 0, 0, 0);
@@ -1151,7 +1289,7 @@ const enCurso = (v) => { try { if (v === undefined) return localStorage.enviando
 let mirarEnvio;
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") mirarEnvio?.(); });
 async function hoy(sentido) {
-  const cuerpo = el("div", { className: "hoy" }), cuenta = el("p", { className: "cuenta" });
+  const cuerpo = el("div", { className: "hoy" }), cima = pico(() => elegirCuenta(armar));
   // `primero`: a la que recién le elegiste el rubro, para que no se vaya de la vista.
   let salteadas = [], primero = "", parte = "";
   const partes = el("div", { className: "listas", attr: { role: "group", "aria-label": "Qué mostrar" } });
@@ -1176,25 +1314,27 @@ async function hoy(sentido) {
     const proximos = siguiendo ? agenda(armar) : [];
     const orden = [...todas.filter((x) => !salteadas.includes(x.p.cuenta)), ...todas.filter((x) => salteadas.includes(x.p.cuenta))];
     const i = orden.findIndex((x) => x.p.cuenta === (vuelve || primero)); if (i > 0) orden.unshift(...orden.splice(i, 1));
-    cuenta.textContent = todas.length || hechas ? `${hechas} de ${hechas + todas.length}` : "";
+    cima.poner(hechas, hechas + todas.length);
     const [x, ...resto] = orden;
-    const avance = el("i", { className: "avance-hoy" }); avance.style.setProperty("--x", hechas / Math.max(hechas + todas.length, 1));
     const filaDe = (y) => el("button", { type: "button", className: "cuenta-fila", on: { click: () => { salteadas = todas.map((z) => z.p.cuenta).filter((c) => c !== y.p.cuenta); seguir_(); scrollTo({ top: 0, behavior: quieto.matches ? "auto" : "smooth" }); } } }, inicial(y.p), el("span", {}, el("b", { textContent: y.p.nombre || y.p.cuenta }), el("small", { textContent: [y.tipo === "seguir" ? y.p.estado : y.titulo, y.p.ciudad].filter(Boolean).join(" · ") })), el("em", { textContent: y.cuando ? dia(y.cuando) : conDudas(y.p) && y.tipo === "nueva" ? "Mirala antes" : "" }));
     const grupos = (siguiendo ? [["Te contestaron", (y) => y.tipo === "contestar"], ["Atrasados", (y) => y.cuando < medianoche()], ["Para hoy", (y) => y.cuando >= medianoche()]] : [["Después", () => true]]).map(([t, f]) => [t, resto.filter(f)]).filter(([, l]) => l.length);
-    if (!x) return cuerpo.replaceChildren(avance, el("div", { className: "vacio" }, el("h2", { textContent: siguiendo ? "Seguimientos al día" : hechas ? "Terminaste por hoy" : "Hoy no hay nada pendiente" }), el("p", { textContent: siguiendo ? (nuevas.length ? `Te quedan ${nuevas.length} mensajes nuevos.` : "Cuando a alguien le toque, aparece acá.") : nuevasHoy >= TOPE_NUEVAS ? `Llegaste a ${TOPE_NUEVAS} cuentas nuevas. Más en un día puede hacer que Instagram te limite.` : "No quedan cuentas por contactar." })), ...proximos);
+    if (!x) return cuerpo.replaceChildren(el("div", { className: "vacio" }, el("h2", { textContent: siguiendo ? "Seguimientos al día" : hechas ? "Terminaste por hoy" : "Hoy no hay nada pendiente" }), el("p", { textContent: siguiendo ? (nuevas.length ? `Te quedan ${nuevas.length} mensajes nuevos.` : "Cuando a alguien le toque, aparece acá.") : nuevasHoy >= TOPE_NUEVAS ? `Llegaste a ${TOPE_NUEVAS} cuentas nuevas. Más en un día puede hacer que Instagram te limite.` : "No quedan cuentas por contactar." })), ...proximos);
     const { p } = x, datos = [p.rubro !== "Por confirmar" && p.rubro, p.ciudad, p.seguidores && `${p.seguidores.toLocaleString("es-UY")} seguidores`].filter(Boolean).join(" · ");
-    const cabeza = [el("p", { className: `tipo de-${x.tipo}`, textContent: x.titulo }), el("h2", { textContent: p.nombre || p.cuenta }), el("small", { textContent: [`@${p.cuenta}`, datos].filter(Boolean).join(" · ") })];
-    const opciones = el("div", { className: "toques" }, boton("Saltar", () => { salteadas = [...salteadas.filter((c) => c !== p.cuenta), p.cuenta]; seguir_(); }), boton("Otro día", () => posponer(p, seguir_)), boton("Ver ficha", () => ficha(p, armar)));
+    const cabeza = el("button", { type: "button", className: "turno-quien", attr: { "aria-label": `Abrir la ficha de ${p.nombre || p.cuenta}` }, on: { click: () => ficha(p, armar) } }, el("span", { className: `tipo de-${x.tipo}`, textContent: x.titulo }), el("h2", { textContent: (p.nombre || p.cuenta).replace(/[._]/g, "$&\u200b") }), el("small", { textContent: [`@${p.cuenta}`, datos].filter(Boolean).join(" · ") }), icono("sigue"));
+    const carta = el("section", { className: "turno" }), irse = (dx, dy) => { volar(carta, dx, dy); seguir_(); };
+    const saltar = () => { salteadas = [...salteadas.filter((c) => c !== p.cuenta), p.cuenta]; irse(-innerWidth, 40); }, otroDia = () => posponer(p, () => irse(innerWidth, 40));
+    const opciones = el("div", { className: "lados" }, el("button", { type: "button", on: { click: saltar } }, icono("atras"), "Saltar"), el("button", { type: "button", on: { click: otroDia } }, "Otro día", icono("sigue")));
     const nota = p.nota && !/^prioridad \d/i.test(p.nota) ? p.nota : "", ojo = x.tipo === "nueva" ? [p.aviso, nota].filter(Boolean).join(" ") : nota;
     let accion;
-    if (x.tipo === "contestar") accion = [p.dijo ? el("blockquote", { className: "dijo", textContent: p.dijo }) : el("p", { className: "ojo-aviso", textContent: "Pegá lo que te dijo y te sugiero qué contestar." }), opciones, boton("Ver qué contestarle", () => contestar(p, armar), "b1 grande")];
+    if (x.tipo === "contestar") accion = [p.dijo ? el("blockquote", { className: "dijo", textContent: p.dijo }) : el("p", { className: "ojo-aviso", textContent: "Pegá lo que te dijo y te sugiero qué contestar." }), boton("Ver qué contestarle", () => contestar(p, armar), "b1 grande")];
     // Sin saber qué vende, el primer mensaje saldría mal: primero se elige.
-    else if (x.tipo === "nueva" && sinRubro(p)) accion = [el("p", { className: "falta-rubro", textContent: "¿Qué vende? Miralo en su perfil y elegí: con eso se arma el mensaje." }), queVende("", async (rubro) => { try { await mandar({ cuenta: p.cuenta, rubro }); salteadas = salteadas.filter((c) => c !== p.cuenta); primero = p.cuenta; armar(); } catch (e) { avisar(e.message, true); } }, pista(p.cuenta, p.nombre, p.nota, p.detalle, p.aviso)), el("a", { className: "b2", href: `https://www.instagram.com/${p.cuenta}/`, target: "_blank", rel: "noopener" }, "Ver su perfil"), opciones];
+    else if (x.tipo === "nueva" && sinRubro(p)) accion = [el("p", { className: "falta-rubro", textContent: "¿Qué vende? Miralo en su perfil y elegí: con eso se arma el mensaje." }), queVende("", async (rubro) => { try { await mandar({ cuenta: p.cuenta, rubro }); salteadas = salteadas.filter((c) => c !== p.cuenta); primero = p.cuenta; armar(); } catch (e) { avisar(e.message, true); } }, pista(p.cuenta, p.nombre, p.nota, p.detalle, p.aviso)), el("a", { className: "b2", href: `https://www.instagram.com/${p.cuenta}/`, target: "_blank", rel: "noopener" }, "Ver su perfil")];
     else {
       const plantilla = embudo?.[x.msj[0]]?.[x.msj[1]]?.m ?? "", area = el("textarea", { className: "globo", value: redactar(p, plantilla), attr: { "aria-label": `Mensaje para ${p.nombre || p.cuenta}` } });
-      accion = [area, ojo && el("p", { className: "ojo-hoy", textContent: ojo }), opciones, envio(p, () => area.value, async () => { await mandar({ cuenta: p.cuenta, ...x.cambio }); avisar(x.tipo === "nueva" ? "Anotado. Si no contesta, vuelve en 3 días" : "Seguimiento anotado"); seguir_(); }, vuelve === p.cuenta, (no) => enCurso(no ? "" : p.cuenta))];
+      accion = [area, ojo && el("p", { className: "ojo-hoy", textContent: ojo }), envio(p, () => area.value, async () => { await mandar({ cuenta: p.cuenta, ...x.cambio }); avisar(x.tipo === "nueva" ? "Anotado. Si no contesta, vuelve en 3 días" : "Seguimiento anotado"); irse(0, -innerHeight); }, vuelve === p.cuenta, (no) => enCurso(no ? "" : p.cuenta))];
     }
-    cuerpo.replaceChildren(...[avance, el("section", { className: "turno" }, ...cabeza, ...accion.filter(Boolean)), ...grupos.flatMap(([t, l]) => [el("h3", { textContent: `${t} · ${l.length}` }), el("div", { className: "cuentas" }, ...l.map(filaDe))]), ...proximos].filter(Boolean));
+    carta.append(cabeza, ...accion.filter(Boolean)); arrastrar(carta, saltar, otroDia);
+    cuerpo.replaceChildren(...[el("div", { className: "mazo", attr: { "data-quedan": Math.min(resto.length, 2) } }, carta), opciones, ...grupos.flatMap(([t, l]) => [el("h3", { textContent: `${t} · ${l.length}` }), el("div", { className: "cuentas" }, ...l.map(filaDe))]), ...proximos].filter(Boolean));
   };
   const llave = el("div", { className: "llave", hidden: true });
   const pintarLlave = () => {
@@ -1208,7 +1348,7 @@ async function hoy(sentido) {
     llave.classList.toggle("falla", !!bot.error);
   };
   pintarLlave();
-  mostrar(sentido, secciones("hoy"), el("div", { className: "cabeza" }, el("h1", {}, "Hoy"), cuenta, boton("Me contestaron", () => elegirCuenta(armar), "me-contestaron")), partes, cuerpo, llave, llaveAviso());
+  mostrar(sentido, secciones("hoy"), cima, partes, cuerpo, llave, llaveAviso());
   if (fichas && embudo) armar(); else cuerpo.replaceChildren(...[0, 1, 2].map(() => el("i", { className: "cuenta-fila hueso" })));
   try { [fichas, embudo] = await Promise.all([api("prospectos"), api("embudo"), traerBot()]); if (enCurso() && Date.now() - (fichas.find((p) => p.cuenta === enCurso())?.solo ?? 0) < 12 * 3600000) enCurso(""); pintarLlave(); if (!paso() && !history.state?.vista) armar(); }
   catch (e) { if (!fichas) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
@@ -1274,29 +1414,32 @@ function contestar(p, armar) {
   const h = hoja("prospecto", el("div", { className: "ficha-cuerpo" }, el("div", { className: "quien" }, inicial(p), el("div", {}, el("h2", { textContent: p.nombre || p.cuenta }), el("small", { textContent: p.estado }))), charla(p) || "", el("label", { className: "campo" }, el("span", { textContent: "¿Qué te dijo?" }), dijo), sale));
   if (p.dijo && p.quien === "ellos") { dijo.value = p.dijo; dijo.dispatchEvent(new Event("input")); }
 }
+/** Parte las cuentas por el eje elegido. Las ciudades con pocas van juntas para que el mapa se lea. */
+function agrupar(l, por) {
+  const g = new Map(); for (const p of l) { const k = p[por] || (por === "ciudad" ? "Sin ciudad" : "Por confirmar"); g.set(k, [...(g.get(k) ?? []), p]); }
+  const todos = [...g].map(([t, l_]) => ({ t, l: l_, v: [t] })).sort((a, b) => b.l.length - a.l.length);
+  if (por === "estado" || todos.length <= 9) return todos;
+  const resto = todos.slice(8); return [...todos.slice(0, 8), { t: "Otras", l: resto.flatMap((x) => x.l), v: resto.map((x) => x.t) }];
+}
 async function prospectos(sentido) {
-  const solapas = el("div", { className: "listas", attr: { role: "group", "aria-label": "Lista" } }), puestos = el("div", { className: "puestos" }), cuerpo = el("div", { className: "cuentas" });
-  const busca = el("input", { type: "search", className: "busca", placeholder: "Buscar", autocomplete: "off", attr: { "aria-label": "Buscar cuenta, nota o ciudad" }, on: { input: () => armar() } });
-  const boton_ = el("button", { type: "button", className: "filtro", on: { click: () => filtrar(armar) } }, el("span", { textContent: "Filtrar" }));
+  const ejes = el("div", { className: "listas tres", attr: { role: "group", "aria-label": "Agrupar por" } }), puestos = el("div", { className: "puestos" }), cuerpo = el("div", { className: "cuentas" });
+  const campo_ = mapa((g) => { dentro[eje] = g; const libre = Object.keys(EJES).find((k) => !dentro[k]); if (g.v.length === 1 && libre) eje = libre; tope = 30; armar(); }, (p) => ficha(p, armar));
+  let tope = 30;
+  const busca = el("input", { type: "search", className: "busca", placeholder: "Buscar tienda, ciudad o nota", autocomplete: "off", attr: { "aria-label": "Buscar tienda, ciudad o nota" }, on: { input: () => { tope = 30; armar(); } } });
+  const esta = (p, k) => !dentro[k] || dentro[k].v.includes(p[k] || (k === "ciudad" ? "Sin ciudad" : "Por confirmar"));
   const armar = () => {
-    solapas.replaceChildren(...Object.entries(LISTAS).map(([k, [t, f]]) => el("button", { type: "button", attr: { "aria-pressed": String(k === pestana) }, on: { click: () => { pestana = k; grupo = "todas"; Object.assign(elegido, { rubro: "", ciudad: "", orden: "prioridad" }); armar(); } } }, t, el("b", { textContent: fichas.filter(f).length }))));
-    const base = deLista();
-    let g = GRUPOS.find((x) => x[0] === grupo);
-    if (grupo !== "todas" && !base.some(g[2])) { grupo = "todas"; g = GRUPOS[0]; }
-    const quitar = (texto, f) => el("button", { type: "button", attr: { "aria-label": `Quitar filtro ${texto}` }, textContent: `${texto} ✕`, on: { click: () => { f(); armar(); } } });
-    puestos.replaceChildren(...[grupo !== "todas" && quitar(g[1], () => { grupo = "todas"; }), elegido.orden !== "prioridad" && quitar(ORDENES.find((o) => o[0] === elegido.orden)[1], () => { elegido.orden = "prioridad"; }), elegido.rubro && quitar(elegido.rubro, () => { elegido.rubro = ""; }), elegido.ciudad && quitar(elegido.ciudad, () => { elegido.ciudad = ""; })].filter(Boolean));
-    boton_.classList.toggle("puesto", puestos.childElementCount > 0);
-    const q = busca.value.trim().toLowerCase().replace(/^@/, "");
-    // La búsqueda mira las dos listas, para que no se pierda ninguna cuenta.
-    const ver = (q ? fichas.filter((p) => [p.cuenta, p.nota, p.ciudad, p.rubro].join(" ").toLowerCase().includes(q)) : base.filter((p) => g[2](p) && pasa(p))).sort(ORDEN[elegido.orden]);
-    const titulos = !q && pestana === "contactados" && elegido.orden === "prioridad";
-    cuerpo.replaceChildren(...(ver.length ? ver.flatMap((p, i) => {
-      // Ordenado por prioridad, cada tramo lleva su título: lo urgente arriba, lo frío abajo.
-      const nivel = TRAMO(p);
-      return [titulos && (!i || TRAMO(ver[i - 1]) !== nivel) ? el("h2", { className: "tramo", textContent: nivel }) : null, fila(p, armar)];
-    }).filter(Boolean) : [el("p", { className: "ayuda", textContent: fichas.length ? "Ninguna cuenta coincide con eso." : "Todavía no hay cuentas. Sumá la primera." })]));
+    const q = busca.value.trim().toLowerCase().replace(/^@/, ""), coincide = (p) => [p.cuenta, p.nombre, p.nota, p.ciudad, p.rubro].join(" ").toLowerCase().includes(q);
+    let base = fichas.filter((p) => Object.keys(EJES).every((k) => esta(p, k)));
+    if (!base.length && Object.keys(dentro).length) { dentro = {}; eje = "estado"; base = fichas; }
+    // La búsqueda mira todas las cuentas, para que no se pierda ninguna.
+    const lista_ = (q ? fichas.filter(coincide) : base).slice().sort(ORDEN);
+    ejes.replaceChildren(...Object.entries(EJES).map(([k, t]) => el("button", { type: "button", textContent: t, attr: { "aria-pressed": String(k === eje) }, on: { click: () => { eje = k; armar(); } } })));
+    puestos.replaceChildren(...Object.entries(dentro).map(([k, g]) => el("button", { type: "button", attr: { "aria-label": `Salir de ${g.t}` }, on: { click: () => { delete dentro[k]; eje = k; armar(); } } }, g.t, icono("cerrar"))));
+    campo_.poner(agrupar((q ? fichas : base).slice().sort(ORDEN), eje)); campo_.iluminar(q ? new Set(lista_.map((p) => p.cuenta)) : null);
+    cuerpo.replaceChildren(...(lista_.length ? [...lista_.slice(0, tope).map((p) => fila(p, armar)), lista_.length > tope && boton(`Ver más (${lista_.length - tope})`, () => { tope += 60; armar(); }, "b2 grande")].filter(Boolean) : [el("p", { className: "ayuda", textContent: fichas.length ? "Ninguna cuenta coincide con eso." : "Todavía no hay cuentas. Sumá la primera." })]));
   };
-  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos")), instalar, el("div", { className: "par" }, boton("Análisis", () => { history.pushState({ paso: 0, vista: "analisis" }, ""); analisis("va"); }), boton("Embudo", verEmbudo)), solapas, el("div", { className: "buscar" }, busca, boton_), puestos, cuerpo, el("div", { className: "dedo" }, tecla("mas", "Nueva cuenta", () => nueva(armar), "b1 grande")));
+  const ver = (id, f) => () => { history.pushState({ paso: 0, vista: id }, ""); f("va"); };
+  mostrar(sentido, secciones("prospectos"), el("div", { className: "cabeza" }, el("h1", {}, "Prospectos"), el("button", { type: "button", className: "redondo sumar-cuenta", attr: { "aria-label": "Nueva cuenta" }, on: { click: () => nueva(armar) } }, icono("mas"))), instalar, ejes, puestos, campo_, busca, cuerpo, el("div", { className: "par" }, boton("Análisis", ver("analisis", analisis)), boton("Embudo", verEmbudo)));
   if (fichas) armar(); else cuerpo.replaceChildren(...[0, 1, 2, 3].map(() => el("i", { className: "cuenta-fila hueso" })));
   try { fichas = await api("prospectos"); if (history.state?.vista === "prospectos") armar(); }
   catch (e) { if (!fichas) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
@@ -1316,6 +1459,8 @@ async function anotarDemo(cuenta, slug) {
   try { fichas ??= await api("prospectos"); if (fichas.some((p) => p.cuenta === cuenta)) await mandar({ cuenta, demo: slug }); }
   catch { avisar("La demo está hecha, pero no quedó en la ficha de la tienda. Elegila ahí a mano.", true); }
 }
+/** Los pasos que se tocan en la ficha. Volver a "Por contactar" borra las fechas: queda en la lista de estados. */
+const CAMINO = [["Contactado", "Contactada"], ["Respondió", "Respondió"], ["Demo enviada", "Demo"], ["Precio enviado", "Precio"], ["Cerrado", "Cerrada"]];
 /* Embudo: muestra el mensaje que toca según el estado. Los textos vienen del servidor. */
 let embudo = null;
 /** El cierre amable (1) va después del primero. Preguntar por los números (0) solo si recibió el precio. */
@@ -1483,30 +1628,36 @@ function ficha(p, armar) {
   };
   const cuerpo = el("div", { className: "ficha-cuerpo" });
   const h = hoja("prospecto", cuerpo);
+  let abiertos = false;
+  /** El camino de la venta: se ve en qué paso está y se toca el paso al que llegó. */
+  const recorrido = () => {
+    const va = CAMINO.findIndex(([e]) => e === p.estado), pasos = el("div", { className: `recorrido${va < 0 ? " fuera" : ""}`, attr: { role: "group", "aria-label": "En qué paso está" } }, ...CAMINO.map(([e, t], i) => el("button", { type: "button", className: i <= va ? "ya" : "", textContent: t, attr: i === va ? { "aria-current": "step" } : {}, on: { click: () => i !== va && guardarFicha({ estado: e }, `${p.nombre || p.cuenta}: ${e}`) } })));
+    pasos.style.setProperty("--v", Math.max(va, 0) / (CAMINO.length - 1)); return pasos;
+  };
   function pintarFicha() {
     const datos = [p.rubro, p.ciudad, p.seguidores && `${p.seguidores.toLocaleString("es-UY")} seguidores`].filter(Boolean).join(" · ");
     // Lo de todos los días son dos toques; el estado, que se cambia poco, va en una sola lista.
     const toque = (texto, cambio, marcado, dicho) => el("button", { type: "button", textContent: texto, attr: marcado === undefined ? {} : { "aria-pressed": String(marcado) }, on: { click: () => guardarFicha(cambio, dicho) } });
     cuerpo.replaceChildren(...[el("div", { className: "quien" }, inicial(p), el("div", {}, el("h2", { textContent: p.cuenta }), datos && el("small", { textContent: datos })),
       el("button", { type: "button", className: "estrella", textContent: p.destacado ? "★" : "☆", attr: { "aria-pressed": String(!!p.destacado), "aria-label": "Importante" }, on: { click: () => guardarFicha({ destacado: !p.destacado }, p.destacado ? "Ya no es importante" : "Marcada como importante") } })),
+      recorrido(),
       el("a", { className: "b1 grande", href: `https://ig.me/m/${p.cuenta}`, target: "_blank", rel: "noopener" }, icono("ver"), "Abrir el chat"),
       p.aviso && p.estado === "Por contactar" && el("p", { className: "ojo-aviso", textContent: `Antes de escribir: ${p.aviso}` }),
-      !cerrada(p) && p.estado !== "Por contactar" && el("div", { className: "toques" }, toque(teToca(p) ? "Ya le contesté" : "Le escribí hoy", { seguimiento: true }, undefined, "Seguimiento anotado"), toque("Me dejó en visto", { visto: !p.visto }, !!p.visto)),
+      !cerrada(p) && el("div", { className: "toques" }, toque(teToca(p) ? "Ya le contesté" : "Le escribí hoy", { seguimiento: true }, undefined, "Seguimiento anotado"), toque("Me dejó en visto", { visto: !p.visto }, !!p.visto)),
       sinRubro(p) && el("div", { className: "campo" }, el("span", { textContent: "¿Qué vende?" }), queVende("", (rubro) => guardarFicha({ rubro }, `Rubro: ${rubro}`), pista(p.cuenta, p.nombre, p.nota, p.detalle, p.aviso))),
-      p.estado === "Por contactar" && el("div", { className: "toques" }, toque("Le mandé la propuesta", { estado: "Contactado" }, undefined, "Pasó a Contactados"), toque("Le hice una pregunta", { estado: "Pregunta hecha" }, undefined, "Pasó a Contactados")),
-      ["Pregunta hecha", "Contactado", "Respondió"].includes(p.estado) && el("div", { className: "toques" }, ...[p.estado !== "Respondió" && toque("Me contestó", { estado: "Respondió" }, undefined, "Respuesta anotada"), toque("Contestó un automático", { automatico: !p.automatico }, !!p.automatico, p.automatico ? "Marca quitada" : "Anotado: no cuenta como respuesta")].filter(Boolean)),
-      ["Pregunta hecha", "Respondió"].includes(p.estado) && !p.propuesta && el("div", { className: "toques" }, toque("Le mandé la propuesta", { estado: "Contactado" }, undefined, "Propuesta anotada")),
       charla(p),
-      bot?.conectado && p.igsid && !cerrada(p) && el("div", { className: "toques" }, toque("Contesta el bot", { humano: false }, !p.humano, "El bot sigue esta charla"), toque("Contesto yo", { humano: true }, !!p.humano, "El bot no escribe más en esta charla")),
       !(sinRubro(p) && p.estado === "Por contactar") && mensajes(p),
-      el("label", { className: "campo" }, el("span", { textContent: "Estado" }), el("select", { on: { change: (e) => guardarFicha({ estado: e.target.value }, e.target.value) } }, ...ESTADOS.map((e) => el("option", { value: e, textContent: e, selected: e === p.estado })))),
       el("label", { className: "campo" }, el("span", { textContent: "Nota" }), el("input", { value: p.nota ?? "", maxLength: 300, placeholder: "Qué dijo, qué le prometiste", enterKeyHint: "done", on: { change: (e) => guardarFicha({ nota: e.target.value }, "Nota guardada") } })),
-      el("label", { className: "campo" }, el("span", { textContent: "Nombre de la tienda" }), el("input", { value: p.nombre ?? "", maxLength: 60, placeholder: "Como querés saludarla", enterKeyHint: "done", on: { change: (e) => e.target.value.trim() && guardarFicha({ nombre: e.target.value }, "Nombre guardado") } })),
-      !sinRubro(p) && el("details", { className: "cambia-rubro" }, el("summary", { textContent: `Vende: ${p.rubro}` }), queVende(p.rubro, (rubro) => guardarFicha({ rubro }, `Rubro: ${rubro}`))),
-      el("label", { className: "campo" }, el("span", { textContent: "WhatsApp" }), el("input", { type: "tel", value: p.wsp ?? "", placeholder: "099 123 456", enterKeyHint: "done", on: { change: (e) => guardarFicha({ wsp: e.target.value }, "WhatsApp guardado") } })),
-      p.contacto ? el("p", { className: "ayuda", textContent: `Primer mensaje: ${dia(p.contacto)}. Último movimiento: ${dia(p.ultimo)}.` }) : null,
-      p.demo ? el("a", { className: "b2", href: `${SITIO}/${p.demo}#yo`, target: "_blank" }, icono("panel"), "Ver su demo") : !cerrada(p) && p.estado !== "Por contactar" && tecla("panel", "Armar su demo", () => { h.close(); empezar(p); }, "b2"),
-      p.estado !== "Cerrado" && tecla("borrar", "Borrar lead", borrar, "b2 borra")].filter(Boolean));
+      p.demo ? el("a", { className: "b2", href: `${SITIO}/${p.demo}#yo`, target: "_blank" }, icono("panel"), "Ver su demo") : !cerrada(p) && tecla("panel", "Armar su demo", () => { h.close(); empezar(p); }, "b2"),
+      el("details", { className: "mas-datos", open: abiertos, on: { toggle: (e) => { abiertos = e.currentTarget.open; } } }, el("summary", {}, "Datos y más opciones", icono("sigue")), el("div", { className: "ficha-cuerpo" }, ...[
+        el("label", { className: "campo" }, el("span", { textContent: "Nombre de la tienda" }), el("input", { value: p.nombre ?? "", maxLength: 60, placeholder: "Como querés saludarla", enterKeyHint: "done", on: { change: (e) => e.target.value.trim() && guardarFicha({ nombre: e.target.value }, "Nombre guardado") } })),
+        el("label", { className: "campo" }, el("span", { textContent: "WhatsApp" }), el("input", { type: "tel", value: p.wsp ?? "", placeholder: "099 123 456", enterKeyHint: "done", on: { change: (e) => guardarFicha({ wsp: e.target.value }, "WhatsApp guardado") } })),
+        !sinRubro(p) && el("div", { className: "campo" }, el("span", { textContent: "Vende" }), queVende(p.rubro, (rubro) => guardarFicha({ rubro }, `Rubro: ${rubro}`))),
+        el("label", { className: "campo" }, el("span", { textContent: "Estado" }), el("select", { on: { change: (e) => guardarFicha({ estado: e.target.value }, e.target.value) } }, ...ESTADOS.map((e) => el("option", { value: e, textContent: e, selected: e === p.estado })))),
+        ["Pregunta hecha", "Contactado", "Respondió"].includes(p.estado) && el("div", { className: "toques" }, toque("Contestó un automático", { automatico: !p.automatico }, !!p.automatico, p.automatico ? "Marca quitada" : "Anotado: no cuenta como respuesta")),
+        bot?.conectado && p.igsid && !cerrada(p) && el("div", { className: "toques" }, toque("Contesta el bot", { humano: false }, !p.humano, "El bot sigue esta charla"), toque("Contesto yo", { humano: true }, !!p.humano, "El bot no escribe más en esta charla")),
+        p.contacto ? el("p", { className: "ayuda", textContent: `Primer mensaje: ${dia(p.contacto)}. Último movimiento: ${dia(p.ultimo)}.` }) : null,
+        p.estado !== "Cerrado" && tecla("borrar", "Borrar lead", borrar, "b2 borra")].filter(Boolean)))].filter(Boolean));
   }
   pintarFicha();
 }
@@ -1516,7 +1667,7 @@ function nueva(armar) {
   const crear = async (e) => {
     e.preventDefault();
     if (!d.rubro) return avisar("Elegí qué vende.", true);
-    try { const p = await mandar({ ...d, nueva: true }); h.close(); pestana = "nuevas"; grupo = "todas"; Object.assign(elegido, { rubro: "", ciudad: "" }); armar(); avisar(`Sumada: ${p.cuenta}`); }
+    try { const p = await mandar({ ...d, nueva: true }); h.close(); dentro = {}; eje = "estado"; armar(); avisar(`Sumada: ${p.cuenta}`); }
     catch (err) { avisar(err.message, true); }
   };
   const h = hoja("nueva", el("h2", { textContent: "Nueva cuenta" }), el("form", { className: "ficha-cuerpo", on: { submit: crear } }, el("label", { className: "campo" }, el("span", { textContent: "Usuario o link de Instagram" }), el("input", { autocomplete: "off", autocapitalize: "none", required: true, placeholder: "@tienda", on: { input: (e) => { d.cuenta = e.target.value; pistas(); } } })), el("label", { className: "campo" }, el("span", { textContent: "Nombre de la tienda" }), el("input", { maxLength: 60, autocomplete: "off", placeholder: "Como querés saludarla", on: { input: (e) => { d.nombre = e.target.value; pistas(); } } })), el("div", { className: "campo" }, el("span", { textContent: "¿Qué vende?" }), vende), el("button", { type: "submit", className: "b1 grande", textContent: "Sumar a la lista" })));
@@ -1572,6 +1723,5 @@ function fichaCliente(c, armar) {
 }
 
 document.querySelector("body > header")?.remove();
-document.querySelector("meta[name=theme-color]").content = "#ffffff";
 if (!history.state) history.replaceState({ paso: 0 }, "");
 pintar();
