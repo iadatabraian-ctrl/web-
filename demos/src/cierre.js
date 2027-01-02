@@ -12,12 +12,13 @@ const OPCIONES = {
   incluye: "pregunta qué trae, cómo funciona o pide más información",
   plazo: "pregunta cuánto demora en estar lista",
   caro: "dice que es caro o que no le da el presupuesto",
-  pensar: "lo va a pensar, lo consulta o avisa después, sin decir una fecha",
+  pensar: "lo va a pensar, lo consulta, se lo pasa a la dueña, al encargado o a otra persona, o avisa después, sin decir una fecha",
   pedidos: "cuenta por dónde o cómo toma hoy los pedidos (Instagram, WhatsApp, local), sin rechazar nada",
   instagram: "rechaza la tienda porque ya vende por Instagram, WhatsApp o en su local y le alcanza",
   web: "dice que ya tiene página, tienda online, Shopify, Fenicio o Tiendanube",
   arrancar: "dice que quiere comprar, empezar o avanzar",
   despues: "le interesa pero no ahora: por fechas, por cierre, por viaje o por falta de tiempo",
+  auto: "mensaje automático o de un asistente virtual: horarios de atención, que alguien del equipo va a responder, para qué es el chat o por qué otro medio escribir",
   otro: "cualquier otra cosa, pregunta qué pasa si no le gusta o se arrepiente, dos preguntas distintas a la vez, un enojo, una broma, o pide hablar con una persona",
 };
 export const INTENCIONES = Object.keys(OPCIONES);

@@ -11,7 +11,7 @@ const juntos = (...p) => { const r = new Uint8Array(p.reduce((n, x) => n + x.len
 /** Cuándo le toca el próximo seguimiento a una cuenta, o 0. Igual que en el panel. */
 export function vence(p) {
   if (["Por contactar", "Pregunta hecha", "Cerrado", "Descartado"].includes(p.estado) || p.quien === "ellos") return 0;
-  const n = p.seguimientos || 0, sinRespuesta = p.estado === "Contactado";
+  const n = p.seguimientos || 0, sinRespuesta = p.estado === "Contactado" || p.dichas?.at(-1) === "pensar";
   if (n >= (sinRespuesta ? 1 : 2) || !p.ultimo) return 0;
   return p.proximo || p.ultimo + (n ? 7 : sinRespuesta ? 3 : 2) * DIA_MS;
 }

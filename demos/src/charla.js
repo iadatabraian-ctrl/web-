@@ -7,7 +7,7 @@ const plano = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u
 const cita = (t, n = 500) => `"""${String(t ?? "").replaceAll('"""', "").slice(0, n)}"""`;
 
 /** Los pasos que la IA puede contar con sus palabras. Los demás salen siempre tal cual. */
-export const LIBRES = ["ejemplo", "precio", "incluye", "plazo", "pensar", "instagram", "web"];
+export const LIBRES = ["ejemplo", "precio", "incluye", "plazo", "instagram", "web"];
 /** Lo que no puede faltar en cada paso, por más corto que quede. */
 const PIDE = { precio: [/\$12\.000/, /\$2\.000/, /\$10\.000/, /\$1\.000/], muestra: [/logo/, /5 fotos/, /precio/], plazo: [/10 y 12 dias/] };
 const GRATIS = "¿Te preparo gratis una muestra con tu marca, antes de que pagues nada?", PRECIO = "¿Querés que te comparta el precio?";
@@ -20,14 +20,12 @@ export function cierreDe(p, m, base, sigue) {
   if (m === "incluye") return p.precio ? sigue : PRECIO;
   if (m === "plazo") return p.precio ? "¿Avanzamos?" : PRECIO;
   if (m === "muestra") return "";
-  if (m === "pensar") return "¿Sobre qué tenés dudas: el precio, el plazo o algo de la tienda?";
   return base.match(/[^.!?\n]*¿[^¿?]*\?/g)?.at(-1).trim() ?? "";
 }
 /** Lo aprobado sin su pregunta final ni el link, que van aparte. */
 const sinPreguntas = (base) => base.replace(/https?:\/\/\S+/g, "").replace(/[^.!?\n]*¿[^¿?]*\?/g, "").replace(/\n{2,}/g, "\n").trim();
 /** Qué tiene que contar en cada paso. El precio va siempre; lo que incluye, en una frase. */
 export function contarDe(m, base) {
-  if (m === "pensar") return "Tomate tu tiempo.";
   if (m === "web") return "La diferencia es que la tienda es tuya y no pagás mensualidad a una plataforma.";
   const t = sinPreguntas(base);
   if (m === "ejemplo") return `${t}\n(El link ya le llegó en el mensaje de arriba.)`;

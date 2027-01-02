@@ -1205,7 +1205,7 @@ const finDeHoy = () => new Date().setHours(24, 0, 0, 0);
 /** Cuándo le toca el próximo seguimiento, o 0. Igual que en demos/src/avisos.js. */
 function vence(p) {
   if (cerrada(p) || p.estado === "Pregunta hecha" || teToca(p)) return 0;
-  const n = p.seguimientos || 0, sinRespuesta = p.estado === "Contactado";
+  const n = p.seguimientos || 0, sinRespuesta = p.estado === "Contactado" || p.dichas?.at(-1) === "pensar"; // quien quedó en verlo recibe uno solo, a los 3 días
   if (n >= (sinRespuesta ? 1 : 2) || !p.ultimo) return 0;
   return p.proximo || p.ultimo + (n ? 7 : sinRespuesta ? 3 : 2) * DIA;
 }
@@ -1460,7 +1460,7 @@ const CAMINO = [["Contactado", "Contactada"], ["Respondió", "Respondió"], ["De
 /* Embudo: muestra el mensaje que toca según el estado. Los textos vienen del servidor. */
 let embudo = null;
 /** El cierre amable (1) va después del primero. Preguntar por los números (0) solo si recibió el precio. */
-const cualSeguimiento = (p) => (p.seguimientos ? 1 : p.precio || p.estado === "Precio enviado" ? 0 : p.demoEnviada || p.estado === "Demo enviada" ? 2 : p.bot === "ejemplo" && embudo?.seguimientos?.[4] ? 4 : 3);
+const cualSeguimiento = (p) => (p.dichas?.at(-1) === "pensar" && embudo?.seguimientos?.[6] ? (p.precio || p.demoEnviada || p.bot === "ejemplo" ? 6 : 5) : p.seguimientos ? 1 : p.precio || p.estado === "Precio enviado" ? 0 : p.demoEnviada || p.estado === "Demo enviada" ? 2 : p.bot === "ejemplo" && embudo?.seguimientos?.[4] ? 4 : 3);
 /** Qué mensaje toca: [grupo, posición] o nada. */
 function toca(p) {
   const dias = p.ultimo ? (Date.now() - p.ultimo) / DIA : 0;
