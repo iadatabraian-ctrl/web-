@@ -15,6 +15,10 @@ export const EJEMPLOS = { Indumentaria: "casa-lima", Calzado: "casa-anden", Cart
 
 export const plano = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9ñ$?]+/g, " ").trim();
 const AUTOMATICO = /gracias por (escribir|comunicar|contactar|tu mensaje|su mensaje|elegir)|en breve|a la brevedad|horarios? de atencion|mensaje automatico|(te|le) (vamos a responder|responderemos|contestaremos)|respuesta automatica/;
+/** Así contesta un sistema, diga lo que diga el resto: nadie lo leyó todavía. */
+const SISTEMA = /(?:chat|canal|cuenta|medio) es (?:exclusiv[oa]|solo|unicamente) para|(?:pasado|derivado|transferido) (?:su|tu) (?:mensaje|consulta)|(?:alguien|un asesor|una asesora|un agente|un representante|nuestro equipo)(?: de nuestro equipo)? (?:te|le|se) (?:\w+ )?(?:respondera|contestara|contactara|comunicara|atendera|va a (?:responder|contestar|contactar))|asistente virtual|fuera (?:de|del) horario/;
+/** "Gracias por el contacto" también lo escribe una persona: con interés a la vista, no se toma como automático. */
+const CORTES = /gracias por (?:el|tu|su) contacto/, INTERES = /interesa|cuanto|precio|ejemplo|mostra|contame|quiero|quisiera/;
 const FUERTE = "si+|sip|dale|ok|okey|oka|claro|obvio|de una|me interesa|nos interesa|(?:avanzamos|avancemos|arrancamos)|(?:pasa|manda|mostra|envia|comparti)(?:me|nos)?(?:la|lo)?|(?:quiero|queremos|quisiera) ver(?:la|lo)?|a ver|me encantaria";
 const SUAVE = "hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|gracias|muchas gracias|por favor|porfa|bueno|genial|perfecto|barbaro|que tal|como estas|como estan";
 const ENTERO = new RegExp(`^(?:(?:${FUERTE}|${SUAVE})(?: |$))+$`), HAY_SI = new RegExp(`(?:^| )(?:${FUERTE})(?: |$)`), SALUDO = /^(?:(?:hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|que tal|como estas|como estan)(?: |$))+\??$/;
@@ -23,7 +27,7 @@ const NO = /^(?:(?:hola|buenas|gracias|muchas gracias|pero)(?: |$))*no(?: (?:muc
 /** "si", "ver", "no", "saludo", "auto" u "otro". Ante cualquier palabra de más, "otro": contesta una persona. */
 export function clasificar(texto) {
   const s = plano(texto);
-  if (AUTOMATICO.test(s)) return "auto";
+  if (AUTOMATICO.test(s) || SISTEMA.test(s) || (CORTES.test(s) && !INTERES.test(s))) return "auto";
   if (NO.test(s)) return "no";
   if (SALUDO.test(s)) return "saludo";
   return !s.includes("?") && ENTERO.test(s) && HAY_SI.test(s) ? (/mostra|(?:quiero|queremos|quisiera) ver/.test(s) ? "ver" : "si") : "otro";
@@ -72,6 +76,18 @@ export function retomar(p) {
   if (paso === "plazo") return p.precio ? "" : "¿Querés que te comparta el precio?";
   return paso === "precio" ? (p.demoEnviada ? "¿Avanzamos?" : "¿Te preparo la muestra con tu marca?") : "";
 }
+/** La tienda quiere saber algo: lo pregunta o lo pide. */
+export const pregunta = (t) => /\?/.test(t) || /(?:^| )(?:cuanto|cuando|como (?:es|hago|funciona|seria|se)|que (?:incluye|trae|es)|contame|explica(?:me|nos)|(?:quiero|queria|quisiera) saber|tengo una (?:duda|consulta|pregunta))(?: |$)/.test(plano(t));
+/** Ya avisaron que lo ven o lo consultan: hasta que pregunten algo, el bot no escribe más. */
+const quedoAhi = (p) => p.dichas?.at(-1) === "pensar";
+/** El último mensaje del bot dejó una pregunta y esto no la contesta: no se suma otra. */
+const pendiente = (p, antes, dijo) => antes.includes("?") && !(p.abierta && !pregunta(dijo));
+const AJENO = /\b(?:patron|patrona|duen[oa]s?|jef[ea]s?|encargad[oa]s?|gerente|soci[oa]s?|equipo)\b|(?:paso|pasare|derivo|comento|transmito) (?:la informacion|la info|el mensaje|tu mensaje|a )/;
+/** Avisan que lo ven después: se agradece, se deja la puerta abierta y no se pregunta nada. */
+export function sinApuro(dijo, aprobado) {
+  const s = plano(dijo), hola = /^(?:hola|buenas|buen dia|buenos dias)/.test(s) ? "¡Hola! " : "", fiesta = /feliz ano|felices fiestas/.test(s) ? " ¡Feliz año!" : "";
+  return `${hola}${AJENO.test(s) ? "Gracias por compartirlo. Cualquier duda, me escriben por este medio." : aprobado.replace(/[^.!?\n]*¿[^¿?]*\?/g, "").trim()}${fiesta}`;
+}
 const CHARLA = 14;
 export const sumar = (p, de, texto, cuando) => [...(p.charla ?? []), { de, t: String(texto || "(foto, audio o reacción)").slice(0, 600), c: cuando }].sort((a, b) => a.c - b.c).slice(-CHARLA);
 
@@ -79,13 +95,18 @@ export const sumar = (p, de, texto, cuando) => [...(p.charla ?? []), { de, t: St
 export function alRecibir(p, { texto, igsid, cuando }, activo, ahora = Date.now()) {
   const dice = texto || "(mandó una foto, un audio o una reacción)", junto = p.quien === "ellos" && p.dijo ? `${p.dijo}\n` : "";
   const q = { ...p, igsid, entro: Math.max(cuando, p.entro ?? 0), charla: sumar(p, "tienda", texto, cuando), dijo: (junto + dice).slice(-600) };
+  const previo = p.charla?.at(-1);
+  // Una foto pegada a un mensaje automático es parte del mismo saludo.
+  if (!texto && p.automatico && previo?.de === "tienda" && Math.abs(cuando - previo.c) < 60000) return { ...p, igsid, charla: q.charla };
   if (clasificar(texto) === "auto") return cambiar({ ...p, igsid, charla: q.charla }, { automatico: true }, cuando);
   // Una cuenta con demo o precio no vuelve atrás de estado.
   const vuelve = ["Contactado", "Pregunta hecha", "Descartado", "Por contactar"].includes(p.estado);
   const ficha = { ...(vuelve ? cambiar(q, { estado: "Respondió" }, cuando) : { ...q, ultimo: cuando, proximo: 0, visto: false, respondio: p.respondio || !!p.propuesta }), quien: "ellos", seguimientos: 0 };
   // Ya contestó la pregunta: deja de figurar como recién llegada.
   if (p.pide === "tienda") ficha.pide = "";
-  if (activo && (puede(p) || reciénLlega(ficha)) && ahora - cuando < ATRASO) ficha.espera = { t: [p.espera?.t, dice].filter(Boolean).join("\n").slice(-600), c: ahora, h: ahora + ESPERA + Math.random() * AZAR };
+  // Una foto, un audio o una reacción los ves vos: el bot no sabe qué dicen.
+  if (!texto) delete ficha.espera;
+  else if (activo && (puede(p) || reciénLlega(ficha)) && ahora - cuando < ATRASO) ficha.espera = { t: [p.espera?.t, dice].filter(Boolean).join("\n").slice(-600), c: ahora, h: ahora + ESPERA + Math.random() * AZAR };
   return ficha;
 }
 
@@ -252,19 +273,23 @@ export async function atender(env, ahora = Date.now()) {
     if (saluda) intencion = "";
     if (intencion === "otro" && (await cupo())) intencion = await preguntar(env, espera.t, antes).catch((e) => { console.error("ia", e.message); return ""; });
     // Se le preguntó por su tienda: ese "sí" o "no" contesta eso, no acepta ni rechaza la propuesta.
+    // Un asistente automático que no se reconoció por las palabras: no se contesta, lo mirás vos.
+    if (intencion === "auto") intencion = "";
+    if (quedoAhi(f) && ["otro", "pedidos"].includes(intencion) && !pregunta(espera.t)) intencion = "";
     if (f.abierta && ["si", "no"].includes(intencion) && !/interesa/.test(plano(espera.t))) intencion = "otro";
     // Dos preguntas juntas, y una es el precio: va el precio y la IA suma la otra respuesta.
     if (intencion === "otro" && !f.precio && preguntaPrecio(espera.t) && !esDelicado(espera.t)) intencion = "precio";
-    const armado = (p, m) => { const [g, i] = RESPUESTAS[m] ?? []; return m && embudo?.[g]?.[i] ? armarTexto(p, p.precio ? embudo[g][i].m.replace(YA_TIENE, "") : embudo[g][i].m) : ""; };
+    const armado = (p, m) => { const [g, i] = RESPUESTAS[m] ?? []; if (!m || !embudo?.[g]?.[i]) return ""; const s = armarTexto(p, p.precio ? embudo[g][i].m.replace(YA_TIENE, "") : embudo[g][i].m); return m === "pensar" ? sinApuro(espera.t, s) : s; };
     // La IA escribe el paso con sus palabras, o contesta lo que preguntaron. Solo con datos aprobados y sin temas delicados.
     const previsto = elegir(f, intencion), base = armado(f, previsto), ultima = f.charla?.findLastIndex((x) => x.de !== "tienda") ?? -1, charla = (f.charla ?? []).slice(0, ultima + 1).slice(-8);
     let propio = "", abierta = false;
     if (saluda && !previsto && puedeSuelta(f) && retomar(f)) propio = `¡Hola!\n\n${retomar(f)}`;
-    else if (datos.length && ahora - espera.c <= ATRASO && !esDelicado(espera.t) && (previsto ? LIBRES.includes(previsto) && !incompleto(base) : SUELTAS.includes(intencion) && puedeSuelta(f))) try {
+    else if (datos.length && ahora - espera.c <= ATRASO && !esDelicado(espera.t) && (previsto ? LIBRES.includes(previsto) && !incompleto(base) : SUELTAS.includes(intencion) && puedeSuelta(f) && (intencion !== "otro" || pregunta(espera.t) || antes.includes("?")))) try {
       const sabido = f.precio && embudo.pasos?.[4]?.m ? embudo.pasos[4].m.split("\n").filter((x) => x.includes("$")) : [];
-      // Una pregunta sobre su tienda y, en la siguiente, la que sigue la venta.
-      const cierre = previsto ? cierreDe(f, previsto, base, retomar({ ...f, dichas: [...(f.dichas ?? []), previsto] })) : cierreSuelto(f, antes);
-      propio = await redactar(env, cupo, { dijo: espera.t, charla, paso: previsto, base, cierre, curioso: (!previsto || previsto === "incluye") && (!f.abierta || !cierre), datos, extra: sabido });
+      // Nunca dos preguntas sin contestar. La que es sobre su tienda va una sola vez por charla, y solo a quien preguntó algo.
+      const calla = !previsto && pendiente(f, antes, espera.t);
+      const cierre = previsto ? cierreDe(f, previsto, base, retomar({ ...f, dichas: [...(f.dichas ?? []), previsto] })) : calla ? "" : cierreSuelto(f, antes);
+      propio = await redactar(env, cupo, { dijo: espera.t, charla, paso: previsto, base, cierre, curioso: !previsto && !calla && !f.curioso && !f.abierta && pregunta(espera.t), datos, extra: sabido });
       abierta = propio.endsWith("?") && !(cierre && propio.endsWith(cierre));
       const link = previsto && /^https?:\/\/\S+$/m.exec(base)?.[0]; if (propio && link) propio = `${link}\n\n${propio}`;
     } catch (e) { console.error("ia", e.message); }
@@ -274,7 +299,7 @@ export async function atender(env, ahora = Date.now()) {
       const manda = elegir(p, intencion), texto = propio && manda === previsto && !incompleto(propio) ? propio : armado(p, manda);
       if (!manda && !previsto && propio && puedeSuelta(p)) {
         const { espera: _, ...q } = p, t = propio;
-        return { nuevo: { ...todos, [f.cuenta]: { ...cambiar(q, { contestado: true, estado: p.estado }, Date.now()), sueltas: (p.sueltas ?? 0) + 1, abierta, charla: anotar(q, "bot", t) } }, texto: t };
+        return { nuevo: { ...todos, [f.cuenta]: { ...cambiar(q, { contestado: true, estado: p.estado }, Date.now()), sueltas: (p.sueltas ?? 0) + 1, abierta, ...(abierta && { curioso: true }), charla: anotar(q, "bot", t) } }, texto: t };
       }
       if (!manda || incompleto(texto)) return { nuevo: { ...todos, [f.cuenta]: { ...p, espera: undefined } } };
       const q = contestar(p, manda, Date.now());

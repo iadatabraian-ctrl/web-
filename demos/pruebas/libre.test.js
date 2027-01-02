@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { atender, elegir, retomar, TOPE_SUELTAS } from "../src/bot.js";
+import { vence } from "../src/avisos.js";
+import { alRecibir, atender, clasificar, elegir, retomar, TOPE_SUELTAS } from "../src/bot.js";
 import { esDelicado } from "../src/libre.js";
 
 test("libre: lo delicado va siempre a una persona", () => {
@@ -44,7 +45,7 @@ test("libre: precio y otra pregunta juntos va por el paso del precio; un hola so
   const b = armar(t, {}, EMBUDO); await b.dice("hola"); assert.deepEqual(b.salio, ["¡Hola!\n\n¿Te comparto un ejemplo de tienda de tu rubro?"]);
 });
 test("libre: contesta sueltas hasta el tope, no repite la pregunta final y lo que no sabe te toca a vos", async (t) => {
-  const { ia, salio, dice, ver, poner } = armar(t, { estado: "Precio enviado", precio: true, dichas: ["precio"] }, EMBUDO);
+  const { ia, salio, dice, ver, poner } = armar(t, { estado: "Precio enviado", precio: true, dichas: ["precio"], charla: [{ de: "bot", t: "Te compartí el precio.", c: 1 }] }, EMBUDO);
   ia.texto = "Si algo se rompe, lo arreglo yo."; await dice("y si se rompe algo?"); await dice("quién lo arregla?");
   assert.deepEqual(salio, ["Si algo se rompe, lo arreglo yo.\n\n¿Te preparo la muestra con tu marca?", "Si algo se rompe, lo arreglo yo."]); assert.equal(ver().quien, "yo"); assert.equal(ver().estado, "Precio enviado");
   ia.texto = ""; await dice("hacen envíos?"); assert.equal(salio.length, 2); assert.equal(ver().quien, "ellos");
@@ -59,8 +60,40 @@ test("qué incluye, ya con el precio: ofrece la muestra y el sí la pide", () =>
   assert.equal(retomar({ ...p, dichas: ["ejemplo", "incluye"], precio: false }), "¿Querés que te comparta el precio?");
 });
 test("libre: pregunta por su tienda, y en la siguiente retoma la venta; un sí a eso no acepta nada", async (t) => {
-  const { ia, salio, dice, ver } = armar(t, { estado: "Precio enviado", precio: true, dichas: ["precio"] }, EMBUDO);
+  const { ia, salio, dice, ver } = armar(t, { estado: "Precio enviado", precio: true, dichas: ["precio"], charla: [{ de: "bot", t: "Te compartí el precio.", c: 1 }] }, EMBUDO);
   ia.texto = "Si algo se rompe, lo arreglo yo."; ia.pregunta = "¿Hoy cómo llevás los pedidos?";
   await dice("y si se rompe algo?"); assert.match(salio[0], /llevás los pedidos\?$/); assert.equal(ver().abierta, true);
   await dice("sí"); assert.match(salio[1], /muestra con tu marca\?$/); assert.equal(ver().pide ?? "", ""); assert.equal(ver().abierta, false);
+});
+
+const PENSAR = { ...EMBUDO, objeciones: [{ m: "-" }, { m: "Claro, tomate tu tiempo. Cualquier duda, me escribís por este medio." }] };
+test("insistencia: a un mensaje automático no se le contesta, aunque lo escriba un asistente", () => {
+  for (const x of ["Hola, gracias por el contacto. Este canal es solo para compras.", "Hemos derivado tu consulta y un representante te contactará.", "Un asesor te va a contactar", "Soy el asistente virtual de la tienda", "Estamos fuera de horario"]) assert.equal(clasificar(x), "auto", x);
+  for (const x of ["Gracias por el contacto, me interesa, cuánto sale?", "Gracias! Le paso el mensaje a mi socia", "Hola, contame", "Mi equipo es chico", "Vendemos solo por este medio"]) assert.notEqual(clasificar(x), "auto", x);
+});
+test("insistencia: una foto, un audio o una reacción no los contesta el bot", () => {
+  const p = { cuenta: "t", estado: "Contactado", propuesta: true, quien: "yo" }, e = { igsid: "11111", cuando: Date.now() };
+  assert.equal(alRecibir(p, { ...e, texto: "" }, true).espera, undefined); assert.ok(alRecibir(p, { ...e, texto: "Hola" }, true).espera);
+  const a = alRecibir(p, { ...e, texto: "Gracias por comunicarte" }, true), b = alRecibir(a, { ...e, texto: "" }, true); assert.equal(b.estado, "Contactado"); assert.equal(b.quien, "yo"); assert.equal(b.charla.length, 2);
+});
+test("insistencia: si lo consultan, agradece sin preguntar y se queda callado hasta que pregunten", async (t) => {
+  const { ia, salio, dice, ver } = armar(t, {}, PENSAR);
+  ia.intencion = "pensar"; await dice("Buenas tardes, le comento a la dueña y te avisamos. Felices fiestas!");
+  assert.deepEqual(salio, ["¡Hola! Gracias por compartirlo. Cualquier duda, me escriben por este medio. ¡Feliz año!"]);
+  ia.intencion = "otro"; ia.texto = "No trabajo con cuotas."; await dice("Muchas gracias, igualmente"); assert.equal(salio.length, 1); ia.intencion = "pensar"; await dice("le aviso"); assert.equal(salio.length, 1);
+  ia.intencion = "otro"; await dice("se puede en cuotas?"); assert.equal(salio[1], "No trabajo con cuotas.");
+  const b = armar(t, {}, PENSAR); b.ia.intencion = "pensar"; await b.dice("lo voy a pensar"); assert.deepEqual(b.salio, [PENSAR.objeciones[1].m]);
+});
+test("insistencia: no suma una pregunta si la anterior quedó sin contestar, y pregunta por la tienda una sola vez", async (t) => {
+  const a = armar(t, {}, EMBUDO); a.ia.texto = "No trabajo con cuotas."; a.ia.pregunta = "¿Hoy cómo llevás los pedidos?";
+  await a.dice("se puede en cuotas?"); assert.equal(a.salio[0], "No trabajo con cuotas.");
+  await a.dice("y cuotas con tarjeta?"); assert.match(a.salio[1], /llevás los pedidos\?$/); await a.dice("pero cuotas no?"); assert.equal(a.salio[2], "No trabajo con cuotas."); await a.dice("cuotas tampoco?"); assert.doesNotMatch(a.salio[3], /llevás/);
+  const b = armar(t, { charla: [{ de: "bot", t: "No trabajo con cuotas.", c: 1 }] }, EMBUDO); b.ia.texto = "Qué bueno."; await b.dice("Estamos en el local nuevo"); assert.equal(b.salio.length, 0, "si no preguntó nada y nadie le preguntó, no escribe");
+});
+test("insistencia: un asistente que solo reconoce la IA y quien pide que no le escriban quedan para una persona", async (t) => {
+  const { ia, salio, dice } = armar(t, {}, EMBUDO); ia.intencion = "auto"; ia.texto = "No trabajo con cuotas."; await dice("Nuestro correo para proveedores es otro"); assert.equal(salio.length, 0);
+  for (const x of ["No me escriban más", "Dejen de mandar mensajes", "Esto es spam", "Quiero hablar con alguien", "Me pasás tu número?"]) assert.equal(esDelicado(x), true, x);
+});
+test("insistencia: quien quedó en verlo recibe un solo seguimiento, a los 3 días", () => {
+  const p = { estado: "Respondió", quien: "yo", ultimo: 1e9, dichas: ["pensar"] }; assert.equal(vence(p), 1e9 + 3 * 86400000); assert.equal(vence({ ...p, seguimientos: 1 }), 0);
 });
