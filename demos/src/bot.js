@@ -277,6 +277,25 @@ export async function responder(env, cuenta, texto) {
   try { for (const x of partes(t)) await enviar(env, r.igsid, x); } catch (e) { console.error("responder", e.message); throw falla("Instagram no aceptó el mensaje. Copialo y enviálo desde el chat.", 502); }
 }
 
+/** La tienda abrió tu mensaje. Se anota aparte: no cambia el estado, ni el orden, ni el seguimiento. */
+async function leyo(env, m) {
+  const igsid = String(m.sender?.id ?? ""), cuando = Math.min(Date.now(), Number(m.timestamp) || Date.now());
+  if (!/^\d{5,30}$/.test(igsid)) return;
+  await cambiarArchivo(env, FICHAS, (todos) => {
+    const p = Object.values(todos).find((x) => x.igsid === igsid);
+    return !p || p.quien !== "yo" || p.leyo >= p.ultimo ? null : { nuevo: { ...todos, [p.cuenta]: { ...p, leyo: cuando } } };
+  });
+}
+
+/** Pide los avisos de lectura a una cuenta ya conectada. Si Meta todavía no los tiene activados, prueba de nuevo al otro día. */
+export async function suscribirVisto(env) {
+  if (!conClaves(env)) return;
+  const b = await leerR2(env, BOT), hoy = new Date().toISOString().slice(0, 10);
+  if (!b?.ig?.id || b.avisoVisto === true || b.avisoVisto === hoy) return;
+  const ok = await instagram(env, `${b.ig.id}/subscribed_apps?subscribed_fields=messages,messaging_seen`, { method: "POST" }).then((x) => x.success === true, (e) => (console.error("visto", e.message), false));
+  await cambiarBot(env, { avisoVisto: ok || hoy });
+}
+
 async function procesar(env, m) {
   const eco = m.message.is_echo === true, igsid = String((eco ? m.recipient : m.sender)?.id ?? ""), mid = String(m.message.mid ?? "");
   if (!/^\d{5,30}$/.test(igsid) || !mid || m.message.is_deleted || m.message.is_self) return;
@@ -380,5 +399,6 @@ export async function avisoDeInstagram(req, env, url) {
   let x; try { x = JSON.parse(new TextDecoder().decode(cuerpo)); } catch { return new Response(null, { status: 400 }); }
   // Si algo falla se responde 500 y Instagram lo manda de nuevo.
   for (const e of Array.isArray(x?.entry) ? x.entry : []) for (const m of Array.isArray(e.messaging) ? e.messaging : []) if (m?.message) await procesar(env, m);
+    else if (m?.read) await leyo(env, m);
   return new Response("ok");
 }

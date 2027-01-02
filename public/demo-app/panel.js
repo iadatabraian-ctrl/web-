@@ -1441,8 +1441,10 @@ async function prospectos(sentido) {
   catch (e) { if (!fichas) cuerpo.replaceChildren(el("div", { className: "vacio" }, el("p", { textContent: e.message }), boton("Reintentar", () => location.reload()))); else avisar(e.message, true); }
 }
 const inicial = (p) => el("i", { className: "inicial", textContent: (p.nombre || p.cuenta).normalize("NFD").replace(/[^a-z0-9]/gi, "")[0]?.toUpperCase() ?? "?", attr: { "aria-hidden": "true" } });
+/** Abrió tu último mensaje y todavía no respondió. */
+const vio = (p) => p.quien === "yo" && p.leyo >= p.ultimo;
 function fila(p, armar) {
-  const marca = teToca(p) ? ["contestar", "Responder"] : seguir(p) ? ["seguir", `Hace ${Math.floor((Date.now() - p.ultimo) / DIA)} días`] : p.visto ? ["", "En visto"] : ["", p.ultimo ? dia(p.ultimo) : p.seguidores ? `${Math.round(p.seguidores / 1000)} mil` : ""];
+  const marca = teToca(p) ? ["contestar", "Responder"] : seguir(p) ? ["seguir", `${vio(p) ? "Visto · hace" : "Hace"} ${Math.floor((Date.now() - p.ultimo) / DIA)} días`] : p.visto ? ["", "En visto"] : vio(p) ? ["", "Visto"] : ["", p.ultimo ? dia(p.ultimo) : p.seguidores ? `${Math.round(p.seguidores / 1000)} mil` : ""];
   return el("button", { type: "button", className: "cuenta-fila", on: { click: () => ficha(p, armar) } }, inicial(p), el("span", {}, el("b", { textContent: `${p.destacado ? "★ " : ""}${p.cuenta}` }), el("small", { textContent: [p.estado, p.ciudad].filter(Boolean).join(" · ") })), el("em", { className: marca[0], textContent: marca[1] }));
 }
 async function mandar(cambio) {
@@ -1603,7 +1605,7 @@ function ficha(p, armar) {
     pasos.style.setProperty("--v", Math.max(va, 0) / (CAMINO.length - 1)); luz.style.setProperty("--v", Math.max(va, 0) / (CAMINO.length - 1)); return pasos;
   };
   function pintarFicha() {
-    const datos = [p.rubro, p.ciudad, p.seguidores && `${p.seguidores.toLocaleString("es-UY")} seguidores`].filter(Boolean).join(" · ");
+    const datos = [vio(p) && "Vio tu mensaje", p.rubro, p.ciudad, p.seguidores && `${p.seguidores.toLocaleString("es-UY")} seguidores`].filter(Boolean).join(" · ");
     // Lo de todos los días son dos toques; el estado, que se cambia poco, va en una sola lista.
     const toque = (texto, cambio, marcado, dicho) => el("button", { type: "button", textContent: texto, attr: marcado === undefined ? {} : { "aria-pressed": String(marcado) }, on: { click: () => guardarFicha(cambio, dicho) } });
     const manuales = !cerrada(p) && el("div", { className: "toques" }, !bot?.conectado && toque(teToca(p) ? "Respondido" : "Enviado hoy", { seguimiento: true }, undefined, "Seguimiento anotado"), toque("En visto", { visto: !p.visto }, !!p.visto));
