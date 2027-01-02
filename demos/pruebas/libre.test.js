@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { vence } from "../src/avisos.js";
-import { alRecibir, atender, clasificar, elegir, retomar, TOPE_SUELTAS } from "../src/bot.js";
+import { alRecibir, atender, clasificar, deseo, elegir, retomar, TOPE_SUELTAS } from "../src/bot.js";
 import { esDelicado } from "../src/libre.js";
 
 test("libre: lo delicado va siempre a una persona", () => {
@@ -78,9 +78,9 @@ test("insistencia: una foto, un audio o una reacción no los contesta el bot", (
 });
 test("insistencia: si lo consultan, agradece sin preguntar y se queda callado hasta que pregunten", async (t) => {
   const { ia, salio, dice, ver } = armar(t, {}, PENSAR);
-  ia.intencion = "pensar"; await dice("Buenas tardes, le comento a la dueña y te avisamos. Felices fiestas!");
-  assert.deepEqual(salio, ["¡Hola! Gracias por compartirlo. Cualquier duda, me escriben por este medio. ¡Feliz año!"]);
-  ia.intencion = "otro"; ia.texto = "No trabajo con cuotas."; await dice("Muchas gracias, igualmente"); assert.equal(salio.length, 1); ia.intencion = "pensar"; await dice("le aviso"); assert.equal(salio.length, 1);
+  ia.intencion = "pensar"; await dice("Buenas tardes, le comento a la dueña y te avisamos.");
+  assert.deepEqual(salio, ["¡Hola! Gracias por compartirlo. Cualquier duda, me escriben por este medio."]);
+  ia.intencion = "otro"; ia.texto = "No trabajo con cuotas."; await dice("Muchas gracias, igualmente"); assert.equal(salio.pop(), "¡Gracias a vos!"); await dice("Gracias"); assert.equal(salio.length, 1); ia.intencion = "pensar"; await dice("le aviso"); assert.equal(salio.length, 1);
   ia.intencion = "otro"; await dice("se puede en cuotas?"); assert.equal(salio[1], "No trabajo con cuotas.");
   const b = armar(t, {}, PENSAR); b.ia.intencion = "pensar"; await b.dice("lo voy a pensar"); assert.deepEqual(b.salio, [PENSAR.objeciones[1].m]);
 });
@@ -96,4 +96,16 @@ test("insistencia: un asistente que solo reconoce la IA y quien pide que no le e
 });
 test("insistencia: quien quedó en verlo recibe un solo seguimiento, a los 3 días", () => {
   const p = { estado: "Respondió", quien: "yo", ultimo: 1e9, dichas: ["pensar"] }; assert.equal(vence(p), 1e9 + 3 * 86400000); assert.equal(vence({ ...p, seguimientos: 1 }), 0);
+});
+
+test("amable: devuelve el feliz año una vez y solo del 1 al 8 de enero; después agradece igual", async (t) => {
+  let hoy = Date.UTC(2027, 0, 2, 15); t.mock.method(Date, "now", () => (hoy += 5000)); const d = "¡Feliz 2027!";
+  for (const [x, c] of [["Feliz año nuevo!!", d], ["hace un año que vendo", ""]]) assert.equal(deseo({}, x), c, x);
+  assert.equal(deseo({}, "Feliz año", Date.UTC(2027, 0, 9, 2)), d); for (const c of [Date.UTC(2027, 0, 9, 12), Date.UTC(2026, 11, 30), Date.UTC(2027, 1, 3)]) assert.equal(deseo({}, "Feliz año", c), "");
+  const a = armar(t, {}, EMBUDO); a.ia.intencion = "no"; await a.dice("Hola, gracias, feliz año para ustedes!"); assert.deepEqual(a.salio, [`¡Hola! ¡Muchas gracias! ${d}`]); assert.equal(a.ver().estado, "Respondió");
+  await a.dice("Muchas gracias, igualmente, feliz año"); assert.equal(a.salio.length, 1, "no lo repite");
+  const b = armar(t, {}, EMBUDO); b.ia.texto = "No trabajo con cuotas."; await b.dice("Feliz año! se puede en cuotas?"); assert.equal(b.salio[0], `No trabajo con cuotas. ${d}`);
+  const c = armar(t, { dichas: ["ejemplo"], bot: "ejemplo" }, EMBUDO); await c.dice("Feliz año! cuánto sale?"); assert.equal(c.salio[0], `${d}\n\n${EMBUDO.pasos[4].m}`);
+  const g = armar(t, {}, EMBUDO); g.ia.intencion = "ver"; await g.dice("Feliz año! me mostrás el ejemplo"); assert.match(g.salio[0], /^https/); assert.ok(g.salio[1].startsWith(d));
+  hoy = Date.UTC(2027, 0, 15, 15); const h = armar(t, {}, EMBUDO); await h.dice("Gracias, feliz año!"); await h.dice("Que tengas un buen día"); assert.deepEqual(h.salio, ["¡Muchas gracias, igualmente!"]);
 });
