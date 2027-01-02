@@ -20,7 +20,7 @@ const SISTEMA = /(?:chat|canal|cuenta|medio) es (?:exclusiv[oa]|solo|unicamente)
 /** "Gracias por el contacto" también lo escribe una persona: con interés a la vista, no se toma como automático. */
 const CORTES = /gracias por (?:el|tu|su) contacto/, INTERES = /interesa|cuanto|precio|ejemplo|mostra|contame|quiero|quisiera/;
 const FUERTE = "si+|sip|dale|ok|okey|oka|claro|obvio|de una|me interesa|nos interesa|(?:avanzamos|avancemos|arrancamos)|(?:pasa|manda|mostra|envia|comparti)(?:me|nos)?(?:la|lo)?|(?:quiero|queremos|quisiera) ver(?:la|lo)?|a ver|me encantaria";
-const SUAVE = "hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|gracias|muchas gracias|por favor|porfa|bueno|genial|perfecto|barbaro|que tal|como estas|como estan";
+const SUAVE = "hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|gracias|muchas gracias|gss+|grs|grax|por favor|porfa|porfis|xfa|bueno|genial|perfecto|barbaro|que tal|como estas|como estan";
 const ENTERO = new RegExp(`^(?:(?:${FUERTE}|${SUAVE})(?: |$))+$`), HAY_SI = new RegExp(`(?:^| )(?:${FUERTE})(?: |$)`), SALUDO = /^(?:(?:hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|que tal|como estas|como estan)(?: |$))+\??$/;
 const NO = /^(?:(?:hola|buenas|gracias|muchas gracias|pero)(?: |$))*no(?: (?:muchas gracias|gracias|(?:me|nos) interesa|interesa|por ahora|por el momento|de momento|igual|igualmente|estamos interesad[oa]s|estoy interesad[oa]))*$/;
 

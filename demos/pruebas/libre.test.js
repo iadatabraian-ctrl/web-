@@ -109,3 +109,8 @@ test("amable: devuelve el feliz año una vez y solo del 1 al 8 de enero; despué
   const g = armar(t, {}, EMBUDO); g.ia.intencion = "ver"; await g.dice("Feliz año! me mostrás el ejemplo"); assert.match(g.salio[0], /^https/); assert.ok(g.salio[1].startsWith(d));
   hoy = Date.UTC(2027, 0, 15, 15); const h = armar(t, {}, EMBUDO); await h.dice("Gracias, feliz año!"); await h.dice("Que tengas un buen día"); assert.deepEqual(h.salio, ["¡Muchas gracias, igualmente!"]);
 });
+
+test("un sí con saludo y gracias abreviado sigue siendo un sí", () => {
+  for (const t of ["Hola si pasame gss", "si pasame grs", "Buenas, dale porfis"]) assert.equal(clasificar(t), "si", t);
+  for (const t of ["gss", "no gss"]) assert.notEqual(clasificar(t), "si", t);
+});
