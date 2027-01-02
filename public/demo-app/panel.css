@@ -253,6 +253,9 @@ main:has(>.secciones){padding-bottom:calc(8rem + env(safe-area-inset-bottom))}ma
   main:has(>.analisis)>.cabeza{grid-area:titulo}
   main>.analisis{grid-area:datos;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;column-gap:3rem}
   main>.analisis>details,main>.analisis>.ayuda{grid-column:1/-1}
+  /* Se lee de lejos: todo el análisis un tercio más grande, en pantallas con lugar. */
+  main>.analisis{zoom:1.35}
+  main:has(>.analisis) .cabeza h1{font-size:3.6rem}
   /* La ficha entra por el costado y la lista queda a la vista. */
   .hoja.prospecto{inset:0 0 0 auto;margin:0;width:30rem;max-width:30rem;height:100dvh;max-height:100dvh;border-radius:1.8rem 0 0 1.8rem;align-content:start}
   .hoja.prospecto[open]{animation:entra .28s var(--curva)}
