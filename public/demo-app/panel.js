@@ -1636,11 +1636,13 @@ const diaHora = (ms) => { const f = new Date(ms); return `${f.toLocaleDateString
 const diaCorto = (ms) => { const f = new Date(ms); return `${f.toLocaleDateString("es-UY", { weekday: "short", day: "numeric" }).replace(/[.,]/g, "")} ${DOS(f.getHours())}:${DOS(f.getMinutes())}`; };
 const rotulo = (p) => ({ aprobada: diaCorto(p.fecha), borrador: "Sin aprobar", saliendo: "Saliendo", publicada: "Publicada", error: "No salió" })[p.estado];
 /** El video se mueve solo donde es protagonista; en la grilla queda quieto en su portada. */
-function vistaPieza(p, vivo = false) {
+function vistaPieza(p, vivo = false, sonido = false) {
   const [a] = p.archivos;
   if (!esVideo(a) || (!vivo && p.portada)) return el("img", { src: pieza(esVideo(a) ? p.portada : a), alt: "", loading: vivo ? "eager" : "lazy" });
   const v = el("video", { src: pieza(a) + (p.portada ? "" : "#t=1.5"), muted: true, playsInline: true, loop: true, preload: vivo ? "auto" : "metadata" });
   if (p.portada) v.poster = pieza(p.portada); if (vivo && !quieto.matches) v.autoplay = true;
+  // En la ficha arranca con sonido, porque se abre con un toque. Si el navegador no lo deja, arranca en silencio y se activa desde los controles.
+  if (sonido) { v.controls = true; v.muted = false; v.autoplay = false; v.setAttribute("controlslist", "nodownload noremoteplayback"); if (!quieto.matches) setTimeout(() => v.play().catch(() => { v.muted = true; v.play().catch(() => {}); })); }
   return v;
 }
 /** La primera tarde libre después de la última aprobada: 19:00. */
@@ -1693,7 +1695,7 @@ async function cargarPiezas(archivos, armar) {
 function editarPublicacion(original, armar) {
   const p = { ...original, archivos: [...original.archivos] }, fija = ["saliendo", "publicada"].includes(p.estado), frente = el("div", { className: "pieza-frente" }), tira = el("div", { className: "pieza-tira" });
   const pintarPieza = () => {
-    frente.replaceChildren(vistaPieza(p, true));
+    frente.replaceChildren(vistaPieza(p, true, true));
     tira.hidden = p.tipo !== "carrusel";
     tira.replaceChildren(...p.archivos.map((a, i) => el("button", { type: "button", disabled: fija || !i, attr: { "aria-label": i ? `Mover la foto ${i + 1} al lugar ${i}` : "Primera foto" }, on: { click: () => { p.archivos.splice(i - 1, 2, a, p.archivos[i - 1]); pintarPieza(); } } }, el("img", { src: pieza(a), alt: "" }), el("b", { textContent: i + 1 }))));
   };
@@ -1714,10 +1716,18 @@ function editarPublicacion(original, armar) {
     try { await api(`publicacion/${p.id}`, { method: "DELETE" }); agendadas.lista = agendadas.lista.filter((x) => x.id !== p.id); armar(); d.close(); avisar("Borrada"); } catch (e) { avisar(e.message, true); }
   };
   const portada = p.tipo === "reel" && !fija && elegirFotos("foto", p.portada ? "Cambiar portada" : "Elegir portada", false, async ([a]) => { if (!a) return; try { p.portada = await subirPieza(await aJpg(a, { portada: true })); pintarPieza(); avisar("Portada lista"); } catch (e) { avisar(e.message, true); } });
+  // Edits no se abre con el video puesto: se baja, se edita ahí y vuelve al mismo lugar, con su texto, su portada y su hora.
+  const bajar = p.tipo === "reel" && el("a", { className: "b2", href: pieza(p.archivos[0]), download: `deployuy-${fechaLocal(p.fecha).slice(0, 10)}.mp4` }, icono("bajar"), el("span", { textContent: "Bajar video" }));
+  const cambiarVideo = bajar && !fija && elegirFotos("video", "Cambiar video", false, async ([a]) => {
+    if (!a) return; if (a.size > 60e6) return avisar("El video pesa más de 60 MB.", true);
+    const dice = $("span", cambiarVideo); cambiarVideo.inert = botones.inert = true; dice.textContent = "Subiendo…";
+    try { p.archivos = [await subirPieza(a)]; bajar.href = pieza(p.archivos[0]); pintarPieza(); avisar(`Video cambiado. Tocá "${aprobada ? "Guardar cambios" : "Aprobar y programar"}"`); } catch (e) { avisar(e.message, true); }
+    cambiarVideo.inert = botones.inert = false; dice.textContent = "Cambiar video";
+  }, "b2", "video/mp4,video/quicktime");
   const aprobada = p.estado === "aprobada";
   const botones = el("div", { className: "pieza-botones" }, ...(fija ? [p.link && el("a", { className: "b1 grande", href: p.link, target: "_blank", rel: "noopener", textContent: "Ver en Instagram" })]
     : [boton(aprobada ? "Guardar cambios" : "Aprobar y programar", () => guardar_(true), "b1 grande"), boton(aprobada ? "Pausar" : "Guardar sin aprobar", () => guardar_(false, aprobada ? "En pausa: no sale hasta que la apruebes" : "Guardada sin aprobar"))]), p.id && p.estado !== "saliendo" && boton("Borrar", borrar, "b2 vuelve"));
-  const d = hoja("de-pieza", el("h2", { textContent: CLASES[p.tipo], tabIndex: -1, autofocus: true }), p.estado === "error" && el("p", { className: "ojo-aviso", attr: { role: "alert" }, textContent: p.error }), frente, tira, tira.hidden || fija ? null : el("small", { textContent: "Tocá una foto para adelantarla un lugar." }), portada, texto,
+  const d = hoja("de-pieza", el("h2", { textContent: CLASES[p.tipo], tabIndex: -1, autofocus: true }), p.estado === "error" && el("p", { className: "ojo-aviso", attr: { role: "alert" }, textContent: p.error }), frente, tira, tira.hidden || fija ? null : el("small", { textContent: "Tocá una foto para adelantarla un lugar." }), bajar && el("div", { className: cambiarVideo ? "par" : "" }, ...[bajar, cambiarVideo].filter(Boolean)), cambiarVideo && el("small", { textContent: "Para editarlo: bajalo, abrilo en Edits y subilo con Cambiar video." }), portada, texto,
     fija ? el("p", { className: "ayuda", textContent: p.estado === "saliendo" ? "Está saliendo. Puede demorar unos minutos." : `Publicada el ${diaHora(p.salio)}` }) : el("label", { className: "campo" }, el("span", { textContent: "Sale en @deploy.uy" }), fecha), botones);
 }
 
