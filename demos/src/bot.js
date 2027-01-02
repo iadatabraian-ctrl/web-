@@ -318,7 +318,7 @@ export async function atender(env, ahora = Date.now()) {
     if (saluda) intencion = "";
     const solo = intencion === "otro" && SALUDAN.test(plano(espera.t)) && !espera.t.includes("?"), brinda = intencion ? deseo(f, espera.t, ahora) : "";
     if (solo) intencion = "";
-    if (intencion === "otro" && (await cupo())) intencion = await preguntar(env, espera.t, antes).catch((e) => { console.error("ia", e.message); return ""; });
+    if (intencion === "otro" && (await cupo())) intencion = await preguntar(env, espera.t, antes || (f.propuesta ? armarTexto(f, embudo?.pasos?.[0]?.m ?? "") : "")).catch((e) => { console.error("ia", e.message); return ""; });
     // Se le preguntó por su tienda: ese "sí" o "no" contesta eso, no acepta ni rechaza la propuesta.
     // Un asistente automático que no se reconoció por las palabras: no se contesta, lo mirás vos.
     if (intencion === "auto") intencion = "";
