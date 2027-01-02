@@ -1598,7 +1598,8 @@ function ficha(p, armar) {
   const luz = el("i", { className: "luz" });
   /** El camino de la venta: se ve en qué paso está y se toca el paso al que llegó. */
   const recorrido = () => {
-    const va = CAMINO.findIndex(([e]) => e === p.estado), pasos = el("div", { className: `recorrido${va < 0 ? " fuera" : ""}`, attr: { role: "group", "aria-label": "En qué paso está" } }, ...CAMINO.map(([e, t], i) => el("button", { type: "button", className: i <= va ? "ya" : "", textContent: t, attr: i === va ? { "aria-current": "step" } : {}, on: { click: () => i !== va && guardarFicha({ estado: e }, `${p.nombre || p.cuenta}: ${e}`) } })));
+    // Si el bot ya le mandó el link del ejemplo, la demo está vista aunque el estado no haya cambiado.
+    const en = CAMINO.findIndex(([e]) => e === p.estado), va = en >= 0 && p.bot === "ejemplo" ? Math.max(en, CAMINO.findIndex(([e]) => e === "Demo enviada")) : en, pasos = el("div", { className: `recorrido${va < 0 ? " fuera" : ""}`, attr: { role: "group", "aria-label": "En qué paso está" } }, ...CAMINO.map(([e, t], i) => el("button", { type: "button", className: i <= va ? "ya" : "", textContent: t, attr: i === va ? { "aria-current": "step" } : {}, on: { click: () => i !== va && guardarFicha({ estado: e }, `${p.nombre || p.cuenta}: ${e}`) } })));
     pasos.style.setProperty("--v", Math.max(va, 0) / (CAMINO.length - 1)); luz.style.setProperty("--v", Math.max(va, 0) / (CAMINO.length - 1)); return pasos;
   };
   function pintarFicha() {
